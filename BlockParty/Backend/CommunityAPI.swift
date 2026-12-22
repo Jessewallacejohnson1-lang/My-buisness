@@ -92,6 +92,8 @@ extension UpcomingEvent: Decodable {
         hearted = try c.decodeIfPresent(Bool.self, forKey: .hearted) ?? false
         // The last day to sign up (watch-every-place 51); a card from before it said so has none.
         signupBy = try text(.signupBy)
+        // Its Interest id, as written: the Event calendar's filter (backlog 91).
+        interest = try text(.category)
         // The businesses it was made with (town-feed 58); a card from before it said so names none.
         collabs = (try c.decodeIfPresent([EventCollab.Lenient].self, forKey: .collabs) ?? []).compactMap(\.value)
         // Whose page its host's mark opens (codebase-health-3 10). A host that doesn't read is none, never a lost Event.
@@ -768,6 +770,8 @@ struct CommunityAPI {
         if let v = input.forGender { b["for_gender"] = v }
         if let v = input.ages { b["ages"] = v }
         if !input.morePlaces.isEmpty { b["more_places"] = input.morePlaces }
+        if let v = input.endAt { b["end_at"] = v }
+        if input.friendsOnly { b["friends_only"] = true }
         if let asPlace { b[asPlace.column] = asPlace.id }
         try await db.rest("club_events", method: "POST", body: b, prefer: "return=minimal")
     }
@@ -1063,7 +1067,10 @@ struct CommunityAPI {
         let data = try await db.rpc("match_contacts", ["p_emails": emails, "p_phones": phones])
         let codes: [Code] = try Supabase.decode(data)
         let people: [Neighbor] = try Supabase.decode(data)
-        return zip(codes, people).map { ($0.code, $1) }
+        let found = zip(codes, people).map { (code: $0.code, neighbor: $1) }
+        // Kept for the faces row, which spends no check of its own while today's is kept (friends 22).
+        if let account = try? db.userID { ContactsKept.keep(found, account: account) }
+        return found
     }
 
     /// Your Facebook friends already here, A to Z, as a search row reads them (friends 14).
@@ -1142,23 +1149,45 @@ struct CommunityAPI {
     }
 
     /// A school's Events as Town cards, each with its activity (`school_feed`, BP app school-feed 02). Read by anyone,
-    /// as you when signed in, so each card knows your Going and heart. A card that doesn't decode is left out: one bad row never costs the page.
-    func schoolFeed(_ id: String) async throws -> SchoolFeed? {
+    /// as you when signed in, so each card knows your Going and heart. Every row comes, the first `cards` with their
+    /// card and the rest with only their id, activity and day, filled by `schoolCards` (school-feed 06); no `cards`, all
+    /// of them. A row that doesn't decode is left out, and a card that doesn't when every row came with one: one bad
+    /// row never costs the page.
+    func schoolFeed(_ id: String, cards: Int? = nil) async throws -> SchoolFeed? {
         struct Row: Decodable {
-            let event: UpcomingEvent?
-            let activity: String?
-            private enum Keys: String, CodingKey { case activity }
+            let card: SchoolFeed.Card?
+            private enum Keys: String, CodingKey { case id, activity, eventDate }
             init(from decoder: Decoder) throws {
-                event = try? UpcomingEvent(from: decoder)
-                activity = try? decoder.container(keyedBy: Keys.self).decodeIfPresent(String.self, forKey: .activity)
+                let c = try? decoder.container(keyedBy: Keys.self)
+                guard let id = try? c?.decode(String.self, forKey: .id),
+                      let day = try? c?.decode(String.self, forKey: .eventDate) else { card = nil; return }
+                card = SchoolFeed.Card(id: id, activity: try? c?.decodeIfPresent(String.self, forKey: .activity), day: day,
+                                       event: try? UpcomingEvent(from: decoder))
             }
         }
         struct Read: Decodable { let coming: [Row]; let past: [Row] }
-        let read: Read? = try Supabase.decode(await db.rpc("school_feed", ["p_team": id], anon: true))
-        func cards(_ rows: [Row]) -> [SchoolFeed.Card] {
-            rows.compactMap { row in row.event.map { SchoolFeed.Card(event: $0, activity: row.activity) } }
+        var args: [String: Any] = ["p_team": id]
+        if let cards { args["p_cards"] = cards }
+        let read: Read? = try Supabase.decode(await db.rpc("school_feed", args, anon: true))
+        func rows(_ rows: [Row], from first: Int) -> [SchoolFeed.Card] {
+            rows.enumerated().compactMap { i, row in
+                // Within the first `cards`, a row without its card is one that didn't decode.
+                row.card?.event != nil || first + i >= (cards ?? .max) ? row.card : nil
+            }
         }
-        return read.map { SchoolFeed(coming: cards($0.coming), past: cards($0.past)) }
+        return read.map { SchoolFeed(coming: rows($0.coming, from: 0), past: rows($0.past, from: $0.coming.count)) }
+    }
+
+    /// The cards of a school's Events by id, for the rows `schoolFeed` sent without one (school-feed 06). A card that
+    /// doesn't decode is left out.
+    func schoolCards(_ team: String, ids: [String]) async throws -> [UpcomingEvent] {
+        struct Card: Decodable {
+            let event: UpcomingEvent?
+            init(from decoder: Decoder) throws { event = try? UpcomingEvent(from: decoder) }
+        }
+        struct Read: Decodable { let cards: [Card] }
+        let read: Read = try Supabase.decode(await db.rpc("school_feed", ["p_team": team, "p_ids": ids], anon: true))
+        return read.cards.compactMap(\.event)
     }
 
     /// The Town's own page or its City's (follows 04), or another by its id (a campus calendar's,
@@ -1234,11 +1263,17 @@ struct CommunityAPI {
     /// for deleted that the read just couldn't see.
     func eventStatuses(_ ids: [String]) async -> [String: String]? {
         struct Row: Decodable { let id: String; let status: String }
-        guard db.mode == .live, (try? db.userID) != nil,
-              let data = try? await db.rest("club_events", [("select", "id,status"),
-                                                            ("id", "in.(\(ids.joined(separator: ",")))")]),
+        guard db.mode == .live, (try? db.userID) != nil, let only = Self.statusIDs(ids),
+              let data = try? await db.rest("club_events", [("select", "id,status"), ("id", only)]),
               let rows = try? Supabase.decode(data, as: [Row].self) else { return nil }
         return Dictionary(rows.map { ($0.id.lowercased(), $0.status) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// `eventStatuses`' id filter, nil when any id is not a real Event's (BP app backlog 98): a sample bell's made-up
+    /// ids ("e1", "sample-quiz") made the server refuse the whole read. No read is the same answer, a failed one.
+    static func statusIDs(_ ids: [String]) -> String? {
+        guard !ids.isEmpty, ids.allSatisfy({ UUID(uuidString: $0) != nil }) else { return nil }
+        return "in.(\(ids.joined(separator: ",")))"
     }
 
     /// The Events the neighbour hearted from `from` on, a Town day as "yyyy-MM-dd", and any
@@ -1247,6 +1282,26 @@ struct CommunityAPI {
     /// Town feed still keeps, newest first (inside-cards 22).
     func getMyLikes(from: String) async throws -> (events: [UpcomingEvent], news: [TownNews]) {
         try Self.myLikesRows(from: await db.rpc("get_my_likes", ["p_from": from]))
+    }
+
+    /// The Town's Community stories, newest first: `get_community_stories` (BP app friends 23). Each row is the News
+    /// row `get_my_likes` sends for a story, so it reads the same way. Open to everyone, signed in or not.
+    func getCommunityStories() async throws -> [TownNews] {
+        try Self.myLikesRows(from: await db.rpc("get_community_stories", anon: true)).news
+    }
+
+    /// The neighbours' posts picked as Community stories (friends 24), by id: each one's "In Community" line, and the
+    /// Community tab reads each with `post(_:)`, by its rules on who sees what.
+    func communityPostIDs() async throws -> Set<String> {
+        struct Row: Decodable { let postId: String }
+        let rows: [Row] = try Supabase.decode(await db.rest("community_stories", [("select", "post_id"),
+                                                                                ("post_id", "not.is.null")], anon: true))
+        return Set(rows.map(\.postId))
+    }
+
+    /// Take out of Community: the poster deletes their post's story row (the database lets only them, friends 24).
+    func takeOutOfCommunity(_ postID: String) async throws {
+        try await db.rest("community_stories", method: "DELETE", [("post_id", "eq.\(postID)")], prefer: "return=minimal")
     }
 
     /// `get_my_likes`' rows, read once: an Event's is its card, a story's is the Town feed's News row in `news`
@@ -1280,6 +1335,15 @@ struct CommunityAPI {
     /// Town feed sends it and with its rules on who sees what.
     func tagPosts(_ tag: String) async throws -> [TownPost] {
         try Self.townFeedLines(from: await db.rpc("get_tag_posts", ["p_tag": tag])).compactMap {
+            if case .post(let post) = $0 { post } else { nil }
+        }
+    }
+
+    /// A person's own posts, newest first, for their Profile (BP app backlog 71): `get_person_posts`, a post as the Town
+    /// feed sends it and with its rules on who sees what; posts made as a Place or a page stay off. Nil: yours.
+    func personPosts(_ id: String? = nil) async throws -> [TownPost] {
+        let id = try id ?? db.userID
+        return try Self.townFeedLines(from: await db.rpc("get_person_posts", ["p_user": id])).compactMap {
             if case .post(let post) = $0 { post } else { nil }
         }
     }

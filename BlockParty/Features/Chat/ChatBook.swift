@@ -555,9 +555,6 @@ final class ChatThread {
         let person = person.lowercased()
         withAnimation(Motion.smooth) { messages.removeAll { $0.senderID == person } }
     }
-
-    /// Any other person's last message: what a report from the ••• names.
-    var lastFromOthers: ChatMessage? { messages.last { $0.senderID != me && $0.serverID != nil } }
 }
 
 extension ChatMessage {
@@ -660,7 +657,8 @@ extension ChatThread {
     /// INVENTED, for `-group-admin chat|chat-empty` (BP app start-a-group 14): the sample Group's chat, read and sent
     /// on this phone only. Six messages among the sample neighbours, two of them yours and one an Event; none for
     /// `empty`.
-    static func sample(api: ChatAPI, book: ChatBook, club: String, empty: Bool, now: Date = .now) -> ChatThread {
+    static func sample(api: ChatAPI, book: ChatBook, club: String, empty: Bool, long: Bool = false,
+                       now: Date = .now) -> ChatThread {
         let thread = ChatThread(api: api, me: "sample:me", chat: Chat.sampleGroupID, book: book, club: club)
         thread.sample = true
         thread.joined = true
@@ -679,10 +677,13 @@ extension ChatThread {
             said("3", nil, .text("Amazing. I'll bring the iron"), minutes: 60),
             said("4", nil, .event(card), minutes: 59),
             said("5", marlene, .text("Count me in for that"), minutes: 3),
-            said("6", marlene, .text("Who's bringing the good scissors Tuesday?"), minutes: 2),
+            said("6", marlene, .text(long ? Self.sampleLong : "Who's bringing the good scissors Tuesday?"), minutes: 2),
         ]
         return thread
     }
+
+    /// INVENTED, for `-group-admin chat-long`: someone else's 1,000-letter message, whose hold is cut to fit (break-it 04).
+    static let sampleLong = String(repeating: "Quilting this Tuesday at the library, bring scissors, pins, an iron if you have one, and any fabric you can spare. ", count: 9)
 }
 
 extension Chat {
@@ -691,8 +692,8 @@ extension Chat {
     /// The sample Group's chat on your list, for `-group-admin chat` (unread, so the tab's dot shows on Details) and
     /// `chat-empty` (nothing said yet); nil for anything else.
     static func sampleGroup(_ state: String?) -> Chat? {
-        guard state == "chat" || state == "chat-empty" else { return nil }
-        let said = state == "chat"
+        guard state == "chat" || state == "chat-empty" || state == "chat-long" else { return nil }
+        let said = state != "chat-empty"
         return Chat(chatId: sampleGroupID, kind: .club, name: nil, others: [], lastKind: "text",
                     lastBody: said ? "Who's bringing the good scissors Tuesday?" : nil, lastMine: false,
                     lastSender: said ? "Marlene Ostendorf" : nil,

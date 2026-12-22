@@ -87,9 +87,18 @@ final class FriendsBook {
     private(set) var suggestionsRead: [Neighbor] = []
     /// Hidden with the X since that read, so they go at once.
     private var hidden: Set<String> = []
+    /// People the last read added to Suggested for you since the read before it, on this phone: they come first with
+    /// the blue dot until the next read (BP app friends 26).
+    private(set) var fresh: Set<String> = []
+    /// Where this phone keeps, per account, everyone it has read into Suggested for you; nil keeps nothing, so nobody is new.
+    private let keep: UserDefaults?
+    /// The account on the phone now, nil for none (the samples).
+    private let account: () -> String?
     /// Where you stand with each person you tapped, over what reads gave, until a read agrees.
     private var chosen: [String: Neighbor.Relation] = [:]
     @ObservationIgnored private var writing: Set<String> = []
+    /// A People you may know read is on its way.
+    @ObservationIgnored private var suggesting = false
     /// Screens with the button open; a failure only buzzes while one is.
     @ObservationIgnored private var open = 0
 
@@ -113,6 +122,7 @@ final class FriendsBook {
          readSuggestions: @escaping () async throws -> [Neighbor] = { [] },
          writeHide: @escaping (String) async throws -> Void = { _ in },
          hasAccount: @escaping () -> Bool,
+         keep: UserDefaults? = nil, account: @escaping () -> String? = { nil },
          hold: Duration? = nil, flip: Duration? = nil) {
         self.read = read
         self.readBlocked = readBlocked
@@ -122,6 +132,8 @@ final class FriendsBook {
         self.readSuggestions = readSuggestions
         self.writeHide = writeHide
         self.hasAccount = hasAccount
+        self.keep = keep
+        self.account = account
         // Join's hold and flip unless a test passes shorter ones.
         self.hold = hold ?? RealLifeActions.hold
         self.flip = flip ?? .seconds(RealLifeActions.flip)
@@ -131,7 +143,7 @@ final class FriendsBook {
     /// under DEBUG `-town-samples` (every tap accepted and going nowhere, `-friends-fail` failing each, `-friends-limit`
     /// Add friend at the daily limit) and fails every read and tap under `-town-offline`. Showing samples needs no
     /// account.
-    convenience init(supabase: Supabase) {
+    convenience init(supabase: Supabase, keep: UserDefaults? = nil) {
         let api = CommunityAPI(supabase)
         self.init(read: { try await api.getFriends() },
                   readBlocked: { try await api.getBlocked() },
@@ -140,7 +152,8 @@ final class FriendsBook {
                   write: { try await api.friendWrite($0, $1) },
                   readSuggestions: { try await api.peopleYouMayKnow() },
                   writeHide: { try await api.hideSuggestion($0) },
-                  hasAccount: { supabase.mode != .live || supabase.auth.hasAccount })
+                  hasAccount: { supabase.mode != .live || supabase.auth.hasAccount },
+                  keep: keep, account: { supabase.auth.userId })
     }
 
     // MARK: What screens read
@@ -187,10 +200,18 @@ final class FriendsBook {
     var isEmpty: Bool { accepted.isEmpty && requests.isEmpty && friends.isEmpty }
 
     /// People you may know: less anyone you hid, and anyone who became more than a stranger
-    /// since the read, but a request you just sent stays, so its Cancel is right there.
+    /// since the read, but a request you just sent stays, so its Cancel is right there. The new ones first, each part in
+    /// the server's order.
     var suggested: [Neighbor] {
-        suggestionsRead.filter { !hidden.contains($0.id) && [.stranger, .sent].contains(relation($0)) }
+        let left = suggestionsRead.filter { !hidden.contains($0.id) && [.stranger, .sent].contains(relation($0)) }
+        return left.filter { isNew($0) } + left.filter { !isNew($0) }
     }
+
+    /// New to Suggested for you since your last visit: the blue dot before their name (friends 26).
+    func isNew(_ person: Neighbor) -> Bool { fresh.contains(person.id) }
+
+    /// Where `keep` holds this account's people, read or not.
+    static func shownKey(_ account: String?) -> String { ["bp.suggested.shown", account].compactMap(\.self).joined(separator: ".") }
 
     /// Profile's Blocked list: the people you blocked, less any you just unblocked.
     var blocked: [Neighbor] {
@@ -206,11 +227,23 @@ final class FriendsBook {
 
     /// Daily opened (or came back): read People you may know again. A failed read keeps the
     /// last one; an Anonymous account has none.
+    /// One read at a time: a second read landing after the first would find everyone kept and clear the dots.
     func refreshSuggestions() async {
         guard hasAccount() else { suggestionsRead = []; return }
+        guard !suggesting else { return }
+        suggesting = true
+        defer { suggesting = false }
+        // Whose read this is, before the wait: an account switched meanwhile keeps none of it.
+        let key = Self.shownKey(account())
         guard let people = try? await readSuggestions() else { return }
         let read = Set(people.map(\.id))
         settle(read: read)
+        if let keep {
+            // New: read now and never before on this phone. The first read ever marks nobody.
+            let before = keep.stringArray(forKey: key).map(Set.init)
+            fresh = before.map { read.subtracting($0) } ?? []
+            keep.set((before ?? []).union(read).sorted(), forKey: key)
+        }
         // The server lists strangers only, so someone you just asked keeps their card, and its
         // Cancel, until the app closes.
         let asked = suggestionsRead.filter { !read.contains($0.id) && relation($0) == .sent }
@@ -302,6 +335,7 @@ final class FriendsBook {
         blockedFailed = false
         suggestionsRead = []
         hidden = []
+        fresh = []
     }
 
     func screenOpened() { open += 1 }

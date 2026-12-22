@@ -65,6 +65,21 @@ final class PushAsk {
     /// The sheet up now.
     var showing: Moment?
 
+    #if DEBUG
+    /// `-push-ask going|message|friend`: that moment's sheet, 2 s after launch, for a screenshot.
+    func debugLaunch() async {
+        let moment: Moment? = switch LaunchFlags.value(.pushAsk) {
+        case "going": .going(event: "Music in Millstream Park", day: "Sun, Dec 20")
+        case "message": .message(to: "Marlene Schmitz")
+        case "friend": .friend(name: "Marlene Schmitz")
+        default: nil
+        }
+        guard let moment else { return }
+        try? await Task.sleep(for: .seconds(2))
+        showing = moment
+    }
+    #endif
+
     nonisolated static func askedKey(_ moment: Moment) -> String { "bp.push.asked.\(moment.key)" }
 
     /// Whether `moment` may ask: its first time, and Apple's answer still to come.
@@ -142,7 +157,13 @@ struct PushAskSheet: View {
         .interactiveDismissDisabled()
         // White, as 01's mock draws it (the system sheet's glass took the page's colour behind it).
         .presentationBackground(Hue.surface)
-        .onAppear { PushAsk.shared.shown(moment) }
+        .onAppear {
+            #if DEBUG
+            // A `-push-ask` still leaves the real ask unspent on that phone.
+            if LaunchFlags.has(.pushAsk) { return }
+            #endif
+            PushAsk.shared.shown(moment)
+        }
     }
 
     /// 01's sheet: the alert 62, the title 22 + 16, its line 2 lines of 15 + 6, Continue 50 + 18 (Not now's 44 + 4
@@ -152,14 +173,8 @@ struct PushAskSheet: View {
     /// The alert as Apple draws it on the lock screen: the app icon, its top line with "now", its words.
     private var alert: some View {
         HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Hue.brandDisc)
-                .frame(width: 38, height: 38)
-                .overlay {
-                    Image("DailyMark").renderingMode(.template).resizable().scaledToFit()
-                        .foregroundStyle(Hue.onBrandDisc)
-                        .padding(7)
-                }
+            // The app icon itself, the yellow house, as the real alert shows it (BP app wordmark-joins 02).
+            BlockPartyMark(side: 38)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(moment.alert.title).font(.sansSemibold(15)).lineLimit(1)

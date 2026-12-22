@@ -35,6 +35,12 @@ enum SampleAnswers {
                      round: args["p_round"] as? Int ?? 0)
         case "rpc/get_my_going": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.goingRows(now: now)
         case "rpc/get_my_likes": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.likedRows(now: now)
+        // Community stories (friends 23): the sample News, newest first as the Town feed's samples hold them.
+        case "rpc/get_community_stories": TownFixtures.newsRows(now: now).map { ["news": $0] as [String: Any] }
+        // Marlene's sample post picked as a Community story (friends 24), with `-town-posts`, and read by its id.
+        case "community_stories":
+            LaunchFlags.has(.townPosts) ? [["post_id": "sample-post-1"]] : [[String: Any]]()
+        case "rpc/get_post": TownFixtures.postRows(now: now).filter { $0["id"] as? String == args["p_id"] as? String }
         case "club_events" where query.contains("no_place"): spotRows(request)
         // Search's Event calendar is the sample plans, none of them yours; a place's page shows its first six.
         case "rpc/get_town_calendar": calendarRows(now: now)
@@ -54,6 +60,10 @@ enum SampleAnswers {
         case "rpc/my_follows": FollowingPage.sampleRows
         case "rpc/follow_card": [followCard(type: args["p_type"] as? String, id: args["p_id"] as? String)]
         case "rpc/get_profile": [profile(user, you: you)]
+        case "rpc/get_person_posts": personPosts(user, you: you, now: now)
+        // Your own row, only to carry a birthday, so the invite's words can be seen for each age (friends 27).
+        case "town_profiles" where LaunchFlags.value(.birthday) != nil:
+            [["user_id": you ?? "", "interests": [] as [Any], "birthday": LaunchFlags.value(.birthday) ?? ""]]
         // Your Going to Business & networking Events, two of them, so Add your LinkedIn is offered (onboarding-fixes 08).
         case "event_rsvps" where query.contains("club_events"): [["event_id": "you-sample-6"], ["event_id": "you-sample-7"]]
         case "rpc/town_page": TownPageModel.sampleRow(args["p_slug"] as? String == "city" ? .city : .town, now: now)
@@ -192,6 +202,21 @@ enum SampleAnswers {
         return ["bio": "Dad of two. Coach at the rink in winter.", "friends": 12, "group_ids": groups,
                 "both_going": neighbor?.relation == .friends ? ["you-sample-6", "you-sample-7"] : [],
                 "following": 6, "followers": 4, "linkedin_url": "https://www.linkedin.com/in/sample-neighbor/"]
+    }
+
+    /// A Profile's posts (backlog 71), under `-town-posts`: the two sample posts as that person's own, yours as Jesse's
+    /// (the posting card's sample name); without it none, so the empty states show.
+    private static func personPosts(_ user: String?, you: String?, now: Date) -> [[String: Any]] {
+        guard LaunchFlags.has(.townPosts) else { return [] }
+        let neighbor = (Neighbor.samples + Neighbor.sampleSuggestions).first { $0.id == user }
+        let who: [String: Any] = neighbor.map { ["id": $0.id, "name": $0.displayName, "photo": $0.avatarUrl ?? NSNull()] }
+            ?? ["id": user ?? you ?? "", "name": "Jesse", "photo": NSNull()]
+        return TownFixtures.postRows(now: now).map { row in
+            var row = row
+            row["id"] = "\(row["id"] ?? "")-\(user ?? "you")"
+            row["poster"] = (row["poster"] as? [String: Any] ?? [:]).merging(who) { _, new in new }
+            return row
+        }
     }
 
     /// A friend tap's answer: where the two of you now stand.

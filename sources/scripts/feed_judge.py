@@ -4,7 +4,8 @@ feed_judge.py: two judges read what an Apify check put in the Town feed, beside 
 watch-every-place 52; Jesse, 2026-11-24: "have a agents judge job be to finish clearing data for apify solving the
 hiccups we have found"). What both say is done. Where they differ on an Event's day, start, end or missing place, its
 own listing on its host's page settles it (main_source.py, watch-every-place 65); anything else is one line in the morning
-report.
+report. A new day or start goes through the one time rule (main_source.time_rule): one that would drop a saved show,
+make a copy or put back what the host's post replaced is a differ line instead.
 
   python3 sources/scripts/feed_judge.py prepare          the check's new and changed Events and News, and the Events this
                                                          morning's [check] lines named, in .runs/morning/feed-judge/batch-N.json
@@ -30,6 +31,7 @@ from db import DbError
 import main_source
 import write_judged
 from write_judged import words
+from two_checks import agree, record_rest
 
 DAYS = 2            # a row a check wrote this lately and no judge has read; a check that failed is picked up by the next
 PER_JUDGE = 20      # items in one judge's batch
@@ -298,20 +300,35 @@ def ended(it, now):
     return bool(was.get("day")) and date.fromisoformat(was["day"]) < today
 
 
-def decide(it, a, b, names, now):
-    """(outcome, why, the fix or None, the take-out's reason or None, the id of the copy kept or None)."""
-    both = a["verdict"] if a["verdict"] == b["verdict"] else None
-    if both == "take out" and a.get("reason") == b.get("reason") == "over" and not ended(it, now):
-        both = None  # not over yet in Chicago: a differ line, nothing taken out
+def claim(j):
+    """What one judge says, as the value both must give: its verdict, a take-out's reason too, and a copy's keep."""
+    if not j:
+        return None
+    if j["verdict"] == "take out":
+        return ("take out", j.get("reason"), j.get("keep") if j.get("reason") == "copy" else None)
+    return j["verdict"]
+
+
+def decide(it, a, b, names, now, record=None):
+    """(outcome, why, the fix or None, the take-out's reason or None, the id of the copy kept or None); None while a
+    judge has no answer (it waits). The two judges settle through Two-checks' `same` rule; two fixes are one when
+    same_fix finds them so. `record` gets the settle's split row."""
+    both = agree("Is this item right as the app shows it?", it["id"], [lambda q, i, j=j: claim(j) for j in (a, b)],
+                 settle="same", agent="feed judges", record=record)
+    if both is None:
+        return None
+    _, reason, keep = both if isinstance(both, tuple) else (both, None, None)
+    if reason == "over" and not ended(it, now):
+        both = False  # not over yet in Chicago: a differ line, nothing taken out
     why = " ".join(str(a.get("why") or b.get("why") or "").split())[:280]
     if both == "fine":
         return "fine", None, None, None, None
-    if both == "take out" and a.get("reason") == b.get("reason") == "not open" and it["shown"].get("followers_only"):
+    if both and reason == "not open" and it["shown"].get("followers_only"):
         return "fine", None, None, None, None  # only its host's followers see it: their own people (BP app backlog 60)
-    if both == "take out" and a.get("reason") == b.get("reason") and a.get("reason") in REASONS:
-        keep = names.get(a.get("keep"), {}).get("id") if a.get("keep") == b.get("keep") else None
-        if a["reason"] != "copy" or keep and keep != it["id"]:
-            return "taken out", why, None, REASONS[a["reason"]], keep if a["reason"] == "copy" else None
+    if both and reason in REASONS:
+        keep = names.get(keep, {}).get("id")
+        if reason != "copy" or keep and keep != it["id"]:
+            return "taken out", why, None, REASONS[reason], keep if reason == "copy" else None
     if both == "fix" and (fix := same_fix(it, a, b)):
         return "fixed", why, fix, None, None
     if both == "unsure":
@@ -351,16 +368,6 @@ def by_listing(it, a, b, db, settle=main_source.settle):
     return "fixed", f"from its host's own listing ({page})", change
 
 
-def double_of(it, day, db):
-    """The id of an approved Event from the same host, under the same title, already on `day`, or None. A day fix that
-    lands on one makes a double: on 2026-12-13 a Thursday Adoration linked to the Tuesday series' page was moved onto
-    the Tuesday's (BP app backlog 57)."""
-    q = lambda v: quote(str(v), safe="")
-    got = db.rest("GET", f"club_events?select=id&status=eq.approved&source_name=eq.{q(it['host'])}&title=eq.{q(it['title'])}"
-                         f"&event_date=eq.{day}&id=neq.{it['id']}&limit=1") or []
-    return got[0]["id"] if got else None
-
-
 def change_words(it, fix):
     was = it["shown"]
     old = {"title": it["title"], "event_date": was.get("day"), "start_time": was.get("start"), "end_at": was.get("end"), "location": was.get("place")}
@@ -377,20 +384,30 @@ def keep(out, dry_run=False, db=None, now=None, settle=main_source.settle):
     kept = json.loads((folder / "laid.json").read_text()) if (folder / "laid.json").exists() else {"items": {}, "names": {}}
     laid, names = kept["items"], kept["names"]
     a, b = answers(folder / "a.jsonl", laid), answers(folder / "b.jsonl", laid)
-    both = [k for k in laid if k in a and k in b]
-    say = {k: decide(laid[k], a[k], b[k], names, now) for k in both}
+    splits = []
+    say = {k: d for k in laid if (d := decide(laid[k], a.get(k), b.get(k), names, now, splits.append))}
+    both = list(say)
     gone = {laid[k]["id"] for k, d in say.items() if d[0] == "taken out"}
     for k, d in say.items():  # two copies each taken out for the other: neither
         if d[4] in gone:
             say[k] = ("differ", f"a copy of one taken out too: {d[1]}", None, None, None)
     db, n, told = db or (None if dry_run else Supabase()), Counter(), []
+    listed = set()
     for k, d in say.items():  # what they differ on, its host's own listing settles first
         if d[0] == "differ" and (got := by_listing(laid[k], a[k], b[k], db, settle)):
             say[k] = (*got, None, None)
-    for k, d in say.items():  # a move onto a day that already holds this Event would double it: kept where it is, for Jesse
-        if db and d[0] == "fixed" and "event_date" in (d[2] or {}) and (twin := double_of(laid[k], d[2]["event_date"], db)):
-            say[k] = ("differ", f"a move to {d[2]['event_date']} would double {twin}, left on {laid[k]['shown'].get('day')}: {d[1]}",
-                      None, None, None)
+            listed.add(k)
+    for k, d in say.items():  # a new day or start goes through the one time rule (agent-architecture 20): a saved show is
+        if d[0] == "fixed" and d[2] and laid[k].get("row"):  # never dropped, the host's post wins, no copy
+            it = laid[k]
+            if not db:  # a dry run with no database can't read the saved shows, stamps or copies the rule needs
+                if {"event_date", "start_time"} & set(d[2]):
+                    say[k] = (d[0], f"{d[1]} (the time rule not checked: a dry run reads no database)", *d[2:])
+                continue
+            fix, no = main_source.time_rule(db, {**it["row"], "id": it["id"], "source_name": it["host"]}, d[2],
+                                            main_source.BY_LISTING if k in listed else main_source.BY_JUDGES)
+            say[k] = ("differ", f"{no}, left on {it['shown'].get('day')} {it['shown'].get('start') or ''}".rstrip() + f": {d[1]}",
+                      None, None, None) if no else (d[0], d[1], fix, *d[3:])
     acts = [k for k, d in say.items() if d[0] in ("fixed", "taken out")]
     held = len(acts) > max(FEW, MOST * len(both))
     for k in both:
@@ -415,6 +432,8 @@ def keep(out, dry_run=False, db=None, now=None, settle=main_source.settle):
     lines = [f"[feed judge] {len(both)} of {len(laid)} items judged: " + (", ".join(f"{v} {w}" for w, v in n.most_common()) or "none")
              + (f"; {len(laid) - len(both)} wait for the next check" if len(both) < len(laid) else "")
              + (" (dry run: nothing written)" if dry_run else "")] + told
+    if not dry_run:
+        record_rest(db, splits)
     print("\n".join(lines))
     return lines
 
@@ -423,7 +442,11 @@ def report_lines(db, today):
     """The morning report's: every verdict but the fine ones since the last report, what was done first (morning.py finish)."""
     last = db.rest("GET", f"morning_reports?select=saved_at&day=lt.{today}&order=day.desc&limit=1") or []
     since = last[0]["saved_at"] if last else datetime.combine(today, datetime.min.time(), LOCAL).isoformat()
-    rows = db.rest("GET", f"feed_judgments?select=title,outcome,why&judged_at=gt.{quote(since)}&order=judged_at") or []
+    # The time rule's stamps from the parts step and the [check] settle (main_source.write_time) are their own report
+    # lines, not the judges'.
+    mine = in_list(main_source.READ_AS[b] for b in (main_source.BY_POST, main_source.BY_LISTING))
+    rows = db.rest("GET", f"feed_judgments?select=title,outcome,why&judged_at=gt.{quote(since)}&read_as=not.in.{mine}"
+                          "&order=judged_at") or []
     if not rows:
         return []
     n = Counter(r["outcome"] for r in rows)
@@ -498,6 +521,9 @@ def selftest():
                           [{**place, "fix": {"end": "7:00 PM", "place": "Riverview Intermediate School"}}, copy, fine("Black Friday deals"),
                            {"item": key["Chapel Anniversary"], "verdict": "fix", "fix": {"start": "7:30 PM"}, "why": "The page"}])
         got = {r["title"]: r for r in rows}
+        sent = [x for m, p, b in db.calls if p == "rpc/record_two_check_splits" for x in b["p_rows"]]
+        check(len(sent) == 4 and {x["agent"] for x in sent} == {"feed judges"} and sum(x["split"] for x in sent) == 1,
+              f"each item's two judges settled by Two-checks' same, the splits kept: {sent}")
         check(got["Grade 5 Band"]["outcome"] == "fixed" and got["Grade 5 Band"]["fix"]["location"] == "Riverview Intermediate School, Sartell"
               and got["Grade 5 Band"]["fix"]["end_at"] == "2026-12-08T19:00:00-06:00" and "place_entry_id" in got["Grade 5 Band"]["fix"],
               f"both fix the place and the end alike: written, the fuller place line kept ({got['Grade 5 Band']})")
@@ -519,6 +545,17 @@ def selftest():
               f"backlog 57: both move it onto a day its host already holds it: not moved, a line for Jesse ({rows})")
         lines, rows = run(*moves("2026-12-10"))
         check(rows[0]["outcome"] == "fixed" and rows[0]["fix"]["event_date"] == "2026-12-10", "a move onto a free day is still written")
+        # The Prep's concert (2026-12-07, research 15): the noon check saved its 1:30 PM show and started the card there;
+        # both judges, reading the older post, put it back to 7 PM. A saved show is never dropped (main_source.time_rule).
+        later = [[{"item": key["Chapel Anniversary"], "verdict": "fix", "fix": {"start": "7:30 PM"}, "quote": "at 7:30", "why": "the post"}]] * 2
+        db.answers["event_parts"] = [{"starts_at": "2026-12-08T18:00:00-06:00"}, {"starts_at": "2026-12-09T01:30:00+00:00"}]
+        lines, rows = run(*later)
+        check(rows[0]["outcome"] == "differ" and "fix" not in rows[0] and "6 PM is one of its saved shows" in rows[0]["why"],
+              f"a saved show survives the judges' change: not written, a line for Jesse ({rows})")
+        lines, rows = run(*chapel, settle=lambda row, ask, feeds: ({"start_time": "7:30 PM"}, "https://sbm.example/a"))
+        check(rows[0]["outcome"] == "differ" and "6 PM is one of its saved shows" in rows[0]["why"],
+              f"nor its listing's ({rows})")
+        del db.answers["event_parts"]
         ages = ([fine("Chapel Anniversary")], [{"item": key["Chapel Anniversary"], "verdict": "fix", "fix": {"ages": "Families"}}])
         lines, rows = run(*ages, settle=lambda row, ask, feeds: ({}, "p"))
         check(rows[0]["outcome"] == "differ", "ages: no listing answers them, the question stays")
@@ -531,6 +568,12 @@ def selftest():
         check(rows[0]["outcome"] == "differ", "two copies named: differ")
         lines, rows = run([copy], [copy], dry=True)
         check(not rows and "dry run" in lines[0], "a dry run writes nothing")
+        for name, rows in (("a", moves("2026-12-09")[0]), ("b", moves("2026-12-09")[1])):
+            (out / "feed-judge" / f"{name}.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+        with contextlib.redirect_stdout(io.StringIO()):
+            lines = keep(out, True, None)
+        check(any("Chapel Anniversary" in x and "the time rule not checked" in x for x in lines),
+              f"a dry run with no database never says a move is fixed that the live run's time rule would refuse: {lines}")
         # A judge gone wrong: five of five changed is held, and read again next time.
         global FEW
         few, FEW = FEW, 1
@@ -564,6 +607,11 @@ def selftest():
     check(decide(art, *[{"verdict": "take out", "reason": "not an event or news", "why": "junk"}] * 2, {}, now)[0] == "taken out"
           and decide(art, *[{"verdict": "fix", "fix": {"day": "2026-12-17"}, "quote": "Dec 17"}] * 2, {}, now)[0] == "fixed",
           "a followers-only Event is still judged for junk and wrong days")
+    check(decide(art, shut, None, {}, now) is None, "Two-checks: a judge with no answer is a check down, the item waits")
+    check(decide(art, shut, {**shut, "reason": "over"}, {}, now)[0] == "differ"
+          and decide(art, twice := {"verdict": "take out", "reason": "copy", "keep": "o001", "why": "x"},
+                     {**twice, "keep": "o002"}, {"o001": {"id": "e9"}, "o002": {"id": "e7"}}, now)[0] == "differ",
+          "Two-checks' same rule: two reasons, or two copies to keep, are no take-out")
     twice = {"verdict": "take out", "reason": "copy", "keep": "o001", "why": "the same meeting twice"}
     check(decide(art, twice, twice, {"o001": {"id": "e9"}}, now)[:5:4] == ("taken out", "e9"), "and a followers-only copy still comes out")
     check(not showing([ev(7, "SJU Hockey vs. Bethel", category="watch_sports", source_name="SJU Athletic Activities")], date(2026, 11, 25))
@@ -587,6 +635,8 @@ def selftest():
     check(report_lines(db, date(2026, 11, 26)) == ["[feed judge] 3 items judged since the last report: 1 fine, 1 fixed, 1 unsure",
                                                    "[feed judge]   fixed: C: start 6 PM to 5 PM: the post", "[feed judge]   unsure: B: two places"],
           "the report names each fix and take-out first, then what is for Jesse")
+    check(any(p.startswith("feed_judgments?") and "read_as=not.in." in p and "host%20post" in p for _, p, _ in db.calls),
+          "the parts step's own stamps stay out: its Time fixed lines already say them")
     print(f"{len(failed)} failed" if failed else "all passed")
     sys.exit(1 if failed else 0)
 

@@ -87,9 +87,10 @@ or its `docs/rules/` file and leaves here.
 - 2026-09-27 — The tab bar copies Instagram's: icons only, all ink, the selected one filled;
   the You tab shows the neighbour's photo (Jesse).
 - 2026-09-10 — The logo is the plain name: "BlockParty." (no space, trailing period), heavy
-  rounded retro serif, black on bright yellow, no other mark. The app icon is a black house with a
+  rounded retro serif, black on bright yellow, no other mark. The app icon is a Robinhood-black (`#1B190C`, Jesse 2026-12-20) house with a
   chimney on the same yellow (2026-12-18, Jesse's Icon Composer file `BlockParty/AppIcon.icon`;
-  details in `DESIGN.md`); `DailyMark` and the opening animation stay Bp! until their own mock.
+  details in `DESIGN.md`), also the sample alert's icon on the notifications ask (Jesse, 2026-12-20). The
+  wordmark is the joined mark of 2026-12-19 (`docs/brand/wordmark-joined.svg`).
 
 ## Data and backend
 

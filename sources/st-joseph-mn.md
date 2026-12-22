@@ -2009,10 +2009,15 @@ status: active
 tier: watched
 category: newspaper
 newsroom: yes
+outlet: yes
 added_by: agent:discover
 phone: "+13203637741"
 sources:
   - url: https://thenewsleaders.com/category/news/st-joseph/feed/
+    kind: rss
+    method: fetch
+    trust: squishy
+  - url: https://thenewsleaders.com/feed/
     kind: rss
     method: fetch
     trust: squishy
@@ -2022,7 +2027,7 @@ Notes: Watched since 2026-10-16: one of the old town board curator's sites, kept
 morning job (ADR-022). A newspaper reports on others, so its mentions are secondhand (`squishy`):
 an event it alone reports needs a second mention, and the judge writes its own one-line blurb,
 never the article's text. Anthropic's WebFetch gets a 403 here; the registry's polite fetcher
-reads the feed. Proposed by discovery on 2026-09-24 from stjosephchamber.com.
+reads the feed. Proposed by discovery on 2026-09-24 from stjosephchamber.com. 2026-12-22: Jesse approved reading the whole paper (BP app area-news 01, scored 7): `https://thenewsleaders.com/feed/` (200, the newest 8 stories), read since area-news 02 by the judge's outlet rules: a Sartell or St. Stephen story is Area news, shown at level 4 or 5.
 
 ## Nichols WD
 ```yaml
@@ -2334,6 +2339,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56131, -94.334
 ## Saint Joseph Police Department
 ```yaml
 id: department-joseph-police-st
+run_by: city-of-st-joseph
 status: active
 tier: listed
 category: amenity=police
@@ -2715,7 +2721,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56811, -94.320
 ## Sunny Mary Meadow
 ```yaml
 id: mary-meadow-sunny
-venues: ["The Bloom Room"]
+venues: ["The Bloom Room", "Market at the Meadow"]
 status: active
 tier: watched
 added_by: agent:discover
@@ -2729,7 +2735,7 @@ at: [45.64415, -94.29044]
 venue_at:
   "sunny mary meadow": [45.64415, -94.29044]
 ```
-Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). The Bloom Room is its event room (its page is sunnymarymeadow.com/bloomroom), so an event there is at Sunny Mary Meadow (smooth-mornings 08).
+Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). The Bloom Room is its event room (its page is sunnymarymeadow.com/bloomroom), so an event there is at Sunny Mary Meadow (smooth-mornings 08). "Market at the Meadow" is its own indoor market, which hosts' posts name as a place: a venue, so their Events are at Sunny Mary Meadow (BP app backlog 66, Jesse 2026-12-21).
 
 ## Taco John's
 ```yaml
@@ -8189,6 +8195,7 @@ Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists
 ## Spectrum Supply Co
 ```yaml
 id: spectrum-supply
+run_by: https://dacotahpaper.com/
 status: active
 tier: watched
 category: "hardware_home_and_garden_store"
@@ -8918,6 +8925,7 @@ Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is
 ## Wendy Loso
 ```yaml
 id: wendy-loso
+run_by: central-mn-realty
 status: active
 tier: watched
 category: "real_estate_service"
@@ -9292,6 +9300,7 @@ at: [45.54218, -94.305]  # Overture's point; the Census geocoder's is 273 m off 
 phone: "(320) 363-4737"
 aka: ["Kids Stop"]
 inside: kennedy-community-school
+run_by: https://www.bgcmn.org/
 added_by: agent:town-verify
 sources:
   - url: https://www.bgcmn.org/events/
@@ -9303,7 +9312,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.92). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). Inside `kennedy-community-school` since 2026-11-19: the Boys & Girls Clubs' before- and after-school care held at Kennedy Community School, 1300 Jade Rd (bgcmn.org/kidstop/); two separate checks agreed (BP app place-pages 09).
+Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.92). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). Inside `kennedy-community-school` since 2026-11-19: the Boys & Girls Clubs' before- and after-school care held at Kennedy Community School, 1300 Jade Rd (bgcmn.org/kidstop/); two separate checks agreed (BP app place-pages 09). Its club's Facebook page (facebook.com/BGCMN, the whole region's) read weekly since 2026-12-20: Jesse's yes.
 
 ## Lillian Leonard Primary
 ```yaml
@@ -9396,6 +9405,7 @@ Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submi
 ## St. Joseph Government Center
 ```yaml
 id: st-joseph-government-center
+run_by: city-of-st-joseph
 aka: ["City Hall", "St. Joseph City Hall"]
 address: 75 Callaway St E
 phone: "+13203637201"
@@ -9456,6 +9466,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## US Army Reserve Training
 ```yaml
 id: us-army-reserve-training
+run_by: https://www.army.mil/reserve
 status: proposed
 tier: listed
 category: "military_site"
@@ -9523,6 +9534,7 @@ Notes: Proposed on 2026-10-05 from a Google Maps sweep. Verified 2026-10-04: Goo
 ## Kraemer Lake-Wildwood County Park
 ```yaml
 id: kraemer-lake-wildwood-county-park
+run_by: https://www.stearnscountymn.gov/
 status: proposed
 tier: listed
 category: "park"
@@ -9559,6 +9571,7 @@ Notes: Proposed on 2026-10-05 from a Google Maps sweep. No URL was found, so thi
 ## Art and Heritage Place
 ```yaml
 id: st-benedicts-art-heritage
+run_by: benedict-of-of-order-sisters-st
 aka: ["Art & Heritage Place", "St Benedicts Art & Heritage"]
 status: proposed
 tier: listed
@@ -9637,6 +9650,7 @@ Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists
 ## St. Wendel Tamarack Bog Scientific & Natural Area
 ```yaml
 id: st-wendel-tamarack-bog-scientific-natura
+run_by: https://www.dnr.state.mn.us/
 status: proposed
 tier: listed
 category: "park"
@@ -10232,3 +10246,163 @@ sources:
     trust: official
 ```
 Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Statewide council; its annual meeting is at the College of Saint Benedict. Its own site links its Facebook page.
+
+# News outlets around St. Joseph (BP app area-news 01; Jesse approved the nine on 2026-12-22; `outlet: yes`, read since area-news 02). No address on purpose: an outside outlet has no page in the app, only its logo and name on its News card.
+
+## WJON
+```yaml
+id: wjon
+aka: ["WJON News", "AM 1240 WJON"]
+status: active
+tier: watched
+category: radio
+newsroom: yes
+outlet: yes
+added_by: agent:claude
+sources:
+  - url: https://wjon.com/category/local-news/feed/
+    kind: rss
+    method: fetch
+    trust: squishy
+  - url: https://wjon.com/tags/st-joseph/feed/
+    kind: rss
+    method: fetch
+    trust: squishy
+```
+Notes: Radio newsroom in St. Cloud, the area's biggest: about 50 stories a week, and its St. Joseph tag about one every five weeks (both feeds answered 200 with 35 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 9 of 10 (BP app area-news 01); Read since area-news 02 (2026-12-22, Jesse's yes), by the judge's outlet rules (about St. Joseph, Area news at level 4 or 5, never crime, courts, obituaries or politics). Mix 94.9, The Loon and 98.1 repeat its stories: never add them. Its closings list is read by its own reader (BP app school-activities 08), not this entry. A newsroom reports on others, so its mentions are secondhand (`squishy`) and the judge writes its own line, never the story's text.
+
+## KNSI
+```yaml
+id: knsi
+aka: ["KNSI Radio", "KNSI News", "AM 1450 KNSI"]
+status: active
+tier: watched
+category: radio
+newsroom: yes
+outlet: yes
+added_by: agent:claude
+sources:
+  - url: https://knsiradio.com/category/local-news/feed/
+    kind: rss
+    method: fetch
+    trust: squishy
+  - url: https://knsiradio.com/category/community-news/feed/
+    kind: rss
+    method: fetch
+    trust: squishy
+```
+Notes: Radio newsroom in St. Cloud: local news about 17 stories a week, community news about 10 (both feeds answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 8 (BP app area-news 01); read since area-news 02 (2026-12-22). `knsiradio.com/feed/` is national wire and its St. Joseph tag feed is empty: neither is read. KCLD and Wild Country 99 repeat its stories: never add them.
+
+## St. Cloud LIVE
+```yaml
+id: st-cloud-live
+aka: ["St. Cloud Live", "stcloudlive.com"]
+status: active
+tier: watched
+category: newspaper
+newsroom: yes
+outlet: yes
+paywall: yes
+added_by: agent:claude
+sources:
+  - url: https://www.stcloudlive.com/news/local.rss
+    kind: rss
+    method: fetch
+    trust: squishy
+  - url: https://www.stcloudlive.com/sports.rss
+    kind: rss
+    method: fetch
+    trust: squishy
+```
+Notes: Forum Communications' daily paper for St. Cloud: local news about 17 stories a week, sports about 13 (both feeds answered 200 on 2026-12-22). Some stories ask for a subscription; Jesse, 2026-12-22: they still show and a tap opens the story. Approved by Jesse on 2026-12-22, scored 8 (BP app area-news 01); read since area-news 02 (2026-12-22). `index.rss` carries state and Forum network stories: not read.
+
+## The Record
+```yaml
+id: the-record-csbsju
+aka: ["The Record (CSB/SJU)", "CSB/SJU Record"]
+status: active
+tier: watched
+category: newspaper
+newsroom: yes
+outlet: yes
+added_by: agent:claude
+sources:
+  - url: https://www.csbsjurecord.com/feed/
+    kind: rss
+    method: fetch
+    trust: squishy
+```
+Notes: The student paper of the College of Saint Benedict and Saint John's University: about 10 stories an issue, in term only (the feed answered 200 with 10 items, newest Nov 19, on 2026-12-22). Approved by Jesse on 2026-12-22, scored 7 (BP app area-news 01); read since area-news 02 (2026-12-22).
+
+## City of St. Cloud
+```yaml
+id: city-of-st-cloud
+status: active
+tier: watched
+category: gov
+newsroom: yes
+outlet: yes
+added_by: agent:claude
+sources:
+  - url: https://www.ci.stcloud.mn.us/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml
+    kind: rss
+    method: fetch
+    trust: official
+```
+Notes: The city's News Flash feed, police and fire notices included: about 2 a week (answered 200 with 7 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 7 (BP app area-news 01); read since area-news 02 (2026-12-22). Its Alert Center feed (ModID=63) was empty that day.
+
+## KVSC
+```yaml
+id: kvsc
+aka: ["KVSC 88.1", "KVSC News"]
+status: active
+tier: watched
+category: radio
+newsroom: yes
+outlet: yes
+added_by: agent:claude
+sources:
+  - url: https://www.kvsc.org/feed/
+    kind: rss
+    method: fetch
+    trust: squishy
+  - url: https://www.kvsc.org/tag/st-joseph/feed/
+    kind: rss
+    method: fetch
+    trust: squishy
+```
+Notes: St. Cloud State University's radio station: area news about 5 stories a week, its St. Joseph tag a few a year (both feeds answered 200 on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22). `/news/area-news/feed/` is a comments feed: not read.
+
+## City of Waite Park
+```yaml
+id: city-of-waite-park
+status: active
+tier: watched
+category: gov
+newsroom: yes
+outlet: yes
+added_by: agent:claude
+sources:
+  - url: https://www.ci.waitepark.mn.us/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml
+    kind: rss
+    method: fetch
+    trust: official
+```
+Notes: The city's News Flash feed: 1 or 2 notices a week (answered 200 with 4 items on 2026-12-22). Waite Park is 5 miles from St. Joseph. Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22).
+
+## Cold Spring Record
+```yaml
+id: cold-spring-record
+status: active
+tier: watched
+category: newspaper
+newsroom: yes
+outlet: yes
+added_by: agent:claude
+sources:
+  - url: https://csrecord.net/index.php/feed/
+    kind: rss
+    method: fetch
+    trust: squishy
+```
+Notes: Weekly paper (Tuesdays) for Cold Spring, Richmond and Rockville, ROCORI schools included: about 6 stories a week, legal notices and classifieds among them (answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22).

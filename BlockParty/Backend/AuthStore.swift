@@ -112,21 +112,6 @@ final class AuthStore: ObservableObject, TokenProviding {
         return false
     }
 
-    /// A test install's account: the Town's rates and the importance signals leave its taps out (BP app feed-learns
-    /// 12). Sign-up's `data` is the account's user_metadata, which its owner may write: the mark only ever takes their
-    /// own taps out of the Town.
-    private static let testMark = ["test": true]
-
-    /// A sign-up's body; on a simulator the account it makes carries the test mark. Signing in to an account made
-    /// elsewhere never marks it.
-    private static func madeHere(_ body: [String: Any]) -> [String: Any] {
-        #if targetEnvironment(simulator)
-        body.merging(["data": testMark]) { $1 }
-        #else
-        body
-        #endif
-    }
-
     // MARK: - Flows (return a user-facing error string, nil on success)
 
     func signIn(email: String, password: String) async -> String? {
@@ -145,7 +130,7 @@ final class AuthStore: ObservableObject, TokenProviding {
     /// nothing (GoTrue's signup.go), which says so as before.
     func signUp(email: String, password: String) async -> (error: String?, needsCode: Bool) {
         do {
-            let data = try await gotrue("signup", body: Self.madeHere(["email": email, "password": password]))
+            let data = try await gotrue("signup", body: ["email": email, "password": password])
             if (try? JSONDecoder().decode(Session.self, from: data)) != nil {
                 try setSession(from: data)
                 return (nil, false)
@@ -241,7 +226,7 @@ final class AuthStore: ObservableObject, TokenProviding {
     func sendCode(to phone: String) async -> String? {
         if justTexted(phone) { return nil }
         do {
-            _ = try await gotrue("otp", body: Self.madeHere(["phone": phone]))
+            _ = try await gotrue("otp", body: ["phone": phone])
             texted[phone] = Date()
             return nil
         } catch {
@@ -331,7 +316,6 @@ final class AuthStore: ObservableObject, TokenProviding {
     func takeFacebookSession(_ data: Data) throws {
         try setSession(from: data)
         facebookToken = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["provider_token"] as? String
-        Task { await markIfMadeHere(data) }
     }
 
     /// Hands Apple's or Google's ID token to GoTrue, with the nonce whose hash is inside it.
@@ -339,24 +323,6 @@ final class AuthStore: ObservableObject, TokenProviding {
         let data = try await gotrue("token?grant_type=id_token",
                                     body: ["provider": provider, "id_token": token, "nonce": nonce])
         try setSession(from: data)
-        await markIfMadeHere(data)
-    }
-
-    /// An ID-token sign-in takes no `data`, so an account it makes on a simulator gets the test mark just after
-    /// (BP app backlog 20). An account made elsewhere stays unmarked.
-    private func markIfMadeHere(_ answer: Data) async {
-        #if targetEnvironment(simulator)
-        guard Self.isNewAccount(answer), let token = session?.accessToken else { return }
-        _ = try? await gotrue("user", method: "PUT", body: ["data": Self.testMark], bearer: token)
-        #endif
-    }
-
-    /// The server made this account with this sign-in: its two times, read from the answer, never this phone's clock.
-    nonisolated static func isNewAccount(_ answer: Data) -> Bool {
-        let user = (try? JSONSerialization.jsonObject(with: answer) as? [String: Any])?["user"] as? [String: Any]
-        guard let made = DateHelpers.timestamp(user?["created_at"] as? String),
-              let signedIn = DateHelpers.timestamp(user?["last_sign_in_at"] as? String) else { return false }
-        return abs(signedIn.timeIntervalSince(made)) < 60
     }
 
     /// Deletes this account and everything tied to it on the server, then signs out: "Come back

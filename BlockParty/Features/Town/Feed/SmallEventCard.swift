@@ -32,6 +32,8 @@ enum SmallCardMetric {
     static let titleBottom: CGFloat = 9
     static let lineGap: CGFloat = 5.5
     static let glyphGap: CGFloat = 7
+    /// Between the time and the place's pin when they share a line (Luma, measured off Jesse's iPhone, 2026-12-20).
+    static let besideGap: CGFloat = 15
     /// The green Going tag: hanging 10 pt below the picture's foot, in a 2 pt white edge.
     static let tagDrop: CGFloat = 10
     static let tagEdge: CGFloat = 2
@@ -65,12 +67,30 @@ enum SmallCards {
 extension FeedCardItem {
     /// Its own photo or flyer: never its place's photo or a scene of its kind (town-feed 87).
     var ownPicture: Bool { game == nil && image.isPhoto && !coverOnly && !scene }
+
+    /// The small card's square: a photo of the Event (its own, a scene of its kind, its flyer), never its place's cover
+    /// (town-feed 40 and 100). Else as its Event page's circle (`EventPage.face`): the host's logo, then the place's,
+    /// then the host's own photo when it isn't a place's. Both nil: the first letter.
+    var smallSquare: (photo: URL?, logo: URL?) {
+        if !coverOnly, let url = image.url { return (url, nil) }
+        let face = hostMark.picture
+        if face?.kind == .logo { return (nil, face?.url) }
+        if case .placeLogo(let picture) = image { return (nil, picture.url) }
+        if case .placeLogo(let picture)? = place { return (nil, picture.url) }
+        // A place's photo is its cover by another road: only a person's or a Group's own shows. With no face of its
+        // own, the mark is a neighbour's photo (`hostAvatar`), else a place's picture (`hostPicture`).
+        let placeHost = host?.face.map { _ in host?.targetType == .place } ?? (hostAvatar == nil)
+        return (face?.kind == .photo && !placeHost ? face?.url : nil, nil)
+    }
 }
 
 /// The row's shape, its picture and words given.
 struct SmallCardLayout<Picture: View, Words: View>: View {
     /// The divider: the hairline on paper, a school page's light line on its colour.
     var divider = Hue.hairline
+    /// The row's least height from the picture's top: a Going row's is the picture and the tag's drop, so its hanging
+    /// tag clears the next row's picture on a short row (town-feed 99).
+    var least: CGFloat = 0
     @ViewBuilder let picture: Picture
     @ViewBuilder let words: Words
 
@@ -79,7 +99,7 @@ struct SmallCardLayout<Picture: View, Words: View>: View {
             picture
                 .frame(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
             VStack(alignment: .leading, spacing: 0) { words }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: max(least - SmallCardMetric.bottom, 0), alignment: .topLeading)
                 .padding(.trailing, SmallCardMetric.side)
                 .padding(.bottom, SmallCardMetric.bottom)
                 .overlay(alignment: .bottom) {
@@ -92,8 +112,8 @@ struct SmallCardLayout<Picture: View, Words: View>: View {
     }
 }
 
-/// The 80 pt square: a photo cut from its middle, a flyer from its top; with none, the Place's picture, else the
-/// host's logo, else the first letter on yellow.
+/// The 80 pt square: a photo cut from its middle, a flyer from its top; with none, a logo (`FeedCardItem.smallSquare`),
+/// else the first letter on yellow.
 struct SmallCardPicture: View {
     let photo: URL?
     var flyer = false
@@ -153,6 +173,10 @@ struct SmallEventCard: View {
     var onShare: (() -> Void)? = nil
     /// On a school's page (BP app school-feed 02): its look there; nil is the Town feed's.
     var school: SmallCardSchool? = nil
+    /// Under "Today / Sunday ›" and on the Today page (BP app town-feed 96): the when line without its day, as Luma's.
+    var timeOnly = false
+    /// With `timeOnly`, under a dated day line (the Town page, BP app backlog 102): any day's words go.
+    var anyDay = false
 
     @Environment(RealLifeActions.self) private var actions
     /// Opens its Event page on the shell's stack.
@@ -164,17 +188,21 @@ struct SmallEventCard: View {
 
     var body: some View {
         Group {
-            SmallCardLayout(divider: school == nil ? Hue.hairline : SmallCardSchool.divider) {
+            SmallCardLayout(divider: school == nil ? Hue.hairline : SmallCardSchool.divider,
+                            least: actions.going(item).isGoing ? SmallCardMetric.picture + SmallCardMetric.tagDrop : 0) {
                 picture
-                    .overlay(alignment: .bottom) {
-                        if actions.going(item).isGoing {
-                            SmallCardTag(text: "Going", going: true)
-                                .offset(y: SmallCardMetric.tagDrop)
-                        }
-                    }
                     .grayscale(item.cancelled ? 1 : 0)
                     // Its page grows out of this picture and shrinks back into it (card-opens-luma 03).
                     .cardZoomSource(zoomKey, corner: SmallCardMetric.corner)
+                    // After the zoom source: its clip to the picture's corners cut the hanging tag in half
+                    // (town-feed 99).
+                    .overlay(alignment: .bottom) {
+                        if actions.going(item).isGoing {
+                            SmallCardTag(text: "Going", going: true)
+                                .grayscale(item.cancelled ? 1 : 0)
+                                .offset(y: SmallCardMetric.tagDrop)
+                        }
+                    }
             } words: {
                 words(now: now)
             }
@@ -199,8 +227,8 @@ struct SmallEventCard: View {
         .onDisappear { actions.cardClosed(item.id, group: item.groupID) }
     }
 
-    /// Its own picture, else its Place's, else the host's logo, else its first letter; a game on a school's page, its
-    /// two teams.
+    /// Its photo, else a logo (`FeedCardItem.smallSquare`), else its first letter; a game on a school's page, its two
+    /// teams.
     @ViewBuilder
     private var picture: some View {
         if school != nil, let game = item.game, game.teams.count == 2 {
@@ -212,15 +240,9 @@ struct SmallEventCard: View {
 
     private var ownPicture: some View {
         let host = item.hostMark
-        let face = host.picture
-        let logo: URL? = {
-            if case .placeLogo(let picture) = item.image { return picture.url }
-            if case .placeLogo(let picture)? = item.place { return picture.url }
-            return face?.kind == .logo ? face?.url : nil
-        }()
-        return SmallCardPicture(photo: item.image.url ?? item.place?.url ?? (face?.kind == .photo ? face?.url : nil),
-                                flyer: item.whole && item.image.url != nil, logo: logo,
-                                name: host.name.isEmpty ? item.title : host.name)
+        let square = item.smallSquare
+        return SmallCardPicture(photo: square.photo, flyer: item.whole && square.photo == item.image.url,
+                                logo: square.logo, name: host.name.isEmpty ? item.title : host.name)
     }
 
     @ViewBuilder
@@ -230,7 +252,7 @@ struct SmallEventCard: View {
         if let school {
             if let label = school.label {
                 Text(label)
-                    .font(.sans(13))
+                    .font(.sansSemibold(13))
                     .foregroundStyle(secondary)
                     .lineLimit(1)
             }
@@ -240,7 +262,7 @@ struct SmallEventCard: View {
                     HostMarkDisc(picture: host.picture, name: host.name, size: SmallCardMetric.face, ringColor: .clear,
                                  corner: Radius.hostSquare)
                     Text(host.name)
-                        .font(.sans(13))
+                        .font(.sansSemibold(13))
                         .foregroundStyle(Hue.inkSecondary)
                         .lineLimit(1)
                 }
@@ -249,25 +271,45 @@ struct SmallEventCard: View {
             }
         }
         Text(school?.title ?? item.title)
-            .font(.sansMedium(17))
+            .font(.sansBold(17))
             .foregroundStyle(school == nil ? Hue.ink : SmallCardSchool.title)
             .lineLimit(2)
             .multilineTextAlignment(.leading)
             .padding(.top, SmallCardMetric.titleTop)
             .padding(.bottom, SmallCardMetric.titleBottom)
-        if let when = item.cardWhen(at: now) {
-            line("clock", when.text, now: item.isNow(at: now))
-        }
         let place = school?.place ?? Self.place(item)
-        if !place.isEmpty {
-            HStack(spacing: SmallCardMetric.glyphGap) {
-                PinGlyph()
-                    .stroke(glyphInk, lineWidth: 1.3)
-                    .frame(width: 11, height: 13.5)
-                    .frame(width: SmallCardMetric.face)
-                SmallLine(tries: place).font(.sans(15)).foregroundStyle(secondary)
+        if let when = when(at: now) {
+            let time = line("clock", when.text, now: item.isNow(at: now))
+            if place.isEmpty {
+                time
+            } else {
+                // The place after the time when both fit on one line, as Luma's (Jesse, 2026-12-20), else under it.
+                // Only its whole words go beside: under the time it keeps its town where that fits (taste/town.md).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: SmallCardMetric.besideGap) {
+                        time
+                        placeLine { Text(place[0]).lineLimit(1) }
+                    }
+                    VStack(alignment: .leading, spacing: SmallCardMetric.lineGap) {
+                        time
+                        placeLine { SmallLine(tries: place) }
+                    }
+                }
             }
-            .padding(.top, SmallCardMetric.lineGap)
+        } else if !place.isEmpty {
+            placeLine { SmallLine(tries: place) }
+                .padding(.top, SmallCardMetric.lineGap)
+        }
+    }
+
+    /// The pin and the place's words.
+    private func placeLine<Words: View>(@ViewBuilder _ words: () -> Words) -> some View {
+        HStack(spacing: SmallCardMetric.glyphGap) {
+            PinGlyph()
+                .stroke(glyphInk, lineWidth: 1.3)
+                .frame(width: 11, height: 13.5)
+                .frame(width: SmallCardMetric.face)
+            words().font(.sansSemibold(15)).foregroundStyle(secondary)
         }
     }
 
@@ -289,7 +331,7 @@ struct SmallEventCard: View {
             HStack(spacing: SmallCardMetric.glyphGap) {
                 glyph(glyphName)
                 Text(text)
-                    .font(.sans(15))
+                    .font(.sansSemibold(15))
                     .foregroundStyle(secondary)
                     .lineLimit(1)
             }
@@ -303,12 +345,17 @@ struct SmallEventCard: View {
             .frame(width: SmallCardMetric.face)
     }
 
+    /// Its when line at `now`; under Today, without its day (`timeOnly`).
+    private func when(at now: Date) -> FeedWhenLine? {
+        item.cardWhen(at: now).map { timeOnly ? TodaySection.timeAlone($0, anyDay: anyDay) : $0 }
+    }
+
     /// The when and place words, and their glyphs: the Town feed's greys, a school page's light on its colour.
     private var secondary: Color { school == nil ? Hue.inkSecondary : SmallCardSchool.secondary }
     private var glyphInk: Color { school == nil ? Hue.rowGlyph : SmallCardSchool.glyph }
 
     private func spoken(now: Date) -> String {
-        [school?.label, school?.title ?? item.title, item.cardWhen(at: now)?.spoken, (school?.place ?? Self.place(item)).first, item.hostName.isEmpty ? nil : item.hostName,
+        [school?.label, school?.title ?? item.title, when(at: now)?.spoken, (school?.place ?? Self.place(item)).first, item.hostName.isEmpty ? nil : item.hostName,
          PlaceEvents.priceTag(item.price), actions.going(item).isGoing ? "Going" : nil]
             .compactMap { $0 }.joined(separator: ", ")
     }

@@ -17,7 +17,9 @@ final class CodeBoxPasteUITests: XCTestCase {
     private func codeScreen() -> (XCUIApplication, XCUIElement) {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-tests", "-onboarding", "-onboarding-account", "code"]
+        // The test runner keeps the app's data between runs: start unfinished, on the Welcome.
+        app.launchArguments = ["-ui-tests", "-onboarding", "-onboarding.step", "welcome", "-onboarding.finished", "NO",
+                               "-onboarding-account", "code"]
         app.launch()
         UIPasteboard.general.string = email
         let box = app.textFields["Code"]

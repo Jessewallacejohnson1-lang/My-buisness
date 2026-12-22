@@ -2,7 +2,7 @@
 //  SearchAtRest.swift
 //  Block Party — Search with nothing typed under All: the map of today's Events (happening-now 09), then under it
 //  the friends Going (or Suggested for you), For you's big cards and Popular this weekend (BP app backlog 75,
-//  `SearchOpening`). Everything comes from real things: the Town feed's Events, the reader's calendar order and the
+//  `SearchOpening`), then Browse by category (backlog 76). Everything comes from real things: the Town feed's Events, the reader's calendar order and the
 //  Friends tab's suggestions. The part of the day's row, Schools, New in St. Joseph and Around town left All on
 //  2026-12-17 (Jesse: "remove everything else that I didn't say"); the pills and the Event calendar still hold them.
 //
@@ -20,6 +20,9 @@ struct SearchAtRest: View {
     /// waits for the next one rather than changing the cards under a thumb. Waiting for the order's read instead left
     /// For you shimmering for over 45 s on BP Build, signed out.
     @State private var order: CalendarOrder?
+    /// Browse by category's chips as they stood when this visit's calendar was in: your Interests, then the busiest,
+    /// so they hold still under a thumb until the next visit, as For you does (backlog 109).
+    @State private var browse: [InterestPick] = []
 
     var body: some View {
         // Each minute, so an Event that started says Now and today's cards turn to tomorrow's.
@@ -30,7 +33,8 @@ struct SearchAtRest: View {
             let cards = model.events.compactMap(\.card)
             let forYou = loading ? [] : SearchOpening.forYou(cards, order: order, now: now)
             VStack(alignment: .leading, spacing: 0) {
-                // The map first (happening-now 09), on the map's own clock.
+                // The tiles first (backlog 89), then the map (happening-now 09), on the map's own clock.
+                SearchTiles(now: context.date)
                 SearchNowMap(now: TodayBubbleClock.now(context.date))
                 if townFeed.failed && townFeed.entries == nil {
                     // Nothing read and the read failed: the Town feed's words, until the next visit reads again.
@@ -40,10 +44,15 @@ struct SearchAtRest: View {
                     ForYouDeck(events: forYou, loading: loading, now: now)
                     PopularRow(events: loading ? [] : SearchOpening.popular(cards, without: Set(forYou.map(\.id)), now: now),
                                loading: loading, now: now)
+                    // Under Popular, the Luma order (backlog 76): the Event calendar's Interests with something coming up.
+                    BrowseRow(picks: browse)
                 }
             }
         }
         .visitTask { order = model.calendar.order }
+        .visitTask(id: model.calendar.events == nil) {
+            browse = BrowseByCategory.shown(model.calendar.events ?? [], now: DailyClock.now(.now), picked: Interests.get())
+        }
         // Suggested for you reads what the Friends tab reads, on Search's own visit when it has none yet: someone who
         // opens Search before Friends still sees the people they may know.
         .visitTask { if book.suggested.isEmpty { await book.refreshSuggestions() } }

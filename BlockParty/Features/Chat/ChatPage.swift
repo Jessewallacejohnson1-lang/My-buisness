@@ -54,6 +54,8 @@ struct ChatPage: View {
     @State private var words = ""
     @State private var pick: PhotosPickerItem?
     @State private var reporting: ChatMessage?
+    /// Who the ••• is reporting: the friend, or the one picked from a group's list (break-it 05).
+    @State private var reportingPerson: Neighbor?
     @State private var reported = false
     /// Who Block is asking about: the friend, or someone in a group from a long press.
     @State private var blocking: Neighbor?
@@ -133,7 +135,8 @@ struct ChatPage: View {
                                     isHost: event == nil ? chat?.isHost == true : eventHost)
                 #if DEBUG
                 if let clubID, clubID == "sample-group", let state = LaunchFlags.value(.groupAdmin) {
-                    thread = ChatThread.sample(api: chats.api, book: chats, club: clubID, empty: state == "chat-empty")
+                    thread = ChatThread.sample(api: chats.api, book: chats, club: clubID, empty: state == "chat-empty",
+                                               long: state == "chat-long")
                 }
                 #endif
             }
@@ -170,11 +173,14 @@ struct ChatPage: View {
         #if DEBUG
         .onAppear { if let draft = LaunchFlags.value(.chatDraft) { words = draft } }
         #endif
-        .confirmationDialog("Why are you reporting this?", isPresented: reportAsked, titleVisibility: .visible) {
+        .confirmationDialog(reportQuestion, isPresented: reportAsked, titleVisibility: .visible) {
             ForEach(ReportReason.allCases.filter(\.hides)) { reason in
                 Button(reason.label) { report(reason) }
             }
-            Button("Cancel", role: .cancel) { reporting = nil }
+            Button("Cancel", role: .cancel) { reporting = nil; reportingPerson = nil }
+        } message: {
+            // A person's report takes their name, photo and bio, not what they wrote here.
+            if reportingPerson != nil { Text("To report one message, hold it.") }
         }
         .alert("Thanks for telling us", isPresented: $reported) {
             if !isGroup, let other = others.first {
@@ -226,7 +232,15 @@ struct ChatPage: View {
     }
 
     private var reportAsked: Binding<Bool> {
-        Binding { reporting != nil } set: { if !$0 { reporting = nil } }
+        Binding { reporting != nil || reportingPerson != nil } set: { if !$0 { reporting = nil; reportingPerson = nil } }
+    }
+
+    /// The reasons' question names who: "Why are you reporting Dale?", or "Dale's message?" from a hold.
+    private var reportQuestion: String {
+        if let person = reportingPerson { return "Why are you reporting \(person.firstName)?" }
+        let who = reporting.flatMap { name(of: $0.senderID, fallback: $0.sender?.displayName) }?
+            .split(separator: " ").first.map(String.init)
+        return who.map { "Why are you reporting \($0)'s message?" } ?? "Why are you reporting this?"
     }
 
     private var blockAsked: Binding<Bool> {
@@ -250,6 +264,8 @@ struct ChatPage: View {
                          reply: canReply(thread) ? { reply(to: $0) } : nil,
                          hold: { hold($0) }, hello: tab?.hello)
                 .scrollDismissesKeyboard(.interactively)
+                // The held message's own row steps aside while its copy is up, so a cut copy's faded foot shows the wash.
+                .environment(\.chatHeldID, held?.message.id)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { foot(thread) }
         .blur(radius: held == nil || reduceMotion ? 0 : ChatMetric.holdBlur)
@@ -314,8 +330,8 @@ struct ChatPage: View {
 
     // MARK: The bar
 
-    /// Back, who it is (a tap opens their Profile, the Event or the Group), and the ••• (Apple's menu): Report, then
-    /// Block or a group's Leave. Flat white, a line under it.
+    /// Back, who it is (a tap opens their Profile, the Event or the Group), and the ••• (Apple's menu): Report a person
+    /// by name, then Block or a group's Leave. Flat white, a line under it.
     private func bar(_ thread: ChatThread) -> some View {
         HStack(spacing: 0) {
             ChatBackButton { dismiss() }
@@ -337,10 +353,20 @@ struct ChatPage: View {
             .padding(.leading, ChatMetric.barFaceLead - ChatMetric.backLead - PageMetric.tapMin)
             Spacer(minLength: 0)
             Menu {
-                // Not in a room, where whoever spoke last is a stranger: a press reports the right one.
+                // A person, by name (break-it 05): a friend's chat reports them, a group asks who. A message is
+                // reported by holding it. Not in a room, full of strangers: there only a hold reports.
                 if !thread.isRoom {
-                    Button { reporting = thread.lastFromOthers } label: { Label("Report", systemImage: "flag") }
-                        .disabled(thread.lastFromOthers == nil)
+                    if isGroup, !others.isEmpty {
+                        Menu {
+                            ForEach(others) { person in
+                                Button(person.displayName) { reportingPerson = person }
+                            }
+                        } label: { Label("Report", systemImage: "flag") }
+                    } else if let other = others.first {
+                        Button { reportingPerson = other } label: {
+                            Label("Report \(other.firstName)", systemImage: "flag")
+                        }
+                    }
                 }
                 if isGroup {
                     Button(role: .destructive) { askingLeave = true } label: {
@@ -603,11 +629,17 @@ struct ChatPage: View {
     }
 
     private func report(_ reason: ReportReason) {
-        guard let id = reporting?.serverID else { return }
+        let person = reportingPerson, id = reporting?.serverID
         reporting = nil
+        reportingPerson = nil
+        guard person != nil || id != nil else { return }
         Task {
             do {
-                try await chats.api.report(message: id, reason: reason)
+                if let person {
+                    try await CommunityAPI(.app).reportPerson(person.id, reason: reason)
+                } else if let id {
+                    try await chats.api.report(message: id, reason: reason)
+                }
                 reported = true
             } catch {
                 problem = FeedStateCopy.retryMessage
@@ -949,6 +981,8 @@ private struct ChatBubble: View {
     /// Where the bubble is on the screen, for the hold's copy of it: kept where a scroll's every frame redraws nothing.
     @State private var frame = FrameBox()
     /// A finger is down on it: it squishes until the hold opens or the finger goes.
+    /// The held message, whose row steps aside while its copy is up.
+    @Environment(\.chatHeldID) private var heldID
     @State private var pressed = false
     /// How far a swipe right has come.
     @State private var pull: CGFloat = 0
@@ -1078,6 +1112,7 @@ private struct ChatBubble: View {
             .animation(pressed ? .easeOut(duration: 0.08) : Motion.snappy, value: pressed)
             // Outside the squish, so the hold's copy has the bubble's own size.
             .trackFrame(frame)
+            .opacity(heldID == message.id ? 0 : 1)
             .gesture(PhotoDoubleTap { _ in heart() })
             .gesture(ChatHold { openHold() } pressed: { pressed = $0 })
             .accessibilityActions {
@@ -1374,6 +1409,11 @@ private struct ChatBigHeart: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The message held now (`ChatHeldView`), if any.
+    @Entry var chatHeldID: String?
+}
+
 /// A held message, as the page draws it over everything.
 struct ChatHeld {
     let message: ChatMessage
@@ -1417,8 +1457,11 @@ private struct ChatHeldView: View {
             let page = proxy.frame(in: .global)
             let r = held.frame.offsetBy(dx: -page.minX, dy: -page.minY)
             let menu = CGFloat(items.count) * ChatMetric.holdMenuRow
+            // A message too tall for the room under the emoji row is cut to fit, so its menu stays on the screen (break-it 04).
+            let room = page.height - ChatMetric.holdBottomMost - ChatMetric.holdMenuBelow - menu - ChatMetric.holdTopMost
+            let tall = max(1, min(r.height, room))
             let top = max(ChatMetric.holdTopMost,
-                          min(r.minY, page.height - ChatMetric.holdBottomMost - r.height - ChatMetric.holdMenuBelow - menu))
+                          min(r.minY, page.height - ChatMetric.holdBottomMost - tall - ChatMetric.holdMenuBelow - menu))
             let anchor: UnitPoint = held.mine ? .trailing : .leading
             ZStack(alignment: .topLeading) {
                 Hue.chatHoldWash
@@ -1426,8 +1469,11 @@ private struct ChatHeldView: View {
                     .onTapGesture(perform: close)
                     .accessibilityLabel("Close")
                     .accessibilityAddTraits(.isButton)
+                // The cut comes with the lift, from the bubble's own height.
                 copy
                     .frame(width: r.width, height: r.height)
+                    .frame(height: shown ? tall : r.height, alignment: .top)
+                    .mask { fade(cut: shown && tall < r.height, tall: shown ? tall : r.height) }
                     .offset(x: r.minX, y: shown ? top : r.minY)
                     .animation(reduceMotion ? nil : ChatMotion.holdMove, value: shown)
                 if held.reacts {
@@ -1443,7 +1489,7 @@ private struct ChatHeldView: View {
                         .scaleEffect(shown ? 1 : 0.5, anchor: UnitPoint(x: anchor.x, y: 0))
                         .opacity(shown ? 1 : 0)
                         .animation(reduceMotion ? nil : ChatMotion.holdMenu, value: shown)
-                        .offset(x: side(ChatMetric.holdMenuWidth, r, page.width), y: top + r.height + ChatMetric.holdMenuBelow)
+                        .offset(x: side(ChatMetric.holdMenuWidth, r, page.width), y: top + tall + ChatMetric.holdMenuBelow)
                 }
             }
         }
@@ -1451,6 +1497,13 @@ private struct ChatHeldView: View {
         .onAppear { shown = true }
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, close)
+    }
+
+    /// A cut message's foot fades out over `holdFade`; a whole one shows as it is.
+    private func fade(cut: Bool, tall: CGFloat) -> some View {
+        let solid = cut ? max(0, 1 - ChatMetric.holdFade / tall) : 1
+        return LinearGradient(stops: [.init(color: .black, location: solid), .init(color: cut ? .clear : .black, location: 1)],
+                              startPoint: .top, endPoint: .bottom)
     }
 
     /// Where something as wide as `width` starts: at the bubble's right edge for yours, just left of its left edge for

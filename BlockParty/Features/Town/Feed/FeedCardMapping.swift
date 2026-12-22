@@ -59,6 +59,7 @@ extension FeedCardItem {
             sourceURL: event.sourceURL,
             part: event.part
         )
+        interest = event.interest
     }
 
     private static func nonempty(_ value: String?) -> String? {

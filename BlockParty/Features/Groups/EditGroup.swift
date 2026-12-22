@@ -98,7 +98,7 @@ extension TownGroup {
         if state == "chat-empty", let started = Calendar.current.date(bySettingHour: 9, minute: 40, second: 0, of: .now) {
             group.created = ISO8601DateFormatter().string(from: started)
         }
-        group.requests = ["member", "private", "waiting", "outsider", "asker", "chat", "chat-empty", "teen"].contains(state) ? nil
+        group.requests = ["member", "private", "waiting", "outsider", "asker", "chat", "chat-empty", "chat-long", "teen"].contains(state) ? nil
             : state == "requests" ? 2 : 0
         return group
     }

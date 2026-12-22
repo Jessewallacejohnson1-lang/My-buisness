@@ -51,8 +51,9 @@ final class Opener {
         /// Your Profile, pushed: the round button at the top right of Town and Search (you-tab 17), your own code, a
         /// claim's alert. Switched to your Place, its page (`OwnerYou`).
         case profile
-        /// The Friends tab on its Groups tab: an empty Groups tab's Find Groups on You (you-tab 16).
-        case groupsTab
+        /// The Friends tab on one of its picture tabs: Groups from an empty Groups tab's Find Groups on You (you-tab 16),
+        /// Community from a picked post's "In Community" (friends 24).
+        case friendsTab(FriendsPill)
         /// A neighbour's code from the iPhone camera (friends 07). `addFriend`: opened with no account, the request
         /// goes first.
         case code(String, addFriend: Bool)
@@ -84,8 +85,8 @@ final class Opener {
     var showMap = false
     /// A Group's link the Town can't see yet.
     var groupNotReady = false
-    /// The Friends tab turns to its Groups tab, then sets this back (`.groupsTab`).
-    var askGroups = false
+    /// The Friends tab turns to this picture tab, then sets this back (`.friendsTab`).
+    var askFriendsTab: FriendsPill?
 
     /// What a DEBUG screenshot run's flags open (`launch`, codebase-health-4 07), opened once with what waits; always
     /// empty in Release.
@@ -213,10 +214,10 @@ final class Opener {
         case .tab(let tab):
             if self.tab() != tab { select(tab) }
             last = .tab(tab)
-        case .groupsTab:
-            // From your Profile, a page on the stack since you-tab 17: off it, so the tab shows.
+        case .friendsTab(let pill):
+            // From your Profile or a pushed page: off the stack, so the tab shows.
             path = NavigationPath()
-            askGroups = true
+            askFriendsTab = pill
             open(.tab(.friends))
         case .news(let post):
             // A post with no words read is its post; one whose words may be read waits to know.

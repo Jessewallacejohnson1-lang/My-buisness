@@ -277,7 +277,7 @@ enum TownFixtures {
                 // A ticket price and the game's own ticket page, so the game page's Tickets row shows on fixed data (watch-every-place 51).
                 "price": g["price"] ?? NSNull(), "source_url": g["url"] ?? NSNull(),
                 // You's Going lists the game on (`liveGameCard`): its card says Going too.
-                "going": started,
+                "going": started && !LaunchFlags.has(.townLiveRow),
             ]
             return ["id": g["id"] ?? "", "card": card, "reason": day(hours),
                     "leaves_at": stamp(now.addingTimeInterval((hours + 2) * 3600))] as [String: Any]
@@ -506,6 +506,13 @@ enum TownFixtures {
     private static let whats = ["e1": "Concert", "e2": "Market", "e3": "Volunteer day", "e4": "Recital",
                                 "e5": "Council meeting", "e6": "Concert", "e7": "Pancake breakfast"]
 
+    /// `-town-today`'s five, all in the list above the line: half hours after the next half hour, and why each is yours
+    /// (town-feed 96). With the park concert, six today: the section shows five.
+    private static let todaySamples: [String: (Int, String, String)] = [
+        "e2": (1, "interest", "markets"), "e3": (2, "follow", "Wobegon Trail Association"),
+        "e4": (3, "learned", "organ music"), "e5": (4, "follow", "City of St. Joseph"), "e7": (5, "friend", "Sam Rivera"),
+    ]
+
     /// A sample Event's row as `get_town_feed` sends it: its card, why it's in the feed, and when it leaves.
     private static func event(
         id: String, title: String, host: String, hostAvatar: Bool,
@@ -574,6 +581,15 @@ enum TownFixtures {
             card["live_kind"] = false
             card["part"] = ["title": "Artist talk", "starts_at": stamp(now.addingTimeInterval(-600)),
                             "ends_at": stamp(now.addingTimeInterval(3000)), "live": true] as [String: Any]
+        }
+        // `-town-today`: five more samples start later today, each for a reason about you (town-feed 96).
+        var reason = reason, reasonName = reasonName
+        if LaunchFlags.has(.townToday), let (step, why, name) = todaySamples[id] {
+            let half = (now.timeIntervalSinceReferenceDate / 1800).rounded(.up) * 1800
+            let start = Date(timeIntervalSinceReferenceDate: half + Double(step) * 1800)
+            card["event_date"] = townClock("yyyy-MM-dd", start)
+            card["start_time"] = townClock("h:mm a", start)
+            (reason, reasonName) = (why, name)
         }
         var row: [String: Any] = ["id": id, "reason": reason ?? (away == 0 ? "today" : away == 1 ? "tomorrow" : "soon"),
                                   "reason_name": reasonName ?? NSNull(), "leaves_at": stamp(starts.addingTimeInterval(2 * 3600))]

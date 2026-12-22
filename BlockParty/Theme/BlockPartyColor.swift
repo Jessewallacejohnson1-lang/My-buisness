@@ -119,6 +119,13 @@ nonisolated enum Hue {
     static let fill          = Color(light: 0xF1F1EF, dark: 0x23231F)
     // a post's heart, comment and share pills: Nextdoor's cool grey (BP app like-comment-share)
     static let actionPill    = Color(light: 0xEEF0F3, dark: 0x23231F)
+    // New post's and New event's boxes (round buttons, the Event tile, chips, fields, the grey Post and Share):
+    // Nextdoor's grey, measured off its composer (Jesse, 2026-12-20, BP app backlog 93)
+    static let composerBox   = Color(light: 0xF0F2F5, dark: 0x23231F)
+    // New event's grey Share words and its Place chevron (#B9B9BD), and Add photo's dashed edge (#D1D1D6, Apple's gray 4),
+    // as the mock draws them (BP app backlog 93)
+    static let composerHint  = Color(light: 0xB9B9BD, dark: 0x6E6E73)
+    static let composerDash  = Color(light: 0xD1D1D6, dark: 0x45443D)
 
     /// A border that has to be SEEN rather than merely felt — a dashed edge, a
     /// stronger rule. One step darker than `hairline`.
@@ -220,6 +227,11 @@ nonisolated enum Hue {
     static let pillBottom    = Color(hex: 0x353439)
     /// The 1 pt line of light along the pill's inside top: white at 8%.
     static let pillRim       = Color(hex: 0xFFFFFF, alpha: 0.08)
+    /// Attend on the Event of the day poster, in the poster's own dark (`poster`), lit from above as the
+    /// charcoal is (Jesse, 2026-12-20, BP app backlog 90: "make it match the color of the card").
+    static let posterPillTop    = Color(hex: 0x2A2A2A)
+    static let posterPillDeep   = Color(hex: 0x1F1F1F)
+    static let posterPillBottom = Color(hex: 0x1B1B1B)
 
     // MARK: The no-photo Event page's date tile (BP app inside-cards 39, Apple Music's, made glossy)
 
@@ -390,6 +402,41 @@ nonisolated enum Hue {
     /// The dot before "Now" on a Town card whose event is on (Jesse, 2026-10-20: "use the word
     /// now with green dot"): Apple's own green. A game's "Live" keeps Apple's red.
     static let now           = Color(uiColor: .systemGreen)
+    /// The dot before a new person's name in Suggested for you, as iOS marks a new app's name: Apple's own blue, its own
+    /// shade in dark mode (Jesse picked look B, 2026-12-20, BP app friends 26).
+    static let newDot        = Color(uiColor: .systemBlue)
+    /// Settings laid out as Luma's (BP app backlog 92, `references/settings-luma/SPEC.md`), for Settings and its Privacy
+    /// page only: Luma's light grey page under white cards, its grey group titles and chevrons, and each row's icon
+    /// square in Apple's own colours with a white symbol (Jesse, 2026-12-20: "yes to all three picks").
+    static let settingsGround  = Color(light: 0xF6F7F7, dark: 0x141412)
+    static let settingsTitle   = Color(light: 0x9C9C9D, dark: 0x9C9A93)
+    static let settingsChevron = Color(light: 0xC4C4C4, dark: 0x5A5953)
+    static let settingsRed     = Color(uiColor: .systemRed)
+    static let settingsOrange  = Color(uiColor: .systemOrange)
+    static let settingsGreen   = Color(uiColor: .systemGreen)
+    static let settingsBlue    = Color(uiColor: .systemBlue)
+    static let settingsGrey    = Color(uiColor: .systemGray)
+    static let settingsPurple  = Color(uiColor: .systemPurple)
+    static let settingsIndigo  = Color(uiColor: .systemIndigo)
+    static let settingsTeal    = Color(uiColor: .systemTeal)
+    /// About BlockParty.'s square: the logo's black in both appearances, so its white symbol always shows.
+    static let settingsInk     = Color(hex: 0x111111)
+    static let settingsGlyph   = Color(hex: 0xFFFFFF)
+    /// A meet's 1st, 2nd or 3rd place in a team page's Schedule (BP app team-pages 11, the mock's gold,
+    /// `references/sports-page/meets/`), on the team's dark colours and nothing else.
+    static let podium        = Color(hex: 0xFFD34D)
+    /// A page on glass (BP app backlog 92, Luma's, `references/profile-glass/`): a neighbour's Profile and Notifications.
+    /// Its words are white (`PageGlass` sets how much); with no picture it lies on Block Party's fixed colour, a fall
+    /// from violet to night blue; a date tile's month is a soft red. The same in both appearances.
+    static let glassInk        = Color(hex: 0xFFFFFF)
+    static let glassGroundTop  = Color(hex: 0x3B2A6E)
+    static let glassGroundMid  = Color(hex: 0x2A2F66)
+    static let glassGroundFoot = Color(hex: 0x1C2447)
+    static let glassMonth      = Color(hex: 0xFFA79C)
+    /// An `@` name or `#` tag in a post on glass (backlog 71, the mock's pale blue): Instagram's blue goes dark there.
+    static let glassLink       = Color(hex: 0x9FD3EC)
+    /// The black over the blurred picture, so white words read on it (the mock's brightness 0.62).
+    static let glassScrim      = Color(hex: 0x000000)
     /// The share sheet's Messages, WhatsApp and Messenger buttons (BP app share-sheet 01): each app's own colours,
     /// for its own mark and nothing else.
     static let messagesTop   = Color(hex: 0x5CF777)
@@ -429,6 +476,16 @@ nonisolated enum Hue {
     static let priceTag      = Color(light: 0x2E9E4B, dark: 0x5CCB78)
     static let priceTagWash  = Color(light: 0xEAF6EC, dark: 0x1D3323)
     static let weekday       = Color(light: 0x9A9A96, dark: 0x77756F)
+    /// Search's Browse by category chips (BP app backlog 76): Luma's seven icon colours, sampled from its Browse by
+    /// Category (Jesse, 2026-12-21: "ink icons same colors as lumas"), shared by the twelve Interest circles. This row
+    /// only, an exception to yellow and black.
+    static let categoryRed    = Color(hex: 0xB65447)
+    static let categoryYellow = Color(hex: 0xDDAE44)
+    static let categoryPink   = Color(hex: 0xCB7999)
+    static let categoryTeal   = Color(hex: 0x83AEAE)
+    static let categoryOlive  = Color(hex: 0x889257)
+    static let categoryAmber  = Color(hex: 0xAD8246)
+    static let categoryGreen  = Color(hex: 0x718E37)
     /// A small card's clock and pin, Luma's light grey (town-feed 87). Dark value is the agent's pick, unchecked.
     static let rowGlyph      = Color(light: 0xC2C2C2, dark: 0x5E5D58)
     /// A small card's green tags (Going, the price), Luma's measured green on its wash. Dark values are the agent's pick, unchecked.
@@ -529,6 +586,8 @@ nonisolated enum Hue {
     static let searchField   = Color(hex: 0x767680, alpha: 0.12)
     /// The field's magnifier and its "Search" prompt.
     static let searchFaint   = Color(hex: 0x8A8A8E)
+    /// A day on the Event calendar that is past or has no Events of its own: the approved mock's grey (BP app backlog 91).
+    static let calendarDayOff = Color(hex: 0xC7C7CC)
     /// The round clear button inside the field.
     static let searchClear   = Color(hex: 0xA3A3A8)
     /// An unselected filter pill's outline.
@@ -537,6 +596,16 @@ nonisolated enum Hue {
     /// shade, to the dark ramp's `paper` (Jesse, 2026-11-11: "i prefer the darker fade", "use more of bps taste").
     static let sportsFadeTop = Color(hex: 0x292823)
     static let sportsFadeMid = Color(hex: 0x1A1A17)
+    /// Search's photo tiles (BP app backlog 89): each photo fades from its foot into its own dark, read off the photo
+    /// in the mock Jesse passed, by the photo's file name (`SearchTile`).
+    static let searchTileFoot: [String: Color] = [
+        "calendar-fair": Color(hex: 0x2E2415), "calendar-parade": Color(hex: 0x1F2A1C),
+        "businesses-baskets": Color(hex: 0x1C2224), "businesses-middy": Color(hex: 0x3A0F1C),
+        "businesses-badhabit": Color(hex: 0x33151A),
+        "sports-goalie": Color(hex: 0x1C2440), "sports-dunk": Color(hex: 0x3A1A16), "sports-football": Color(hex: 0x171033),
+        "schools-bus": Color(hex: 0x33280F), "schools-sju": Color(hex: 0x33180F), "schools-sjcs": Color(hex: 0x1C1C3A),
+        "events-rocktoberfest": Color(hex: 0x241A4A), "events-stone": Color(hex: 0x33181C), "events-bingo": Color(hex: 0x2A1C2E),
+    ]
     /// The warm brown of the floor under a logo: the backdrop darkens toward it at the
     /// bottom (5% to 10%), so the logo stands on something.
     static let searchFloor   = Color(hex: 0x46321E)
@@ -546,6 +615,12 @@ nonisolated enum Hue {
     /// the fade and soft shadow under it.
     static let nameOnDark    = Color(hex: 0xFFFFFF)
     static let nameShadow    = Color(hex: 0x000000)
+    /// Joetown's Town page (BP app backlog 102, `references/whats-happening/make_mock.py`): the photo's trees (the mean
+    /// of its green pixels) darkened to 30% for the ground its photo fades into, lightened 55% for the words on it, and
+    /// lifted 35% for Follow. One value each: the page is dark in both appearances. A new Town's photo takes its own.
+    static let townPageTint   = Color(hex: 0x0F140C)
+    static let townPageWords  = Color(hex: 0xA2AB9E)
+    static let townPageFollow = Color(hex: 0x445E36)
     /// The map's ground, buildings and greens, Uber's (`BasemapPalette`; Jesse, 2026-10-23).
     /// One value each: the map is light cartography in both appearances.
     static let mapLand       = Color(hex: 0xECECF4)

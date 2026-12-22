@@ -1,7 +1,7 @@
 //
 //  TownBar.swift
-//  Block Party — the Town tab's fixed top bar: the wordmark centred, a notifications bell and
-//  your Profile's round button trailing.
+//  Block Party — the Town tab's fixed top bar: the wordmark centred, the Event calendar's glass button
+//  leading, a notifications bell and your Profile's round button trailing.
 //
 //  Replaces `Masthead`, the 34pt wordmark + date line that used to scroll away with
 //  the content. This bar is chrome: it is present immediately (no spring entrance),
@@ -29,8 +29,11 @@
 //  beside it (BP app you-tab 17, references/profile-top-right). The full map opens from Search's map and an Event
 //  page's.
 //
-//  The marks are BARE INK, not discs. That is what the reference does, and
+//  The bell is BARE INK at home, not a disc. That is what the reference does, and
 //  it is also the only thing the width budget allows — see `controls`.
+//
+//  On 2026-12-20 the empty leading edge took the Event calendar's round glass button, the Profile
+//  button's mirror (BP app town-feed 97, references/calendar-button).
 //
 
 import SwiftUI
@@ -135,6 +138,11 @@ nonisolated enum TownBarRules {
         guard offset > 0 else { return false }
         return wasFloating || hidden
     }
+
+    /// The day the calendar button opens the Event calendar on: today, in the Town's own time zone (town-feed 97).
+    static func calendarDay(now: Date) -> Date {
+        Town.gregorian.startOfDay(for: now)
+    }
 }
 
 /// The bar's fixed geometry, in one place. `nonisolated` for the same reason as
@@ -163,6 +171,10 @@ private nonisolated enum TownBarMetric {
     /// keyboard, a grey room, a black video). At 0.6 ours read 68–74%; 0.68 lands
     /// on Instagram's middle. Tuned on the simulator.
     static let discWhite: Double = 0.68
+    /// The calendar button's glass tint: the approved mock's 62% white (BP app references/calendar-button).
+    static let calendarGlassWhite: CGFloat = 0.62
+    /// Its hairline edge: the mock's 0.5 pt of ink at 10%.
+    static let calendarRimInk: Double = 0.1
     /// The offline pill: 38pt tall, MEASURED from the Particle News Reference
     /// (38.7pt); 8pt under the bar's row and its shadow are PICKED.
     static let offlinePillHeight: CGFloat = 38
@@ -172,12 +184,9 @@ private nonisolated enum TownBarMetric {
     /// over three passes on 2026-09-19, Jesse each time. It still clears the bell
     /// beside it, with the bar's 58pt content height as the hard ceiling.
     static let wordmarkHeight: CGFloat = 31
-    /// The wordmark's chevron, Instagram's logo menu (follows 04, `references/city-pages/mock.html`):
-    /// 6pt after the period, 11pt wide. The lockup, wordmark and chevron, is centred as one.
-    static let chevronGap: CGFloat = 6
-    static let chevronSize: CGFloat = 11
-    /// The lockup's width: the wordmark at its height, the gap and the chevron.
-    static let lockupWidth: CGFloat = BlockPartyWordmark.aspect * wordmarkHeight + chevronGap + chevronSize
+    /// The lockup's width: the wordmark at its height. Its chevron and menu went with BP app backlog 102: a tap opens
+    /// the Town's page.
+    static let lockupWidth: CGFloat = BlockPartyWordmark.aspect * wordmarkHeight
 
     /// Full size where the centred lockup clears the bell; smaller on a narrower phone. The
     /// trailing side takes `rowInset + YouButtonMetric.ring + controlGap + glyphTap` = 109pt.
@@ -185,7 +194,7 @@ private nonisolated enum TownBarMetric {
         let trailing = rowInset + YouButtonMetric.ring + controlGap + glyphTap
         return max(0.5, min(1, (barWidth / 2 - trailing) / (lockupWidth / 2)))
     }
-    /// The menu's pictures: the Town logo and the City's initial, 30pt as Apple's menu draws an icon.
+    /// A picture in Apple's menu (a Town card's collab menu), 30pt as the menu draws an icon.
     static let menuIcon: CGFloat = 30
     /// Instagram's top edge, MEASURED (2026-09-29, `references/soft-top-edge/SPEC.md`,
     /// from `instagram-top.mov`): the feed under it is blurred and mixed toward the
@@ -234,8 +243,10 @@ struct TownBar: View {
     @Environment(Notices.self) private var notices: Notices?
     /// The bell → notifications.
     var onOpenNotifications: () -> Void = {}
-    /// The wordmark's menu → the Town's own page or its City's (follows 04).
+    /// The wordmark → the Town's own page (BP app backlog 102; its City's is in that page's •••).
     var onOpenPage: (TownPageKind) -> Void = { _ in }
+    /// The calendar button → the Event calendar on today (town-feed 97).
+    var onOpenCalendar: () -> Void = {}
     /// True once a downward scroll has sent the chrome off the top of the screen;
     /// false the moment the feed is scrolled back up. `TownView` owns the state,
     /// `TownBarRules.chromeHidden` owns the rule.
@@ -339,21 +350,22 @@ struct TownBar: View {
     ///
     /// It is the real artwork (`BlockPartyWordmark` → the `Wordmark` raster), not the
     /// Jost wordmark it replaced (Jesse, 2026-09-19).
-    /// Two controls now, both trailing, and the centred mark still has to clear them.
+    /// The calendar button leading, the bell and the round button trailing, and the centred mark still has to clear them.
     ///
-    /// The lockup with its chevron is 167.8pt wide (`lockupWidth`), so it claims 83.9pt
+    /// The wordmark is 150.8pt wide (`lockupWidth`), so it claims 75.4pt
     /// either side of the midline. The trailing side consumes `rowInset 16 + ring 45 +
-    /// controlGap 4 + glyphTap 44` = 109pt, which leaves `W/2 − 192.9`: **+3.6pt at 393,
-    /// +8.1 at 402, +27.1 at 440**; under 385.8pt (a 375pt phone) the lockup shrinks to fit
-    /// (`lockupScale`), never sliding aside (taste.md 2026-12-16). The leading side is empty:
-    /// Instagram's + sat there from 2026-11-01 until the Post button took it (BP app backlog 45).
+    /// controlGap 4 + glyphTap 44` = 109pt, which leaves `W/2 − 184.4`: **+12.1pt at 393,
+    /// +16.6 at 402, +35.6 at 440**; under 368.8pt the wordmark shrinks to fit
+    /// (`lockupScale`), never sliding aside (taste.md 2026-12-16). The leading side carries the calendar button, `rowInset 16 + ring 45` =
+    /// 61pt, under the trailing 109, so the lockup's room is still the trailing side's (BP app town-feed 97). Instagram's
+    /// + sat there from 2026-11-01 until the Post button took it (BP app backlog 45).
     ///
     /// The bell is a bare mark at home and only sits in a frosted circle
     /// while the bar floats (`chromeFloating`), as Instagram's do. Your Profile's
     /// round button (`YouButton`) is always an object, as the App Store's is.
     private var controls: some View {
-        // The leading side is empty since the Post button beside the tab bar took the + (BP app backlog 45).
         HStack(spacing: 0) {
+            calendarButton
             Spacer(minLength: 0)
             bellButton
             Spacer(minLength: 0).frame(width: TownBarMetric.controlGap)
@@ -364,7 +376,7 @@ struct TownBar: View {
             // Only the lockup takes a touch; the controls beside it keep theirs. On a phone too
             // narrow for it beside the bell (under 386pt) it shrinks to fit rather than overlap.
             GeometryReader { proxy in
-                pagesMenu
+                wordmarkButton
                     .scaleEffect(TownBarMetric.lockupScale(barWidth: proxy.size.width))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -407,6 +419,25 @@ struct TownBar: View {
         .accessibilityShowsLargeContentViewer { Text(label) }
     }
 
+    /// The Event calendar's round button, the Profile button's mirror on the leading side (BP app town-feed 97,
+    /// references/calendar-button): Apple's Liquid Glass circle, always drawn, Apple's calendar mark in ink at the
+    /// bell's size inside it. Opens the Event calendar on today.
+    private var calendarButton: some View {
+        Button(action: onOpenCalendar) {
+            Image(systemName: "calendar")
+                .font(.glyph(TownBarMetric.bellGlyphSize))
+                .foregroundStyle(Hue.ink.onLightCanvas)
+                .frame(width: YouButtonMetric.ring, height: YouButtonMetric.ring)
+                .background { GlassDisc() }
+                // The approved mock's hairline edge, so the circle shows on the white page at rest.
+                .overlay { Circle().strokeBorder(Hue.ink.onLightCanvas.opacity(TownBarMetric.calendarRimInk), lineWidth: YouButtonMetric.rim) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.press(.squish, haptic: true))
+        .accessibilityLabel("Event calendar")
+        .accessibilityShowsLargeContentViewer { Text("Event calendar") }
+    }
+
     /// A canceled or moved Event you follow or are Going to puts the quiet dot (`UnreadDot`) on the
     /// bell (BP app docs/plans/school-activities, ticket 04), and so does something new the hello
     /// pill hasn't said yet (hello-drop 05): no number, gone once its page opens.
@@ -426,44 +457,18 @@ struct TownBar: View {
     }
 
 
-    /// The wordmark with a chevron after it opens Apple's menu of the Town's two pages, as
-    /// Instagram's logo opens its feeds (Jesse, 2026-10-26).
-    private var pagesMenu: some View {
-        Menu {
-            Button { onOpenPage(.town) } label: {
-                Label { Text(TownPageKind.town.name) } icon: { TownBar.townIcon }
-            }
-            Button { onOpenPage(.city) } label: {
-                Label { Text(TownPageKind.city.name) } icon: { TownBar.cityIcon }
-            }
-        } label: {
-            HStack(spacing: TownBarMetric.chevronGap) {
-                brandMark
-                Image(systemName: "chevron.down")
-                    .font(.glyph(TownBarMetric.chevronSize, weight: .bold))
-                    .foregroundStyle(Hue.ink)
-            }
-            .frame(height: TownBarRules.contentHeight)
-            .contentShape(Rectangle())
+    /// The wordmark opens the Town's own page, What's happening (BP app backlog 102; Jesse, 2026-12-21: "you can access
+    /// it by pressing the block party up top").
+    private var wordmarkButton: some View {
+        Button { onOpenPage(.town) } label: {
+            brandMark
+                .frame(height: TownBarRules.contentHeight)
+                .contentShape(Rectangle())
         }
-        .menuStyle(.button)
         .buttonStyle(.press(.squish))
         .accessibilityLabel("Block Party")
-        .accessibilityHint("Opens \(TownPageKind.town.name) or \(TownPageKind.city.name)")
+        .accessibilityHint("Opens what's happening in \(TownPageKind.town.name)")
         .accessibilityAddTraits(.isHeader)
-    }
-
-    /// The menu's pictures, drawn once: Apple's menu takes an image, not a view.
-    @MainActor private static let townIcon = menuIcon {
-        Image(Town.logo).resizable().interpolation(.high).scaledToFit()
-    }
-
-    @MainActor private static let cityIcon = menuIcon {
-        Text(String(TownPageKind.city.name.prefix(1)))
-            .font(.sansSemibold(15))
-            .foregroundStyle(Hue.ink.onLightCanvas)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Circle().fill(Hue.fill.onLightCanvas))
     }
 
     /// A picture for Apple's menu, which takes an image, not a view: drawn once, round, at the menu's size (a Town
@@ -480,12 +485,32 @@ struct TownBar: View {
     ///
     /// The square tile that used to sit here was a workaround: the painted icon had
     /// no alpha, so an unclipped mark drew its own warmer paper as a visible square.
-    /// The Sep 19 logo is flat two-colour art, so `wordmark.py` could resolve the
-    /// yellow field into alpha and the lockup now sits directly on the bar.
+    /// The logo is flat two-colour art, so its yellow field resolves into alpha and
+    /// the lockup sits directly on the bar.
     private var brandMark: some View {
         BlockPartyWordmark(height: TownBarMetric.wordmarkHeight)
             .foregroundStyle(Hue.ink)
     }
+}
+
+/// The calendar button's circle: Apple's Liquid Glass through UIKit (`UIGlassEffect`), not SwiftUI's `glassEffect`.
+/// SwiftUI's glass ignores the bar's fade as the feed carries it out of home and goes dark over a dark photo, even
+/// with the scheme pinned (eyes pass 2026-12-20); UIKit's fades 1:1 with the bar's opacity and stays light with
+/// its own style pinned, so the ink mark reads over any photo (BP app town-feed 97).
+private struct GlassDisc: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        let glass = UIGlassEffect(style: .regular)
+        // The approved mock's glass, 62% white over the blur: without it the glass darkens over a dark photo and the
+        // ink mark is lost (eyes pass 2026-12-20).
+        glass.tintColor = UIColor(Hue.surface.onLightCanvas).withAlphaComponent(TownBarMetric.calendarGlassWhite)
+        let view = UIVisualEffectView(effect: glass)
+        view.cornerConfiguration = .capsule()
+        view.overrideUserInterfaceStyle = .light
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIVisualEffectView, context: Context) {}
 }
 
 /// Instagram's status-bar edge: the feed under the clock blurred and mixed toward

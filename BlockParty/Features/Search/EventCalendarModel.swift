@@ -3,7 +3,7 @@
 //  Block Party — the Event calendar's year of public Events (BP app five-tabs 10), held once by the session
 //  (`AppSession`) for every screen that shows it: Search's calendar pill and typing, the Week at the top of Friends, the
 //  map, Place pages and Friends are going (BP app codebase-health-4 03). It owns the read, the account change, the
-//  days, the photos, Still on, the reader's order, and a day's games less your hides.
+//  days, Still on, the reader's order, and a day's games less your hides.
 //
 
 import Foundation
@@ -19,9 +19,6 @@ final class EventCalendarModel {
     /// The reader's order for the next 14 days' day cards (BP app feed-learns 24), read with the year; nil until it
     /// lands or when it can't be read, and those days keep the calendar's order.
     private(set) var order: CalendarOrder?
-    /// The same days, each with the Event whose photo its calendar circle shows first (`EventCalendar.photoFirst`,
-    /// five-tabs 15), made once per read.
-    private(set) var photos: [Date: [DailyEvent]]?
     /// The Events still on each day after their first (`EventCalendar.stillOn`, data-audit 08), made once per read:
     /// the day card's "Still on" row.
     private(set) var stillOn: [Date: [DailyEvent]] = [:]
@@ -30,8 +27,8 @@ final class EventCalendarModel {
     private(set) var placeEventIDs: [String: Set<String>] = [:]
     /// Told each time the Events on screen change: Search's typing finds them (search-helpful 07).
     @ObservationIgnored var onShow: (_ now: Date) -> Void = { _ in }
-    /// The day those photos were walked from.
-    @ObservationIgnored private var photosDay: Date?
+    /// The day the read on screen was laid out on: Still on runs from its month.
+    @ObservationIgnored private var shownDay: Date?
     /// A read is in flight: a place's page waits on it rather than start another (place-pages 05).
     @ObservationIgnored private var reading = false
     @ObservationIgnored private var latest = 0
@@ -85,9 +82,9 @@ final class EventCalendarModel {
             if let order { self.order = order }
             // The same year as on screen: nothing to redraw. Re-reading it on every visit to the pill
             // froze the calendar for a fifth of a second a moment after it opened (BP app tab-lag 02). A new day
-            // walks the photos again from it, so the calendar's today matches the week's (five-tabs 15's review).
+            // lays it out again from that day.
             guard events == nil || rows != self.rows
-                    || photosDay != EventCalendar.calendar.startOfDay(for: .now) else { return }
+                    || shownDay != EventCalendar.calendar.startOfDay(for: .now) else { return }
             self.rows = rows
             show(rows.compactMap(YouCalendar.event(from:)))
         } catch {
@@ -145,8 +142,7 @@ final class EventCalendarModel {
         let ordered = EventCalendar.ordered(events)
         self.events = ordered
         days = YouCalendar.byDay(ordered)
-        photosDay = EventCalendar.calendar.startOfDay(for: now)
-        photos = days.map { EventCalendar.photoFirst($0, today: photosDay ?? now) }
+        shownDay = EventCalendar.calendar.startOfDay(for: now)
         stillOn = EventCalendar.stillOn(ordered, from: EventCalendar.month(of: now))
         onShow(now)
     }

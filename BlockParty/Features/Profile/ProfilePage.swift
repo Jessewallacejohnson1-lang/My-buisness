@@ -155,6 +155,8 @@ enum ProfileMetric {
     static let cardInset: CGFloat = 12
     static let cardLine: CGFloat = 0.5
     static let rowText: CGFloat = 3
+    /// Posts (backlog 71): on glass the frosted cards 12 pt apart (the mock's `.list .card`); on white the Town feed's 8.
+    static let postGap: CGFloat = 12
     /// The top circles, Hypelist's measured: 42 pt in a 44 pt tap box, 16 pt from the side, 8 pt
     /// apart, their tops at the safe area's top.
     static let glass: CGFloat = 42
@@ -175,14 +177,16 @@ enum ProfileMetric {
     static let glassDrop: CGFloat = 2
 }
 
-/// Your page's three tabs, Instagram's grid and Tagged in BP's words (you-tab 15): Going opens first.
+/// Your page's four tabs, Instagram's grid and Tagged in BP's words (you-tab 15): Going opens first; Posts second
+/// (backlog 71).
 enum ProfileTab: CaseIterable {
-    case going, groups, liked
+    case going, posts, groups, liked
 
     /// What VoiceOver says for each; the strip itself shows glyphs only, as Instagram's.
     var label: String {
         switch self {
         case .going: "Going"
+        case .posts: "Posts"
         case .groups: "Groups"
         case .liked: "Liked"
         }
@@ -196,6 +200,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var calendar: YouPage?
     /// Your own page: what you hearted, the Liked tab (it left Settings, you-tab 15).
     var liked: LikedList? = nil
+    /// Their posts, newest first (backlog 71): your Posts tab, or the Posts section last on a neighbour's page.
+    var posts: PostsRead? = nil
     /// Your own page, as a business account: your Place's row under the buttons (business-accounts 03).
     var business: YourBusinessRow? = nil
     /// Your own page: Add your LinkedIn under the buttons, while it's offered and you have none (onboarding-fixes 08).
@@ -227,6 +233,10 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var switchName: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// A neighbour's page on glass, their photo blurred under it (BP app backlog 92); nil on your own white one.
+    @Environment(\.pageGlass) private var glass
+    /// What you took out or deleted, which leaves the Posts too.
+    @Environment(TownFeed.self) private var feed: TownFeed?
     @Namespace private var zoom
     @Namespace private var tabLine
     /// Your page's open tab: Going on every open of the app (picked), a tap away from the others.
@@ -236,11 +246,17 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         Text(face.name)
             .font(.displaySemi(26))
             .tracking(ProfileMetric.nameTracking)
-            .foregroundStyle(Hue.ink)
+            .foregroundStyle(ink)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
     @State private var showingPhoto = false
+
+    /// The words: ink on white, white on glass; the grey ones white at the glass's share.
+    private var ink: Color { glass?.ink ?? Hue.ink }
+    private var sub: Color { glass?.subInk ?? Hue.inkSecondary }
+    /// A date tile's and a Group's square.
+    private var tileFill: Color { glass == nil ? Hue.fill : Hue.glassInk.opacity(GlassMetric.tile) }
 
     private typealias Event = EventPage.Metric
     private typealias Sizes = GroupPage.Metric
@@ -276,14 +292,12 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                         switch tab {
                         case .going:
                             EmptyView()
+                        case .posts:
+                            if let posts { postsTab(posts) }
                         case .groups:
                             if let findGroups, face.groups.isEmpty {
                                 // Liked's empty line and Find button, then Start a group and Groups to join.
-                                Text("No Groups yet")
-                                    .font(.sans(15))
-                                    .foregroundStyle(Hue.inkSecondary)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.top, ProfileMetric.tabsToPage + YouMetric.emptyLine)
+                                emptyLine("No Groups yet")
                                 FindButton(title: "Find Groups", action: findGroups)
                                     .padding(.horizontal, YouMetric.findSide - ProfileMetric.pictureSide)
                                     .padding(.top, AgendaMetric.findAbove)
@@ -314,6 +328,12 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                         section("Groups")
                         groupsCard(top: ProfileMetric.cardTop)
                     }
+
+                    // Last, and only once there's one you may see (a Friends post only for their friends).
+                    if let posts, !posts.shown(feed).isEmpty || posts.failed {
+                        section("Posts")
+                        postList(posts, top: ProfileMetric.cardTop)
+                    }
                 }
             }
             .padding(.horizontal, ProfileMetric.pictureSide)
@@ -322,7 +342,14 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: face.shape)
         }
-        .background(Hue.paper.ignoresSafeArea())
+        .background {
+            if glass != nil {
+                GlassGround(picture: face.avatarUrl.flatMap(URL.init(string:)))
+            } else {
+                Hue.paper.ignoresSafeArea()
+            }
+        }
+        .modifier(ClockBand(on: glass != nil, picture: face.avatarUrl.flatMap(URL.init(string:))))
         // Outside the scroll, so the buttons stay put; read first by VoiceOver, as they sit. The
         // circles' tops at the safe area's, 16 pt from the sides; their tap boxes reach 1 pt past.
         .overlay(alignment: .top) {
@@ -334,6 +361,10 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         }
         .accessibilityElement(children: .contain)
         .toolbar(.hidden, for: .navigationBar)
+        // Your Posts read each time the tab opens, and again once a post you sent is up.
+        .task(id: tab == .posts ? "posts " + (PostOutbox.shared.justPosted ?? "") : nil) {
+            if tab == .posts, calendar != nil { await posts?.load() }
+        }
         .fullScreenCover(isPresented: $showingPhoto) {
             ProfilePhotoView(url: face.avatarUrl.flatMap(URL.init(string:)), name: face.name)
                 .navigationTransition(.zoom(sourceID: "photo", in: zoom))
@@ -374,7 +405,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 Text(bio)
                     .font(.apple(16))
                     .lineSpacing(ProfileMetric.bioLineSpacing)
-                    .foregroundStyle(Hue.ink)
+                    .foregroundStyle(glass == nil ? Hue.ink : Hue.glassInk.opacity(GlassMetric.bio))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, ProfileMetric.bioTop)
             } else if face.addsBio, let edit {
@@ -398,7 +429,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Your tab strip, Instagram's: three glyphs edge to edge, the picked one ink with the line under it, which
+    /// Your tab strip, Instagram's: four glyphs edge to edge, the picked one ink with the line under it, which
     /// slides to the next on a tap. Taps only, so the Agenda keeps its sideways swipe (Jesse, you-tab 15).
     private var tabStrip: some View {
         HStack(spacing: 0) {
@@ -435,11 +466,56 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     private func tabGlyph(_ item: ProfileTab) -> some View {
         switch item {
         case .going: Image(systemName: "calendar").font(.glyph(ProfileMetric.tabGlyph))
+        // Apple's speech bubble with lines, the mock's.
+        case .posts: Image(systemName: "text.bubble").font(.glyph(ProfileMetric.tabGlyph))
         // Search's group icon, as a Group with no logo shows.
         case .groups: Image(systemName: "person.2").font(.glyph(ProfileMetric.tabGlyph))
         // The app's own heart, as the Liked row had it.
         case .liked: FeedActionGlyphView(glyph: .heart, size: ProfileMetric.tabGlyph)
         }
+    }
+
+    /// Your Posts tab: your post still in its check on top, as on Town, then your posts as the Town feed draws them.
+    /// Nothing while it first reads; "No posts yet" on an empty answer.
+    @ViewBuilder private func postsTab(_ posts: PostsRead) -> some View {
+        let sending = PostOutbox.shared.sent.flatMap { sent in
+            sent.asPlace || posts.shown(feed).contains { $0.id == sent.id } ? nil : sent
+        }
+        if let sending {
+            // Its tap reopens New post from Town; here it only shows the post on its way, so it takes no touch.
+            PostingPostCard(sent: sending) {}
+                .allowsHitTesting(false)
+                .padding(.horizontal, -ProfileMetric.pictureSide)
+                .padding(.top, ProfileMetric.tabsToPage)
+        }
+        if sending == nil, posts.posts?.isEmpty == true, !posts.failed {
+            emptyLine("No posts yet")
+        } else {
+            postList(posts, top: sending == nil ? ProfileMetric.tabsToPage : TownFeedMetric.cardGap)
+        }
+    }
+
+    /// The posts edge to edge, as the Town feed's (the cards keep its 8 pt sides, or 20 on glass); a failed read
+    /// with none to show says so.
+    @ViewBuilder private func postList(_ posts: PostsRead, top: CGFloat) -> some View {
+        let shown = posts.shown(feed)
+        if shown.isEmpty && posts.failed {
+            emptyLine("Couldn't load")
+        } else {
+            PostRows(posts: shown, spacing: glass == nil ? TownFeedMetric.cardGap : ProfileMetric.postGap)
+                .environment(\.postsOf, posts.person)
+                .padding(.horizontal, -ProfileMetric.pictureSide)
+                .padding(.top, top)
+        }
+    }
+
+    /// A tab's or section's line when it has nothing: Groups' "No Groups yet".
+    private func emptyLine(_ words: String) -> some View {
+        Text(words)
+            .font(.sans(15))
+            .foregroundStyle(sub)
+            .frame(maxWidth: .infinity)
+            .padding(.top, ProfileMetric.tabsToPage + YouMetric.emptyLine)
     }
 
     /// Your Groups, Start a group and, until you're in one, Groups to join; a neighbour's Groups.
@@ -479,7 +555,15 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 .frame(width: ProfileMetric.linkedinLogo, height: ProfileMetric.linkedinLogo)
                 .padding(.horizontal, ProfileMetric.linkedinPad)
                 .frame(height: ProfileMetric.linkedinPill)
-                .background(Hue.linkedInPill, in: Capsule())
+                .background {
+                    if glass != nil {
+                        // Frosted on glass, as Friends and Message are (BP app backlog 92).
+                        Capsule().fill(Hue.glassInk.opacity(GlassMetric.button))
+                            .overlay { Capsule().strokeBorder(Hue.glassInk.opacity(GlassMetric.buttonRim), lineWidth: GlassMetric.rim) }
+                    } else {
+                        Capsule().fill(Hue.linkedInPill)
+                    }
+                }
                 .frame(minHeight: PageMetric.tapMin)
                 .contentShape(Rectangle())
         }
@@ -550,10 +634,10 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             number
                 .font(.apple(17, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(ink)
             Text(word)
                 .font(.apple(15))
-                .foregroundStyle(Hue.inkSecondary)
+                .foregroundStyle(sub)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
@@ -576,7 +660,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             ForEach(["friends", "following", "followers"], id: \.self) { word in
                 countColumn(number: Text(verbatim: "24"), word: word)
                     .overlay(alignment: .top) {
-                        SkeletonBlock(cornerRadius: ProfileMetric.countSkeletonHeight / 2, color: Hue.onboardingField)
+                        SkeletonBlock(cornerRadius: ProfileMetric.countSkeletonHeight / 2,
+                                      color: glass == nil ? Hue.onboardingField : tileFill)
                             .frame(width: 2 * ProfileMetric.picture / 5, height: ProfileMetric.countSkeletonHeight)
                             .padding(.top, ProfileMetric.countSkeletonHeight / 2)
                     }
@@ -591,7 +676,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     private func section(_ title: String) -> some View {
         Text(title)
             .font(.display(20))
-            .foregroundStyle(Hue.ink)
+            .foregroundStyle(ink)
             .accessibilityAddTraits(.isHeader)
             .padding(.top, ProfileMetric.sectionTop)
     }
@@ -603,9 +688,15 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             .padding(.horizontal, ProfileMetric.cardInset)
             .padding(.bottom, ProfileMetric.cardInset)
             .background {
-                shape.fill(Hue.surface)
-                    .modifier(CardShadow())
-                    .overlay { shape.strokeBorder(Hue.hairline, lineWidth: ProfileMetric.cardLine) }
+                if glass != nil {
+                    // Frosted on glass: white at 10%, a white rim at 18%, no lift.
+                    shape.fill(Hue.glassInk.opacity(GlassMetric.card))
+                        .overlay { shape.strokeBorder(Hue.glassInk.opacity(GlassMetric.cardRim), lineWidth: ProfileMetric.cardLine) }
+                } else {
+                    shape.fill(Hue.surface)
+                        .modifier(CardShadow())
+                        .overlay { shape.strokeBorder(Hue.hairline, lineWidth: ProfileMetric.cardLine) }
+                }
             }
             .padding(.top, top)
     }
@@ -617,14 +708,14 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             VStack(spacing: 0) {
                 Text(tile.month)
                     .font(.apple(11, weight: .semibold))
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(glass == nil ? Hue.inkSecondary : Hue.glassMonth)
                 Text(tile.day)
                     .font(.apple(20, weight: .semibold))
-                    .foregroundStyle(Hue.ink)
+                    .foregroundStyle(ink)
                     .monospacedDigit()
             }
             .frame(width: Sizes.tile, height: Sizes.tile)
-            .background(Hue.fill, in: RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
+            .background(tileFill, in: RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
             .accessibilityHidden(true)
             rowWords(event.item.title) {
                 Text(ProfileFace.goingLine(event, now: face.now))
@@ -637,7 +728,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     /// date tile's square; its count from 3 members, as on Friends (first-look 04, 11).
     private func groupRow(_ group: TownGroup) -> some View {
         HStack(spacing: Sizes.rowGap) {
-            Hue.fill
+            tileFill
                 .overlay { YouGroupPicture(group: group, placePhoto: true) }
                 .frame(width: Sizes.tile, height: Sizes.tile)
                 .pictureGrows()
@@ -660,11 +751,11 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         VStack(alignment: .leading, spacing: ProfileMetric.rowText) {
             Text(title)
                 .font(.apple(16, weight: .semibold))
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(ink)
                 .multilineTextAlignment(.leading)
             line()
                 .font(.apple(13))
-                .foregroundStyle(Hue.inkSecondary)
+                .foregroundStyle(sub)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
@@ -788,16 +879,28 @@ struct ProfileGlassCircle<Glyph: View>: View {
     let glyph: Glyph
     var dark = false
     var flat = false
+    /// On a page on glass (a neighbour's, BP app backlog 92) a `flat` one is frosted instead: white at 16% over the thin
+    /// material, a 1 pt white rim at 26%, a white glyph, no lift.
+    @Environment(\.pageGlass) private var glass
+
+    private var frosted: Bool { flat && glass != nil }
 
     var body: some View {
         glyph
             .font(.glyph(17, weight: .semibold))
-            .foregroundStyle(dark ? Color.white : Hue.ink)
+            .foregroundStyle(dark || frosted ? Hue.glassInk : Hue.ink)
             .frame(width: ProfileMetric.glass, height: ProfileMetric.glass)
             // Over a pressed cover it dims with the page (the Picture press).
             .dimsOverPicture()
             .background {
-                if flat {
+                if frosted {
+                    Circle()
+                        .fill(Hue.glassInk.opacity(GlassMetric.circle))
+                        // The material's dark look, so it frosts the dark page rather than greying it.
+                        .background(.ultraThinMaterial, in: Circle())
+                        .environment(\.colorScheme, .dark)
+                        .overlay { Circle().strokeBorder(Hue.glassInk.opacity(GlassMetric.circleRim), lineWidth: GlassMetric.rim) }
+                } else if flat {
                     Circle()
                         .fill(Hue.surface)
                         .overlay { Circle().strokeBorder(Hue.hairline, lineWidth: ProfileMetric.glassRim) }
@@ -818,5 +921,15 @@ struct ProfileGlassCircle<Glyph: View>: View {
             .environment(\.colorScheme, .light)
             .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
             .contentShape(Rectangle())
+    }
+}
+
+/// A page on glass lays its ground under the clock too, so iOS inks it white (`glassClockBand`).
+private struct ClockBand: ViewModifier {
+    let on: Bool
+    let picture: URL?
+
+    func body(content: Content) -> some View {
+        if on { content.glassClockBand(picture) } else { content }
     }
 }

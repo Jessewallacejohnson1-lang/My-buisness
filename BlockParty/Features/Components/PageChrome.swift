@@ -53,6 +53,8 @@ struct MadeAfterOpen<Content: View>: View {
 /// passes under.
 struct PageBar: View {
     let title: String
+    /// The page's own ground, so the bar is one piece with it (Settings' grey, BP app backlog 92).
+    var ground: Color = Hue.paper
     let onBack: () -> Void
 
     var body: some View {
@@ -69,19 +71,21 @@ struct PageBar: View {
         }
         .frame(height: PageMetric.bar)
         .frame(maxWidth: .infinity)
-        .background(Hue.paper.ignoresSafeArea(edges: .top))
+        .background(ground.ignoresSafeArea(edges: .top))
     }
 }
 
 /// The back chevron: 44pt, fades while pressed.
 struct BackButton: View {
     let action: () -> Void
+    /// White on a page on glass (BP app backlog 92).
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "chevron.left")
                 .font(.glyph(20, weight: .semibold))
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(glass?.ink ?? Hue.ink)
                 .frame(width: PageMetric.bar, height: PageMetric.bar)
                 .contentShape(Rectangle())
         }

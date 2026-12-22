@@ -36,9 +36,13 @@ Read these first:
      gives no time. Give `end` whenever the page gives one ("10:00 am – 4:00 pm"), and never
      guess one it doesn't. A meal or doors before the main part ("6 pm dinner; 6:30 pm meeting")
      starts at the first time, when people arrive (Jesse, 2026-12-17: the Lions Club). Something
-     that runs over days gives its last day alone as `end` ("lit Friday at 4, burning through
+     that runs over days without a break gives its last day alone as `end` ("lit Friday at 4, burning through
      Oct 25": `"end": "2026-10-25"`), timed or all day, and the card says Now the whole time
-     (Jesse, 2026-10-20).
+     (Jesse, 2026-10-20). One flag for separate sessions over days (a two-day workshop, a movie both
+     mornings) ends at its last session: the page's end on the last day ("Mar 19 6-8 pm, Mar 20 9 am-3 pm":
+     `"end": "2027-03-20T15:00:00-05:00"`), else that last day alone ("Dec 24 & 25, showtime 10am":
+     `"end": "2026-12-25"`) (Jesse, 2026-12-22, BP app backlog 107). Flags for each date (a play's three
+     nights) stay an item each.
    - `area`: `town` when it happens in St. Joseph; `campus` for any CSB or SJU event; `game`
      for a high school game within 20 miles; `announced` for anything else a St. Joseph place
      posts, wherever it is. `outside` for an event at a business's location in another town
@@ -49,7 +53,10 @@ Read these first:
    - `trust`: the page's trust (`squishy` means `secondhand`).
    - Events: `size`, `signup_by` when sign-ups or tickets close, `closed: true` when nobody
      can still go (sign-ups or tickets closed, sold out, registration full, members or
-     invitation only). News: `category` (`announcement`, `road`, `school`,
+     invitation only), and `followers_only: true` for an Event only a school's own students, their families or its
+     staff can go to ("Students in grades 6-8: you and your families are invited", a class's parent night): the writer
+     shows it only to the school's followers (Jesse, 2026-12-21, BP app backlog 81). Never for what the school opens to
+     everyone: a game, a concert, a play, an open house, a fundraiser. News: `category` (`announcement`, `road`, `school`,
      `campus` or `business`). Both: `interest` (one id from the list, or null when none fits: a
      taco night is `dining`, a new latte `coffee`, a road closure null; the Town feed shows News to
      the neighbours who picked it first, town-feed 35), and `blurb` in plain words. An Event's
@@ -76,6 +83,36 @@ Read these first:
      price as the post gives it ("$1.29 muffins, $1.79 corn dogs, $6.99 pizza, 10 car washes for $85"),
      never the items alone, in at most 160 characters, the best deals first when not all fit; the card
      folds it at two lines with "… more" (Jesse, 2026-12-19, BP app references/news-card-deals).
+
+## A news outlet's stories
+
+A page with `"outlet": true` in `pages.json` is a news outlet's feed (WJON, the Newsleaders, a nearby city's news
+flashes). An outlet reports on the whole area, so each story comes in by what it is about, not by who posted it (Jesse,
+2026-12-22, BP app area-news 02). The writer decides by the `town` you write: name the town where the story happens,
+never the outlet's.
+
+1. **Never in.** Drop it wherever it happened: crime and arrests, court cases, obituaries and death notices, state or
+   national politics and elections, crashes, opinion columns and letters, paid or sponsored posts, contests, national or
+   wire stories, classifieds, legal and public notices, the outlet's own promotions. One exception: a danger people must
+   act on today or tomorrow (a winter storm warning, a boil-water notice, a main road shut suddenly) is kept, and called
+   by its place like any story.
+2. **About St. Joseph.** St. Joseph, or a St. Joseph place, school or person, is the story's subject: `town`
+   "St. Joseph", `area` "town". A story about CSB or SJU, their teams and students included: `area` "campus". Keep
+   every such story that is no never-in kind, however small or soft: a neighbour's profile, a feature, a review of a
+   St. Joseph place, a city notice, a story weeks old in the feed. Its level decides how far it goes, not you. A passing
+   mention is not the subject ("12 students honoured, one from St. Joseph"; a St. Cloud story quoting a St. Joseph
+   man): call that story by where it happens.
+3. **Area.** Every other story: `area` "area", and `town` the one town it happens in, as a neighbour says it
+   ("Sartell", "St. Cloud", "Cold Spring"). A story about a whole area takes the area's name: "Stearns County",
+   "Benton County", "St. Cloud area", "Central Minnesota", or "Minnesota" for a statewide story that reaches St. Joseph
+   itself (a storm across the state, a rule every driver meets). You don't measure the miles and you don't decide how
+   big the story is: the writer keeps the towns within 25 miles, and two helpers rate the story before anyone sees it.
+   A story set somewhere far off, or with no place a neighbour could name, is `outside`.
+4. **News, not Events.** An outlet's story is `kind` "news", an upcoming event in another town too (a county fair's
+   dates are News). Only something in St. Joseph or at CSB or SJU that a neighbour can go to is an Event, as from any
+   page. A game story (a result, a preview, an athlete's award) is News like any other, called by its team's town.
+5. `source_url` is the story's own link, `trust` secondhand, and the `category` as for any News (`school` for a
+   school's or a team's story). The title and blurb are your own words, never the headline copied or the story's text.
 
 ## Event size
 

@@ -44,6 +44,65 @@ final class NewEventTests: XCTestCase {
         XCTAssertEqual(input.category, EventCategory.other.rawValue)
     }
 
+    // MARK: New event's page (BP app backlog 93)
+
+    func testAnEventIsPublicWithNoEndUntilPicked() {
+        var draft = NewEventDraft(now: town("2026-12-20 15:00"))
+        draft.name = "Holiday Lights Walk"
+        draft.place = "Millstream Park"
+        let input = draft.input(id: "e1", imageURL: nil)
+        XCTAssertFalse(input.friendsOnly)
+        XCTAssertNil(input.endAt)
+        draft.friendsOnly = true
+        XCTAssertTrue(draft.input(id: "e1", imageURL: nil).friendsOnly, "Friends goes out")
+    }
+
+    func testEndTimeStartsTwoHoursAfterTheStart() {
+        var draft = NewEventDraft(now: town("2026-12-20 15:00"))
+        draft.when = town("2026-12-26 18:00")
+        draft.ends = true
+        XCTAssertEqual(draft.endsAt, town("2026-12-26 20:00"))
+        XCTAssertEqual(draft.input(id: "e1", imageURL: nil).endAt, "2026-12-27T02:00:00Z", "the Town's 8 PM, as UTC")
+        draft.ends = false
+        XCTAssertNil(draft.endsAt, "switched off, no end")
+    }
+
+    func testAnEndBeforeTheStartIsTheNextDay() {
+        var draft = NewEventDraft(now: town("2026-12-20 15:00"))
+        draft.when = town("2026-12-26 22:00")
+        draft.ends = true
+        draft.end = town("2026-12-20 01:00")
+        XCTAssertEqual(draft.endsAt, town("2026-12-27 01:00"), "only the end's clock counts")
+    }
+
+    func testAboutAloneAsksBeforeItsThrownAway() {
+        let model = NewEventModel()
+        XCTAssertFalse(model.edited)
+        model.draft.about = "Bring a sled"
+        XCTAssertTrue(model.edited)
+    }
+
+    func testPostingAsYourPlaceTakesFriendsOffItsEvent() {
+        let model = NewPostModel()
+        model.eventModel.draft.friendsOnly = true
+        model.asPlace = PostingAs(kind: .place, id: "own-cafe", name: "Own Cafe")
+        XCTAssertFalse(model.eventModel.draft.friendsOnly)
+    }
+
+    func testTheAtButtonTypesAnAtTheNameRowReads() {
+        let (empty, at) = AtTyping.insertAt("", cursor: "".endIndex)
+        XCTAssertEqual(empty, "@")
+        XCTAssertNotNil(AtTyping.typed(empty, cursor: at), "the row comes up")
+        let words = "Sledding with"
+        let (spaced, after) = AtTyping.insertAt(words, cursor: words.endIndex)
+        XCTAssertEqual(spaced, "Sledding with @", "a space so it doesn't touch the word")
+        XCTAssertEqual(after, spaced.endIndex)
+        let mid = "Hi  there"
+        let (inMiddle, cursor) = AtTyping.insertAt(mid, cursor: mid.index(mid.startIndex, offsetBy: 3))
+        XCTAssertEqual(inMiddle, "Hi @ there")
+        XCTAssertEqual(inMiddle[..<cursor], "Hi @")
+    }
+
     // MARK: Several places (BP app town-feed 54)
 
     func testOnePlaceSendsNoMorePlaces() {
@@ -340,6 +399,16 @@ final class NewEventTests: XCTestCase {
         XCTAssertEqual(asked, [["still"]], "a decided one isn't asked again")
         let reread = HelloInbox(keep: keep)
         XCTAssertEqual(reread.items.count, 3, "kept on the phone")
+    }
+
+    /// The Review read sends only real Event ids (BP app backlog 98): a sample bell's made-up id sends no read at all,
+    /// so the server never refuses one.
+    func testReviewReadSendsOnlyRealEventIDs() {
+        let real = "3F2504E0-4F89-11D3-9A0C-0305E82C3301"
+        XCTAssertEqual(CommunityAPI.statusIDs([real]), "in.(\(real))")
+        XCTAssertNil(CommunityAPI.statusIDs(["e1", real]), "one made-up id: no read")
+        XCTAssertNil(CommunityAPI.statusIDs(["sample-quiz", "sample-swap"]))
+        XCTAssertNil(CommunityAPI.statusIDs([]))
     }
 
     // MARK: New post (town-feed 29)

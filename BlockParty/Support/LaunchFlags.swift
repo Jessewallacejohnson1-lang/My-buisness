@@ -64,6 +64,9 @@ nonisolated enum LaunchFlags {
         /// evening can be shot at any time. The Town feed's Event of the day poster runs on it. With `-daily-samples`
         /// the samples follow it: Event of the day 8 to 12, 16 to 17 and 19 to 21, and at 21 or later it is gone.
         case dailyHour = "-daily-hour"
+        /// `-birthday <yyyy-mm-dd>` (with `-town-samples`) answers your own row with that birthday, so Invite friends and
+        /// Messages send the line for that Age (BP app friends 27).
+        case birthday = "-birthday"
         /// `-daily-samples` puts samples in place of the day's live reads, for design work: three sample Events of the
         /// day (each day of the week gets them, for the Town poster and the You Agenda), the Friends tab's Friends are
         /// going (three Events with invented friends) and the friends' faces under its week. Without it only what is
@@ -142,7 +145,7 @@ nonisolated enum LaunchFlags {
         /// that tab. Add `-group-invite` to push Invite friends inside the sheet, or `-group-admin` to open the sample
         /// Group's page inside it.
         case startGroup = "-start-group"
-        /// `-group-admin admin|member|private|waiting|requests|empty|outsider|asker|edit|hand|close|event|meets|chat|chat-empty|teen` opens a
+        /// `-group-admin admin|member|private|waiting|requests|empty|outsider|asker|edit|hand|close|event|meets|chat|chat-empty|chat-long|teen` opens a
         /// sample Group's page (Joetown Sewing Circle) with no read (start-a-group 04; with `-start-group`, inside that
         /// sheet once New group is up): `admin` yours to run, its two Invited faces shown (start-a-group 13); `member` a
         /// member's, its Admin the first sample neighbour; `private` a member's private Group; `waiting` one still on its
@@ -173,6 +176,10 @@ nonisolated enum LaunchFlags {
         /// own record (148) or a plain thank-you (64); `all` reads all three, the oldest dropping and the rest behind
         /// the bell. The pill's memory starts empty, as `-hello-later`'s; the day's hello stays away.
         case helloCrowd = "-hello-crowd"
+        /// `-hello-attended music|game|food|market|church|trivia|kids|fundraiser|learn|festival|race|plain`: 8 s after
+        /// launch the pill says the week's first Event you went to (BP app backlog 83), the Town feed's first Event of
+        /// that kind (else its first) standing in for one you went to; the day's hello stays away.
+        case helloAttended = "-hello-attended"
         /// `-hello-drop` shows the hello pill on every launch, 8 s after launch so a recording that starts after launch
         /// (eyes.py settles 6 s) sees it drop. Any other launch flag keeps the day's hello away (except
         /// `-new-event-photo`), so other runs' frames stay as they were. `-hello-welcome` shows the first open's
@@ -207,7 +214,7 @@ nonisolated enum LaunchFlags {
         /// `-hello-drop`, so it shows even though other launch flags keep the hello away.
         case helloWelcome = "-hello-welcome"
         /// `-launch-at <ms>` holds the launch (BP app references/robinhood-opening) at that moment, in milliseconds: in
-        /// the hold, in the close into the tab bar's Bp!, or in the fade (`LaunchMotion.frame(at:)`), so a still of any
+        /// the hold, in the fall into the Post button's +, or in the fade (`LaunchMotion.frame(at:)`), so a still of any
         /// frame can be taken. It plays the launch under `-ui-tests` too. Past the launch's end the yellow is gone and
         /// taps reach the app, though a held launch never ends. Like every launch, it does not play when the app
         /// reopens where you left it (`-left-off`).
@@ -251,9 +258,8 @@ nonisolated enum LaunchFlags {
         /// chat keeps Apple's picker. It lets the hello pill drop, as a launch with no flag does, so the pill a new
         /// Event's Share drops can be recorded.
         case newEventPhoto = "-new-event-photo"
-        /// `-new-event-places "A|B|C"` opens New post (with `-new-post`) with Event turned on, named "Stitch and Sip
-        /// crawl", and those places picked, the first as Place and the rest after it, as a neighbour's Event at several
-        /// places is made (town-feed 54).
+        /// `-new-event-places "A"` opens New post (with `-new-post`) on New event, filled in as the mock's typed-out
+        /// Event: "Holiday Lights Walk" at the first place, with its About (BP app backlog 93).
         case newEventPlaces = "-new-event-places"
         /// `-new-post` opens New post at launch (BP app references/post-screen, town-feed 29), signed in or not; a post
         /// only goes up with an account. Pair with `-new-event-photo`, `-new-post-words` and `-new-event-places` to
@@ -394,7 +400,8 @@ nonisolated enum LaunchFlags {
         /// foot, and onboarding skips the Facebook step. For a proof account, which has no Facebook: Disconnect there
         /// answers with an error.
         case facebookLinked = "-facebook-linked"
-        /// `-pill-cycle` (with `-open-tab search`) taps Search's pills in turn every 2.5 s, from the second pill and
+        /// `-pill-cycle` (with `-open-tab search`) puts Search's field in use, so its pills show over the recents (BP app
+        /// backlog 89), and taps them in turn every 2.5 s, from the second pill and
         /// wrapping, so the phone can be measured with no hand on it (BP app tab-lag 02). Each is timed as
         /// `-frame-gap-log` times a finger's tap, with the screen held at 120 Hz: a `FrameGapLog: TAP pill-<pill>
         /// worst=<ms>ms stall=<ms>ms` line (`<pill>` is the pill's name as `-search-chip` takes it), the longest freeze
@@ -429,6 +436,10 @@ nonisolated enum LaunchFlags {
         /// `-profile-settings` opens your Profile and its Settings over it, on the stack from the first frame as a page
         /// put back is. `-profile-bottom` also scrolls it to Log out.
         case profileSettings = "-profile-settings"
+        /// `-push-ask going|message|friend` opens the ask before Apple's notifications question (`PushAskSheet`) for that
+        /// moment 2 s after launch, with a sample Event or neighbour, so it can be shot without an Attend, a message or an
+        /// Add friend; Continue still brings Apple's own ask (BP app wordmark-joins 02).
+        case pushAsk = "-push-ask"
         /// `-read-ahead-log` prints one line each time a photo or logo comes on screen, with its address: `ReadAhead:
         /// READY <kind> <url>` when it is drawn in its first frame, `ReadAhead: BLANK <kind> <url>` when it still has
         /// to load, so a scroll's blanks can be counted (BP app tab-lag 03). `<kind>` is `photo` for every picture the
@@ -454,10 +465,11 @@ nonisolated enum LaunchFlags {
         /// 200; a bar-height and inset feedback loop shows as a reversal on nearly every sample, the feed frozen at 1
         /// pt.
         case scrollLog = "-scroll-log"
-        /// `-search-chip all|calendar|businesses|sports|schools|events` (with `-open-tab search`) opens Search on that
-        /// pill: `businesses` is the logo wall, `sports` the sports' discs on the dark page and `schools` the schools'
-        /// discs there (school-search 04 and 10), `calendar` the Event calendar, a year of live public Events from
-        /// `get_town_calendar`, or You's invented ones under `-town-samples` (BP app five-tabs 10).
+        /// `-search-chip all|calendar|businesses|sports|schools|events` (with `-open-tab search`) pushes that pill's tile
+        /// page (BP app backlog 89): `businesses` is the logo wall, `sports` the sports' discs on the dark page and
+        /// `schools` the schools' discs there (school-search 04 and 10), `calendar` the Event calendar, a year of live
+        /// public Events from `get_town_calendar`, or You's invented ones under `-town-samples` (BP app five-tabs 10).
+        /// With `-search-focus` or `-search-words` it picks that pill over the recents or results instead.
         case searchChip = "-search-chip"
         /// `-search-no-friends-going` (with `-open-tab search` and `-town-samples`) gives All's friends row no friend
         /// Going, so it shows Suggested for you, the sample neighbours' cards (BP app backlog 75).
@@ -550,6 +562,9 @@ nonisolated enum LaunchFlags {
         /// (codebase-health-2 08). With `-town-volleyball`, `-town-soccer`, `-town-basketball`, `-town-hockey` or
         /// `-town-shootout` it replays that game instead.
         case townLive = "-town-live"
+        /// `-town-live-row` (with `-town-live`) leaves the replayed game off Going, so it plays in the Town feed's list
+        /// as a regular game's small row (BP app game-card 48).
+        case townLiveRow = "-town-live-row"
         /// `-agenda-games` (with `-town-samples`) puts four sample games on You's Agenda today (BP app backlog 47): CSB v
         /// Simpson's final, an hour and a half ago, SJU v Augsburg live with two friends going, Sartell v Anoka's 2–2
         /// final (Anoka has no logo) and SJU v Gustavus later tonight, so one still shows every state of the game card.
@@ -582,6 +597,10 @@ nonisolated enum LaunchFlags {
         /// calendar and Search count down (happening-now 07). When both are passed, `-town-now` wins on the two cards;
         /// the coffee still counts down.
         case townSoon = "-town-soon"
+        /// `-town-today` (with `-town-samples`) starts five more samples later today, half an hour apart from the next
+        /// half hour, each for a reason about you (an Interest, a friend, a follow, what you open): with the park concert
+        /// six, so the Town feed's "Today / Sunday ›" shows its five and the Today page lists all six (BP app town-feed 96).
+        case townToday = "-town-today"
         /// `-town-part` (with `-town-samples`) gives the first sample card (`e1`) and the photo-less City Council card
         /// (`e5`) an artist talk that began 10 minutes before launch, so both read "Now · Artist talk" behind the green
         /// dot (happening-now 04). Any Event page opened under it, sample or live, lists five sample parts in its
@@ -614,7 +633,12 @@ nonisolated enum LaunchFlags {
         /// and @Bad Habit Brewing (the real place's id, so it opens its page once Search has read it) and tagging
         /// #JoeTownNights (town-feed 60), and Sam's words alone at Millstream Park, tagging Ana, Friends only, long
         /// enough to fold with See more, with #sledding in its first line, so a tag's tap can be seen not to unfold it.
+        /// Every Profile shows the two as its own (backlog 71), yours as Jesse's; without the flag a Profile has none.
         case townPosts = "-town-posts"
+        /// `-town-posts-yours` (with `-town-posts`) makes Marlene's post yours, so its ••• and hold open your own menu,
+        /// Take out of Community in it (friends 24). With `-town-posts` alone her post is a picked Community story: it
+        /// shows "In Community" and sits among the Community tab's stories.
+        case townPostsYours = "-town-posts-yours"
         /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
         /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending
         /// nothing, so its "Couldn't save your profile" shows; every Join, heart and save gets no answer, so it stays

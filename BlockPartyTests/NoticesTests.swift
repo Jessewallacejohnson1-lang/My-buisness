@@ -240,4 +240,20 @@ final class NoticesTests: XCTestCase {
         XCTAssertEqual(rows.map(\.id), ["change:a", "joined:sam", "change:b"])
         XCTAssertEqual(Notices.sections(rows, now: now).map(\.title), ["Today", "Yesterday"])
     }
+
+    /// The glass under Notifications takes the newest row's picture that has one, and none falls to the fixed colour
+    /// (BP app backlog 92).
+    func testTheGlassTakesTheNewestPicture() {
+        func person(_ id: String, photo: String?) -> Neighbor {
+            Neighbor(userId: id, displayName: id, avatarUrl: photo, since: nil, relation: .stranger, mutualFriends: 0)
+        }
+        let blank = HelloItem(what: .joined(person("ana", photo: nil)), at: now - 3600)
+        let sam = HelloItem(what: .joined(person("sam", photo: "https://example.com/sam.jpg")), at: now - 2 * 3600)
+        let kate = HelloItem(what: .joined(person("kate", photo: "https://example.com/kate.jpg")), at: now - 3 * 3600)
+        let rows = BellRow.merged([], [kate, blank, sam])
+        XCTAssertEqual(BellRow.ground(rows, now: now, town: [])?.absoluteString, "https://example.com/sam.jpg",
+                       "the blank face is skipped; Sam is newer than Kate")
+        XCTAssertNil(BellRow.ground(BellRow.merged([], [blank]), now: now, town: []))
+        XCTAssertNil(BellRow.ground([], now: now, town: []))
+    }
 }

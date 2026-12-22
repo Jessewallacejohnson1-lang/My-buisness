@@ -49,7 +49,7 @@ in the post's order, up to NEWS_PICTURES, for the News page's swipe (BP app town
 An Event is looked at again when its host gives it a new cover (writer_wins empties photo_checked_at when its Facebook
 event's cover changes) or a post about it is first seen since its last look (BP app watch-every-place 24; Jesse,
 2026-11-14: "new images we can use"): the picture it shows now is laid out first as `now showing`, and a better pick
-retires it (public.retire_own_event_photos, this step's own picks only). An Event whose photo a person kept isn't.
+retires it (place_photos.retire; the Watch key takes down only this step's own picks). An Event whose photo a person kept isn't.
 
 Before any of that, a photo a person kept for an Event's title at its place (a publish sheet Jesse said yes to, not this
 step's own pick, and a photo, not a flyer) follows to that title's new dates: a show or class listed one day at a time gets its kept photo, not
@@ -652,8 +652,7 @@ def keep(out, dry_run=False, db=None, now=None):
             # photo and leaves its flyer (the photo shows first anyway); a new flyer, picked over the photo it showed,
             # replaces both, so the flyer shows.
             gone = [r["id"] for r in g.get("retire") or () if r["kind"] == "event" or flyer]
-            if gone:
-                db.rest("POST", "rpc/retire_own_event_photos", {"p_ids": gone})
+            place_photos.retire(db, gone, OWN, "a better pick for the Event")
             place_photos.save_picture(db, im, "flyer" if flyer else "event", c["page"], town=TOWN,
                                       events=[(e["id"], entry_of(e)) for e in g["events"]], description=shows,
                                       credit=(c.get("by") or g["events"][0].get("source_name")) if POST.search(c["page"]) else None,
@@ -1271,7 +1270,7 @@ def judge(out, now=None, db=None, grab=None):
 
 
 def judge_keep(out, dry_run=False, db=None):
-    """Each verdict on its picture's rows (public.judge_photos); down retires them, so each card falls back to its
+    """Each verdict on its picture's rows (public.judge_photos); down retires them (by retire_pictures), so each card falls back to its
     place's own picture. A picture no judge answered stays unjudged for the next morning. The lines go in the morning's
     report (finish)."""
     folder = out / "judge"
@@ -2125,8 +2124,8 @@ def selftest():
                             "file": str(out / "photos" / "c2.jpg"), "w": 1200, "h": 900, "about": "", "by": "Co-host"}]}
         (out / "photos" / "events.json").write_text(json.dumps([group]))
         for pick, flyer, sent, gone in (("c1", False, [], None),
-                                        ("c2", False, ["POST rpc/retire_own_event_photos", "PUT", "POST place_photos"], [8]),
-                                        ("c2", True, ["POST rpc/retire_own_event_photos", "PUT", "POST place_photos"], [7, 8])):
+                                        ("c2", False, ["POST rpc/retire_pictures", "PUT", "POST place_photos"], [8]),
+                                        ("c2", True, ["POST rpc/retire_pictures", "PUT", "POST place_photos"], [7, 8])):
             (out / "event_photos.jsonl").write_text(json.dumps({"event": "e1", "pick": pick, "shows": "Wreaths on a table",
                                                                 "flyer": flyer}) + "\n")
             (out / "photos" / "kept.json").unlink(missing_ok=True)
@@ -2134,7 +2133,8 @@ def selftest():
             line = keep(out, db=fake, now=now)
             calls = [m if m == "PUT" else f"{m} {p.split('?')[0]}" for m, p, b in fake.calls if m != "PATCH"]
             check(calls == sent and any(m == "PATCH" and "photo_checked_at" in b for m, p, b in fake.calls)
-                  and (gone is None or next(b for m, p, b in fake.calls if p == "rpc/retire_own_event_photos") == {"p_ids": gone})
+                  and (gone is None or next(b for m, p, b in fake.calls if p == "rpc/retire_pictures")
+                                     == {"p_ids": gone, "p_by": "event photos", "p_why": "a better pick for the Event"})
                   and all(r["credit"] == "Co-host" for m, p, b in fake.calls if p == "place_photos" for r in b),
                   {None: "what it shows now kept: nothing written but the look",
                    8: "a new cover photo beats it: its own photo retired (its own flyer stays), then the new one saved, "

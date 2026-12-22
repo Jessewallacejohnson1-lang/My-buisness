@@ -10,22 +10,51 @@ import XCTest
 
 final class EventCalendarPageTests: XCTestCase {
 
-    func testNextMonthTurnsTheMonthOnTheWeeksCalendar() {
+    /// The three glass buttons answer a touch (backlog 91): search swaps the month's row for the field and Cancel brings
+    /// it back; the filter opens Apple's menu with All Events on top.
+    func testTheCalendarsButtonsAnswer() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-ui-tests", "-skip-onboarding", "-open-tab", "search"]
         app.launch()
-        let button = app.buttons["Event calendar"].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 20), "Search's Event calendar pill isn't there")
-        button.tap()
-        let next = app.buttons["Next month"]
-        XCTAssertTrue(next.waitForExistence(timeout: 20), "the Event calendar didn't open")
-        // Previous month is there on every month, off on the first: it comes on once the month has turned. A fresh
-        // query each look: one bound before the tap was found again by its picture's name, "chevron.left", which
-        // three buttons share, so it never read the turn (2026-12-02).
-        let previousOn = app.buttons.matching(NSPredicate(format: "label == 'Previous month' AND isEnabled == true")).firstMatch
-        XCTAssertFalse(previousOn.exists, "the calendar opens on this month, where Previous month is off")
-        next.tap()
-        XCTAssertTrue(previousOn.waitForExistence(timeout: 15), "Next month didn't turn the month")
+        let button = onScreenCalendarButton(app)
+        XCTAssertNotNil(button, "Search's Event calendar tile isn't there")
+        button?.tap()
+        let search = app.buttons["Search Events"]
+        XCTAssertTrue(search.waitForExistence(timeout: 20), "the Event calendar didn't open")
+        XCTAssertTrue(app.buttons["Today"].exists)
+        search.tap()
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "search didn't open its field")
+        XCTAssertFalse(app.buttons["Today"].exists, "the field takes the month's row")
+        cancel.tap()
+        XCTAssertTrue(app.buttons["Filter"].waitForExistence(timeout: 10), "Cancel didn't bring the month's row back")
+        app.buttons["Filter"].tap()
+        XCTAssertTrue(app.buttons["All Events"].waitForExistence(timeout: 10), "the filter's menu didn't open")
+    }
+
+    /// The Town bar's calendar button opens the Event calendar on today (BP app town-feed 97).
+    func testTownsCalendarButtonOpensTheEventCalendarOnToday() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-tests", "-skip-onboarding"]
+        app.launch()
+        let button = onScreenCalendarButton(app)
+        XCTAssertNotNil(button, "the Town bar's calendar button isn't there")
+        button?.tap()
+        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 20), "the Event calendar didn't open on today")
+    }
+
+    /// Town's bar and Search both carry an "Event calendar" button, and every tab stays built: the one on screen.
+    private func onScreenCalendarButton(_ app: XCUIApplication) -> XCUIElement? {
+        let all = app.buttons.matching(NSPredicate(format: "label == 'Event calendar'"))
+        guard all.firstMatch.waitForExistence(timeout: 20) else { return nil }
+        let deadline = Date().addingTimeInterval(10)
+        repeat {
+            if let shown = all.allElementsBoundByIndex.first(where: { $0.isHittable }) { return shown }
+            Thread.sleep(forTimeInterval: 0.3)
+        } while Date() < deadline
+        return nil
     }
 }

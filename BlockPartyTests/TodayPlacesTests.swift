@@ -131,7 +131,7 @@ final class TodayPlacesTests: XCTestCase {
         XCTAssertEqual(middle.y, 80, accuracy: 0.001)
         let east = NowMapFrame.point(CLLocationCoordinate2D(latitude: NowMapFrame.center.latitude,
                                                             longitude: NowMapFrame.center.longitude + 0.01), in: size)
-        XCTAssertEqual(east.x - 185, 79.6, accuracy: 0.5)
+        XCTAssertEqual(east.x - 185, 33.5, accuracy: 0.5)  // zoom 11.2 (happening-now 13)
         let north = NowMapFrame.point(obbink, in: size)
         XCTAssertLessThan(north.y, 80, "Obbink is north of the middle")
         XCTAssertGreaterThan(north.x, 185, "and east of it")

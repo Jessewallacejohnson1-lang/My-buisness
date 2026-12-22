@@ -1,29 +1,38 @@
 //
 //  SearchNowMap.swift
 //  Block Party — the map first on Search's All pill (BP app happening-now 09): a still of the middle of town with
-//  today's Events on it as the map's own bubbles, "Happening today" in New post's Post-button pill at its top left.
-//  Once today's last Event is over it shows tomorrow's and says "Happening tomorrow". A tap grows it into the full
+//  today's Events on it as the map's own bubbles, "Today" and the weather in one Liquid Glass chip at its top left.
+//  Once today's last Event is over it shows tomorrow's and says "Tomorrow". A tap grows it into the full
 //  map (Apple's zoom transition); a tap on a bubble opens the map on that Event, its card up.
 //
 //  Reference: the round 6 mock Jesse said yes to (2026-12-10, BP app references/search-now-map,
-//  https://claude.ai/artifact/6k2PeuDSsaegbGRqANpi8k), after Meetup's map under its pills.
+//  https://claude.ai/artifact/6k2PeuDSsaegbGRqANpi8k), after Meetup's map under its pills. The chip, the expand
+//  button and the zoom: happening-now 13 (round 3 Jesse said yes to, 2026-12-20, BP app references/search-map-lighter,
+//  https://claude.ai/artifact/9gpp9UKWNP9dbtyPi1wFBU), after Apple Maps' weather chip and map buttons (iOS 26).
 //
 
 import SwiftUI
 import CoreLocation
 
-/// The still's frame: the mock's middle of town at the zoom where it fits 160 pt, so the bubbles are 36 pt.
+/// The still's frame: the middle of town, zoomed out to the town and its edges (happening-now 13: about 4.8 km either
+/// side, 2.1 km up and down), so an Event out of downtown gets its card too; the cards stay 34 pt.
 nonisolated enum NowMapFrame {
     static let center = CLLocationCoordinate2D(latitude: 45.56382, longitude: -94.3197)
-    static let zoom = 12.45
+    static let zoom = 11.2
     static let height: CGFloat = 160
     static let corner: CGFloat = 20
-    /// The pill and the expand button, in from the corners, and their height (the Post button's 38, made smaller).
+    /// The day's chip and the expand button, in from the corners, and their height (the Post button's 38, made smaller).
     static let inset: CGFloat = 12
     static let pill: CGFloat = 30
     static let pillWords: CGFloat = 15
     static let pillPad: CGFloat = 13
     static let growGlyph: CGFloat = 13
+    /// The day's chip: Apple Maps' weather chip, 30 pt tall with 10 pt corners, SF Pro; the day and the weather 9 pt
+    /// apart, 10 pt in from its sides.
+    static let chipCorner: CGFloat = 10
+    static let chipPad: CGFloat = 10
+    static let chipGap: CGFloat = 9
+    static let chipWords: CGFloat = 17
     /// The weather pill's symbol and its gap to the temperature (the mock's 6 pt gap; the symbol at the words' size).
     static let weatherGlyph: CGFloat = 15
     static let weatherGap: CGFloat = 6
@@ -54,7 +63,7 @@ struct SearchNowMap: View {
     @State private var width: CGFloat = 0
     @State private var shot: UIImage? = SearchNowMap.lastShot?.image
     @State private var open = false
-    /// The Town's weather on the card's top right (happening-now 12): now, or tomorrow's high on "Happening tomorrow".
+    /// The Town's weather beside the day in its chip (happening-now 12, 13): now, or tomorrow's high on "Tomorrow".
     /// Nil until it reads, or when WeatherKit or Apple's mark fails: no pill and no mark.
     @State private var weather: EventWeather? = SearchNowMap.lastWeather?.weather
     /// Where the small map sits on screen: the full map's swipe down shrinks it back into here. A plain box, so
@@ -63,7 +72,7 @@ struct SearchNowMap: View {
     private final class Slot { var frame: CGRect = .zero }
     /// What the map opens on: a tapped bubble's Event, or nothing.
     @State private var door = EventMapOpener(show: { _ in })
-    /// The bubbles at the still's zoom: 36 pt.
+    /// The map cards at the still's zoom: 34 pt.
     @State private var beads: MapZoom = {
         let zoom = MapZoom()
         zoom.update(NowMapFrame.zoom)
@@ -81,7 +90,7 @@ struct SearchNowMap: View {
         let shown = TodayPlaces.shown(cards, now: now)
         // The map's ground and pill while the Town feed is read, so the rows below don't jump when it lands.
         if !shown.events.isEmpty || townFeed.entries == nil && !townFeed.failed {
-            card(bubbles(shown.events), title: shown.tomorrow ? "Happening tomorrow" : "Happening today")
+            card(bubbles(shown.events), title: shown.tomorrow ? "Tomorrow" : "Today")
                 .padding(.horizontal, SearchMetric.side)
                 .padding(.top, NowMapFrame.top)
                 // Read again each hour, and when the card turns to tomorrow.
@@ -107,7 +116,7 @@ struct SearchNowMap: View {
         let spots = Dictionary(events.compactMap { e in e.spot?.coordinate.map { (e.id, $0) } }, uniquingKeysWith: { a, _ in a })
         let all = TodayPlaces(events: events, spots: spots).bubbles(now: now)
         let merged = TodayPlaces.merge(all, at: all.map { NowMapFrame.point($0.coordinate, in: size) },
-                                       within: beads.bead, now: now)
+                                       within: beads.side, now: now)
         return merged.map { ($0, NowMapFrame.point($0.coordinate, in: size)) }
             .filter { CGRect(origin: .zero, size: size).contains($0.point) }
     }
@@ -129,25 +138,58 @@ struct SearchNowMap: View {
                     }
                 }
                 .overlay {
-                    // The bubbles' glass in its own container, so it draws inside the card: loose, Liquid Glass
-                    // drew over Search's field and pills as the card scrolled under them (happening-now 11).
-                    // Spacing 0: two bubbles never melt into one.
-                    GlassEffectContainer(spacing: 0) {
-                        ZStack {
-                            ForEach(bubbles, id: \.bubble.id) { b in
-                                TodayEventBubble(bubble: b.bubble, zoom: beads, still: true) {}
-                                    .position(b.point)
-                            }
+                    // The map's cards, no titles (map cards, BP app backlog 104).
+                    ZStack {
+                        ForEach(bubbles, id: \.bubble.id) { b in
+                            TodayEventBubble(bubble: b.bubble, zoom: beads, still: true) {}
+                                .position(b.point)
                         }
                     }
                 }
             .pictureGrows()
+            // The day's chip and the expand button in Apple Maps' clear glass, the map showing through; inside the
+            // card's clip in their own container, as the map once drew its bubbles (happening-now 11). The card takes their tap.
+            .overlay(alignment: .topLeading) {
+                GlassEffectContainer {
+                    HStack(spacing: NowMapFrame.chipGap) {
+                        Text(title)
+                        if let weather {
+                            HStack(spacing: NowMapFrame.weatherGap) {
+                                Image(systemName: weather.symbol)
+                                    .symbolRenderingMode(.multicolor)
+                                    .font(.glyph(NowMapFrame.chipWords))
+                                Text(weather.temperature)
+                            }
+                            .transition(.opacity)
+                        }
+                    }
+                    // Fixed, as map chrome (`.glyph`): the chip's 30 pt holds it at every text size, and a long press
+                    // shows it larger. Ink for a light ground in dark mode too: the map stays light.
+                    .font(.glyph(NowMapFrame.chipWords, weight: .semibold))
+                    .foregroundStyle(Hue.ink.onLightCanvas)
+                    .padding(.horizontal, NowMapFrame.chipPad)
+                    .frame(height: NowMapFrame.pill)
+                    .glassEffect(.regular, in: .rect(cornerRadius: NowMapFrame.chipCorner, style: .continuous))
+                    .accessibilityShowsLargeContentViewer()
+                }
+                .padding(NowMapFrame.inset)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                GlassEffectContainer {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.glyph(NowMapFrame.growGlyph, weight: .semibold))
+                        .foregroundStyle(Hue.ink.onLightCanvas)
+                        .frame(width: NowMapFrame.pill, height: NowMapFrame.pill)
+                        .glassEffect(.regular, in: Circle())
+                }
+                .padding(NowMapFrame.inset)
+            }
             .clipShape(shape)
             .overlay { shape.strokeBorder(.white.opacity(EventLook.hairline), lineWidth: 0.5) }
             .contentShape(shape)
         }
         .buttonStyle(.press(.picture(corner: NowMapFrame.corner)))
-        .accessibilityLabel("\(title), \(bubbles.count == 1 ? "1 place" : "\(bubbles.count) places") on the map\(weather.map { ", \(title == "Happening tomorrow" ? "tomorrow's high, " : "")\($0.spoken)" } ?? "")")
+        .accessibilityLabel("\(title), \(bubbles.count == 1 ? "1 place" : "\(bubbles.count) places") on the map\(weather.map { ", \(title == "Tomorrow" ? "tomorrow's high, " : "")\($0.spoken)" } ?? "")")
         .accessibilityHint("Opens the map")
         .matchedTransitionSource(id: "map", in: zoomSpace)
         // Mapbox's ⓘ, and Apple's Weather mark and Legal beside it whenever the weather shows; under
@@ -172,33 +214,6 @@ struct SearchNowMap: View {
                 }
             }
         }
-        .overlay(alignment: .topLeading) {
-            Button { show(nil) } label: {
-                Text(title).font(.displaySemi(NowMapFrame.pillWords))
-            }
-            .buttonStyle(MeetupPillStyle(height: NowMapFrame.pill, minWidth: 0, sidePadding: NowMapFrame.pillPad))
-            .padding(NowMapFrame.inset)
-            .accessibilityHidden(true)
-        }
-        .overlay(alignment: .topTrailing) {
-            // The weather in the Happening pill's own look: its charcoal, height and words.
-            if let weather {
-                Button { show(nil) } label: { WeatherPillWords(weather: weather) }
-                .buttonStyle(MeetupPillStyle(height: NowMapFrame.pill, minWidth: 0, sidePadding: NowMapFrame.pillPad))
-                .padding(NowMapFrame.inset)
-                .accessibilityHidden(true)
-                .transition(.opacity)
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            Button { show(nil) } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.glyph(NowMapFrame.growGlyph, weight: .semibold))
-            }
-            .buttonStyle(MeetupPillStyle(height: NowMapFrame.pill, minWidth: NowMapFrame.pill, sidePadding: 0))
-            .padding(NowMapFrame.inset)
-            .accessibilityHidden(true)
-        }
         .animation(Motion.smooth, value: shot != nil)
         // Never past the screen's: Search's page first measures far wider (SearchAtRest).
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { new in
@@ -208,17 +223,18 @@ struct SearchNowMap: View {
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slot.frame = $0 }
         .task(id: width) { await makeShot() }
-        // Each bubble's picture, so it comes on with its photo, not the empty glass.
+        // Each bubble's picture, every card of a stack, so it comes on with its photos, not blank.
         .task(id: bubbles.map(\.bubble.id)) {
-            POILogoCache.shared.prefetch(bubbles.compactMap { $0.bubble.picture?.url })
+            POILogoCache.shared.prefetch(bubbles.flatMap(\.bubble.pictures))
         }
         .fullScreenCover(isPresented: $open, onDismiss: { door.ask = nil }) {
+            // `fits`: far enough out to show every bubble the card shows (happening-now 14); a tapped bubble's Event wins.
             SJMapView(onClose: { open = false }, request: door, afterToday: true, landsIn: slot.frame, landsOn: shot, onLanded: {
                 // It has already shrunk into the small map: no zoom on top.
                 var still = Transaction()
                 still.disablesAnimations = true
                 withTransaction(still) { open = false }
-            })
+            }, fits: bubbles.flatMap { $0.bubble.events.compactMap { $0.spot?.coordinate } })
                 .environment(\.hostOpener, nil)
                 .timesOpen("map")
                 // The map's ground (`SJMapView`'s own, which its swipe down moves) as it grows, not a white sheet before

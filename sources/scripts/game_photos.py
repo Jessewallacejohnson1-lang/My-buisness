@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402  (the polite fetch)
 from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
+from two_checks import agree, record_rest, told  # noqa: E402
 
 COLLEGES = {  # team id: (athletics site, credit, the gender of every sport it plays, its accounts' entry in the social list)
     "saint-johns": ("https://gojohnnies.com", "Saint John's Athletics", "boys", "activities-athletic-sju"),
@@ -291,7 +292,9 @@ def kept_lines(run_, dry_run):
     found = json.loads((folder / "found.json").read_text())
     readings = [answers_in(f.read_text() if f.exists() else "") for f in (run_.folder / n for n in READINGS)]
     said = lambda c: [r.get(c["key"]) or {} for r in readings]
-    yes = lambda c: all(str(a.get("answer", "")).lower() == "yes" for a in said(c))
+    splits = []  # Two-checks' `both`: a photo goes live only when each helper, alone, said yes
+    yes = lambda c: agree("Does it show this team playing?", c["key"], told(*(a.get("answer", "") for a in said(c))),
+                          agent="game photos", record=splits.append)
     lines = []
     for f in found["found"]:
         what = f"{f['name']} {f['sport']}" + (f" ({f['subjects'][1]})" if len(f["subjects"]) > 1 else "")
@@ -311,9 +314,9 @@ def kept_lines(run_, dry_run):
             from PIL import Image
             import place_photos
             old = f["now"]["id"] if f.get("now") else None
-            step = lambda status: run_.db.rest("POST", "rpc/set_action_photo", {"p_id": old, "p_status": status})
+            back = lambda: run_.db.rest("POST", "rpc/set_action_photo", {"p_id": old, "p_status": "live"})
             if old:  # one live per team and sport: the old one steps down first
-                step("retired")
+                place_photos.retire(run_.db, [old], "game photos", f"a newer one both helpers said yes to ({c['page']})"[:200])
             try:
                 rows = place_photos.save_picture(run_.db, Image.open(c["file"]), "action", c["page"], town=run_.town,
                                                  entry_id=f"team-{f['team']}", credit=c.get("credit"),
@@ -321,11 +324,11 @@ def kept_lines(run_, dry_run):
                                                  proposed_by="game photos", name=f["subjects"][0])
             except Exception:  # the old photo goes back up: a failed save never leaves the team with none
                 if old:
-                    step("live")
+                    back()
                 raise
             if not rows:  # the same file is there already, live or taken down: never saved again
                 if old:
-                    step("live")
+                    back()
                 lines.append(f"- Action photo for {what} not saved: the same file is already there, live or taken down")
                 continue
             from urllib.parse import quote
@@ -333,11 +336,13 @@ def kept_lines(run_, dry_run):
             saved = got[0]["id"] if got else saved  # save_picture writes return=minimal: its id read back
         lines.append(f"- Action photo live: {what}, {c['from']} {c['date']} ({c['page']}), credit "
                      f"\"{c.get('credit') or c['from']}\"; both helpers said yes: {why[:400]}. Wrong? "
-                     f"`python3 sources/scripts/place_photos.py takedown {saved} \"<why>\"`"
+                     f"`python3 sources/scripts/place_photos.py retire {saved} \"<why>\"`"
                      + (" (dry run: nothing written)" if dry_run else ""))
     lines += [f"- No action photo for {m['name']} {m['sport']}: {m['why']}" for m in found["missed"]]
     if found.get("later"):
         lines.append(f"- Action photos: {found['later']} more teams and sports, looked at another morning")
+    if not dry_run:
+        record_rest(run_.db, splits)
     done.save(lines)
     return lines
 
@@ -410,11 +415,15 @@ def selftest():
         ok(len(posted) == 2 and posted[0][0]["source_url"].endswith("/p1") and posted[0][0]["entry_id"] == "team-saint-johns"
            and posted[0][0]["subjects"] == ["basketball", "boys"] and posted[0][0]["kind"] == "action",
            "only the photo both said yes to goes live, as the team's action photo")
-        ok(any("Action photo live: Saint John's Basketball" in ln and "a / a2" in ln for ln in lines), "the report gives both helpers' words")
+        ok(any("Action photo live: Saint John's Basketball" in ln and "a / a2" in ln and "place_photos.py retire " in ln
+               for ln in lines), "the report gives both helpers' words, and its Wrong? names the take-down (retire)")
         ok(any("none newer than the live one" in ln for ln in lines)
-           and [c[2] for c in db.calls if "set_action_photo" in c[1]] == [{"p_id": 7, "p_status": "retired"}],
+           and [(c[2]["p_ids"], c[2]["p_by"]) for c in db.calls if "retire_pictures" in c[1]] == [([7], "game photos")]
+           and not any("set_action_photo" in c[1] for c in db.calls),
            "an older photo leaves the live one up; a newer one retires it")
-        ok(keep(Run(tmp, date(2026, 12, 2), db)) == lines and len([c for c in db.calls if c[0] == "POST"]) == 3,
+        ok([(x["item"], x["split"]) for c in db.calls if c[1] == "rpc/record_two_check_splits" for x in c[2]["p_rows"]]
+           == [("p1", False), ("p2", True), ("p3", False), ("p4", False)], "each photo settled by Two-checks' both, its split kept")
+        ok(keep(Run(tmp, date(2026, 12, 2), db)) == lines and len([c for c in db.calls if c[0] == "POST"]) == 4,
            "a finish run again writes nothing twice")
 
     failed = [why for good, why in checks if not good]

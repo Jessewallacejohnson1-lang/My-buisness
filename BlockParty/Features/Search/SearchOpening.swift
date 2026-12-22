@@ -38,17 +38,23 @@ nonisolated enum OpeningMetric {
     static let cardHeight: CGFloat = 440
     static let cardCorner: CGFloat = 26
     static let cardGap: CGFloat = 10
-    /// The photo sits at the card's foot, 9% wider than the card each side, fading in over its top 88; above it the
-    /// same photo blurred fills the card.
-    static let photoHeight: CGFloat = 292
-    static let photoBleed: CGFloat = 32
-    static let photoFade: CGFloat = 88
+    /// The card's top is glass as tall as its words (BP app backlog 103, Jesse's mock C): the photo whole from its
+    /// foot to the card's, the same photo blurred behind both, tinted darker under the words.
     static let blur: CGFloat = 34
     static let blurOut: CGFloat = 60
+    static let glassTint: Double = 0.26
+    /// The glass's foot: a hairline, white at 45%.
+    static let glassLine: CGFloat = 0.5
+    static let glassLineWhite: Double = 0.45
+    /// Its top: a lit rim, white at 35%.
+    static let glassRim: CGFloat = 1
+    static let glassRimWhite: Double = 0.35
     static let wordsTop: CGFloat = 20
     static let wordsSide: CGFloat = 22
+    static let wordsFoot: CGFloat = 16
+    static let wordsWhite: Double = 0.85
     static let titleTop: CGFloat = 4
-    static let placeTop: CGFloat = 7
+    static let placeTop: CGFloat = 5
 
     // Popular this weekend.
     static let popularWidth: CGFloat = 280
@@ -280,7 +286,7 @@ struct ForYouDeck: View {
     }
 }
 
-/// A big photo card: when, the title in Font Dubai and the place over the photo's own blur, the photo at its foot.
+/// A big photo card: when, the title in Font Dubai and the place on the glass at its top, the photo under it.
 private struct ForYouCard: View {
     let event: DailyEvent
     let now: Date
@@ -293,10 +299,13 @@ private struct ForYouCard: View {
 
     var body: some View {
         NavigationLink(value: item) {
-            words
+            VStack(spacing: 0) {
+                words
+                photo
+            }
                 .containerRelativeFrame(.horizontal) { width, _ in width - OpeningMetric.cardInset }
                 .frame(height: OpeningMetric.cardHeight)
-                .background { picture.pictureGrows() }
+                .background { backdrop }
                 .overlay(alignment: .bottomLeading) {
                     if let credit = item.image.attribution { PhotoCredit(names: [credit]) }
                 }
@@ -324,52 +333,65 @@ private struct ForYouCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(when)
                 .font(.sansSemibold(15))
-                .foregroundStyle(.white.opacity(0.78))
+                .foregroundStyle(.white.opacity(OpeningMetric.wordsWhite))
             Text(item.title)
                 .font(.display(28))
                 .lineHeight(Font.cardTitleLine)
                 .foregroundStyle(.white)
                 .lineLimit(3)
-                .shadow(color: .black.opacity(0.18), radius: 6, y: 1)
                 .padding(.top, OpeningMetric.titleTop)
             if let place = item.whereLine {
                 Text(place)
                     .font(.sans(15))
-                    .foregroundStyle(.white.opacity(0.82))
+                    .foregroundStyle(.white.opacity(OpeningMetric.wordsWhite))
                     .lineLimit(1)
                     .padding(.top, OpeningMetric.placeTop)
             }
         }
         .padding(.top, OpeningMetric.wordsTop)
         .padding(.horizontal, OpeningMetric.wordsSide)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            // The words' shade: 34% at the top, 12% a third down, clear by 60%.
-            LinearGradient(stops: [.init(color: .black.opacity(0.34), location: 0),
-                                   .init(color: .black.opacity(0.12), location: 0.38),
-                                   .init(color: .clear, location: 0.6)],
-                           startPoint: .top, endPoint: .bottom)
+        .padding(.bottom, OpeningMetric.wordsFoot)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Edge to edge under the card's own top corners (its clip): a tint over the card's own blurred photo, which keeps
+        // the photo's colour (Jesse's pick, 2026-12-22). Not `.glassEffect`: Apple's glass drew past the card's clip and
+        // over Search's top bar while the card scrolled under it (iOS 26.5). Not a material: it greyed the photo.
+        .background { Color.black.opacity(OpeningMetric.glassTint) }
+        // The mock's lit rim along the glass's top.
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(.white.opacity(OpeningMetric.glassRimWhite))
+                .frame(height: OpeningMetric.glassRim)
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(.white.opacity(OpeningMetric.glassLineWhite))
+                .frame(height: OpeningMetric.glassLine)
         }
     }
 
-    private var picture: some View {
-        ZStack(alignment: .bottom) {
+    /// The photo from the glass's foot to the card's, filled, or whole when it's a flyer.
+    private var photo: some View {
+        ZStack {
+            if let url = item.image.url {
+                FeedCardURLPhoto(url: url, loadingFill: .clear, whole: item.whole ? 0 : nil)
+                    .pictureGrows()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+    }
+
+    /// The photo blurred behind the glass and the photo, past the card's edges so the blur's rim never shows, a
+    /// little darker; no photo, the poster colour.
+    private var backdrop: some View {
+        ZStack {
             Hue.poster
             if let url = item.image.url {
-                // The photo blurred, past the card's edges so the blur's rim never shows, a little darker.
                 FeedCardURLPhoto(url: url, loadingFill: .clear)
                     .blur(radius: OpeningMetric.blur)
                     .saturation(1.5)
                     .overlay(Color.black.opacity(0.22))
                     .padding(-OpeningMetric.blurOut)
-                FeedCardURLPhoto(url: url, loadingFill: .clear, whole: item.whole ? 0 : nil)
-                    .frame(height: OpeningMetric.photoHeight)
-                    .padding(.horizontal, -OpeningMetric.photoBleed)
-                    .mask {
-                        LinearGradient(stops: [.init(color: .clear, location: 0),
-                                               .init(color: .black, location: OpeningMetric.photoFade / OpeningMetric.photoHeight)],
-                                       startPoint: .top, endPoint: .bottom)
-                    }
             }
         }
     }
@@ -452,8 +474,12 @@ private struct PopularCard: View {
             .buttonStyle(.press(.picture(corner: OpeningMetric.popularCorner)))
             .accessibilityLabel([when, item.title, item.whereLine]
                 .compactMap { $0 }.joined(separator: ", "))
-            social
-                .padding(.top, OpeningMetric.socialTop)
+            // Nothing to show (signed out, or no friends, count or Attend): no empty row holding Browse by category
+            // down (backlog 76).
+            if hasSocial {
+                social
+                    .padding(.top, OpeningMetric.socialTop)
+            }
         }
         .frame(width: OpeningMetric.popularWidth)
     }
@@ -471,6 +497,12 @@ private struct PopularCard: View {
             .overlay(alignment: .bottomLeading) {
                 if let credit = item.image.attribution { PhotoCredit(names: [credit]) }
             }
+    }
+
+    /// Whether the line under the card has anything: friends going, a count, or Attend.
+    private var hasSocial: Bool {
+        let words = actions.rsvp(item, town: true)
+        return !item.friendsGoing.isEmpty || words?.pill != nil || words?.top != nil || actions.going(item).count > 0
     }
 
     /// The friends going (only friends are named or shown, Who's going), the count, and the charcoal Attend that

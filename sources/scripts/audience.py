@@ -32,6 +32,7 @@ import write_judged  # noqa: E402
 import writer_wins  # noqa: E402
 from batch import json_lines  # noqa: E402
 from db import DbError, every_row  # noqa: E402
+from two_checks import agree, record_rest, told  # noqa: E402
 
 BATCH = 40
 WORDS = writer_wins.FIELDS["ages"]["words"]  # club_events_ages_shape takes these; Everyone shows nothing
@@ -80,11 +81,17 @@ def answers_in(text):
     return out
 
 
-def plan(events, first, second):
-    """{id: word or None} for each Event both helpers answered: the word when they agree on one of WORDS, else None
-    (Everyone, a disagreement or a word not on the list). An Event either left out waits for tomorrow."""
-    return {e["id"]: (first[e["id"]] if first[e["id"]] == second[e["id"]] and first[e["id"]] in WORDS else None)
-            for e in events if e["id"] in first and e["id"] in second}
+def plan(events, first, second, record=None):
+    """{id: word or None} for each Event both helpers answered: the word when they agree on one of WORDS (Two-checks'
+    `same`), else None (Everyone, a disagreement or a word not on the list). An Event either left out waits for tomorrow.
+    `record` gets each settle's split row."""
+    out = {}
+    for e in events:
+        if e["id"] in first and e["id"] in second:
+            word = agree("Who is it made for?", e["id"], told(first[e["id"]], second[e["id"]]), settle="same",
+                         agent="audience", record=record)
+            out[e["id"]] = word if word in WORDS else None
+    return out
 
 
 def keep(run_, dry_run=False):
@@ -104,13 +111,15 @@ def kept_lines(run_, dry_run):
         return done.saved
     events = json.loads((folder / "events.json").read_text())
     first, second = (answers_in(f.read_text() if f.exists() else "") for f in (run_.folder / n for n in READINGS))
-    words, now = plan(events, first, second), datetime.now(timezone.utc).isoformat()
+    splits = []
+    words, now = plan(events, first, second, splits.append), datetime.now(timezone.utc).isoformat()
     titles = {e["id"]: e["title"] for e in events}
     if not dry_run:
         for event_id, word in words.items():  # ages=is.null: a source's age that came meanwhile wins
             run_.db.rest("PATCH", f"club_events?id=eq.{event_id}&ages=is.null",
                          {"audience_at": now, **(writer_wins.change({"ages": None}, "audience", {"ages": word}) or {})},
                          prefer="return=minimal")
+        record_rest(run_.db, splits)
     put = [f"- {titles[i]}: {w}" for i, w in words.items() if w]
     lines = ([f"[morning] who it's for: {len(put)} of {len(words)} Events judged got a word, {len(events) - len(words)} "
               f"wait for tomorrow" + (" (dry run: nothing written)" if dry_run else "")] + put)
@@ -128,8 +137,12 @@ def selftest():
                                                     ("d", "Benedictine Certificate"), ("e", "Late"))]
     first = {"a": "Older adults", "b": "Everyone", "c": "Kids", "d": "Adults", "e": "Teens"}
     second = {"a": "Older adults", "b": "Everyone", "c": "Kids", "d": "Everyone"}
-    p = plan(events, first, second)
+    rows = []
+    p = plan(events, first, second, rows.append)
     ok(p == {"a": "Older adults", "b": None, "c": "Kids", "d": None}, f"agree, Everyone, disagree, one missing: {p}")
+    ok([(r["agent"], r["item"], r["settle"], r["split"]) for r in rows]
+       == [("audience", "a", "same", False), ("audience", "b", "same", False), ("audience", "c", "same", False),
+           ("audience", "d", "same", True)], f"settled by Two-checks' same, each split kept: {rows}")
     ok(plan([{"id": "x"}], {"x": "Grown-ups"}, {"x": "Grown-ups"}) == {"x": None}, "a word off the list shows nothing")
     ok(answers_in('{"id": "a", "for": "Kids"}\nnot json\n{"id": "b"},\n') == {"a": "Kids"}, "a broken line is skipped")
 
@@ -150,6 +163,8 @@ def selftest():
         w = db.writes("club_events")
         ok(len(w) == 1 and w[0][1] == "club_events?id=eq.a&ages=is.null" and w[0][2]["ages"] == "Older adults"
            and w[0][2]["audience_at"], f"the agreed word is written where no age came meanwhile: {w}")
+        ok([c[2]["p_rows"][0]["item"] for c in db.calls if c[1] == "rpc/record_two_check_splits"] == ["a"],
+           "the splits are sent with the words")
         ok(lines[1] == "- Enhanced Fitness: Older adults" and keep(r) == lines and len(db.writes("club_events")) == 1,
            "a finish run again neither writes nor reports twice")
 

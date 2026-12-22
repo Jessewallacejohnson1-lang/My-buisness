@@ -326,8 +326,12 @@ enum PostLines {
     /// The next line of a kind's shuffled deck: all of them before any comes back, and never `avoid`, a new deck
     /// included; nil when its only line is `avoid`.
     static func draw(_ kind: Kind, phone: UserDefaults, avoid: String?, fill: (Int) -> String) -> String? {
-        let count = lines(kind).count
-        var left = (phone.array(forKey: deckKey(kind)) as? [Int] ?? []).filter { $0 < count }
+        draw(count: lines(kind).count, key: deckKey(kind), phone: phone, avoid: avoid, fill: fill)
+    }
+
+    /// Any deck of `count` lines kept on the phone at `key`: the week's first Event's too (`AttendedLines`).
+    static func draw(count: Int, key: String, phone: UserDefaults, avoid: String?, fill: (Int) -> String) -> String? {
+        var left = (phone.array(forKey: key) as? [Int] ?? []).filter { $0 < count }
         if left.isEmpty { left = Array(0..<count).shuffled() }
         if fill(left[0]) == avoid {
             if left.count > 1 {
@@ -340,7 +344,7 @@ enum PostLines {
             }
         }
         let line = fill(left.removeFirst())
-        phone.set(left, forKey: deckKey(kind))
+        phone.set(left, forKey: key)
         return line
     }
 }

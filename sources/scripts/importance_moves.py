@@ -31,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import importance  # noqa: E402
 import write_judged  # noqa: E402
 from db import DbError  # noqa: E402,F401  (the self-test's)
+from two_checks import agree, record_rest, told  # noqa: E402
 
 DAYS = 14
 QUIET_SEEN, QUIET_SHARE = 50, 0.02  # seen by 50 or more, under 2% tapped: the helpers may lower it (BP app feed-learns 15)
@@ -153,15 +154,19 @@ def prepare(run_, now=None):
           f"{len(list(folder.glob('batch-*.txt')))} batches ({folder})")
 
 
-def decide(lines, first, second):
-    """{line id: new level} for the lines both helpers answered: one step their way when both move it the same way, never to
-    1 unless it is there already, a weekly one at 3 at most."""
+def decide(lines, first, second, record=None):
+    """{line id: new level} for the lines both helpers answered: one step their way when both move it the same way (each
+    helper's level as a way, up, down or stay, settled by Two-checks' `same`), never to 1 unless it is there already, a
+    weekly one at 3 at most. `record` gets each settle's split row."""
     out = {}
     for e in lines:
         if e["id"] not in first or e["id"] not in second:
             continue
-        old, (lo, hi) = e["level"], sorted((first[e["id"]], second[e["id"]]))
-        new = old + 1 if lo > old else max(old - 1, 2) if hi < old else old
+        old = e["level"]
+        way = agree(f"Up, down or stay from {old}?", e["id"],
+                    told(*((a > old) - (a < old) for a in (first[e["id"]], second[e["id"]]))), settle="same",
+                    agent="importance moves", record=record)
+        new = old + 1 if way == 1 else max(old - 1, 2) if way == -1 else old
         if e["kind"] == "event":
             new = importance.held(new, {"weekly": e.get("weekly")})
         out[e["id"]] = new
@@ -201,9 +206,11 @@ def kept_lines(run_, dry_run):
     if done.saved is not None:
         return done.saved
     first, second = [importance.answers_in(p.read_text() if p.exists() else "") for p in (run_.folder / n for n in READINGS)]
-    by_id = decide(lines, first, second)
+    splits = []
+    by_id = decide(lines, first, second, splits.append)
     if not dry_run:
         save(run_.db, lines, by_id)
+        record_rest(run_.db, splits)
     moved = [e for e in lines if by_id.get(e["id"], e["level"]) != e["level"]]
     up = sum(by_id[e["id"]] > e["level"] for e in moved)
     both, same = importance.agreement(lines, first, second)
@@ -227,7 +234,14 @@ def selftest():
              line("weekly", 3, weekly=True), line("one", 3), line("news", 2, kind="news"), line("two", 2), line("rise", 1)]
     first = {"up": 4, "jump": 5, "down": 1, "city": 1, "meet": 1, "weekly": 5, "one": 5, "news": 1, "two": 1, "rise": 3}
     second = {"up": 5, "jump": 5, "down": 2, "city": 1, "meet": 1, "weekly": 5, "news": 1, "two": 1, "rise": 2}
-    got = decide(lines, first, second)
+    rows = []
+    got = decide(lines, first, second, rows.append)
+    ok([(r["agent"], r["item"], r["answers"], r["verdict"]) for r in rows if r["item"] in ("up", "jump", "rise")]
+       == [("importance moves", "up", [1, 1], 1), ("importance moves", "jump", [1, 1], 1), ("importance moves", "rise", [1, 1], 1)]
+       and not any(r["split"] for r in rows), f"the way each helper moves it, settled by Two-checks' same: {rows}")
+    rows = []
+    ok(decide([line("a", 3)], {"a": 4}, {"a": 3}, rows.append) == {"a": 3} and [r["split"] for r in rows] == [True],
+       "one up, one stay: it stays, a split kept")
     ok(got == {"up": 4, "jump": 3, "down": 3, "city": 2, "meet": 1, "weekly": 3, "news": 2, "two": 2, "rise": 2},
        f"one step a day, never to 1 (a 1 stays and may rise), a weekly at 3 at most, one helper alone waits: {got}")
     ok(decide([line("a", 3)], {"a": 4}, {"a": 3}) == {"a": 3}, "a move into 4 needs both helpers")

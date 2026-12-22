@@ -1193,13 +1193,15 @@ struct SplitGameCard: View {
 }
 
 /// One team's side of the split card: all of it left (0) or right (1) of the white line, which leans
-/// `SplitGameCard.Metric.lean` from upright through the card's centre and is `Metric.line` wide across.
-private struct SplitSide: Shape {
+/// `SplitGameCard.Metric.lean` from upright through the card's centre and is `line` wide across (a small game card's
+/// thinner, game-card 48).
+struct SplitSide: Shape {
     let side: Int
+    var line = SplitGameCard.Metric.line
 
     func path(in rect: CGRect) -> Path {
         let lean = SplitGameCard.Metric.lean.radians
-        let dx = tan(lean) * rect.height / 2, gap = SplitGameCard.Metric.line / cos(lean) / 2
+        let dx = tan(lean) * rect.height / 2, gap = line / cos(lean) / 2
         let top = rect.midX + dx, bottom = rect.midX - dx
         var path = Path()
         path.addLines(side == 0

@@ -93,12 +93,16 @@ struct ShellPages: ViewModifier {
             }
             // The Town feed's "Going ›" (town-feed 87).
             .navigationDestination(for: GoingRoute.self) { _ in GoingPage(model: session.you).modifier(ShellPage(session: session)) }
+            // The Town feed's "Today / Sunday ›" (town-feed 96).
+            .navigationDestination(for: TodayRoute.self) { _ in TodayPage(calendar: session.calendar).modifier(ShellPage(session: session)) }
             // Settings' Following list (follows 02).
             .navigationDestination(for: FollowingRoute.self) { _ in FollowingPage().modifier(ShellPage(session: session)) }
             // The bell's page (school-activities 04), and an Event from it, which isn't counted as a Town feed open.
             .navigationDestination(for: NotificationsRoute.self) { _ in
                 NotificationsPage(pill: session.helloPill).timesOpen("bell").modifier(ShellPage(session: session))
             }
+            // A Search tile's page (backlog 89).
+            .navigationDestination(for: SearchChip.self) { SearchTilePage(chip: $0).modifier(ShellPage(session: session)) }
             // The Event calendar from the Friends tab's week (five-tabs 13, 17).
             .navigationDestination(for: CalendarRoute.self) {
                 EventCalendarPage(day: $0.day).timesOpen("calendar").modifier(ShellPage(session: session))

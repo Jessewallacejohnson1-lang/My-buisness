@@ -60,6 +60,8 @@ struct FeedCardItem: Identifiable, Hashable {
     /// Where it is (`UpcomingEvent.spot`): what its page's Map and a held card's View on Map do (`EventMapRoute`).
     var spot: EventSpot? = nil
     var category: EventCategory? = nil
+    /// Its Interest id (`UpcomingEvent.interest`): what the Event calendar's filter reads (BP app backlog 91).
+    var interest: String? = nil
     /// Why the Town feed shows this card, in words (`FeedCardMenu.line`). nil leaves the
     /// card without its ••• menu: only the Town feed's own cards have a reason.
     var why: String? = nil
@@ -67,6 +69,9 @@ struct FeedCardItem: Identifiable, Hashable {
     /// Town feed's follow reason (BP app school-activities 03, town-feed 37): what Daily's Following
     /// reads. nil otherwise.
     var followed: String? = nil
+    /// The Town feed's one reason for it is about you (`TodaySection.reasons`): your Interests, a friend Going,
+    /// something you follow, or like what you open. With GLOSSARY Fits you, what the Today section takes (town-feed 96).
+    var reasonIsYours = false
     /// Called off (`UpcomingEvent.cancelled`): the card and its page show a red Canceled pill
     /// and a black-and-white photo (Jesse, 2026-10-17), and the You tab leaves it out.
     var cancelled = false

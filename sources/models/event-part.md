@@ -35,7 +35,9 @@ Each line of your batch file is a JSON object:
 
 ## Answer
 
-One JSON line per part, nothing else. No parts for an Event: no line for it.
+One JSON line per part, nothing else. No parts for an Event: no line for it. Once you have read every Event in the
+batch, end with this line, also when you found nothing at all: `{"done": true}`. An answer without it reads as a helper
+that never answered.
 
 `{"event": "p1", "title": "Artist talk", "day": "2026-11-12", "start": "3 PM", "end": "", "page": "https://…", "quote": "the page's own words that name the part and its time (under 200 characters)"}`
 

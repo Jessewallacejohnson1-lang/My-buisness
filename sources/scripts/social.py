@@ -865,7 +865,8 @@ def post_pages(kind, rows, by_url):
     with no caption but a picture is a page too, since its words may all be on the picture. A post that is
     the place's own (an Instagram one owned by a watched page, else any) keeps its caption under `words`,
     for its News page (BP app town-feed 65): someone else's post on the page (MIAC's on CSB's) keeps none. A
-    Facebook event keeps its About there too, saved with its Events' mentions for the time-slot step (event-schedule 01)."""
+    Facebook event keeps its When line and About there too, saved with its Events' mentions for the time-slot step
+    (event-schedule 01) and the feed judge (backlog 96)."""
     pages, hidden = [], []
     for r in rows:
         posted = None  # only a post's own time is kept (town-feed 70); a story or an event page has none
@@ -883,7 +884,10 @@ def post_pages(kind, rows, by_url):
             continue
         if kind in ("events", "search"):
             text = r.get("description") or ""
-            words = text.strip()[:WORDS_MAX]  # the host's About, read again Saturdays (rereads)
+            # Its When and About, read again Saturdays (rereads). The When carries the end its host set, which the feed
+            # judge took out as never given while it saw only the About (BP app backlog 96).
+            when = r.get("dateTimeSentence") or ""  # Chicago's words; a raw UTC stamp would read as a wrong start
+            words = ((f"When: {when}\n\n" if when else "") + text.strip()[:WORDS_MAX]).strip()
             loc = r.get("location") if isinstance(r.get("location"), dict) else {}
             where = loc.get("name") if loc else r.get("location")
             # An Event read again (rereads) is its host's listing, as a tab's is; one found by the search is named for
@@ -899,7 +903,7 @@ def post_pages(kind, rows, by_url):
             lead = (f"Found by searching Facebook's events for {TOWNS[TOWN]['display']}. Hosted by {', '.join(hosts)}."
                     if found else f"{who} lists this event on its Facebook page.")
             body = (f"{lead}\n"
-                    f"Event: {r.get('name') or r.get('title') or ''}\nWhen: {r.get('dateTimeSentence') or r.get('utcStartDate') or r.get('startDate') or ''}\n"
+                    f"Event: {r.get('name') or r.get('title') or ''}\nWhen: {when or r.get('utcStartDate') or r.get('startDate') or ''}\n"
                     f"Where: {where or ''}\n\n{text}")
             pid, url, pics = r.get("id") or r.get("eventId") or r.get("url"), r.get("url"), []
             if r.get("isCanceled"):
@@ -1439,7 +1443,11 @@ def selftest():
     check(len(got) == 1 and got[0]["file"] == "events-1107906461871802" and got[0]["name"] == "Sunny Mary Meadow"
           and got[0]["text"].startswith("Sunny Mary Meadow lists this event on its Facebook page.") and got[0]["listing"],
           "an Event read again is its host's listing, judged once beside a tab's read of it")
-    check(got[0]["words"] == "Wreaths.", "a Facebook event read again keeps its About, the host's words for the time-slot step")
+    check(got[0]["words"] == "When: Saturday, December 5, 2026 at 10:00 AM CST\n\nWreaths.",
+          "a Facebook event read again keeps its When and About, the host's words for the time-slot step and the feed judge")
+    got, _ = post_pages("search", [reread(dateTimeSentence="Wednesday, December 23, 2026 at 5:30 PM – 8:30 PM CST", description="")], tabbed)
+    check(got[0]["words"] == "When: Wednesday, December 23, 2026 at 5:30 PM – 8:30 PM CST",
+          "the end its host set is in its words, though its About is empty: the feed judge keeps it (BP app backlog 96)")
     explore = "https://www.facebook.com/events/explore/saint-joseph-minnesota/106428566061156"
     got, _ = post_pages("search", [reread(inputUrl=explore)], {**tabbed, canon(explore): {"name": "Town page", "url": explore}})
     check(len(got) == 1 and got[0]["file"] == "events-1107906461871802" and got[0]["name"] == "Sunny Mary Meadow",

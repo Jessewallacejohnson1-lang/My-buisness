@@ -102,7 +102,7 @@ extension TownFeedItem {
             pictures.faces = [posting.authorAvatar].compactMap { $0 }
             pictures.height = box.height + 120
             return pictures
-        case .caughtUp, .going:
+        case .caughtUp, .going, .today:
             return FeedPictures()
         }
     }

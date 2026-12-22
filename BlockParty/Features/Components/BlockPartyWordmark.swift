@@ -2,10 +2,10 @@
 //  BlockPartyWordmark.swift
 //  Block Party — the logo's letterforms, alone and tintable.
 //
-//  The Sep 19, 2026 logo is a flat two-colour lockup, so unlike the painted render
-//  it replaced, the letterforms CAN be lifted off their yellow field: `Wordmark` is
-//  their tight crop with the field resolved into alpha, exported as a template
-//  image by `scripts/brand/wordmark.py`.
+//  The logo is flat two-colour art, so the letterforms can be lifted off their
+//  yellow field: `Wordmark` is their tight crop with the field resolved into alpha,
+//  a template image made from `docs/brand/wordmark-joined.svg` (the joined mark of
+//  2026-12-19; `docs/brand/README.md` says how).
 //
 //  That is what makes this view possible at all. The mark used to have to ship as a
 //  square tile — the art's own ground was a warmer paper than `Hue.paper`, so an
@@ -24,7 +24,7 @@ struct BlockPartyWordmark: View {
     let height: CGFloat
 
     /// Width over height of the exported crop (1075 × 216, the joined mark of 2026-12-19, BP app references/wordmark-joins), so a caller only ever
-    /// picks one number. Re-measure on every re-export — `wordmark.py` prints it.
+    /// picks one number. Re-measure on every re-export.
     nonisolated static let aspect: CGFloat = 4.9768
 
     var body: some View {

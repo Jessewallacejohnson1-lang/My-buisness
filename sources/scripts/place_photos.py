@@ -16,6 +16,8 @@ picture (save_picture) from here, so there is one copy.
                                                                   first photo); the app shows none until Jesse's yes
     python3 sources/scripts/place_photos.py takedown <row id> "<reason>"   a live photo that isn't a real one, saved
                                                                   as a take-down pick; it stays up until Jesse's yes
+    python3 sources/scripts/place_photos.py retire <row id> "<why>"     that picture down now, by hand (retire): the
+                                                                  undo of a morning's pick its report line names
     python3 sources/scripts/place_photos.py sql                  the database's private.event_subject and
                                                                   private.season_of, from SUBJECTS and SEASONS: a
                                                                   change to either goes in a new migration
@@ -23,7 +25,7 @@ picture (save_picture) from here, so there is one copy.
 
 Any of them takes --town T (a sources/towns/ file's name): a proposal goes in that town's photo folder.
 
-`check` reads and `propose` and `takedown` write with SUPABASE_URL and a key (db.py: the morning job's
+`check` reads and `propose`, `takedown` and `retire` write with SUPABASE_URL and a key (db.py: the morning job's
 keys); pages and pictures are read with run.py's polite fetch (robots.txt, crawl-delay, one request
 per server). A photo is matched by its fingerprint (a difference hash), so the check works however the
 photo was added. Jesse's own walk photos have no page, and a Facebook or Instagram page is read only
@@ -555,6 +557,21 @@ def save_picture(db, im, kind, source_url, *, town, entry_id=None, events=(), ro
     return out
 
 
+def retire(db, ids, by, why):
+    """The one way a picture comes down, by every writer: public.retire_pictures marks its rows retired with when,
+    `by` (the skill or step) and `why` (a few words). What the card shows falls back in the database (event_picture,
+    place_picture read only live rows), and the same file is never saved again (save_picture). The Watch key takes
+    down only a live pick of the morning's photo step or the dig, or a team's action photo; the master key any live
+    picture, or declines a proposal.
+    `db` is the Adapter: db.py's Db, or Unsent. Returns how many came down (None from Unsent)."""
+    ids = [int(i) for i in ids]
+    if not by.strip() or not why.strip():
+        raise ValueError('a picture comes down with who and why')
+    if not ids:
+        return 0
+    return db.rest('POST', 'rpc/retire_pictures', {'p_ids': ids, 'p_by': by.strip(), 'p_why': why.strip()})
+
+
 # --- The monthly check ----------------------------------------------------------------------------
 
 deadline, late = run.deadline, run.late  # timed parts, as the morning job's
@@ -1061,6 +1078,27 @@ def _downloads():
              and not any('private' in u or u.endswith('c.png') for _, u in asked))]
 
 
+def _retires():
+    """retire through the Unsent Adapter: the one database call, and the takes-down it refuses before any call."""
+    def refused(*a):
+        try:
+            retire(Unsent('https://db.example'), *a)
+        except ValueError:
+            return True
+        return False
+    sent = Unsent('https://db.example')
+    retire(sent, [7, '8'], 'game photos', ' A newer one both helpers said yes to ')
+    none = Unsent('https://db.example')
+    return [
+        ("retire: one call to public.retire_pictures with the ids, who and why",
+         sent.calls == [('POST', 'rpc/retire_pictures',
+                         {'p_ids': [7, 8], 'p_by': 'game photos', 'p_why': 'A newer one both helpers said yes to'})]),
+        ("retire: nothing to take down sends nothing; no who or no why is refused",
+         retire(none, [], 'x', 'y') == 0 and none.calls == []
+         and refused([7], '', 'why') and refused([7], 'game photos', '  ')),
+    ]
+
+
 def selftest():
     page = ('<meta property="og:image" content="/share.jpg"><img src="/a/storefront.jpg">'
             '<img srcset="/s-300.jpg 300w, /s-1200.jpg 1200w"><div style="background:url(\'/bg.webp\')"></div>'
@@ -1200,6 +1238,7 @@ def selftest():
          and _later_migration_fails(subject_sql().replace('$$', '$function$'), changed=True)
          and _later_migration_fails(subject_sql() + '\n' + subject_sql().replace("'hockey'", "'hokey'"), changed=True)),
         *_saves(),
+        *_retires(),
         *_downloads(),
     ]
     failed = [name for name, ok in checks if not ok]
@@ -1228,6 +1267,9 @@ if __name__ == '__main__':
         propose(a[1], int(a[2]))
     elif a[:1] == ['takedown'] and len(a) == 3 and a[2].strip():
         takedown(a[1], a[2])
+    elif a[:1] == ['retire'] and len(a) == 3 and a[1].isdigit() and a[2].strip():
+        n = retire(db(), [a[1]], 'by hand', a[2])
+        print(f'row {a[1]} ' + ('taken down' if n else 'was not up (or is not one the Watch key may take down)'))
     elif a == ['sql']:
         print(subject_sql() + '\n\n' + season_sql())
     else:

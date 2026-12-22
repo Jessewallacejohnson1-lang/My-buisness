@@ -1,8 +1,8 @@
 //
 //  TownPage.swift
 //  Block Party — the Town's two public pages, its own (Joetown) and its City's (BP app
-//  docs/plans/follows, ticket 04). Pushed from the Town bar's wordmark menu and Daily's Town logo.
-//  Apple's segmented switch at the top picks the other page without going back. Any other page (a
+//  docs/plans/follows, ticket 04). The Town's own is Luma's city page (`WhatsHappeningPage`, BP app backlog 102),
+//  pushed from the Town bar's wordmark and Daily's Town logo; the City's opens from its •••. Any other page (a
 //  campus calendar's, follows 08) opens from its host alone, with no switch, on the photo its read
 //  brings. Each page: its
 //  picture and name, "City government · 312 followers", the friends who follow it and Follow, then
@@ -23,7 +23,7 @@ enum TownPageKind: Hashable, Codable {
     /// Another page, and its name until its read says it.
     case page(id: String, name: String)
 
-    /// The two the switch picks between.
+    /// The Town's own two, drawn as this file's page or Luma's; any other is drawn as a Place page.
     static let switchable: [TownPageKind] = [.town, .city]
 
     /// "town" or "city"; nil for any other slug.
@@ -256,9 +256,6 @@ final class TownPageModel {
 nonisolated enum TownPageMetric {
     static let side: CGFloat = 20
     static let pictureGap: CGFloat = 14
-    /// The switch on the photo: Figma's 280 pt, clear of Back on a narrower phone.
-    static let switchWidth: CGFloat = 280
-    static let switchClear: CGFloat = 64
     static let headerTop: CGFloat = 26
     static let followTop: CGFloat = 16
     static let sectionTop: CGFloat = 28
@@ -274,7 +271,7 @@ nonisolated enum TownPageMetric {
     static let placeEventsTop: CGFloat = 18
 }
 
-/// The two pages behind one switch.
+/// A Town page: the Town's own as Luma's (`WhatsHappeningPage`), the City's and any other as below.
 struct TownPageView: View {
     @State private var model: TownPageModel
     @Environment(RealLifeActions.self) private var actions
@@ -293,8 +290,16 @@ struct TownPageView: View {
     private var asPlace: Bool { !TownPageKind.switchable.contains(model.shown) }
 
     var body: some View {
+        if model.shown == .town {
+            WhatsHappeningPage(model: model)
+        } else {
+            page
+        }
+    }
+
+    private var page: some View {
         let corner = asPlace ? 0 : Event.sheetCorner
-        ScrollView(showsIndicators: false) {
+        return ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
                 if asPlace {
                     PageCover(page: model.page)
@@ -334,12 +339,11 @@ struct TownPageView: View {
             // Each page shown counts as an open for its Insights (business-accounts 10); the server keeps one a day.
             if let page = model.page { taps?.insight(page.id, .page, .open) }
         }
-        .sensoryFeedback(.selection, trigger: model.shown)
     }
 
     private typealias Event = EventPage.Metric
 
-    /// Back, and the switch centred on the photo; outside the scroll, so they stay put. Opened as your Profile, switched
+    /// Back; outside the scroll, so it stays put. Opened as your Profile, switched
     /// to your Organizer page (business-accounts 14, you-tab 17): Messages at the right too, as on your Profile.
     private var top: some View {
         HStack(spacing: 0) {
@@ -347,28 +351,11 @@ struct TownPageView: View {
             Spacer(minLength: 0)
             if ownerYou { MessagesPlane(circled: true, flat: false) }
         }
-        .overlay {
-            // The switch, between the Town's own two only.
-            if TownPageKind.switchable.contains(model.shown) {
-                picker
-                    .frame(maxWidth: TownPageMetric.switchWidth)
-                    .padding(.horizontal, TownPageMetric.switchClear)
-            }
-        }
         .padding(.horizontal, Event.inset - (Event.tapBox - Event.button) / 2)
         .padding(.top, Event.buttonTop - (Event.tapBox - Event.button) / 2)
         .padding(.bottom, 4)
         .background { Hue.paper.ignoresSafeArea(edges: .top).opacity(pastPhoto ? 1 : 0) }
         .animation(Motion.smooth, value: pastPhoto)
-    }
-
-    private var picker: some View {
-        Picker("Page", selection: $model.shown) {
-            ForEach(TownPageKind.switchable, id: \.self) { Text($0.name).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .background(Hue.paper.opacity(0.94), in: Capsule())
-        .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
     }
 }
 

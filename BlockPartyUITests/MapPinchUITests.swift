@@ -22,7 +22,7 @@ final class MapPinchUITests: XCTestCase {
 
     /// A pinch in on the full map zooms it out; the map is still open after it.
     func testAPinchInZoomsTheMapOutAndKeepsItOpen() {
-        let small = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Happening'")).firstMatch
+        let small = app.buttons.matching(NSPredicate(format: "label MATCHES '^(Today|Tomorrow), .*'")).firstMatch
         XCTAssertTrue(small.waitForExistence(timeout: 20), "no small map on Search")
         small.tap()
 

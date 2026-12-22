@@ -26,8 +26,8 @@ struct BlockPartyApp: App {
     var body: some Scene {
         WindowGroup {
             // The launch plays over the app on every fresh start (Jesse, 2026-11-01, reversing
-            // 2026-09-18's no splash): BlockParty. stands on the yellow, then the yellow draws in to
-            // a circle that carries it, clicked into Bp!, into the tab bar, as Cash App's opening does. The app loads underneath from the first
+            // 2026-09-18's no splash): the yellow house stands on black, then falls into the Post button's +
+            // (2026-12-19). The app loads underneath from the first
             // frame and never waits on it (`LaunchHost`).
             LaunchHost {
                 RootView()

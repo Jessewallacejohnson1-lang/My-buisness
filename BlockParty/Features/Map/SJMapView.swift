@@ -60,9 +60,11 @@ struct SJMapView: View {
     /// so it outlives the ask, which the map takes once.
     @State private var cameFrom: String?
 
-    /// Search's map opens it (BP app happening-now 09): tomorrow's Events once today's last is over.
+    /// Search's map opens it (BP app happening-now 09): tomorrow's Events once today's last is over. `fits`: the
+    /// spots of the bubbles its card showed, which it opens far enough out to show (happening-now 14, `MapFit`).
     init(onClose: (() -> Void)?, request: EventMapOpener? = nil, afterToday: Bool = false,
-         landsIn: CGRect? = nil, landsOn: UIImage? = nil, onLanded: (() -> Void)? = nil) {
+         landsIn: CGRect? = nil, landsOn: UIImage? = nil, onLanded: (() -> Void)? = nil,
+         fits: [CLLocationCoordinate2D] = []) {
         self.onClose = onClose
         self.request = request
         self.landsIn = landsIn
@@ -71,10 +73,15 @@ struct SJMapView: View {
         _model = StateObject(wrappedValue: MapModel(now: { TodayBubbleClock.now() }, afterToday: afterToday))
         let ask = request?.ask
         _cameFrom = State(initialValue: ask?.fromPage == true ? ask?.event.id : nil)
-        // An Event asked for opens over its spot, a little way out, and flies in (`MapFocus.arrive`).
+        // An Event asked for opens over its spot, a little way out, and flies in (`MapFocus.arrive`). Search's card
+        // opens it on every bubble it showed, under the clock's band and the top bar.
+        let window = (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?.keyWindow
+        let fit = ask == nil ? MapFit.camera(showing: fits, in: window?.bounds.size ?? .zero,
+                                             top: (window?.safeAreaInsets.top ?? 0) + MapFit.topBar,
+                                             home: MapSpots.center) : nil
         _viewport = State(initialValue: .camera(
-            center: ask?.spot ?? SJMapView.debugCenter() ?? MapSpots.center,
-            zoom: ask.map { _ in MapFocus.arriveFrom } ?? SJMapView.debugZoom() ?? SJMapView.openZoom,
+            center: ask?.spot ?? SJMapView.debugCenter() ?? fit?.center ?? MapSpots.center,
+            zoom: ask.map { _ in MapFocus.arriveFrom } ?? SJMapView.debugZoom() ?? fit?.zoom ?? SJMapView.openZoom,
             bearing: SJMapView.debugDouble(.mapBearing) ?? 0,
             pitch: SJMapView.debugDouble(.mapPitch) ?? 0
         ))
@@ -85,6 +92,8 @@ struct SJMapView: View {
     @State private var zoom = MapZoom()
     /// Today's bubbles as drawn: merged where they touch at the zoom the camera last settled at.
     @State private var shown: [TodayBubble] = []
+    /// The stacks whose title shows: one that would cover another stack's cards or title hides (map cards, Luma's).
+    @State private var titled: Set<String> = []
     /// The open card and the camera moves it makes (MapFocus.swift).
     @State private var focus = MapFocus()
     @State private var path: [FeedCardItem] = []
@@ -179,7 +188,8 @@ struct SJMapView: View {
         Map(viewport: $viewport) {
             ForEvery(shown) { bubble in
                 MapViewAnnotation(coordinate: bubble.coordinate) {
-                    TodayEventBubble(bubble: bubble, zoom: zoom, selected: bubble.id == focus.selectedID) {
+                    TodayEventBubble(bubble: bubble, zoom: zoom, selected: bubble.id == focus.selectedID,
+                                     titled: titled.contains(bubble.id)) {
                         select(bubble)
                     }
                 }
@@ -240,13 +250,23 @@ struct SJMapView: View {
         let now = TodayBubbleClock.now()
         let bubbles = model.today.bubbles(now: now)
         let merged = map.map { map in
-            // Closer than a bead and a half: their time tags would run into each other.
+            // Closer than a card and a half: their cards would touch (the map-cards mock).
             TodayPlaces.merge(bubbles, at: bubbles.map { map.point(for: $0.coordinate) },
-                              within: zoom.bead * 1.5, now: now, first: model.today.asked?.id)
+                              within: zoom.side * 1.5, now: now, first: model.today.asked?.id)
         } ?? bubbles
+        // Titles: the open card's stack and the asked-for Event's keep theirs first, then the merge's order.
+        let first = { (b: TodayBubble) in b.id == focus.selectedID || b.event.id == model.today.asked?.id }
+        let titles = map.map { map in
+            MapCardStack.titled((merged.filter(first) + merged.filter { !first($0) }).map { b in
+                (b.id, map.point(for: b.coordinate), min(3, b.events.count), MapCardStack.titleSize(b, now: now))
+            }, side: zoom.side)
+        }
         // The Event on the open card, which it keeps however the bubbles merge or split.
         let onCard = selected.map { $0.events[min(max(focus.page, 0), $0.events.count - 1)].id }
-        withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) { shown = merged }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
+            shown = merged
+            if let titles { titled = titles }
+        }
         openEvent(in: merged)
         #if DEBUG
         debugOpenBubble()
@@ -295,7 +315,7 @@ struct SJMapView: View {
         // The row's height under the safe area, the view behind it grown up to the screen's top: a fixed height that
         // ignores the safe area moves up into it instead.
         Color.clear
-            .frame(height: 8 + 44)
+            .frame(height: MapFit.topBar)
             .frame(maxWidth: .infinity)
             .background { TouchStop(onPull: { pull = $0 }, onLetGo: letGo).ignoresSafeArea(edges: .top) }
             .accessibilityHidden(true)

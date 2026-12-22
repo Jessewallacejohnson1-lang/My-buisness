@@ -139,6 +139,24 @@ test('a code works five tries, and a Claim gets five codes', async () => {
   assert.equal(await checkCode(OWNER, await lastCode()), 'linked', 'a new code starts its own five tries');
 });
 
+test('an account gets five codes a day, however often it switches Claims (onboarding-fixes 12)', async () => {
+  await reset();
+  const emails = async () => (await db.query(`select count(*)::int as n from fake.calls
+                                              where uri = 'https://api.resend.com/emails'`)).rows[0].n;
+  const tries = [];
+  for (let i = 0; i < 6; i++) {
+    await claim(OWNER, i % 2 ? 'far-cafe' : 'own-cafe');   // each switch deletes the old waiting Claim
+    tries.push(await sendCode(OWNER, 'jo').then(() => 'sent', (e) => e.message));
+  }
+  console.log(tries.map((t, i) => `try ${i + 1}: ${t}`).join('\n'));
+  assert.deepEqual(tries, ['sent', 'sent', 'sent', 'sent', 'sent', 'claim_code_limit']);
+  assert.equal(await emails(), 5, 'the 6th try sends no email');
+  await claim(RIVAL, 'own-cafe');
+  assert.equal(await sendCode(RIVAL, 'sam'), 'sam@owncafe.com', 'another account still gets its own');
+  await db.query(`update private.claim_code_sends set sent_at = now() - interval '25 hours' where user_id = $1`, [OWNER]);
+  assert.equal(await sendCode(OWNER, 'jo'), 'jo@farcafe.com', 'a day later the account may send again');
+});
+
 test('a shared domain is refused: a site host\'s or a chain\'s, and only the part before the @ is typed', async () => {
   await reset();
   for (const [entry, name] of [['hosted-salon', 'hosted salon'], ['chain-north', 'chain store north']]) {
@@ -387,8 +405,16 @@ test('an Organizer ask under a host\'s name makes no page: it waits for an agent
   assert.equal(await publish(id, null, null), null, 'no page');
   const place = await propose(RIVAL, 'ST. JOSEPH LIONS CLUB');
   assert.equal(await publish(place), null, 'nor a Place posting under its name');
+  // break-it 50: a shortening or a lengthening, two words or more, in any order, waits too; one word does not.
+  const short = await propose(ADMIN, 'Club Lions', null, 'page');
+  assert.equal(await publish(short, null, null), null, 'a shortened name waits for proof');
+  await decide(short, 'declined', null, null, 'no proof');
+  const longer = await propose(ADMIN, 'Lions Club of St. Joseph MN', null, 'page');
+  assert.equal(await publish(longer, null, null), null, 'the name with words added waits too');
+  await decide(longer, 'declined', null, null, 'no proof');
+  assert.notEqual(await publish(await propose(ADMIN, 'Lions', null, 'page'), null, null), null, 'one word is no host');
   assert.deepEqual([(await proposalOf(id)).state, (await claimOf(OWNER))], ['open', undefined], 'left open, nothing linked');
-  assert.equal((await db.query(`select count(*)::int as n from public.town_pages where name ilike '%lions%'`)).rows[0].n, 0);
+  assert.equal((await db.query(`select count(*)::int as n from public.town_pages where name ilike '%lions club%'`)).rows[0].n, 0);
   const page = (await db.query(`insert into public.town_pages (town, slug, name, kind, source_name, organizer)
     values ($1, 'lions', 'St. Joseph Lions Club', 'Organizer', 'St. Joseph Lions Club', true) returning id::text`,
     [TOWN])).rows[0].id;

@@ -456,7 +456,7 @@ struct OnboardingNextBar: View {
     }
 
     /// What the glass button adds over and under its label (measured on the BP Build simulator).
-    private static let glassMargins: CGFloat = 14
+    static let glassMargins: CGFloat = 14
 }
 
 extension View {

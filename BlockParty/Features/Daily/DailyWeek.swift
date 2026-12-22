@@ -38,31 +38,6 @@ enum DailyWeek {
                                 number: String(calendar.component(.day, from: start)), start: start)
         }
     }
-
-    /// Each day's Events with the one whose photo its circle shows first: the day's first Event with a photo no day
-    /// before it shows, so a photo repeats only on a day with no other (Jesse, five-tabs 13: "only repeat if thats the
-    /// only option"). Walked in the order given, over each month of the Event calendar (`EventCalendar.photoFirst`).
-    static func photoFirst(_ days: [Date], in calendar: [Date: [DailyEvent]]) -> [Date: [DailyEvent]] {
-        var shown = Set<String>()
-        var picked: [Date: [DailyEvent]] = [:]
-        for day in days {
-            var events = calendar[day] ?? []
-            if let fresh = events.firstIndex(where: { $0.photo.map { !shown.contains(photoKey($0)) } ?? false }) {
-                events.insert(events.remove(at: fresh), at: 0)
-            }
-            if let photo = events.lazy.compactMap(\.photo).first { shown.insert(photoKey(photo)) }
-            picked[day] = events
-        }
-        return picked
-    }
-
-    /// A photo's own name, the hash our storage ends each file with, so one photo copied into an Event's folder counts
-    /// once: Mass's "events/event-cdd9893be1.webp" is the church's "photo-cdd9893be1.webp" (Tuesday and Wednesday showed
-    /// the church twice, the run's first frames).
-    nonisolated static func photoKey(_ url: URL) -> String {
-        url.deletingPathExtension().lastPathComponent.split(separator: "-").last.map(String.init) ?? url.absoluteString
-    }
-
 }
 
 /// Event of the day for the next days, for You's empty day (daily-tab 16, first-look 06). No morning picks are written

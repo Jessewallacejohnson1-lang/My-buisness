@@ -10,6 +10,9 @@ title and its blurb. Under it, numbered, is what the same place already has from
 its News (the day each was written) and its Events (the days each runs), each with its title and the
 start of its words.
 
+A news outlet's News is the one case with other posters under it: the rows there are every newsroom's News that
+shares a word with it, each ending with who posted it ("from KNSI"). Two outlets telling one story is the same story.
+
 ## Same story
 
 Answer with the number of the one it repeats when it tells a neighbour nothing they couldn't already
@@ -92,12 +95,31 @@ Answer null when they are two things, even at one place and hour:
 When unsure, answer null: a copy left up is taken out by hand, but a real event joined to another
 never reaches a neighbour.
 
+### An Event that is a News already there
+
+Some numbered rows are the same host's News (`News written Dec 16: …`), not Events. A host often
+posts a sale on Facebook, then the same sale on Instagram a day later, and one becomes the News
+and the other the Event. Answer with the News's number when the Event tells the same sale, sign-up,
+release or offer: Sunny Mary Meadow's Event "Flower subscription sale" (Dec 22) is its News "flower
+subscriptions" ("$200 a card, $550 for all three") from the day before.
+
+Then say which one stays, `"keep": "news"` or `"keep": "event"`: the one a neighbour learns more
+from. The News stays when it has what the Event lacks (prices, what's on sale, how to buy) and the
+Event adds little beyond a day. The Event stays when it gives a day, a time or a place the News
+doesn't: "Holiday market coming in December" is the News, "Holiday Market, Dec 12, 10 AM, at the
+Legion" is the Event, which stays.
+
+Answer null when the News is about something else from the same host: a result, another product,
+a drive or a wishlist, a ranking, hours, or a different day's sale. Sharing a name ("Trobec's
+Express") is not enough when the News asks for nominations and the Event is a ride.
+
 Answer one JSON line per Event question, in order, after any News lines:
 
 ```
 {"event": 1, "same_as": 2, "title": "Black Friday"}
 {"event": 2, "same_as": null}
+{"event": 3, "same_as": 1, "title": "flower subscriptions", "keep": "news"}
 ```
 
 `event` is the question's number; `same_as` is the number of the one it is, or null, and `title` is
-that one's title, copied exactly.
+that one's title, copied exactly. `keep` only when `same_as` is a News.
