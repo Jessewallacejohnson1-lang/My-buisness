@@ -1618,6 +1618,7 @@ test('each event says what it is in a few words, and the Event of the day says i
   assert.deepEqual(day.map((r) => [r.title, r.what, r.game?.final ?? null]), [['Rev. Daniel Groody: Koch Chair Lecture', 'Lecture', null]]);
 });
 
+// Both at importance 4, so each says Big (game-card 48).
 test('a game carries its sport, special night and both teams, the host first; any other Event none', async () => {
   await reset();
   const game = await add('SJU Football vs Concordia: Homecoming', '2026-10-09');
@@ -1642,11 +1643,11 @@ test('a game carries its sport, special night and both teams, the host first; an
   assert.deepEqual(games, [
     ['Albany Volleyball vs Foley', { sport: 'Volleyball', occasion: null, teams: [
       { name: 'albany', short: 'albany', logo: null, color: null, local: false, colors: null, nickname: null, town: null },
-      { name: 'foley', short: 'foley', logo: null, color: null, local: false, colors: null, nickname: null, town: null }], final: null, live: null, plays: null }],
+      { name: 'foley', short: 'foley', logo: null, color: null, local: false, colors: null, nickname: null, town: null }], final: null, live: null, plays: null, big: true }],
     ['Fall fair', null],
     ['SJU Football vs Concordia: Homecoming', { sport: 'Football', occasion: 'Homecoming', teams: [
       { name: "Saint John's", short: "Saint John's", logo: 'https://x/sju.png', color: '#C20430', local: false, colors: null, nickname: null, town: null },
-      { name: 'Concordia', short: 'Concordia', logo: null, color: null, local: false, colors: null, nickname: null, town: null }], final: null, live: null, plays: null }]]);
+      { name: 'Concordia', short: 'Concordia', logo: null, color: null, local: false, colors: null, nickname: null, town: null }], final: null, live: null, plays: null, big: true }]]);
 });
 
 test("a game's final rides its game, host first, and keeps its card a day past the game", async () => {
