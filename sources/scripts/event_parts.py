@@ -67,7 +67,7 @@ import run  # noqa: E402
 from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
 from read_events import CLOCK, LOCAL  # noqa: E402
-from two_checks import agree  # noqa: E402
+from two_checks import agree, record_rest  # noqa: E402
 from write_judged import PLACE_STOP, SOCIAL_LINK, parse_clock, same_place, words  # noqa: E402
 
 def times_in(text):
@@ -143,14 +143,17 @@ def same_as(event, starts, existing, quote=""):
     return None
 
 
-def judge(event, a, b, existing=()):
+def judge(event, a, b, existing=(), record=None):
     """(parts to write, report lines) for one Event from its two helpers' answers. A part is kept only where both
     helpers found it on the same day at the same start, each quoting the host's words with that time and that day. Its
     end when the other helper gave the same end at that start (a festival has several parts at 6 PM, each its own end).
-    Both found it: Two-checks' `both` rule, each helper answering whether it found that day and start (and end)."""
+    Both found it: Two-checks' `both` rule, each helper answering whether it found that day and start (and end).
+    `record` gets each settle's split row."""
     said = [{got for got in (stated(x, event) for x in xs) if got} for xs in (a, b)]
-    found = lambda key: agree("Did you find a part of this Event on this day, at this start (and end)?", key,
-                              [lambda q, k, s=s: k in {got[:len(k)] for got in s} for s in said])
+    found = lambda key: agree("Did you find a part of this Event on this day, at this start (and end)?",
+                              f"{event['id']} " + " ".join(map(str, key)),
+                              [lambda q, i, k=key, s=s: k in {got[:len(k)] for got in s} for s in said],
+                              agent="event parts", record=record)
     kept, left = [], []
     for x in a:
         got = stated(x, event)
@@ -558,17 +561,18 @@ def at(day, start):
     return f"{day} {clock(start)}"
 
 
-def new_time(e, a, b):
+def new_time(e, a, b, record=None):
     """(the fix, a "Times disagree" line) from the two helpers' `when` lines. Both give the one same day and start, not
     the card's: the fix. One alone, or two that differ: the line, no fix. An all-day card is never given a time: the
-    line. The card's own time is no news."""
+    line. The card's own time is no news. `record` gets the settle's split row."""
     wa, wb = whens(a, e), whens(b, e)
     card = (e["listed"].date(), e["listed"].time())
     wa, wb = ({k: v for k, v in w.items() if e.get("all_day") or k != card} for w in (wa, wb))
     if not wa and not wb:
         return None, None
     same = agree("Which day and start do the host's newest words give it?", e["id"],
-                 [lambda q, i, w=w: frozenset(w) for w in (wa, wb)], settle="same")  # both the same times, or False
+                 [lambda q, i, w=w: frozenset(w) for w in (wa, wb)], settle="same",  # both the same times, or False
+                 agent="event parts time", record=record)
     if same and len(same) == 1 and None not in next(iter(same)) and not e.get("all_day"):
         (day, start), = same
         return {"day": day, "start": start, "page": wa[(day, start)].get("page") or "",
@@ -708,7 +712,7 @@ def kept_lines(run_, dry_run):
         done.save(lines)
         return lines
     readings = [answers_in(f.read_text()) for f in files]
-    put, left = [], []
+    put, left, splits = [], [], []
     now = {"fixed": set(), "disagree": set(), "read": set()}
     for key, e in events.items():
         e = {**e, "starts": datetime.fromisoformat(e["starts"]), "ends": datetime.fromisoformat(e["ends"])}
@@ -719,12 +723,12 @@ def kept_lines(run_, dry_run):
                                      f"&event_date=gte.{e['starts'].date()}&event_date=lte.{e['ends'].date()}"
                                      f"&id=neq.{e['id']}") or []
         a, b = readings[0].get(key, []), readings[1].get(key, [])
-        fix, disagree = new_time(e, a, b)
+        fix, disagree = new_time(e, a, b, splits.append)
         a, b = [x for x in a if not x.get("when")], [x for x in b if not x.get("when")]
         now["read"].add(e["id"])
         kept, why, parts = [], [], bool(a) == bool(b)
         if parts:
-            kept, why = judge(e, a, b, listed)
+            kept, why = judge(e, a, b, listed, splits.append)
             alone = [w for w in why if w.startswith("only one helper")]
             if e.get("show") and alone and not disagree:
                 disagree = disagree_line(e, "; ".join(alone))
@@ -799,6 +803,8 @@ def kept_lines(run_, dry_run):
                           date.fromisoformat(found["today"]), dry_run)
     found_none = [] if put or left or not events else [f"- Parts of Events: none found in {len(events)} Events both helpers read"]
     lines = head + ([f"- Parts of Events: {len(put)}"] + put if put else []) + left + found_none
+    if not dry_run:
+        record_rest(run_.db, splits)
     done.save(lines)
     return lines
 
@@ -943,6 +949,9 @@ def selftest():
            and "event_id=eq.e1" in w[1][1] and "found_at=lt." in w[1][1] and "source_url=eq.https%3A%2F%2Fcsbsju.edu%2Fshow" in w[1][1],
            f"each Event read gets its new parts written, then the old ones from the page it read again taken away (a "
            f"failed write never empties it; two helpers finding none take nothing), a found one pointing at the listed Event: {w}")
+        sent = [x for m, p, b in r2.db.calls if p == "rpc/record_two_check_splits" for x in b["p_rows"]]
+        ok(sent and {x["agent"] for x in sent} <= {"event parts", "event parts time"}
+           and all(x["item"].startswith("e") for x in sent), f"each part and time settled by Two-checks, the rows kept: {sent}")
         ok(lines[0].startswith("- Parts: 3 Events running or within 7 days, 2 with a time") and lines[1] == "- Parts of Events: 1"
            and any("Take it down" in l for l in lines), f"the report: {lines}")
         ok(keep(Run(folder, today, FakeDb(answers=answers))) == lines, "a finish run again neither writes nor reports twice")
@@ -1325,7 +1334,7 @@ def selftest():
         (folder / "parts-2.jsonl").write_text(answer(two, seven, dict(two, when="2026-12-22")))
         r.db.calls.clear()
         lines = keep(r)
-        w = r.db.writes()
+        w = [c for c in r.db.writes() if c[1] != "rpc/record_two_check_splits"]  # the splits kept: Two-checks' own
         ok([p["title"] for p in w[0][2]] == ["Matinee", "Evening"] and w[-1][2]["p_row"]["fix"]["start_time"] == "2 PM"
            and any(l.startswith("- Time fixed: Holiday Musical (Event m1): 2026-12-22 7 PM to 2026-12-22 2 PM") for l in lines),
            f"the Sunday sweep adds the missing 2 PM show as a part and the card starts at it: {w} {lines}")

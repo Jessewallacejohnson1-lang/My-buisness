@@ -2,9 +2,11 @@
 """two_checks.py: Two-checks, the one way an agent asks two blind checks the same question and settles their answers
 (BP app agent-architecture C; Jesse, 2026-11-09: data goes live when two separate agent checks agree).
 
-  from two_checks import agree
+  from two_checks import agree, told
   agree(question, item, checks=2, settle="both", agent=None, record=None)  True, False, a level, or None (waits)
+  told(*answers)  checks that already answered (a helper's line in a file), for agree's `checks`
   record_sql(rows)  the rows `record` got, as one insert into private.two_check_splits for the caller's migration
+  record_rest(db, rows)  the same rows through public.record_two_check_splits, for a step that writes through REST
   python3 sources/scripts/two_checks.py --selftest
 
 Rules: `both` (every check says agree or yes; a reply that is neither word counts as disagree), `lower` (each answers
@@ -86,6 +88,11 @@ def agree(question, item, checks=2, settle="both", agent=None, record=None):
     return verdict
 
 
+def told(*answers):
+    """Checks that already answered (each helper's line in its own file, written alone): agree's `checks` for them."""
+    return [lambda q, i, a=a: a for a in answers]
+
+
 def lit(v):
     """A text literal. A -- is split ('a -'||'- b'): Composio's SQL tool reads one inside a value as a comment."""
     return "'" + re.sub(r"-(?=-)", "-'||'", str(v).replace("'", "''")) + "'"
@@ -110,6 +117,21 @@ def record_sql(rows):
             + values + ";")
 
 
+def record_rest(db, rows):
+    """`record`'s rows sent to private.two_check_splits through public.record_two_check_splits, for a step that writes
+    through REST (the cloud morning: db.py's Db); nothing when there are none. A step's split rows are kept, never read."""
+    if not rows:
+        return
+    if not all(r["agent"] for r in rows):
+        raise ValueError("a split row needs its agent: pass agent= to agree")
+    as_value = lambda v: json.loads(as_json(v))  # noqa: E731  (a set as a list, a date as its text)
+    try:  # a record that fails never stops the step: what went live has gone live
+        db.rest("POST", "rpc/record_two_check_splits",
+                {"p_rows": [{**r, "answers": as_value(r["answers"]), "verdict": as_value(r["verdict"])} for r in rows]})
+    except Exception as e:
+        print(f"[two-checks] {len(rows)} split rows not kept: {' '.join(str(e).split())[:200]}")
+
+
 def selftest():
     passed = 0
 
@@ -124,6 +146,9 @@ def selftest():
     check(agree("Is it a story?", {"id": "1"}, [said("agree"), said("I think so, mostly")]) is False,
           "a reply that is neither word counts as disagree")
     check(agree("Is it a story?", {"id": "1"}, [said(True), said("**Agree**")]) is True, "True and a bolded word read as yes")
+    check(agree("Who is it for?", "e", told("Kids", " Kids"), settle="same") == "Kids"
+          and agree("Who is it for?", "e", told("Kids", "Teens"), settle="same") is False,
+          "told: answers the helpers already wrote, settled the same way")
 
     def down(q, i):
         raise TimeoutError("no answer in 10 minutes")
@@ -176,6 +201,25 @@ def selftest():
     check(record_sql(shows).endswith("'event-parts', 'e1', 'same', '[[[\"2026-12-07\", \"13:30:00\"]], "
                                      "[[\"2026-12-07\", \"13:30:00\"]]]'::jsonb, 0, '[[\"2026-12-07\", \"13:30:00\"]]', false);"),
           f"a set of days and starts as a JSON list: {record_sql(shows)}")
+    class Rest:
+        calls = []
+
+        def rest(self, method, path, body=None, prefer=None):
+            self.calls.append((method, path, body))
+            return 1
+    sent = Rest()
+    record_rest(sent, shows)
+    record_rest(sent, [])
+    check(sent.calls == [("POST", "rpc/record_two_check_splits", {"p_rows": [
+        {"agent": "event-parts", "item": "e1", "settle": "same", "answers": [[["2026-12-07", "13:30:00"]]] * 2, "down": 0,
+         "verdict": [["2026-12-07", "13:30:00"]], "split": False}]})],
+          f"the morning's rows through the one function, as JSON; none sends nothing: {sent.calls}")
+
+    class Shut:
+        def rest(self, *a, **k):
+            raise RuntimeError("404 no function")
+    record_rest(Shut(), shows)
+    check(True, "a record that fails doesn't stop the step")
     try:
         record_sql([{**rows[0], "agent": None}])
         check(False, "a row with no agent must be refused")

@@ -32,6 +32,7 @@ import yaml
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from db import every_row  # noqa: E402
+from two_checks import agree, record_sql, told  # noqa: E402
 
 
 SKIP = {"the", "and", "inc", "llc", "joseph", "saint", "st", "of", "co", "company"}
@@ -76,9 +77,10 @@ def pick(rows, month):
 GONE = {"closed", "not found", "other town"}
 
 
-def decide(places, google, agent, entries, busy):
-    """Each checked place Google calls gone, sorted: 'hide' (both checks say gone), 'kept' (a rule keeps it),
-    'doubles' and 'one check' (listed for Jesse). Each item is (place, why)."""
+def decide(places, google, agent, entries, busy, record=None):
+    """Each checked place Google calls gone, sorted: 'hide' (both checks say gone: Two-checks' `both`), 'kept' (a rule
+    keeps it), 'doubles' and 'one check' (listed for Jesse). Each item is (place, why). `record` gets each settle's
+    split row."""
     out = {"hide": [], "kept": [], "doubles": [], "one check": []}
     for p in places:
         g = google.get(p["id"])
@@ -86,9 +88,10 @@ def decide(places, google, agent, entries, busy):
             continue
         a = agent.get(p["id"]) or {"agent": "unclear"}
         e = entries.get(p.get("entry_id")) or {}
+        both = agree("Is it gone for good?", p["id"], told(True, a["agent"] == "gone"), agent="gone places", record=record)
         if a["agent"] == "double":
             out["doubles"].append((p, f"Google: {g}; agent: a double of {a.get('of') or '?'}"))
-        elif a["agent"] != "gone":
+        elif not both:
             out["one check"].append((p, f"Google: {g}; agent: {a['agent']}"))
         elif p.get("entry_id") in busy:
             out["kept"].append((p, "both say gone, but it has Events in the last 90 days or ahead"))
@@ -159,15 +162,15 @@ def brief(places, town="St. Joseph, Minnesota"):
     return BRIEF.format(town=town, places="\n".join(lines))
 
 
-def hide_sql(hides):
-    """A migration that hides the places both checks call gone, as ticket 32's did."""
+def hide_sql(hides, splits=()):
+    """A migration that hides the places both checks call gone, as ticket 32's did, and keeps the checks' splits."""
     out = ["-- Places Apple Maps can't see that Google Maps and an agent's separate research both call gone (BP app",
            "-- watch-every-place 33, the monthly check). Registry entries retired. None has Events in the last 90 days or ahead.",
            "-- Undo one: set its closed_at back to null (no apple_place_id, so the morning won't hide it again).", ""]
     for p, why in hides:
         out += [f"-- {p['name']}: {why}",
                 f"update public.places set closed_at = now() where id = '{p['id']}' and closed_at is null;"]
-    return "\n".join(out) + "\n"
+    return "\n".join(out + ([record_sql(splits)] if splits else [])) + "\n"
 
 
 def street(address):
@@ -262,7 +265,8 @@ def run_decide(folder, retire_them, sample):
     agent = {a["id"]: a for a in json.loads((f / "agent.json").read_text())}
     town_file = registry.find_root(HERE) / "sources" / "st-joseph-mn.md"
     text = town_file.read_text()
-    out = decide(picked["places"], google, agent, entry_notes(text), set(picked["busy"]))
+    splits = []
+    out = decide(picked["places"], google, agent, entry_notes(text), set(picked["busy"]), splits.append)
     for k, items in out.items():
         print(f"{k} ({len(items)}):")
         for p, why in items:
@@ -271,7 +275,7 @@ def run_decide(folder, retire_them, sample):
         print(f"random sample for Jesse ({min(sample, len(out['hide']))}):")
         for p, why in random.sample(out["hide"], min(sample, len(out["hide"]))):
             print(f"  - {p['name']} ({p.get('address')}): {agent[p['id']].get('evidence')} {agent[p['id']].get('sources')}")
-    (f / "hide.sql").write_text(hide_sql(out["hide"]))
+    (f / "hide.sql").write_text(hide_sql(out["hide"], splits))
     if retire_them:
         whys = {p.get("entry_id"): why for p, why in out["hide"]}
         for e in retirable(out["hide"], entry_notes(text), set(picked.get("shared", ()))):
@@ -327,8 +331,13 @@ def selftest():
     agent = {"gone": {"agent": "gone"}, "busy": {"agent": "gone"}, "word": {"agent": "gone"}, "inner": {"agent": "gone"},
              "twin": {"agent": "double", "of": "Host Bar"}, "maybe": {"agent": "unclear"}}
     entries = {"word": {"notes": "A place (Jesse, 2026-11-18: \"it is a place\")."}, "inner": {"inside": "host"}}
-    out = decide(places, google, agent, entries, busy={"busy"})
+    rows = []
+    out = decide(places, google, agent, entries, busy={"busy"}, record=rows.append)
     names = lambda k: [r["id"] for r, _ in out[k]]
+    cases.append(([(r["item"], r["split"]) for r in rows] == [("gone", False), ("busy", False), ("word", False),
+                                                              ("inner", False), ("twin", True), ("maybe", True)]
+                  and "insert into private.two_check_splits" in hide_sql(out["hide"], rows),
+                  f"each place Google calls gone settled by Two-checks' both, the splits kept in hide.sql: {rows}"))
     cases.append((names("hide") == ["gone"], "only a place both checks call gone, with nothing to keep it, is hidden"))
     cases.append((names("kept") == ["busy", "word", "inner"] and "Events" in out["kept"][0][1] and "Jesse" in out["kept"][1][1]
                   and "inside" in out["kept"][2][1], "Events in 90 days, Jesse's word and an `inside` entry keep a place"))

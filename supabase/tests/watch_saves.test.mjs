@@ -349,6 +349,28 @@ test('a picture taken down says when, by whom and why, and the Watch key takes d
   await db.query('delete from public.place_photos where id = any($1)', [[ours, dug, action, persons, proposal, pick]]);
 });
 
+// Two-checks' splits from the morning (BP app agent-architecture 28): each step that settles two helpers through
+// sources/scripts/two_checks.py sends its rows through one function; the table itself stays shut to the Watch key.
+test('two-check splits: the morning sends its rows, and reads none', async () => {
+  const rows = [{ agent: 'audience', item: 'e1', settle: 'same', answers: ['Kids', 'Teens'], down: 0, verdict: false, split: true },
+    { agent: 'importance', item: 'e2', settle: 'lower', answers: [3, 4], down: 0, verdict: 3, split: true },
+    { agent: 'game photos', item: 'p1', settle: 'both', answers: [true], down: 1, verdict: null, split: false }];
+  assert.equal((await asJob('two checks: the splits kept', 'select public.record_two_check_splits($1) as n',
+    [JSON.stringify(rows)]))[0].n, 3);
+  assert.deepEqual((await db.query(`select agent, item, settle, answers, down, verdict, split from private.two_check_splits
+    where agent in ('audience', 'importance', 'game photos') order by id`)).rows, [
+    { agent: 'audience', item: 'e1', settle: 'same', answers: ['Kids', 'Teens'], down: 0, verdict: 'false', split: true },
+    { agent: 'importance', item: 'e2', settle: 'lower', answers: [3, 4], down: 0, verdict: '3', split: true },
+    { agent: 'game photos', item: 'p1', settle: 'both', answers: [true], down: 1, verdict: null, split: false }]);
+  await db.exec(`discard plans; set role watch; set request.jwt.claims = '{"role": "watch"}'`);
+  try {
+    await assert.rejects(db.query('select * from private.two_check_splits'), /permission denied/, 'read the splits');
+  } finally {
+    await db.exec('reset role; reset request.jwt.claims');
+  }
+  await db.query(`delete from private.two_check_splits where agent in ('audience', 'importance', 'game photos')`);
+});
+
 // The finish's parts step (event_parts.keep, BP app happening-now 03): a long Event's parts, its new ones written before
 // its old ones go (a failed write never empties it), and the app reads them only through get_event_parts.
 test("parts of a long Event: written, then the old ones taken away, by the job; read by the app", async () => {
