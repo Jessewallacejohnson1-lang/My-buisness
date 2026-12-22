@@ -155,6 +155,8 @@ enum ProfileMetric {
     static let cardInset: CGFloat = 12
     static let cardLine: CGFloat = 0.5
     static let rowText: CGFloat = 3
+    /// Posts (backlog 71): on glass the frosted cards 12 pt apart (the mock's `.list .card`); on white the Town feed's 8.
+    static let postGap: CGFloat = 12
     /// The top circles, Hypelist's measured: 42 pt in a 44 pt tap box, 16 pt from the side, 8 pt
     /// apart, their tops at the safe area's top.
     static let glass: CGFloat = 42
@@ -175,14 +177,16 @@ enum ProfileMetric {
     static let glassDrop: CGFloat = 2
 }
 
-/// Your page's three tabs, Instagram's grid and Tagged in BP's words (you-tab 15): Going opens first.
+/// Your page's four tabs, Instagram's grid and Tagged in BP's words (you-tab 15): Going opens first; Posts second
+/// (backlog 71).
 enum ProfileTab: CaseIterable {
-    case going, groups, liked
+    case going, posts, groups, liked
 
     /// What VoiceOver says for each; the strip itself shows glyphs only, as Instagram's.
     var label: String {
         switch self {
         case .going: "Going"
+        case .posts: "Posts"
         case .groups: "Groups"
         case .liked: "Liked"
         }
@@ -196,6 +200,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var calendar: YouPage?
     /// Your own page: what you hearted, the Liked tab (it left Settings, you-tab 15).
     var liked: LikedList? = nil
+    /// Their posts, newest first (backlog 71): your Posts tab, or the Posts section last on a neighbour's page.
+    var posts: PostsRead? = nil
     /// Your own page, as a business account: your Place's row under the buttons (business-accounts 03).
     var business: YourBusinessRow? = nil
     /// Your own page: Add your LinkedIn under the buttons, while it's offered and you have none (onboarding-fixes 08).
@@ -229,6 +235,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// A neighbour's page on glass, their photo blurred under it (BP app backlog 92); nil on your own white one.
     @Environment(\.pageGlass) private var glass
+    /// What you took out or deleted, which leaves the Posts too.
+    @Environment(TownFeed.self) private var feed: TownFeed?
     @Namespace private var zoom
     @Namespace private var tabLine
     /// Your page's open tab: Going on every open of the app (picked), a tap away from the others.
@@ -284,6 +292,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                         switch tab {
                         case .going:
                             EmptyView()
+                        case .posts:
+                            if let posts { postsTab(posts) }
                         case .groups:
                             if let findGroups, face.groups.isEmpty {
                                 // Liked's empty line and Find button, then Start a group and Groups to join.
@@ -322,6 +332,12 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                         section("Groups")
                         groupsCard(top: ProfileMetric.cardTop)
                     }
+
+                    // Last, and only once there's one you may see (a Friends post only for their friends).
+                    if let posts, !posts.shown(feed).isEmpty || posts.failed {
+                        section("Posts")
+                        postList(posts, top: ProfileMetric.cardTop)
+                    }
                 }
             }
             .padding(.horizontal, ProfileMetric.pictureSide)
@@ -349,6 +365,10 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         }
         .accessibilityElement(children: .contain)
         .toolbar(.hidden, for: .navigationBar)
+        // Your Posts read each time the tab opens, and again once a post you sent is up.
+        .task(id: tab == .posts ? "posts " + (PostOutbox.shared.justPosted ?? "") : nil) {
+            if tab == .posts, calendar != nil { await posts?.load() }
+        }
         .fullScreenCover(isPresented: $showingPhoto) {
             ProfilePhotoView(url: face.avatarUrl.flatMap(URL.init(string:)), name: face.name)
                 .navigationTransition(.zoom(sourceID: "photo", in: zoom))
@@ -413,7 +433,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Your tab strip, Instagram's: three glyphs edge to edge, the picked one ink with the line under it, which
+    /// Your tab strip, Instagram's: four glyphs edge to edge, the picked one ink with the line under it, which
     /// slides to the next on a tap. Taps only, so the Agenda keeps its sideways swipe (Jesse, you-tab 15).
     private var tabStrip: some View {
         HStack(spacing: 0) {
@@ -450,11 +470,55 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     private func tabGlyph(_ item: ProfileTab) -> some View {
         switch item {
         case .going: Image(systemName: "calendar").font(.glyph(ProfileMetric.tabGlyph))
+        // Apple's speech bubble with lines, the mock's.
+        case .posts: Image(systemName: "text.bubble").font(.glyph(ProfileMetric.tabGlyph))
         // Search's group icon, as a Group with no logo shows.
         case .groups: Image(systemName: "person.2").font(.glyph(ProfileMetric.tabGlyph))
         // The app's own heart, as the Liked row had it.
         case .liked: FeedActionGlyphView(glyph: .heart, size: ProfileMetric.tabGlyph)
         }
+    }
+
+    /// Your Posts tab: your post still in its check on top, as on Town, then your posts as the Town feed draws them.
+    /// Nothing while it first reads; "No posts yet" on an empty answer.
+    @ViewBuilder private func postsTab(_ posts: PostsRead) -> some View {
+        let sending = PostOutbox.shared.sent.flatMap { sent in
+            sent.asPlace || posts.shown(feed).contains { $0.id == sent.id } ? nil : sent
+        }
+        if let sending {
+            // Its tap reopens New post from Town; here it only shows the post on its way.
+            PostingPostCard(sent: sending) {}
+                .padding(.horizontal, -ProfileMetric.pictureSide)
+                .padding(.top, ProfileMetric.tabsToPage)
+        }
+        if sending == nil, posts.posts?.isEmpty == true, !posts.failed {
+            emptyLine("No posts yet")
+        } else {
+            postList(posts, top: sending == nil ? ProfileMetric.tabsToPage : TownFeedMetric.cardGap)
+        }
+    }
+
+    /// The posts edge to edge, as the Town feed's (the cards keep its 8 pt sides, or 20 on glass); a failed read
+    /// with none to show says so.
+    @ViewBuilder private func postList(_ posts: PostsRead, top: CGFloat) -> some View {
+        let shown = posts.shown(feed)
+        if shown.isEmpty && posts.failed {
+            emptyLine("Couldn't load")
+        } else {
+            PostRows(posts: shown, spacing: glass == nil ? TownFeedMetric.cardGap : ProfileMetric.postGap)
+                .environment(\.postsOf, posts.person)
+                .padding(.horizontal, -ProfileMetric.pictureSide)
+                .padding(.top, top)
+        }
+    }
+
+    /// A tab's or section's line when it has nothing: Groups' "No Groups yet".
+    private func emptyLine(_ words: String) -> some View {
+        Text(words)
+            .font(.sans(15))
+            .foregroundStyle(sub)
+            .frame(maxWidth: .infinity)
+            .padding(.top, ProfileMetric.tabsToPage + YouMetric.emptyLine)
     }
 
     /// Your Groups, Start a group and, until you're in one, Groups to join; a neighbour's Groups.

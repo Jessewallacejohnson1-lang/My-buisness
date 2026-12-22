@@ -36,6 +36,9 @@ struct FeedEventCardActionRow: View {
 
     /// `heartFailures` at the last tap: a tap mid-shake stills it and acts at once.
     @State private var heartTappedAt = 0
+    /// White on a page on glass (a neighbour's Profile, BP app backlog 71).
+    @Environment(\.pageGlass) private var glass
+    private var ink: Color { glass?.ink ?? Hue.ink }
 
     /// Instagram's row, plain icons with no pill (BP app post-card 01, Jesse 2026-12-15: "remove the circles",
     /// "match the spacing … to Instagram's"; mock `references/post-opens-page/`). Heart and comment are Tabler's
@@ -73,7 +76,7 @@ struct FeedEventCardActionRow: View {
                 Image("Tabler/reddit-share")
                     .resizable()
                     .frame(width: Metric.share.width, height: Metric.share.height)
-                    .foregroundStyle(Hue.ink)
+                    .foregroundStyle(ink)
             }
             .accessibilityLabel("Share")
         }
@@ -90,7 +93,7 @@ struct FeedEventCardActionRow: View {
     private var heartButton: some View {
         control(action: performHeartTap) {
             // Red only when it is yours; the outline stays ink. It pumps on a like, as every heart does.
-            HeartPumpGlyph(hearted: state.isLiked, size: Metric.box, look: .tabler)
+            HeartPumpGlyph(hearted: state.isLiked, size: Metric.box, look: .tabler, tint: ink)
             if state.likeCount > 0 {
                 heartCount
             }
@@ -115,7 +118,7 @@ struct FeedEventCardActionRow: View {
             // 14 exactly, Instagram's count: `.sansSemibold(14)` snaps up to the 15 pt subheadline.
             .appleFont(14, weight: .semibold)
             .monospacedDigit()
-            .foregroundStyle(Hue.ink)
+            .foregroundStyle(ink)
             .animation(
                 reduceMotion
                     ? .easeInOut(duration: 0.15)
@@ -142,7 +145,7 @@ struct FeedEventCardActionRow: View {
         Image(name)
             .resizable()
             .frame(width: Metric.box, height: Metric.box)
-            .foregroundStyle(Hue.ink)
+            .foregroundStyle(ink)
     }
 
     /// Instagram's counts: in full with a comma under 10,000 ("3,778"), then "12.4K",

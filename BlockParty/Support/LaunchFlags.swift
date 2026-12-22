@@ -629,6 +629,7 @@ nonisolated enum LaunchFlags {
         /// and @Bad Habit Brewing (the real place's id, so it opens its page once Search has read it) and tagging
         /// #JoeTownNights (town-feed 60), and Sam's words alone at Millstream Park, tagging Ana, Friends only, long
         /// enough to fold with See more, with #sledding in its first line, so a tag's tap can be seen not to unfold it.
+        /// Every Profile shows the two as its own (backlog 71), yours as Jesse's; without the flag a Profile has none.
         case townPosts = "-town-posts"
         /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
         /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending

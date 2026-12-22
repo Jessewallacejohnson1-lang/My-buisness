@@ -2,8 +2,8 @@
 //  ProfileView.swift
 //  Block Party — your Profile (five-tabs 03), pushed on the shell's stack from the round button at the top right of
 //  Town and Search (you-tab 17; it was the You tab until then), the profile page (`ProfilePage`, BP app
-//  references/profile-simple, you-tab 15): Instagram's head, then three tabs, Going (your full Calendar
-//  and Agenda, `YouPage`), Groups and Liked (`LikedList`); only you see them. Back at the top left; at the top right
+//  references/profile-simple, you-tab 15): Instagram's head, then four tabs, Going (your full Calendar
+//  and Agenda, `YouPage`), Posts (backlog 71), Groups and Liked (`LikedList`); only you see them. Back at the top left; at the top right
 //  ☰ in a flat white circle (and an Owner's paper plane): your settings push from it, as an Event page does. Under
 //  your bio, Edit profile and Share profile.
 //
@@ -66,6 +66,8 @@ struct ProfileView: View {
     @State private var switching = false
     /// Connect LinkedIn, from Add your LinkedIn's Add (onboarding-fixes 08).
     @State private var addingLinkedIn = false
+    /// Your posts, the Posts tab (backlog 71), read each time it opens.
+    @State private var posts = PostsRead(of: try? Supabase.app.userID) { try await CommunityAPI(.app).personPosts() }
     /// Add your LinkedIn's ✕ was tapped for this account: the row never comes back.
     @State private var linkedInHidden = LinkedIn.hidden(AuthStore.shared.userId)
 
@@ -86,7 +88,7 @@ struct ProfileView: View {
     var body: some View {
         ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) },
                                                        findEvents: { opener.open(.calendar(opener.firstEventDay(from: $0))) }),
-                    liked: LikedList(model: likes), business: business, linkedIn: linkedInRow,
+                    liked: LikedList(model: likes), posts: posts, business: business, linkedIn: linkedInRow,
                     canSwitch: owner.linked != nil,
                     // An Owner's tab bar has no Friends tab: the list of every Group in its place. Not before the
                     // Groups are read, so a member is never told "No Groups yet".

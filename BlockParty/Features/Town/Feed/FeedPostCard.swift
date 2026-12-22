@@ -34,6 +34,10 @@ struct FeedPostCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Where an `@` name or a `#` tag in the words goes (town-feed 60).
     @Environment(\.hostOpener) private var opener
+    /// On a neighbour's Profile, Photo glass (BP app backlog 71, pick A): frosted cards with white words, no lift.
+    @Environment(\.pageGlass) private var glass
+    /// The Profile it's on: a tap on that person's own name there opens nothing.
+    @Environment(\.postsOf) private var postsOf
     /// A link just opened: the tap under it doesn't also fold or open See more.
     @State private var linkTappedAt = Date.distantPast
     @State private var menuPresented = false
@@ -67,7 +71,15 @@ struct FeedPostCard: View {
         static let band: CGFloat = 8
         /// Facebook's See more: past six lines.
         static let lines = 6
+        /// On glass, the card with no photo is rounded, 12 pt inside at the top and bottom (the mock's `.list .classic`).
+        static let glassPad: CGFloat = 12
     }
+
+    /// Ink on white, white on glass; the grey words white at the glass's share.
+    private var ink: Color { glass?.ink ?? Hue.ink }
+    private var sub: Color { glass?.subInk ?? Hue.inkSecondary }
+    /// The cards' sides: the Town feed's 8, or the Profile's 20 on glass, as its Going and Groups cards.
+    private var inset: CGFloat { glass == nil ? TownFeedMetric.cardInset : ProfileMetric.pictureSide }
 
     private var post: TownPost { feed?.hides.edited(given) ?? given }
     private var mine: Bool { given.editable(by: AuthStore.shared.userId) }
@@ -121,13 +133,16 @@ struct FeedPostCard: View {
                 actionRow(actions)
                     .padding(.horizontal, Metric.rowSide)
             }
-            Rectangle()
-                .fill(Hue.fill)
-                .frame(height: Metric.band)
-                .padding(.top, sendable ? 0 : Metric.wordsBottom)
-                .accessibilityHidden(true)
+            if glass == nil {
+                Rectangle()
+                    .fill(Hue.fill)
+                    .frame(height: Metric.band)
+                    .padding(.top, sendable ? 0 : Metric.wordsBottom)
+                    .accessibilityHidden(true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(GlassCard(glass: glass, pad: Metric.glassPad, side: inset))
     }
 
     private func openComments() {
@@ -162,17 +177,20 @@ struct FeedPostCard: View {
             strip
                 .modifier(HoldOpensMenu(on: !mine) { menuPresented = true })
         }
-        .background(Hue.surface)
+        .background(glass == nil ? Hue.surface : Hue.glassInk.opacity(GlassMetric.card))
         .clipShape(RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous)
-                .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
+                .strokeBorder(glass == nil ? Hue.ink.opacity(PostCardMetric.hairline) : Hue.glassInk.opacity(GlassMetric.cardRim),
+                              lineWidth: 0.5)
         }
-        .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2, y: PostCardMetric.shadowY)
+        // On glass no lift, as the page's other cards.
+        .shadow(color: Hue.ink.opacity(glass == nil ? PostCardMetric.shadow : 0), radius: PostCardMetric.shadowBlur / 2,
+                y: PostCardMetric.shadowY)
         // A hold opens the same menu as the ••• (the ticket): your own post's Apple menu, Edit and Delete, the card lifting
         // as itself; someone else's sheet, Report in it (`HoldOpensMenu` on the photo and the Strip).
         .modifier(OwnPostHold(mine: mine, own: { ownItems }))
-        .padding(.horizontal, TownFeedMetric.cardInset)
+        .padding(.horizontal, inset)
         .fullScreenCover(isPresented: $photosOpen) {
             CoverPhotoViewer(photos: post.photos.map { PlacePicture(url: $0, kind: .photo) }, page: $photoPage,
                              fallbackAspect: CGFloat(post.photoAspect), zooms: true)
@@ -188,7 +206,7 @@ struct FeedPostCard: View {
                 actionRow(actions)
                     .padding(.top, PostCardMetric.rowTop)
             }
-            StripWords(text: stripText, opens: { Date().timeIntervalSince(linkTappedAt) > 0.4 })
+            StripWords(text: stripText, opens: { Date().timeIntervalSince(linkTappedAt) > 0.4 }, color: ink)
                 .padding(.top, PostCardMetric.wordsTop)
                 .environment(\.openURL, OpenURLAction { url in
                     guard let target = PostWords.target(url, names: post.atNames) else { return .discarded }
@@ -204,7 +222,7 @@ struct FeedPostCard: View {
                 }
             Text(subLine)
                 .appleFont(12)
-                .foregroundStyle(Hue.inkSecondary)
+                .foregroundStyle(sub)
                 .lineLimit(1)
                 .padding(.top, PostCardMetric.whenTop)
         }
@@ -257,7 +275,7 @@ struct FeedPostCard: View {
     }
 
     private func openPoster() {
-        guard let row = posterRow, let opener, opener.opens(row) else { return }
+        guard let row = posterRow, row.targetId != postsOf, let opener, opener.opens(row) else { return }
         opener.open(row)
     }
 
@@ -318,11 +336,11 @@ struct FeedPostCard: View {
                 Avatar(post.posterPhoto, size: Metric.picture)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(nameLine)
-                        .foregroundStyle(Hue.ink)
+                        .foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(subLine)
                         .font(.sans(13))
-                        .foregroundStyle(Hue.inkSecondary)
+                        .foregroundStyle(sub)
                         .lineLimit(1)
                 }
             }
@@ -339,14 +357,14 @@ struct FeedPostCard: View {
                 Menu {
                     ownItems
                 } label: {
-                    FeedCardMenuGlyph()
+                    FeedCardMenuGlyph(color: ink)
                 }
                 // The •••'s own press, as every other ••• has (taste.md, press): Apple's menu takes the button's style.
                 .menuStyle(.button)
                 .buttonStyle(MenuPressStyle())
                 .accessibilityLabel("More options")
             } else if sendable {
-                FeedCardMenuButton { menuPresented = true }
+                FeedCardMenuButton(color: ink) { menuPresented = true }
             }
         }
     }
@@ -390,7 +408,7 @@ struct FeedPostCard: View {
             if folds && fullHeight > shownHeight + 1 {
                 Text("See more")
                     .font(.sansSemibold(16))
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(sub)
                     .accessibilityHidden(true)
             }
         }
@@ -425,10 +443,13 @@ struct FeedPostCard: View {
         Text(PostWords.attributed(post.words, names: post.atNames))
             .font(.sans(16))
             .lineSpacing(3)
-            .foregroundStyle(Hue.ink)
-            .tint(Hue.link)
+            .foregroundStyle(ink)
+            .tint(link)
             .fixedSize(horizontal: false, vertical: true)
     }
+
+    /// Instagram's link blue, or the mock's pale blue on glass.
+    private var link: Color { glass == nil ? Hue.link : Hue.glassLink }
 
     /// A friend's page, a place's page, or the tag's own page.
     /// No haptic: opening a page isn't a commit (taste.md, haptics).
@@ -506,6 +527,8 @@ struct PostPhotos: View {
     var label = "Photos"
 
     @State private var shown: Set<URL> = []
+    /// On glass the dots are white, as over a photo.
+    @Environment(\.pageGlass) private var glass
     /// Two fingers have lifted the photo: its counter steps aside till it lands.
     @State private var lifted = false
     /// A photo that can't load leaves the set rather than holding a grey page.
@@ -533,7 +556,7 @@ struct PostPhotos: View {
                 }
                 .modifier(Zooms(on: zooms, lifted: $lifted))
             if urls.count > 1 {
-                EventPageDots(count: urls.count, page: CGFloat(on), onPaper: true)
+                EventPageDots(count: urls.count, page: CGFloat(on), onPaper: glass == nil)
                     .padding(.top, Metric.dotsCentre - EventPageDots.side / 2)
                     .frame(maxWidth: .infinity, minHeight: Metric.dotsRow, alignment: .top)
             }
@@ -560,6 +583,28 @@ struct PostPhotos: View {
         let lifted: Binding<Bool>
         func body(content: Content) -> some View {
             if on { content.pinchToZoom(slot: Hue.paper, lifted: lifted) } else { content }
+        }
+    }
+}
+
+/// A post with no photo on glass (BP app backlog 71, pick A): a rounded frosted card, as the page's Going and Groups
+/// cards, 12 pt inside at the top and bottom; on white, Facebook's edge-to-edge post with its band, as it is.
+private struct GlassCard: ViewModifier {
+    let glass: PageGlass?
+    let pad: CGFloat
+    let side: CGFloat
+
+    func body(content: Content) -> some View {
+        if glass != nil {
+            let shape = RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous)
+            content
+                .padding(.vertical, pad)
+                .background(Hue.glassInk.opacity(GlassMetric.card), in: shape)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(Hue.glassInk.opacity(GlassMetric.cardRim), lineWidth: 0.5) }
+                .padding(.horizontal, side)
+        } else {
+            content
         }
     }
 }

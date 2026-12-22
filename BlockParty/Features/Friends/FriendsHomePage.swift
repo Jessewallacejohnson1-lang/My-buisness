@@ -1005,10 +1005,18 @@ struct NeighborPage: View {
     @State private var extrasAnswered = false
     /// A plan or a Group opens on the shell's stack (codebase-health-3 06).
     @Environment(Opener.self) private var opener
+    /// Their posts you may see (backlog 71), read with the rest and again when where you stand changes.
+    @State private var posts: PostsRead
+
+    init(neighbor: Neighbor, settled: Bool = true) {
+        self.neighbor = neighbor
+        self.settled = settled
+        _posts = State(initialValue: PostsRead(of: neighbor.id) { try await CommunityAPI(.app).personPosts(neighbor.id) })
+    }
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            ProfilePage(face: face(now: context.date)) {
+            ProfilePage(face: face(now: context.date), posts: posts) {
                 // Back and •••, frosted glass circles over their photo (backlog 92).
                 HStack(spacing: ProfileMetric.glassBoxGap) {
                     ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: true) { dismiss() }
@@ -1087,9 +1095,11 @@ struct NeighborPage: View {
         guard book.hasAccount() else { return }
         if townGroups.all == nil { await townGroups.read() }
         if you.going == nil { await you.refresh() }
+        async let posted: Void = posts.load()
         if let read = try? await ProfileAPI(.app).getProfile(neighbor.userId) {
             extras = read
         }
+        await posted
         // A read cut off by a change of where you stand is read again by the next one.
         if !Task.isCancelled { extrasAnswered = true }
     }

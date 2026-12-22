@@ -1319,6 +1319,15 @@ struct CommunityAPI {
         }
     }
 
+    /// A person's own posts, newest first, for their Profile (BP app backlog 71): `get_person_posts`, a post as the Town
+    /// feed sends it and with its rules on who sees what; posts made as a Place or a page stay off. Nil: yours.
+    func personPosts(_ id: String? = nil) async throws -> [TownPost] {
+        let id = try id ?? db.userID
+        return try Self.townFeedLines(from: await db.rpc("get_person_posts", ["p_user": id])).compactMap {
+            if case .post(let post) = $0 { post } else { nil }
+        }
+    }
+
     /// One post by its id (`get_post`, BP app backlog 20), as the Town feed sends it, by its rules on who sees what; nil
     /// when it can't be read or isn't shown to you.
     func post(_ id: String) async -> TownPost? {
