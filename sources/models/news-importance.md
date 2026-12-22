@@ -6,8 +6,8 @@ a 1 reaches only those who follow the place. A must-know goes first in everyone'
 same News on its own: the lower level counts, and a must-know needs both of you. So give what you really believe.
 
 Each line of the batch is one News item as JSON: `id`, `title`, `host` (who posted it), `about` (the start of its words,
-often short), `category` (`business` a place's own news, `announcement` town news, `campus`, `school`, `road`), and
-`city: true` when the City posted it.
+often short), `category` (`business` a place's own news, `announcement` town news, `campus`, `school`, `road`),
+`city: true` when the City posted it, and `town` when it is Area news (below).
 
 ## The levels
 
@@ -38,6 +38,23 @@ Everything else is `false`, however important: an opening, a closing for good, a
 vote, a city meeting, a sale that ends today, a holiday's hours, a school's calendar day off that was always planned.
 A City's or school's ordinary notice is never must-know (Jesse, 2026-11-29). When unsure, `false`: "first in the Feed"
 keeps its meaning only if it is rare.
+
+## Area news
+
+A line with `town` is Area news (BP app area-news 02; Jesse, 2026-12-22): a news outlet's story that happened in that
+town or area, near the town you rate for but not in it. Rate it for a neighbour of your town, not for the people of
+the town it happened in: how many here would want to know? It reaches the Town feed only at level 4 or 5, and the lower
+of the two levels counts, so a 4 says "many neighbours here would pass this on".
+
+- **4 or 5:** a Costco or a Target opening in the city next door; Highway 23 or I-94 shut for weeks; the area's hospital
+  closing a unit; a big fire downtown in the city next door; the area's mall sold; a place the whole area knows closing
+  for good; the county fair's dates; a storm or an emergency across the area.
+- **3 or lower:** a new café in a small town nearby; another town's council vote, budget or plan; another town's school
+  award; a one-day road closure in another town; one business's sale or its good deed; another town's game, team or
+  athlete; a study, a proposal or a plan with nothing decided; a feature or a profile.
+
+Must-know holds for an area that holds your town (a winter storm warning for the county), never for another town's own
+alert.
 
 ## Rules
 

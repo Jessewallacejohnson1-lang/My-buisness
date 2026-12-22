@@ -515,6 +515,30 @@ test("a News post's own words: written once by the job, read by the app", async 
   }
 });
 
+// BP app area-news 02: an outlet's story from another town is written unseen with its town, rated, and put in the
+// Town feed by the job only at level 4 or 5 (write_judged.plan, importance.publish_area).
+test('Area news: written unseen with its town, read for its level, published by the job', async () => {
+  const story = { title: 'Costco opens Friday', blurb: 'Its first St. Cloud store.', category: 'business', source_name: 'WJON',
+    source_url: 'https://wjon.com/costco/', tier: 1.5, status: 'staging', starts_at: null, interests: null,
+    place_entry_id: 'wjon', newsroom: true, town: 'St. Cloud' };
+  assert.deepEqual((await apply([], [], [story])).added.news, [0]);
+  const waiting = await asJob('importance: Area news waiting', `select id, title, town, status, published_at from public.board_items
+    where status = 'staging' and town is not null and importance is null`);
+  assert.deepEqual(waiting.map((r) => [r.title, r.town, r.published_at]), [['Costco opens Friday', 'St. Cloud', null]]);
+  await db.exec('set role anon');
+  try {
+    assert.deepEqual((await db.query('select id from public.board_items where id = $1', [waiting[0].id])).rows, [],
+                     'no one in the app reads it while it waits');
+  } finally {
+    await db.exec('reset role');
+  }
+  await asJob('importance: its level', 'update public.board_items set importance = 4, must_know = false where id = $1 and importance is null',
+    [waiting[0].id]);
+  assert.deepEqual(await asJob('importance: Area news in', `update public.board_items set status = 'published', published_at = now()
+    where id = $1 and status = 'staging' returning status, town, newsroom`, [waiting[0].id]),
+    [{ status: 'published', town: 'St. Cloud', newsroom: true }]);
+});
+
 // The Sunday step keeps clubs' meeting times current (meeting_times.sunday, BP app nothing-scheduled 05): it reads each
 // school's clubs with their stored times, writes a time that moved, and empties one the page dropped.
 test("meeting times: a club's time read, moved and dropped by the Sunday step, and nothing else of its row", async () => {
