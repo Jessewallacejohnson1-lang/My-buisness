@@ -292,12 +292,13 @@ struct SearchPage: View {
         // The field's and chips' glass blend only with each other, never across the 8 pt between chips.
         GlassEffectContainer(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                SportsTitle(word: head.word)
+                SportsTitle(word: head.word, lead: YouButtonMetric.side + YouButtonMetric.ring + SearchMetric.wordmarkGap)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    // Your Profile's round button, centred on the wordmark's line (you-tab 17).
-                    .overlay(alignment: .bottomTrailing) {
+                    // Your Profile's round button at the top left, the wordmark after it, as on Town (you-tab 18),
+                    // centred on the wordmark's line.
+                    .overlay(alignment: .bottomLeading) {
                         YouButton()
-                            .padding(.trailing, YouButtonMetric.side)
+                            .padding(.leading, YouButtonMetric.side)
                             .padding(.bottom, SearchMetric.sportsTitleLift + (SearchMetric.sportsWordmark - YouButtonMetric.ring) / 2)
                     }
                 fieldRow

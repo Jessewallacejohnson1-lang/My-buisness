@@ -20,6 +20,8 @@ nonisolated extension SearchMetric {
     /// the baseline lands 26 pt down; 1 pt more once the word beside it went, backlog 44, so the wordmark stays put).
     static let sportsTitle: CGFloat = 37
     static let sportsTitleLift: CGFloat = 3.3
+    /// Between your Profile's button and the wordmark, the Town bar's 12 pt (BP app you-tab 18).
+    static let wordmarkGap: CGFloat = 12
     static let sportsFieldTop: CGFloat = 17
     static let sportsFieldHeight: CGFloat = 43
     static let sportsFieldIconLead: CGFloat = 14
@@ -102,11 +104,14 @@ struct SearchHead {
 struct SportsTitle: View {
     /// The pill's word (Search, Calendar, Businesses, Sports or Events), for VoiceOver only.
     let word: String
+    /// Where the wordmark starts: past your Profile's button on Search's head (you-tab 18), else the page's side.
+    var lead: CGFloat = SearchMetric.side
 
     var body: some View {
         BlockPartyWordmark(height: SearchMetric.sportsWordmark)
             .foregroundStyle(Hue.ink)
-            .padding(.horizontal, SearchMetric.side)
+            .padding(.leading, lead)
+            .padding(.trailing, SearchMetric.side)
             .padding(.bottom, SearchMetric.sportsTitleLift)
             .frame(height: SearchMetric.sportsTitle, alignment: .bottomLeading)
             .accessibilityElement(children: .ignore)
