@@ -1016,9 +1016,9 @@ struct NewPostSheet: View {
                 selection = TextSelection(insertionPoint: model.draft.words.endIndex)
             }
         }
-        // `-new-poll "Question|A|B"`: the Poll open, typed in (backlog 95).
+        // `-new-poll "Question^A^B"`: the Poll open, typed in (backlog 95).
         if let typed = LaunchFlags.value(.newPoll), !eventOnly {
-            let parts = typed.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+            let parts = typed.split(separator: "^", omittingEmptySubsequences: false).map(String.init)
             model.draft.words = parts.first ?? ""
             var poll = PollDraft()
             if parts.count > 1 { poll.choices = Array(parts.dropFirst().prefix(TownPoll.most)) + (parts.count == 2 ? [""] : []) }
