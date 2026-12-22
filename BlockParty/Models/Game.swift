@@ -38,6 +38,9 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
     /// as two helpers agreed it shows that team playing (`private.event_game`, `place_photos` kind `action`). It fills
     /// the Town card and tops the game's page, with its credit there; nil keeps the split card.
     private(set) var photo: PlacePicture?
+    /// A Big game (importance 4 or 5: a playoff, homecoming or rivalry), which keeps the split card in the Town feed;
+    /// every other game there is a small row (BP app game-card 48). False from a read that doesn't send it.
+    private(set) var big = false
     /// The side you follow, as its team's uuid (`Team.id`), when the Town feed lifted it for a school or activity
     /// you follow (BP app daily-tab 27); nil from any other read.
     var mine: String? = nil
@@ -381,7 +384,7 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case sport, occasion, teams, final, live, plays, mine, players, photo }
+    private enum CodingKeys: String, CodingKey { case sport, occasion, teams, final, live, plays, mine, players, photo, big }
 
     /// The photo as `event_game` sends it: no kind, since it is always a photo.
     private struct Photo: Decodable { let url: URL; let credit: String?; let site: URL? }
@@ -392,6 +395,7 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         occasion = try c.decodeIfPresent(String.self, forKey: .occasion)
         teams = try c.decode([Team].self, forKey: .teams)
         mine = try? c.decodeIfPresent(String.self, forKey: .mine)
+        big = (try? c.decodeIfPresent(Bool.self, forKey: .big)) ?? false
         players = Box.pair((try? c.decodeIfPresent([Box].self, forKey: .players)) ?? nil)
         photo = ((try? c.decodeIfPresent(Photo.self, forKey: .photo)) ?? nil)
             .map { PlacePicture(url: $0.url, kind: .photo, credit: $0.credit, site: $0.site) }
