@@ -14,7 +14,7 @@ import SwiftUI
 /// The mock's measures.
 enum WhatsHappeningMetric {
     static let hero: CGFloat = 567
-    /// The sharp photo's height, and the blurred copy's under it, which shows from 230 pt and is whole at 330.
+    /// The sharp photo's height, and the blurred copy's over it, which shows from 230 pt and is whole at 330.
     static let photo: CGFloat = 355
     static let blurred: CGFloat = 560
     static let blur: CGFloat = 16
@@ -182,6 +182,10 @@ private struct WhatsHappeningHero: View {
         ZStack(alignment: .topLeading) {
             Hue.townPageTint
             if let url {
+                // The sharp photo, then its blurred copy over it, showing from 230 pt: the photo melts.
+                FeedCardURLPhoto(url: url, loadingFill: Hue.townPageTint)
+                    .frame(height: M.photo)
+                    .clipped()
                 FeedCardURLPhoto(url: url, loadingFill: Hue.townPageTint)
                     .frame(height: M.blurred)
                     .clipped()
@@ -192,9 +196,6 @@ private struct WhatsHappeningHero: View {
                                                .init(color: .black, location: M.blurTo / M.blurred)],
                                        startPoint: .top, endPoint: .bottom)
                     }
-                FeedCardURLPhoto(url: url, loadingFill: Hue.townPageTint)
-                    .frame(height: M.photo)
-                    .clipped()
             }
             LinearGradient(stops: [.init(color: Hue.townPageTint.opacity(0), location: M.shadeFrom / M.hero),
                                    .init(color: Hue.townPageTint.opacity(M.shadeMidOpacity), location: M.shadeMid / M.hero),
