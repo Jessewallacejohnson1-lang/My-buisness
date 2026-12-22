@@ -52,8 +52,8 @@ names judged lines the writer can't use: fix each in `.runs/morning/judged.jsonl
 again. A `save refused` line ends the morning: answer with it.
 
 **Helpers.** First run `python3 sources/scripts/event_photos.py prepare`: it lays out each new Event's
-pictures, games aside, and each new News's own post pictures, on sheets in `.runs/morning/photos/` (event-photos 09,
-town-feed 53). Then run `python3 sources/scripts/team_logos.py prepare`: it looks up a logo for each team whose games
+pictures, games aside, and each new News's own post pictures or its Newsroom story's share picture, on sheets in
+`.runs/morning/photos/` (event-photos 09, town-feed 53, area-news 03). Then run `python3 sources/scripts/team_logos.py prepare`: it looks up a logo for each team whose games
 wait on one, on a sheet in `.runs/morning/logos/` (game-card 17). Then run `python3 sources/scripts/game_photos.py prepare`: it lays out the
 action photos found for our teams with a Saint John's or Saint Ben's game tomorrow, or a high school's Big game, in
 `.runs/morning/game-photos/batch.txt` (BP app game-card 41; no batch: nothing to do). Then run `python3 sources/scripts/place_logos.py prepare`:
