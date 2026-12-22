@@ -2009,10 +2009,15 @@ status: active
 tier: watched
 category: newspaper
 newsroom: yes
+outlet: yes
 added_by: agent:discover
 phone: "+13203637741"
 sources:
   - url: https://thenewsleaders.com/category/news/st-joseph/feed/
+    kind: rss
+    method: fetch
+    trust: squishy
+  - url: https://thenewsleaders.com/feed/
     kind: rss
     method: fetch
     trust: squishy
@@ -2022,7 +2027,7 @@ Notes: Watched since 2026-10-16: one of the old town board curator's sites, kept
 morning job (ADR-022). A newspaper reports on others, so its mentions are secondhand (`squishy`):
 an event it alone reports needs a second mention, and the judge writes its own one-line blurb,
 never the article's text. Anthropic's WebFetch gets a 403 here; the registry's polite fetcher
-reads the feed. Proposed by discovery on 2026-09-24 from stjosephchamber.com. 2026-12-22: Jesse approved reading the whole paper (BP app area-news 01, scored 7): `https://thenewsleaders.com/feed/` (200, the newest 8 stories) joins `sources` with area-news 02, once the judge has its rules for Sartell stories; not before, since this entry is live.
+reads the feed. Proposed by discovery on 2026-09-24 from stjosephchamber.com. 2026-12-22: Jesse approved reading the whole paper (BP app area-news 01, scored 7): `https://thenewsleaders.com/feed/` (200, the newest 8 stories), read since area-news 02 by the judge's outlet rules: a Sartell or St. Stephen story is Area news, shown at level 4 or 5.
 
 ## Nichols WD
 ```yaml
@@ -10242,16 +10247,17 @@ sources:
 ```
 Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Statewide council; its annual meeting is at the College of Saint Benedict. Its own site links its Facebook page.
 
-# News outlets around St. Joseph (BP app area-news 01; Jesse approved the nine on 2026-12-22). No address on purpose: an outside outlet has no page in the app, only its logo and name on its News card.
+# News outlets around St. Joseph (BP app area-news 01; Jesse approved the nine on 2026-12-22; `outlet: yes`, read since area-news 02). No address on purpose: an outside outlet has no page in the app, only its logo and name on its News card.
 
 ## WJON
 ```yaml
 id: wjon
 aka: ["WJON News", "AM 1240 WJON"]
-status: proposed
+status: active
 tier: watched
 category: radio
 newsroom: yes
+outlet: yes
 added_by: agent:claude
 sources:
   - url: https://wjon.com/category/local-news/feed/
@@ -10263,16 +10269,17 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: Radio newsroom in St. Cloud, the area's biggest: about 50 stories a week, and its St. Joseph tag about one every five weeks (both feeds answered 200 with 35 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 9 of 10 (BP app area-news 01); `proposed` until area-news 02 gives the judge its rules for outlets (about St. Joseph, Area news at level 4 or 5, never crime, courts, obituaries or politics). Mix 94.9, The Loon and 98.1 repeat its stories: never add them. Its closings list is read by its own reader (BP app school-activities 08), not this entry. A newsroom reports on others, so its mentions are secondhand (`squishy`) and the judge writes its own line, never the story's text.
+Notes: Radio newsroom in St. Cloud, the area's biggest: about 50 stories a week, and its St. Joseph tag about one every five weeks (both feeds answered 200 with 35 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 9 of 10 (BP app area-news 01); Read since area-news 02 (2026-12-22, Jesse's yes), by the judge's outlet rules (about St. Joseph, Area news at level 4 or 5, never crime, courts, obituaries or politics). Mix 94.9, The Loon and 98.1 repeat its stories: never add them. Its closings list is read by its own reader (BP app school-activities 08), not this entry. A newsroom reports on others, so its mentions are secondhand (`squishy`) and the judge writes its own line, never the story's text.
 
 ## KNSI
 ```yaml
 id: knsi
 aka: ["KNSI Radio", "KNSI News", "AM 1450 KNSI"]
-status: proposed
+status: active
 tier: watched
 category: radio
 newsroom: yes
+outlet: yes
 added_by: agent:claude
 sources:
   - url: https://knsiradio.com/category/local-news/feed/
@@ -10284,16 +10291,18 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: Radio newsroom in St. Cloud: local news about 17 stories a week, community news about 10 (both feeds answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 8 (BP app area-news 01); `proposed` until area-news 02. `knsiradio.com/feed/` is national wire and its St. Joseph tag feed is empty: neither is read. KCLD and Wild Country 99 repeat its stories: never add them.
+Notes: Radio newsroom in St. Cloud: local news about 17 stories a week, community news about 10 (both feeds answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 8 (BP app area-news 01); read since area-news 02 (2026-12-22). `knsiradio.com/feed/` is national wire and its St. Joseph tag feed is empty: neither is read. KCLD and Wild Country 99 repeat its stories: never add them.
 
 ## St. Cloud LIVE
 ```yaml
 id: st-cloud-live
 aka: ["St. Cloud Live", "stcloudlive.com"]
-status: proposed
+status: active
 tier: watched
 category: newspaper
 newsroom: yes
+outlet: yes
+paywall: yes
 added_by: agent:claude
 sources:
   - url: https://www.stcloudlive.com/news/local.rss
@@ -10305,16 +10314,17 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: Forum Communications' daily paper for St. Cloud: local news about 17 stories a week, sports about 13 (both feeds answered 200 on 2026-12-22). Some stories ask for a subscription; Jesse, 2026-12-22: they still show and a tap opens the story. Approved by Jesse on 2026-12-22, scored 8 (BP app area-news 01); `proposed` until area-news 02. `index.rss` carries state and Forum network stories: not read.
+Notes: Forum Communications' daily paper for St. Cloud: local news about 17 stories a week, sports about 13 (both feeds answered 200 on 2026-12-22). Some stories ask for a subscription; Jesse, 2026-12-22: they still show and a tap opens the story. Approved by Jesse on 2026-12-22, scored 8 (BP app area-news 01); read since area-news 02 (2026-12-22). `index.rss` carries state and Forum network stories: not read.
 
 ## The Record
 ```yaml
 id: the-record-csbsju
 aka: ["The Record (CSB/SJU)", "CSB/SJU Record"]
-status: proposed
+status: active
 tier: watched
 category: newspaper
 newsroom: yes
+outlet: yes
 added_by: agent:claude
 sources:
   - url: https://www.csbsjurecord.com/feed/
@@ -10322,15 +10332,16 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: The student paper of the College of Saint Benedict and Saint John's University: about 10 stories an issue, in term only (the feed answered 200 with 10 items, newest Nov 19, on 2026-12-22). Approved by Jesse on 2026-12-22, scored 7 (BP app area-news 01); `proposed` until area-news 02.
+Notes: The student paper of the College of Saint Benedict and Saint John's University: about 10 stories an issue, in term only (the feed answered 200 with 10 items, newest Nov 19, on 2026-12-22). Approved by Jesse on 2026-12-22, scored 7 (BP app area-news 01); read since area-news 02 (2026-12-22).
 
 ## City of St. Cloud
 ```yaml
 id: city-of-st-cloud
-status: proposed
+status: active
 tier: watched
 category: gov
 newsroom: yes
+outlet: yes
 added_by: agent:claude
 sources:
   - url: https://www.ci.stcloud.mn.us/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml
@@ -10338,16 +10349,17 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: The city's News Flash feed, police and fire notices included: about 2 a week (answered 200 with 7 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 7 (BP app area-news 01); `proposed` until area-news 02. Its Alert Center feed (ModID=63) was empty that day.
+Notes: The city's News Flash feed, police and fire notices included: about 2 a week (answered 200 with 7 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 7 (BP app area-news 01); read since area-news 02 (2026-12-22). Its Alert Center feed (ModID=63) was empty that day.
 
 ## KVSC
 ```yaml
 id: kvsc
 aka: ["KVSC 88.1", "KVSC News"]
-status: proposed
+status: active
 tier: watched
 category: radio
 newsroom: yes
+outlet: yes
 added_by: agent:claude
 sources:
   - url: https://www.kvsc.org/feed/
@@ -10359,15 +10371,16 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: St. Cloud State University's radio station: area news about 5 stories a week, its St. Joseph tag a few a year (both feeds answered 200 on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); `proposed` until area-news 02. `/news/area-news/feed/` is a comments feed: not read.
+Notes: St. Cloud State University's radio station: area news about 5 stories a week, its St. Joseph tag a few a year (both feeds answered 200 on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22). `/news/area-news/feed/` is a comments feed: not read.
 
 ## City of Waite Park
 ```yaml
 id: city-of-waite-park
-status: proposed
+status: active
 tier: watched
 category: gov
 newsroom: yes
+outlet: yes
 added_by: agent:claude
 sources:
   - url: https://www.ci.waitepark.mn.us/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml
@@ -10375,15 +10388,16 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: The city's News Flash feed: 1 or 2 notices a week (answered 200 with 4 items on 2026-12-22). Waite Park is 5 miles from St. Joseph. Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); `proposed` until area-news 02.
+Notes: The city's News Flash feed: 1 or 2 notices a week (answered 200 with 4 items on 2026-12-22). Waite Park is 5 miles from St. Joseph. Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22).
 
 ## Cold Spring Record
 ```yaml
 id: cold-spring-record
-status: proposed
+status: active
 tier: watched
 category: newspaper
 newsroom: yes
+outlet: yes
 added_by: agent:claude
 sources:
   - url: https://csrecord.net/index.php/feed/
@@ -10391,4 +10405,4 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: Weekly paper (Tuesdays) for Cold Spring, Richmond and Rockville, ROCORI schools included: about 6 stories a week, legal notices and classifieds among them (answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); `proposed` until area-news 02.
+Notes: Weekly paper (Tuesdays) for Cold Spring, Richmond and Rockville, ROCORI schools included: about 6 stories a week, legal notices and classifieds among them (answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22).
