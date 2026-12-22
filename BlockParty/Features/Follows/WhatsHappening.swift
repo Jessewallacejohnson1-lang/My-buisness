@@ -211,12 +211,6 @@ private struct WhatsHappeningHero: View {
                 FeedCardURLPhoto(url: url, loadingFill: Hue.townPageTint)
                     .frame(height: M.photo)
                     .clipped()
-                    // Its credit, as the page had it before (taste/town.md 2026-10-19), at the right just above the words.
-                    .overlay(alignment: .topTrailing) {
-                        PhotoCredit(names: [Town.townPagePhoto.credit])
-                            .padding(.trailing, M.side - PhotoCredit.edgeInset)
-                            .padding(.top, M.wordsTop - M.creditAbove)
-                    }
                 FeedCardURLPhoto(url: url, loadingFill: Hue.townPageTint)
                     .frame(height: M.blurred)
                     .clipped()
@@ -233,6 +227,12 @@ private struct WhatsHappeningHero: View {
                                    .init(color: Hue.townPageTint, location: M.shadeTo / M.hero)],
                            startPoint: .top, endPoint: .bottom)
                 .frame(height: M.hero)
+            // The photo's credit, as the page had it before (taste/town.md 2026-10-19), over the fade so it stays
+            // crisp, at the right just above the words.
+            PhotoCredit(names: [Town.townPagePhoto.credit])
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, M.side - PhotoCredit.edgeInset)
+                .padding(.top, M.wordsTop - M.creditAbove)
             words
                 .padding(.top, M.wordsTop)
                 .padding(.bottom, M.wordsBottom)
