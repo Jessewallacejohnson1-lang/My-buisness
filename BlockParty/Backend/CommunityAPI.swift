@@ -780,7 +780,7 @@ struct CommunityAPI {
             if !input.morePlaces.isEmpty { b["more_places"] = input.morePlaces }
             if let v = input.endAt { b["end_at"] = v }
             if input.friendsOnly { b["friends_only"] = true }
-            if let v = input.series { b["series"] = v }
+            if let v = input.series { b["series_id"] = v }
             if let asPlace { b[asPlace.column] = asPlace.id }
             return b
         }
@@ -791,7 +791,7 @@ struct CommunityAPI {
     /// their photos with them. A row or file left behind waits in Review as any unchecked Event does.
     func dropSeries(_ series: String, photoIds: [String]) async {
         do {
-            try await db.rest("club_events", method: "DELETE", [("series", "eq.\(series)"), ("status", "eq.pending")],
+            try await db.rest("club_events", method: "DELETE", [("series_id", "eq.\(series)"), ("status", "eq.pending")],
                               prefer: "return=minimal")
         } catch { Log.network("CommunityAPI: series \(series)'s other dates left waiting: \(error)") }
         guard !photoIds.isEmpty, let uid = try? db.userID.lowercased() else { return }
@@ -899,7 +899,7 @@ struct CommunityAPI {
     nonisolated static func checkedQuery(uid: String, now: Date, asPlace: PostingAs? = nil) -> Supabase.Query {
         let whose: Supabase.Query = asPlace.map { [($0.column, "eq.\($0.id)")] }
             ?? [("submitted_by", "eq.\(uid)"), ("as_place", "is.null"), ("as_page", "is.null")]
-        return [("select", "id,series")] + whose
+        return [("select", "id,series_id")] + whose
             + [("checked_at", "gt.\(now.addingTimeInterval(-86_400).ISO8601Format())"), ("limit", "\(Supabase.pageMax)")]
     }
 
@@ -911,13 +911,13 @@ struct CommunityAPI {
     /// Whether you've used the day's 10, so New post can say so before anything goes up (Jesse, 2026-12-02). False when
     /// it can't tell within 3 s: the post goes as before, and the database still holds the limit.
     func usedDay(now: Date = Date(), asPlace: PostingAs? = nil) async -> Bool {
-        struct Row: Decodable { let id: String; let series: String? }
+        struct Row: Decodable { let id: String; let seriesId: String? }
         guard let uid = try? db.userID else { return false }
         let query = Self.checkedQuery(uid: uid, now: now, asPlace: asPlace)
         return await withTaskGroup(of: Bool?.self) { group in
             group.addTask {
                 let rows: [Row]? = try? Supabase.decode(await db.rest("club_events", query))
-                return rows.map { Self.counted($0.map { ($0.id, $0.series) }) >= Self.dayLimit }
+                return rows.map { Self.counted($0.map { ($0.id, $0.seriesId) }) >= Self.dayLimit }
             }
             group.addTask {
                 try? await Task.sleep(for: .seconds(3))

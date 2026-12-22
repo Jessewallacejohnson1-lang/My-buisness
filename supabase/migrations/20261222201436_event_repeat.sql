@@ -1,16 +1,17 @@
 -- Repeat on a new Event (BP app backlog 100; Jesse, 2026-12-22: "yes to all 3", then "yes" to the plan, naming both
 -- changes). Each date of a repeating Event is its own row, joined by one series link:
---   1. club_events.series, null for every Event today (adds only).
+--   1. club_events.series_id, null for every Event today (adds only). Not plain `series`: the Town feed reads `e.*` beside
+--      its own `series` (the title-and-host key), and a column of that name made the feed's every read ambiguous.
 --   2. claim_submit, 20261222164908_friends_events.sql's word for word but two lines: its day's 10 count a series once
---      (count distinct coalesce(series, id)), so the other dates of a series already counted never push it over; and a
+--      (count distinct coalesce(series_id, id)), so the other dates of a series already counted never push it over; and a
 --      post never carries a series. A date only rides on its series' count while it is the same Event (title, poster),
 --      on a day no other checked date of it has, and the series stays at 93 checked dates at most (every day for 3
 --      months), so a series can't carry other Events past the 10.
 -- Stories: tests/event_repeat.test.mjs.
 
 -- 1.
-alter table public.club_events add column series uuid;
-comment on column public.club_events.series is
+alter table public.club_events add column series_id uuid;
+comment on column public.club_events.series_id is
   'A repeating Event''s link: every date of it has the same one, each its own Event (BP app backlog 100). Null for a one-off.';
 
 -- 2.
@@ -32,7 +33,7 @@ declare
   v_title text;
   v_day date;
 begin
-  select e.as_place, e.as_page, e.series, e.title, e.event_date into v_place, v_page, v_series, v_title, v_day
+  select e.as_place, e.as_page, e.series_id, e.title, e.event_date into v_place, v_page, v_series, v_title, v_day
   from public.club_events e where e.id = p_event and e.submitted_by = p_user;
   -- business-accounts 09: only someone who runs it posts as it, and the day's 10 are the Place's (one lock per Place).
   if not private.runs_as(p_user, v_place, v_page) then
@@ -44,14 +45,14 @@ begin
   -- more of the day's 10.
   if not (v_series is not null
           and exists (select 1 from public.club_events s
-                      where s.series = v_series and s.checked_at > now() - interval '24 hours'
+                      where s.series_id = v_series and s.checked_at > now() - interval '24 hours'
                         and s.submitted_by = p_user and s.as_place is not distinct from v_place
                         and s.as_page is not distinct from v_page and s.title = v_title)
           and not exists (select 1 from public.club_events s
-                          where s.series = v_series and s.id <> p_event and s.checked_at is not null
+                          where s.series_id = v_series and s.id <> p_event and s.checked_at is not null
                             and (s.event_date = v_day or s.title <> v_title or s.submitted_by <> p_user))
-          and (select count(*) from public.club_events s where s.series = v_series and s.checked_at is not null) < 93)
-     and (select count(distinct coalesce(series, id)) from public.club_events
+          and (select count(*) from public.club_events s where s.series_id = v_series and s.checked_at is not null) < 93)
+     and (select count(distinct coalesce(series_id, id)) from public.club_events
           where checked_at > now() - interval '24 hours'
             and case when v_place is not null then as_place = v_place
                      when v_page is not null then as_page = v_page
@@ -69,7 +70,7 @@ begin
     where e.id = p_event and e.submitted_by = p_user and e.status = 'pending' and e.checked_at is null
       and (
         (e.kind = 'event' and (not e.friends_only or e.club_id is null) and e.tagged is null and e.at_names is null)
-        or (e.kind = 'post' and e.series is null and e.event_date is null and e.start_time is null and e.end_at is null
+        or (e.kind = 'post' and e.series_id is null and e.event_date is null and e.start_time is null and e.end_at is null
             and not e.all_day and (btrim(e.title) <> '' or e.image_url is not null)
             and char_length(e.title) <= 2000 and coalesce(cardinality(e.tagged), 0) <= 20
             and coalesce(jsonb_array_length(e.at_names), 0) <= 20)

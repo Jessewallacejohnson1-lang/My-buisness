@@ -254,7 +254,9 @@ final class NewEventModel {
         }
         if !posted, series == nil {
             let dates = draft.dates
-            series = dates.count > 1 ? (UUID().uuidString.lowercased(), dates.dropFirst().map { (UUID().uuidString.lowercased(), $0) }) : nil
+            var others: [(id: String, at: Date)] = []
+            for date in dates.dropFirst() { others.append((id: UUID().uuidString.lowercased(), at: date)) }
+            if !others.isEmpty { series = (id: UUID().uuidString.lowercased(), others: others) }
         }
         do {
             if !posted {
@@ -294,22 +296,21 @@ final class NewEventModel {
     /// The other dates' rows, each with its own copy of the photo (`copyEventPhoto`), a few copies at a time.
     private func copies(api: CommunityAPI) async throws -> [NewEventInput] {
         guard let series else { return [] }
-        var links = [String?](repeating: nil, count: series.others.count)
+        var links = [URL?](repeating: nil, count: series.others.count)
         if photoURL != nil {
             let first = id
-            try await withThrowingTaskGroup(of: (Int, String?).self) { group in
+            try await withThrowingTaskGroup(of: (Int, URL?).self) { group in
                 for (n, other) in series.others.enumerated() {
                     if n >= Self.atOnce, let (k, link) = try await group.next() { links[k] = link }
-                    group.addTask {
-                        let url = try await Self.once { try await api.copyEventPhoto(from: first, to: other.id) }
-                        return (n, (url ?? api.eventPhotoURL(id: other.id))?.absoluteString)
-                    }
+                    group.addTask { (n, try await Self.once { try await api.copyEventPhoto(from: first, to: other.id) }) }
                 }
                 for try await (k, link) in group { links[k] = link }
             }
         }
         return series.others.enumerated().map { n, other in
-            draft.input(id: other.id, imageURL: links[n], at: other.at, series: series.id)
+            // A copy already there (a retry) answers nothing: it is where it would be.
+            let photo = photoURL == nil ? nil : (links[n] ?? api.eventPhotoURL(id: other.id))?.absoluteString
+            return draft.input(id: other.id, imageURL: photo, at: other.at, series: series.id)
         }
     }
 

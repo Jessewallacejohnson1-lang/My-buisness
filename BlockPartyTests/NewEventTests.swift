@@ -572,7 +572,7 @@ final class NewEventTests: XCTestCase {
         let now = ISO8601DateFormatter().date(from: "2026-12-02T15:30:00Z")!
         let query = CommunityAPI.checkedQuery(uid: "u1", now: now)
         XCTAssertEqual(Supabase.encode(query),
-                       "select=id,series&submitted_by=eq.u1&as_place=is.null&as_page=is.null&checked_at=gt.2026-12-01T15:30:00Z&limit=1000")
+                       "select=id,series_id&submitted_by=eq.u1&as_place=is.null&as_page=is.null&checked_at=gt.2026-12-01T15:30:00Z&limit=1000")
         XCTAssertEqual(NewEventCopy.dayLimit, "You've posted 10 times today. Try again later.")
     }
 
@@ -586,9 +586,9 @@ final class NewEventTests: XCTestCase {
         let now = ISO8601DateFormatter().date(from: "2026-12-02T15:30:00Z")!
         let place = PostingAs(kind: .place, id: "own-cafe", name: "Own Cafe")
         XCTAssertEqual(Supabase.encode(CommunityAPI.checkedQuery(uid: "u1", now: now, asPlace: place)),
-                       "select=id,series&as_place=eq.own-cafe&checked_at=gt.2026-12-01T15:30:00Z&limit=1000")
+                       "select=id,series_id&as_place=eq.own-cafe&checked_at=gt.2026-12-01T15:30:00Z&limit=1000")
         let page = PostingAs(kind: .page, id: "p1", name: "Joetown Rocks")
         XCTAssertEqual(Supabase.encode(CommunityAPI.checkedQuery(uid: "u1", now: now, asPlace: page)),
-                       "select=id,series&as_page=eq.p1&checked_at=gt.2026-12-01T15:30:00Z&limit=1000")
+                       "select=id,series_id&as_page=eq.p1&checked_at=gt.2026-12-01T15:30:00Z&limit=1000")
     }
 }
