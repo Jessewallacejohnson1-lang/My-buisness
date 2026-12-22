@@ -629,6 +629,7 @@ nonisolated enum LaunchFlags {
         /// and @Bad Habit Brewing (the real place's id, so it opens its page once Search has read it) and tagging
         /// #JoeTownNights (town-feed 60), and Sam's words alone at Millstream Park, tagging Ana, Friends only, long
         /// enough to fold with See more, with #sledding in its first line, so a tag's tap can be seen not to unfold it.
+        /// Every Profile shows the two as its own (backlog 71), yours as Jesse's; without the flag a Profile has none.
         case townPosts = "-town-posts"
         /// `-town-posts-yours` (with `-town-posts`) makes Marlene's post yours, so its ••• and hold open your own menu,
         /// Take out of Community in it (friends 24). With `-town-posts` alone her post is a picked Community story: it

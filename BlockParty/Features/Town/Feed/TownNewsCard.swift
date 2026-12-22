@@ -472,6 +472,9 @@ struct StripWords: View {
     var lineFactor: CGFloat? = PostCardMetric.wordsLine
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// On glass (a neighbour's Profile, backlog 71) the card is see-through, so "… more" can't sit on white: the words
+    /// under it fade out instead, and its grey and the links turn the glass's.
+    @Environment(\.pageGlass) private var glass
     @State private var open = false
     /// The folded and whole heights, which say whether the fold hides any.
     @State private var foldedHeight: CGFloat = 0
@@ -482,6 +485,8 @@ struct StripWords: View {
     var body: some View {
         styled
             .lineLimit(open ? nil : PostCardMetric.lines)
+            // On glass only, so white cards in the Town feed's scroll take no extra pass.
+            .modifier(MoreFade(on: hides && glass != nil, more: more))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foldedHeight = $0 }
             .background(alignment: .top) {
                 styled.hidden()
@@ -495,11 +500,11 @@ struct StripWords: View {
                             LinearGradient(colors: [Hue.surface.opacity(0), Hue.surface], startPoint: .leading,
                                            endPoint: .trailing)
                                 .frame(width: PostCardMetric.moreFade)
-                            Text("… more")
-                                .appleFont(size)
-                                .foregroundStyle(Hue.inkSecondary)
+                                .opacity(glass == nil ? 1 : 0)
+                            more
+                                .foregroundStyle(glass?.subInk ?? Hue.inkSecondary)
                                 .padding(.leading, PostCardMetric.moreGap)
-                                .background(Hue.surface)
+                                .background(glass == nil ? Hue.surface : .clear)
                         }
                         .fixedSize()
                         .contentShape(Rectangle())
@@ -526,12 +531,43 @@ struct StripWords: View {
             }, isEnabled: hides || open)
     }
 
+    private var more: some View {
+        Text("… more").appleFont(size)
+    }
+
+    /// The words cleared where "… more" sits, faded over the 26 pt before it: on glass there's no white to cover them.
+    private struct MoreFade<More: View>: ViewModifier {
+        let on: Bool
+        let more: More
+
+        func body(content: Content) -> some View {
+            if on {
+                content.mask {
+                    Rectangle().overlay(alignment: .bottomTrailing) {
+                        HStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                                .frame(width: PostCardMetric.moreFade)
+                            more.hidden()
+                                .padding(.leading, PostCardMetric.moreGap)
+                                .background(.black)
+                        }
+                        .fixedSize()
+                        .blendMode(.destinationOut)
+                    }
+                    .compositingGroup()
+                }
+            } else {
+                content
+            }
+        }
+    }
+
     private var styled: some View {
         text
             .appleFont(size)
             .lineHeight(lineFactor.map { .multiple(factor: $0) })
             .foregroundStyle(color)
-            .tint(Hue.link)
+            .tint(glass == nil ? Hue.link : Hue.glassLink)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
     }
