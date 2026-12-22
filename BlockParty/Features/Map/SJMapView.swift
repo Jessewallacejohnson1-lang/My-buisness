@@ -254,14 +254,19 @@ struct SJMapView: View {
             TodayPlaces.merge(bubbles, at: bubbles.map { map.point(for: $0.coordinate) },
                               within: zoom.side * 1.5, now: now, first: model.today.asked?.id)
         } ?? bubbles
-        if let map {
-            titled = MapCardStack.titled(merged.map { b in
-                (b.id, map.point(for: b.coordinate), min(3, b.events.count), Self.titleSize(b, now: now))
+        // Titles: the open card's stack and the asked-for Event's keep theirs first, then the merge's order.
+        let first = { (b: TodayBubble) in b.id == focus.selectedID || b.event.id == model.today.asked?.id }
+        let titles = map.map { map in
+            MapCardStack.titled((merged.filter(first) + merged.filter { !first($0) }).map { b in
+                (b.id, map.point(for: b.coordinate), min(3, b.events.count), MapCardStack.titleSize(b, now: now))
             }, side: zoom.side)
         }
         // The Event on the open card, which it keeps however the bubbles merge or split.
         let onCard = selected.map { $0.events[min(max(focus.page, 0), $0.events.count - 1)].id }
-        withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) { shown = merged }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
+            shown = merged
+            if let titles { titled = titles }
+        }
         openEvent(in: merged)
         #if DEBUG
         debugOpenBubble()
@@ -272,18 +277,6 @@ struct SJMapView: View {
         } else if selected == nil {
             select(nil)
         }
-    }
-
-    /// A stack's title as `TodayEventBubble` draws it: SF Bold at caption2, two lines at most in Luma's 128 pt, and a
-    /// line each for another day's day and "+2 more".
-    private static func titleSize(_ bubble: TodayBubble, now: Date) -> CGSize {
-        let base = UIFont.preferredFont(forTextStyle: .caption2)
-        let font = base.fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: 0) } ?? base
-        let box = (bubble.event.title as NSString).boundingRect(
-            with: CGSize(width: MapCardStack.titleWidth, height: font.lineHeight * 2),
-            options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil)
-        let extra = (TodayBubbleRules.dayTag(bubble.event, now: now) == nil ? 0 : 1) + (bubble.events.count > 1 ? 1 : 0)
-        return CGSize(width: ceil(box.width), height: ceil(box.height) + CGFloat(extra) * (font.lineHeight + 1.5))
     }
 
     // MARK: Chrome

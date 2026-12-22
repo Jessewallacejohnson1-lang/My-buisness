@@ -41,6 +41,7 @@
 
 import SwiftUI
 import CoreLocation
+import UIKit
 
 // MARK: - Rules (pure, tested in TodayBubblesTests)
 
@@ -232,6 +233,20 @@ enum MapCardStack {
     /// The title's widest line, as Luma's (SPEC.md: 122 to 126 pt).
     static let titleWidth: CGFloat = 128
 
+    /// A stack's title as `TodayEventBubble.title` draws it, for `titled`: SF Bold at caption2, two lines at most in
+    /// Luma's 128 pt, the green dot first while it's on, and a line each for another day's day and "+2 more".
+    static func titleSize(_ bubble: TodayBubble, now: Date) -> CGSize {
+        let base = UIFont.preferredFont(forTextStyle: .caption2)
+        let font = base.fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: 0) } ?? base
+        let live = TodayBubbleRules.phase(bubble.event, now: now) == .live
+        let box = ((live ? "\u{25CF} " : "") + bubble.event.title as NSString).boundingRect(
+            with: CGSize(width: titleWidth, height: font.lineHeight * 2),
+            options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil)
+        let day = live ? nil : TodayBubbleRules.dayTag(bubble.event, now: now)
+        let extra = (day == nil ? 0 : 1) + (bubble.events.count > 1 ? 1 : 0)
+        return CGSize(width: ceil(box.width), height: ceil(box.height) + CGFloat(extra) * (font.lineHeight + 1.5))
+    }
+
     /// Which stacks keep their title (Luma's): in `stacks`' order, a title shows when it would cover no other stack's
     /// cards and no title shown before it. `title` is each title's size, measured.
     static func titled(_ stacks: [(id: String, at: CGPoint, count: Int, title: CGSize)], side: CGFloat) -> Set<String> {
@@ -270,7 +285,6 @@ struct TodayEventBubble: View {
     @State private var shown = false
     @State private var pull: CGSize = .zero
     @State private var pressed = false
-    @State private var touching = false
 
     /// Drawn at Luma's 40 pt and scaled as a whole, so a pinch never redraws the photos.
     private static let card: CGFloat = 40
@@ -325,6 +339,8 @@ struct TodayEventBubble: View {
                         .frame(width: 0, height: 0)
                         .overlay(alignment: .top) { title(phase: phase, day: day) }
                         .offset(x: pull.width, y: titleTop + pull.height)
+                        // A title that hides or comes back fades, as the mock's (0.2 s).
+                        .transition(.opacity)
                 }
             }
             .frame(width: width, height: height)
@@ -415,7 +431,7 @@ struct TodayEventBubble: View {
     private var squish: some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { v in
-                if !touching { touching = true; pressed = true }
+                if !pressed { pressed = true }
                 let raw = v.translation
                 let d = hypot(raw.width, raw.height)
                 let f = d > 0 ? TodayBubbleRules.rubber(d) / d : 0
@@ -423,7 +439,6 @@ struct TodayEventBubble: View {
             }
             .onEnded { v in
                 let moved = hypot(v.translation.width, v.translation.height)
-                touching = false
                 // Stiffness 300, damping 15: home in about half a second with one small overshoot.
                 withAnimation(.interpolatingSpring(stiffness: 300, damping: 15)) {
                     pull = .zero
