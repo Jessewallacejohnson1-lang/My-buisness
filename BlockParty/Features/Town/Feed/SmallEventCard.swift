@@ -170,15 +170,18 @@ struct SmallEventCard: View {
         Group {
             SmallCardLayout(divider: school == nil ? Hue.hairline : SmallCardSchool.divider) {
                 picture
-                    .overlay(alignment: .bottom) {
-                        if actions.going(item).isGoing {
-                            SmallCardTag(text: "Going", going: true)
-                                .offset(y: SmallCardMetric.tagDrop)
-                        }
-                    }
                     .grayscale(item.cancelled ? 1 : 0)
                     // Its page grows out of this picture and shrinks back into it (card-opens-luma 03).
                     .cardZoomSource(zoomKey, corner: SmallCardMetric.corner)
+                    // After the zoom source: its clip to the picture's corners cut the hanging tag in half
+                    // (town-feed 99).
+                    .overlay(alignment: .bottom) {
+                        if actions.going(item).isGoing {
+                            SmallCardTag(text: "Going", going: true)
+                                .grayscale(item.cancelled ? 1 : 0)
+                                .offset(y: SmallCardMetric.tagDrop)
+                        }
+                    }
             } words: {
                 words(now: now)
             }
