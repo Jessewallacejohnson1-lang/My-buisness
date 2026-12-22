@@ -206,7 +206,7 @@ test('photos, map spots and hours: the photo, social and accounts routines and t
     source_url, kind, event_id, status, width, height, proposed_by) values ('hayloft', 'st-joseph-mn', 'https://x/flyer.webp',
     'https://hayloft.example/', 'flyer', $1, 'live', 1080, 1350, $2) returning id`, [id, by]))[0].id;
   const retire = async (row) => (await asJob('photos: its own pick retired for a better one',
-    'select public.retire_own_event_photos($1) as n', [[row]]))[0].n;
+    'select public.retire_pictures($1, $2, $3) as n', [[row], 'event photos', 'a better pick for the Event']))[0].n;
   const ours = await flyer('event photos');
   assert.equal(await retire(ours), 1, "the step's own pick");
   const kept = await flyer('Jesse');
@@ -223,8 +223,10 @@ test('photos, map spots and hours: the photo, social and accounts routines and t
   assert.equal(await judge(dug, 'down'), 1, "the dig's own pick");
   const mine = await flyer('Jesse');
   assert.equal(await judge(mine, 'down'), 0, "a person's photo stays");
-  assert.deepEqual((await db.query('select id, status, judged from public.place_photos where id = any($1) order by id',
-    [[dug, mine]])).rows, [{ id: dug, status: 'retired', judged: 'down' }, { id: mine, status: 'live', judged: null }]);
+  assert.deepEqual((await db.query(`select id, status, judged, retired_by, retired_why from public.place_photos
+    where id = any($1) order by id`, [[dug, mine]])).rows,
+    [{ id: dug, status: 'retired', judged: 'down', retired_by: 'the photo judge', retired_why: 'Another event' },
+     { id: mine, status: 'live', judged: null, retired_by: null, retired_why: null }]);
   await db.query('delete from public.place_photos where id = any($1)', [[dug, mine]]);
   await asJob('photos: Events a post named since', `select m.source_name, m.source_url, m.first_seen, e.id, e.photo_checked_at
     from public.event_mentions m join public.club_events e on e.id = m.event_id
@@ -249,7 +251,16 @@ test('photos, map spots and hours: the photo, social and accounts routines and t
     source_url, kind, status, width, height, subjects, credit, description, proposed_by, position) values ('team-sartell',
     'st-joseph-mn', 'https://x/a1.webp', 'https://x/s1', 'action', 'live', 1600, 1067, '{volleyball,girls}', 'Sartell',
     'A dig', 'game photos', 0) returning id`);
-  await asJob('game photos: the old one steps down', 'select public.set_action_photo($1, $2)', [before, 'retired']);
+  await asJob('game photos: the old one steps down', 'select public.retire_pictures($1, $2, $3)',
+    [[before], 'game photos', 'a newer one']);
+  await asJob('game photos: put back when the newer one fails', 'select public.set_action_photo($1, $2)', [before, 'live']);
+  assert.deepEqual((await db.query('select status, retired_by from public.place_photos where id = $1', [before])).rows,
+    [{ status: 'live', retired_by: 'game photos' }], 'back up, its last take-down kept as history');
+  await asJob('game photos: put back only', 'select public.set_action_photo($1, $2)', [before, 'retired']);
+  assert.equal((await db.query('select status from public.place_photos where id = $1', [before])).rows[0].status,
+    'live', 'set_action_photo no longer takes one down: retire_pictures does');
+  await asJob('game photos: the old one steps down', 'select public.retire_pictures($1, $2, $3)',
+    [[before], 'game photos', 'a newer one']);
   await asJob('game photos: the newer one', `insert into public.place_photos (entry_id, town, url, source_url, kind, status,
     subjects, proposed_by, position) values ('team-sartell', 'st-joseph-mn', 'https://x/a2.webp', 'https://x/s2', 'action',
     'live', '{volleyball,girls}', 'game photos', 1)`);
@@ -285,6 +296,57 @@ test('photos, map spots and hours: the photo, social and accounts routines and t
   } finally {
     await db.exec('reset role; reset request.jwt.claims');
   }
+});
+
+// One retire for every picture (BP app agent-architecture 25): it says when, by whom and why. The Watch key takes down
+// only the morning's own picks (its Event photos, the dig's, a team's action photo), never a person's; the master key
+// takes down any live picture or declines a proposal.
+test('a picture taken down says when, by whom and why, and the Watch key takes down only its own picks', async () => {
+  let slot = 90;
+  const add = async (kind, by, status = 'live') => (await db.query(`insert into public.place_photos (entry_id, url,
+    source_url, kind, status, proposed_by, subjects, position) values ($1, $2, 'https://x/', $3, $4, $5, $6, $7) returning id`,
+    [kind === 'action' ? 'team-sartell' : 'hayloft', `https://x/${kind}-${by}-${status}.webp`, kind, status, by,
+     kind === 'action' ? '{hockey,boys}' : '{}', slot++])).rows[0].id;
+  const ours = await add('scene', 'event photos');
+  const dug = await add('scene', 'the dig');
+  const action = await add('action', null);
+  const persons = await add('photo', 'Jesse');
+  assert.equal((await asJob('photos: taken down', 'select public.retire_pictures($1, $2, $3) as n',
+    [[ours, dug, action, persons], 'event photos', 'A better pick']))[0].n, 3, "the job's own three, not a person's");
+  const { rows } = await db.query(`select id, status, retired_by, retired_why, retired_at is not null as dated
+    from public.place_photos where id = any($1) order by id`, [[ours, dug, action, persons]]);
+  assert.deepEqual(rows, [
+    { id: ours, status: 'retired', retired_by: 'event photos', retired_why: 'A better pick', dated: true },
+    { id: dug, status: 'retired', retired_by: 'event photos', retired_why: 'A better pick', dated: true },
+    { id: action, status: 'retired', retired_by: 'event photos', retired_why: 'A better pick', dated: true },
+    { id: persons, status: 'live', retired_by: null, retired_why: null, dated: false }]);
+  // The Watch key's role with no token (a direct connection) is still the Watch key; its own pick only while live.
+  const pick = await add('scene', 'the dig', 'proposed');
+  await db.exec(`discard plans; set role watch`);
+  try {
+    assert.equal((await db.query('select public.retire_pictures($1, $2, $3) as n', [[persons, pick], 'x', 'y'])).rows[0].n, 0,
+      "no token: still not a person's photo, and not a pick that isn't live");
+  } finally {
+    await db.exec('reset role');
+  }
+  // The master key (a skill on Jesse's yes): a person's photo, and a proposal declined. Once down stays as it was.
+  const proposal = await add('photo', 'the monthly refresh', 'proposed');
+  await db.exec(`set role service_role; set request.jwt.claims = '{"role": "service_role"}'`);
+  try {
+    const n = async (ids, why) => (await db.query('select public.retire_pictures($1, $2, $3) as n',
+      [ids, 'place-photos', why])).rows[0].n;
+    assert.equal(await n([persons, proposal], 'Jesse: not the place'), 2, "a person's photo and a proposal");
+    assert.equal(await n([ours], 'again'), 0, 'a picture already down is left as it was');
+    await assert.rejects(n([persons], ' '), /why/, 'no take-down without a why');
+  } finally {
+    await db.exec('reset role; reset request.jwt.claims');
+  }
+  assert.deepEqual((await db.query(`select id, status, retired_by, retired_why from public.place_photos
+    where id = any($1) order by id`, [[ours, persons, proposal]])).rows, [
+    { id: ours, status: 'retired', retired_by: 'event photos', retired_why: 'A better pick' },
+    { id: persons, status: 'retired', retired_by: 'place-photos', retired_why: 'Jesse: not the place' },
+    { id: proposal, status: 'retired', retired_by: 'place-photos', retired_why: 'Jesse: not the place' }]);
+  await db.query('delete from public.place_photos where id = any($1)', [[ours, dug, action, persons, proposal, pick]]);
 });
 
 // The finish's parts step (event_parts.keep, BP app happening-now 03): a long Event's parts, its new ones written before
