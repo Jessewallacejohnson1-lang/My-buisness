@@ -161,6 +161,10 @@ def check_label(label, items):
         if kept:
             return False, "as News", []
         return False, "marked outside" if items else "dropped", []
+    if want == "end":  # an Event on its day that ends as the page says, to the minute (BP app backlog 107)
+        on_day = [x for x in kept if x.get("kind") == "event" and str(x.get("start") or "")[:10] == label["day"]]
+        wrong = [x for x in on_day if str(x.get("end") or "")[:16] != label["end"]]
+        return bool(on_day) and not wrong, f"end {wrong[0].get('end')!r}" if wrong else "" if on_day else "no Event on its day", on_day
     if want == "news":
         news = [x for x in kept if x.get("kind") == "news"]
         if news:
@@ -205,7 +209,7 @@ def score(labels, items):
     for label in labels:
         right, why, took = check_label(label, posts[page_id(label["post"])])
         used |= {id(x) for x in took}
-        part = "keeps" if label["expect"] in ("event", "news", "hours") else "mistakes"
+        part = "keeps" if label["expect"] in ("event", "news", "hours", "end") else "mistakes"
         out[part] += 1
         out[part + "_right"] += right
         if not right:
@@ -219,6 +223,8 @@ def say(label):
         return f"MISSED Event {label['day']} {label['source']}: {label['title']} ({label['got']})"
     if label["expect"] == "news":
         return f"MISSED News {label['source']}: {label['title']} ({label['got']})"
+    if label["expect"] == "end":
+        return f"MISSED end {label['end']} {label['source']}: {label['title']} ({label['got']})"
     if label["expect"] == "hours":
         return f"MISSED hours {label['source']}: {label['title']} ({label['got']})"
     return f"MISTAKE {label['source']}: {label['title']}: {label['got']}; taken out because {label['why']}"
@@ -283,6 +289,11 @@ def selftest():
     hs = score([week, {**week, "post": "v"}, {"post": "w", "expect": "news", "title": "W", "source": "S"}],
                [{"page": "w", "kind": "hours", "days": said}, {"page": "w", "kind": "news", "area": "town"},
                 {"page": "v", "kind": "hours", "days": {"tue": "by appointment"}}])
+    paddle = {"post": "p", "expect": "end", "day": "2027-03-19", "end": "2027-03-20T15:00", "title": "P", "source": "S"}
+    movies = {"post": "q", "expect": "end", "day": "2026-12-24", "end": "2026-12-25", "title": "M", "source": "S"}
+    ends_right = [check_label(lab, [{"page": "p", "kind": "event", "start": lab["day"] + "T18:00:00-05:00", "end": end, "area": "campus"}])[0]
+                  for lab, end in [(paddle, "2027-03-20T15:00:00-05:00"), (paddle, "2027-03-20"),
+                                   (movies, "2026-12-25"), (movies, "2026-12-25T11:00:00-06:00")]]
     page = {"flags": [{"kind": "event", "date": "2026-11-07"}], "text": ""}
     no_day = {"flags": [{"kind": "event", "date": "2026-11-02", "when": "Monday"}], "text": "Come Monday"}
     rule = {"flags": [{"kind": "event", "date": "", "when": "Fridays through Nov 20"}], "text": ""}
@@ -325,6 +336,8 @@ def selftest():
         (f"|{'n' * 80}\n" in messages({**fixture, "whole_lines": True})[0], "a fixture's whole lines aren't cut"),
         (hours_right == [True, False, False, True, False] and not hs["extras"] and hs["keeps"] == 3,
          f"a post's week is right only as the writer would make it, and no hours where none are due: {hours_right}"),
+        (ends_right == [True, False, True, False] and say({**paddle, "got": "end '2027-03-20'"}).startswith("MISSED end"),
+         f"separate sessions end at the last one's given end, and with none given the last day alone: {ends_right}"),
     ]
     failed = [why for ok, why in checks if not ok]
     for why in failed:

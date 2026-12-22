@@ -36,9 +36,13 @@ Read these first:
      gives no time. Give `end` whenever the page gives one ("10:00 am – 4:00 pm"), and never
      guess one it doesn't. A meal or doors before the main part ("6 pm dinner; 6:30 pm meeting")
      starts at the first time, when people arrive (Jesse, 2026-12-17: the Lions Club). Something
-     that runs over days gives its last day alone as `end` ("lit Friday at 4, burning through
+     that runs over days without a break gives its last day alone as `end` ("lit Friday at 4, burning through
      Oct 25": `"end": "2026-10-25"`), timed or all day, and the card says Now the whole time
-     (Jesse, 2026-10-20).
+     (Jesse, 2026-10-20). One flag for separate sessions over days (a two-day workshop, a movie both
+     mornings) ends at its last session: the page's end on the last day ("Mar 19 6-8 pm, Mar 20 9 am-3 pm":
+     `"end": "2027-03-20T15:00:00-05:00"`), else that last day alone ("Dec 24 & 25, showtime 10am":
+     `"end": "2026-12-25"`) (Jesse, 2026-12-22, BP app backlog 107). Flags for each date (a play's three
+     nights) stay an item each.
    - `area`: `town` when it happens in St. Joseph; `campus` for any CSB or SJU event; `game`
      for a high school game within 20 miles; `announced` for anything else a St. Joseph place
      posts, wherever it is. `outside` for an event at a business's location in another town
