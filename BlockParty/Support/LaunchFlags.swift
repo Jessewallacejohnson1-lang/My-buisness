@@ -175,6 +175,10 @@ nonisolated enum LaunchFlags {
         /// own record (148) or a plain thank-you (64); `all` reads all three, the oldest dropping and the rest behind
         /// the bell. The pill's memory starts empty, as `-hello-later`'s; the day's hello stays away.
         case helloCrowd = "-hello-crowd"
+        /// `-hello-attended music|game|food|market|church|trivia|kids|fundraiser|learn|festival|race|plain`: 8 s after
+        /// launch the pill says the week's first Event you went to (BP app backlog 83), the Town feed's first Event of
+        /// that kind (else its first) standing in for one you went to; the day's hello stays away.
+        case helloAttended = "-hello-attended"
         /// `-hello-drop` shows the hello pill on every launch, 8 s after launch so a recording that starts after launch
         /// (eyes.py settles 6 s) sees it drop. Any other launch flag keeps the day's hello away (except
         /// `-new-event-photo`), so other runs' frames stay as they were. `-hello-welcome` shows the first open's
@@ -253,9 +257,8 @@ nonisolated enum LaunchFlags {
         /// chat keeps Apple's picker. It lets the hello pill drop, as a launch with no flag does, so the pill a new
         /// Event's Share drops can be recorded.
         case newEventPhoto = "-new-event-photo"
-        /// `-new-event-places "A|B|C"` opens New post (with `-new-post`) with Event turned on, named "Stitch and Sip
-        /// crawl", and those places picked, the first as Place and the rest after it, as a neighbour's Event at several
-        /// places is made (town-feed 54).
+        /// `-new-event-places "A"` opens New post (with `-new-post`) on New event, filled in as the mock's typed-out
+        /// Event: "Holiday Lights Walk" at the first place, with its About (BP app backlog 93).
         case newEventPlaces = "-new-event-places"
         /// `-new-post` opens New post at launch (BP app references/post-screen, town-feed 29), signed in or not; a post
         /// only goes up with an account. Pair with `-new-event-photo`, `-new-post-words` and `-new-event-places` to

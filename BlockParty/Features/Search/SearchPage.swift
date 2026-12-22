@@ -241,6 +241,10 @@ struct SearchPage: View {
         .navigationDestination(for: GamesToday.self) { _ in
             GamesTodayPage().environment(model)
         }
+        // Browse by category's chips (backlog 76).
+        .navigationDestination(for: InterestPick.self) { pick in
+            InterestPage(pick: pick).environment(model)
+        }
         .visitTask { await model.load() }
         // The Town tab reads the feed; a launch straight onto Search reads it here.
         .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }

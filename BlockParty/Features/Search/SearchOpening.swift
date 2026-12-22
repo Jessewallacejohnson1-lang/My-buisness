@@ -452,8 +452,12 @@ private struct PopularCard: View {
             .buttonStyle(.press(.picture(corner: OpeningMetric.popularCorner)))
             .accessibilityLabel([when, item.title, item.whereLine]
                 .compactMap { $0 }.joined(separator: ", "))
-            social
-                .padding(.top, OpeningMetric.socialTop)
+            // Nothing to show (signed out, or no friends, count or Attend): no empty row holding Browse by category
+            // down (backlog 76).
+            if hasSocial {
+                social
+                    .padding(.top, OpeningMetric.socialTop)
+            }
         }
         .frame(width: OpeningMetric.popularWidth)
     }
@@ -471,6 +475,12 @@ private struct PopularCard: View {
             .overlay(alignment: .bottomLeading) {
                 if let credit = item.image.attribution { PhotoCredit(names: [credit]) }
             }
+    }
+
+    /// Whether the line under the card has anything: friends going, a count, or Attend.
+    private var hasSocial: Bool {
+        let words = actions.rsvp(item, town: true)
+        return !item.friendsGoing.isEmpty || words?.pill != nil || words?.top != nil || actions.going(item).count > 0
     }
 
     /// The friends going (only friends are named or shown, Who's going), the count, and the charcoal Attend that

@@ -119,6 +119,13 @@ nonisolated enum Hue {
     static let fill          = Color(light: 0xF1F1EF, dark: 0x23231F)
     // a post's heart, comment and share pills: Nextdoor's cool grey (BP app like-comment-share)
     static let actionPill    = Color(light: 0xEEF0F3, dark: 0x23231F)
+    // New post's and New event's boxes (round buttons, the Event tile, chips, fields, the grey Post and Share):
+    // Nextdoor's grey, measured off its composer (Jesse, 2026-12-20, BP app backlog 93)
+    static let composerBox   = Color(light: 0xF0F2F5, dark: 0x23231F)
+    // New event's grey Share words and its Place chevron (#B9B9BD), and Add photo's dashed edge (#D1D1D6, Apple's gray 4),
+    // as the mock draws them (BP app backlog 93)
+    static let composerHint  = Color(light: 0xB9B9BD, dark: 0x6E6E73)
+    static let composerDash  = Color(light: 0xD1D1D6, dark: 0x45443D)
 
     /// A border that has to be SEEN rather than merely felt — a dashed edge, a
     /// stronger rule. One step darker than `hairline`.
@@ -467,6 +474,16 @@ nonisolated enum Hue {
     static let priceTag      = Color(light: 0x2E9E4B, dark: 0x5CCB78)
     static let priceTagWash  = Color(light: 0xEAF6EC, dark: 0x1D3323)
     static let weekday       = Color(light: 0x9A9A96, dark: 0x77756F)
+    /// Search's Browse by category chips (BP app backlog 76): Luma's seven icon colours, sampled from its Browse by
+    /// Category (Jesse, 2026-12-21: "ink icons same colors as lumas"), shared by the twelve Interest circles. This row
+    /// only, an exception to yellow and black.
+    static let categoryRed    = Color(hex: 0xB65447)
+    static let categoryYellow = Color(hex: 0xDDAE44)
+    static let categoryPink   = Color(hex: 0xCB7999)
+    static let categoryTeal   = Color(hex: 0x83AEAE)
+    static let categoryOlive  = Color(hex: 0x889257)
+    static let categoryAmber  = Color(hex: 0xAD8246)
+    static let categoryGreen  = Color(hex: 0x718E37)
     /// A small card's clock and pin, Luma's light grey (town-feed 87). Dark value is the agent's pick, unchecked.
     static let rowGlyph      = Color(light: 0xC2C2C2, dark: 0x5E5D58)
     /// A small card's green tags (Going, the price), Luma's measured green on its wash. Dark values are the agent's pick, unchecked.

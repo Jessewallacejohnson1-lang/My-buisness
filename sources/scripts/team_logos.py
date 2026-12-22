@@ -37,6 +37,7 @@ import run  # noqa: E402  (the polite fetch)
 from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
 from game_watch import COLLEGE, SIDEARM_LIST  # noqa: E402  (an SJU or CSB source: its opponents are colleges)
+from two_checks import agree  # noqa: E402
 
 MAX = 6        # teams looked up a morning: about 5 league reads each, a second apart
 SIDE = 512     # the card draws 64 pt, 192 px on a 3x phone; 512 leaves room (game-card 17's first pass)
@@ -539,6 +540,19 @@ def answers_in(text):
     return out
 
 
+def said_yes(reading):
+    """Only a plain yes, punctuation and case aside: "Yes, but…", "agree" or "true" are no yes for a logo."""
+    return re.sub(r"[^\w\s]", "", str(reading.get("answer") or "")).strip().lower() == "yes"
+
+
+def doubt(said):
+    """None when both readings say yes (Two-checks' `both` rule); else the reading that doesn't, a missing one too."""
+    yes = [said_yes(a) for a in said]
+    if agree("Is this logo the team's own?", None, [lambda q, i, y=y: y for y in yes]) is True:
+        return None
+    return said[yes.index(False)]
+
+
 def keep(run_, dry_run=False):
     """Each logo with both yeses goes live; every team looked up today is one report line. Kept as the step's lines,
     so a finish run again neither writes nor reports twice. Anything that breaks is one line: finish catches only a
@@ -569,9 +583,9 @@ def kept_lines(run_, dry_run):
     for t in found["teams"]:
         said = [r.get(t["key"]) or {} for r in readings]
         whose = f"{t['logo_of']}'s, as its first school" if t.get("coop") else t["logo_of"]
-        doubt = next((a for a in said if str(a.get("answer", "")).lower() != "yes"), None)
-        if doubt is not None:
-            why = (f"the check said {doubt['answer']}: {doubt.get('why', '')}".rstrip(": ") if doubt.get("answer")
+        no = doubt(said)
+        if no is not None:
+            why = (f"the check said {no['answer']}: {no.get('why', '')}".rstrip(": ") if no.get("answer")
                    else "the check gave no answer")
             lines.append(f"- Still waiting on a logo: {t['name']}: {whose} from {t['source']}, {why}")
             continue
@@ -809,6 +823,12 @@ def selftest():
         (broken.folder / "logos").mkdir(parents=True)
         (broken.folder / "logos" / "found.json").write_text('{"teams": [{"key"')
         ok(keep(broken)[0].startswith("[morning] team logos failed:"), "a step that breaks is a line, never a lost report")
+    yes, unsure = {"answer": "yes"}, {"answer": "unsure", "why": "no name on it"}
+    ok(doubt([yes, {"answer": "Yes."}]) is None and doubt([yes, unsure]) is unsure and doubt([{}, yes]) == {},
+       "Two-checks' both rule: two yeses (a 'Yes.' too) and no doubt; else the reading that doubts, a missing one too")
+    loose = [{"answer": w} for w in ("Yes, but the colours are off", "agree", "true", "YES!")]
+    ok([doubt([yes, a]) for a in loose] == loose[:3] + [None],
+       "only a plain yes counts, punctuation and case aside: 'Yes, but…', 'agree' and 'true' are no yes (the old rule)")
     ok(names("St. Cloud State University", "St. Cloud State"), "a college's article names it")
     ok(names("University of Wisconsin–Whitewater", "UW-Whitewater") and names("University of Wisconsin–La Crosse", "UW-La Crosse")
        and names("University of Wisconsin–Oshkosh", "UW–Oshkosh"), "UW is the University of Wisconsin (game-card 47)")
