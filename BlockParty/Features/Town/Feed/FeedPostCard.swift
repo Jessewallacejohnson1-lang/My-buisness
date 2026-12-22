@@ -133,7 +133,7 @@ struct FeedPostCard: View {
             }
             // A poll's choices under its question (BP app backlog 95); a poll has no photo.
             if let poll = post.poll {
-                PollChoices(post: post.id, given: poll, votes: sendable)
+                PollChoices(post: post.id, given: poll, votes: sendable && actions?.hasAccount == true)
                     .padding(.horizontal, Metric.side)
                     .padding(.top, PollChoices.Metric.top)
                     .padding(.bottom, PollChoices.Metric.bottom)

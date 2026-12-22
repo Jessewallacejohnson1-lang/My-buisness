@@ -96,5 +96,21 @@ final class PollTests: XCTestCase {
         XCTAssertFalse(failed)
         XCTAssertEqual(votes.poll("p2", given: given), given)
         XCTAssertTrue(votes.sending.isEmpty)
+        XCTAssertTrue(votes.picked.isEmpty, "a failed vote's check goes")
+    }
+
+    func testTheCheckShowsAtTheTapAndAFresherReadBringsNewCounts() async {
+        let votes = PollVotes()
+        let given = TownPoll(choices: ["A", "B"], endsAt: .distantFuture)
+        let went = await votes.vote("p1", choice: 0) { post, choice in
+            let picked = await MainActor.run { votes.picked[post] }
+            XCTAssertEqual(picked, choice, "the check shows while the vote is on its way")
+            return TownPoll(choices: ["A", "B"], endsAt: .distantFuture, mine: choice, votes: [1, 0])
+        }
+        XCTAssertTrue(went)
+        XCTAssertNil(votes.picked["p1"])
+        let refreshed = TownPoll(choices: ["A", "B"], endsAt: .distantFuture, mine: 0, votes: [4, 2])
+        XCTAssertEqual(votes.poll("p1", given: refreshed).votes, [4, 2], "a refresh after your vote wins")
+        XCTAssertEqual(votes.poll("p1", given: given).votes, [1, 0], "an older read before your vote doesn't")
     }
 }

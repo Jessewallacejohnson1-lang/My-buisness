@@ -17,9 +17,9 @@ await db.exec(`insert into private.friendships (a, b, requested_by) values ('${[
 const CHOICES = ['Saturday morning', 'Saturday afternoon', 'Sunday after church'];
 let n = 0;
 
-async function as(sub) {
+async function as(sub, anonymous = false) {
   await db.exec('reset role; set role authenticated;');
-  await db.query(`select set_config('request.jwt.claims', $1, false)`, [JSON.stringify({ sub, role: 'authenticated', is_anonymous: false })]);
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [JSON.stringify({ sub, role: 'authenticated', is_anonymous: anonymous })]);
 }
 
 /** ME's poll, `hours` old, approved unless `extra` says, its row put in as the app does (while pending). */
@@ -102,6 +102,18 @@ test('no vote on a choice it hasn\'t, a poll still waiting, or a Friends poll yo
   await as(YOU);
   await assert.rejects(db.query(`insert into public.poll_votes (post_id, user_id, choice) values ($1, $2, 0)`, [friends, YOU]));
   await db.exec('reset role');
+});
+
+test('a guest sees the choices but can\'t vote', async () => {
+  await clean();
+  const id = await poll();
+  await as(YOU, true);
+  const answer = (await db.query(`select public.vote_poll($1, 0) as p`, [id])).rows[0].p;
+  assert.equal(answer.mine ?? null, null, 'no vote went in');
+  assert.equal(answer.votes ?? null, null, 'and no counts');
+  await assert.rejects(db.query(`insert into public.poll_votes (post_id, user_id, choice) values ($1, $2, 0)`, [id, YOU]));
+  await db.exec('reset role');
+  assert.equal((await db.query('select count(*)::int as n from public.poll_votes where post_id = $1', [id])).rows[0].n, 0);
 });
 
 test('a poll goes only on your own post while it waits for its check, and goes with the post', async () => {

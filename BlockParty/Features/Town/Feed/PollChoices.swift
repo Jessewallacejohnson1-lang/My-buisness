@@ -17,8 +17,12 @@ final class PollVotes {
     private(set) var answers: [String: TownPoll] = [:]
     /// Votes on their way: the choices hold still meanwhile.
     private(set) var sending: Set<String> = []
+    /// The choice tapped, shown with its check the instant the finger lands (taste.md: reacts at once); the counts
+    /// follow when the database answers.
+    private(set) var picked: [String: Int] = [:]
 
-    func poll(_ post: String, given: TownPoll) -> TownPoll { answers[post] ?? given }
+    /// A fresher read that already has your vote wins over this session's answer, so a refresh brings new counts.
+    func poll(_ post: String, given: TownPoll) -> TownPoll { given.mine != nil ? given : answers[post] ?? given }
 
     /// Your vote, then the counts as the database has them. False when it didn't go: the choices are back.
     @discardableResult
@@ -27,12 +31,14 @@ final class PollVotes {
               send: ((String, Int) async throws -> TownPoll)? = nil) async -> Bool {
         guard !sending.contains(post) else { return false }
         sending.insert(post)
+        withAnimation(animation) { picked[post] = choice }
         defer { sending.remove(post) }
         do {
             let answer = try await (send ?? { try await CommunityAPI(.app).votePoll(post: $0, choice: $1) })(post, choice)
-            withAnimation(animation) { answers[post] = answer }
+            withAnimation(animation) { answers[post] = answer; picked[post] = nil }
             return true
         } catch {
+            withAnimation(animation) { picked[post] = nil }
             return false
         }
     }
@@ -41,7 +47,8 @@ final class PollVotes {
 struct PollChoices: View {
     let post: String
     let given: TownPoll
-    /// Off in the share sheet's picture: the choices draw, nothing votes.
+    /// Off in the share sheet's picture, the Posting card and for guests (Jesse's decision 2: guests read, they
+    /// don't write): the choices draw, nothing votes.
     var votes = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -69,7 +76,7 @@ struct PollChoices: View {
         VStack(alignment: .leading, spacing: Metric.gap) {
             ForEach(Array(poll.choices.enumerated()), id: \.offset) { index, choice in
                 // One view before and after the vote, so the bars grow in place rather than the rows fading across.
-                let mine = poll.mine == index
+                let mine = (poll.mine ?? PollVotes.shared.picked[post]) == index
                 Button { vote(index) } label: {
                     row(choice, percent: percents[index], mine: mine)
                 }
@@ -81,6 +88,7 @@ struct PollChoices: View {
                 .accessibilityRemoveTraits(open ? [] : .isButton)
             }
             Text(poll.tally(.now))
+                .contentTransition(.numericText())
                 .font(.sans(13))
                 .foregroundStyle(Hue.inkSecondary)
                 .padding(.top, Metric.tallyTop - Metric.gap)

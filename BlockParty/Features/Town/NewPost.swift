@@ -834,6 +834,13 @@ struct PostingPostCard: View {
                         .padding(.horizontal, 16)
                         .padding(.top, 10)
                 }
+                // A poll on its way shows its choices, greyed with the rest, and takes no vote.
+                if let poll = sent.draft.poll {
+                    PollChoices(post: sent.id, given: TownPoll(choices: poll.kept, endsAt: .now.addingTimeInterval(Double(poll.days) * 86_400)),
+                                votes: false)
+                        .padding(.horizontal, 16)
+                        .padding(.top, PollChoices.Metric.top)
+                }
                 // The first of several (town-feed 46).
                 if let photo = sent.photos.first {
                     FeedCardURLPhoto(url: photo.file, loadingFill: Hue.fill)
@@ -1125,14 +1132,19 @@ struct NewPostSheet: View {
 
     // MARK: Who
 
+    /// Your picture, or your Place's mark: New post's and the Poll page's.
+    private var face: some View {
+        Group {
+            if let asPlace { HostMarkDisc(picture: asPlace.mark, name: name, size: NewPostMetric.picture, ringColor: Hue.paper) }
+            else { Avatar(picture, size: NewPostMetric.picture, blank: .figure) }
+        }
+        .frame(width: NewPostMetric.picture, height: NewPostMetric.picture)
+    }
+
     /// Your picture, the name line, and the Town it goes to under it.
     private var who: some View {
         HStack(spacing: NewPostMetric.whoGap) {
-            Group {
-                if let asPlace { HostMarkDisc(picture: asPlace.mark, name: name, size: NewPostMetric.picture, ringColor: Hue.paper) }
-                else { Avatar(picture, size: NewPostMetric.picture, blank: .figure) }
-            }
-            .frame(width: NewPostMetric.picture, height: NewPostMetric.picture)
+            face
             VStack(alignment: .leading, spacing: NewPostMetric.townTop) {
                 if canSwitch {
                     // Facebook's composer: your name, then a tap switches between you and your Place (business-accounts 09).
@@ -1339,11 +1351,7 @@ struct NewPostSheet: View {
     /// 2026-12-20). Your Place's poll is the Town's.
     private var pollWho: some View {
         HStack(spacing: NewPostMetric.whoGap) {
-            Group {
-                if let asPlace { HostMarkDisc(picture: asPlace.mark, name: name, size: NewPostMetric.picture, ringColor: Hue.paper) }
-                else { Avatar(picture, size: NewPostMetric.picture, blank: .figure) }
-            }
-            .frame(width: NewPostMetric.picture, height: NewPostMetric.picture)
+            face
             VStack(alignment: .leading, spacing: 0) {
                 Text(name).foregroundStyle(Hue.ink).font(.composer(NewPostMetric.name))
                 if asPlace == nil {
