@@ -67,6 +67,20 @@ enum SmallCards {
 extension FeedCardItem {
     /// Its own photo or flyer: never its place's photo or a scene of its kind (town-feed 87).
     var ownPicture: Bool { game == nil && image.isPhoto && !coverOnly && !scene }
+
+    /// The small card's square: a photo of the Event (its own, a scene of its kind, its flyer), never its place's cover
+    /// (town-feed 40 and 100). Else as its Event page's circle (`EventPage.face`): the host's logo, then the place's,
+    /// then the host's own photo when it isn't a place's. Both nil: the first letter.
+    var smallSquare: (photo: URL?, logo: URL?) {
+        if !coverOnly, let url = image.url { return (url, nil) }
+        let face = hostMark.picture
+        if face?.kind == .logo { return (nil, face?.url) }
+        if case .placeLogo(let picture) = image { return (nil, picture.url) }
+        if case .placeLogo(let picture)? = place { return (nil, picture.url) }
+        // A place host's photo is its cover by another road: only a person's or a Group's shows.
+        let placePhoto = host.map { $0.targetType == .place } ?? (hostAvatar == nil)
+        return (face?.kind == .photo && !placePhoto ? face?.url : nil, nil)
+    }
 }
 
 /// The row's shape, its picture and words given.
@@ -94,8 +108,8 @@ struct SmallCardLayout<Picture: View, Words: View>: View {
     }
 }
 
-/// The 80 pt square: a photo cut from its middle, a flyer from its top; with none, the Place's picture, else the
-/// host's logo, else the first letter on yellow.
+/// The 80 pt square: a photo cut from its middle, a flyer from its top; with none, a logo (`FeedCardItem.smallSquare`),
+/// else the first letter on yellow.
 struct SmallCardPicture: View {
     let photo: URL?
     var flyer = false
@@ -203,8 +217,8 @@ struct SmallEventCard: View {
         .onDisappear { actions.cardClosed(item.id, group: item.groupID) }
     }
 
-    /// Its own picture, else its Place's, else the host's logo, else its first letter; a game on a school's page, its
-    /// two teams.
+    /// Its photo, else a logo (`FeedCardItem.smallSquare`), else its first letter; a game on a school's page, its two
+    /// teams.
     @ViewBuilder
     private var picture: some View {
         if school != nil, let game = item.game, game.teams.count == 2 {
@@ -216,15 +230,9 @@ struct SmallEventCard: View {
 
     private var ownPicture: some View {
         let host = item.hostMark
-        let face = host.picture
-        let logo: URL? = {
-            if case .placeLogo(let picture) = item.image { return picture.url }
-            if case .placeLogo(let picture)? = item.place { return picture.url }
-            return face?.kind == .logo ? face?.url : nil
-        }()
-        return SmallCardPicture(photo: item.image.url ?? item.place?.url ?? (face?.kind == .photo ? face?.url : nil),
-                                flyer: item.whole && item.image.url != nil, logo: logo,
-                                name: host.name.isEmpty ? item.title : host.name)
+        let square = item.smallSquare
+        return SmallCardPicture(photo: square.photo, flyer: item.whole && square.photo == item.image.url,
+                                logo: square.logo, name: host.name.isEmpty ? item.title : host.name)
     }
 
     @ViewBuilder
