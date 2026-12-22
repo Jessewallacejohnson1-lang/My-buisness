@@ -40,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402  (the polite fetch)
 from batch import json_lines  # noqa: E402
 from db import DbError  # noqa: E402
+from two_checks import agree, record_rest, told  # noqa: E402
 
 MAX = 8           # places looked at a morning: one site read and up to FILES pictures each, a second apart per server
 LOOK_AGAIN = 30   # days before a place with no logo is looked at again
@@ -297,21 +298,24 @@ def kept_lines(run_, dry_run):
         return done.saved
     found = json.loads((folder / "found.json").read_text())
     readings = [answers_in(f.read_text() if f.exists() else "") for f in (run_.folder / n for n in READINGS)]
-    lines, looked = [], []
+    lines, looked, splits = [], [], []
     for p in found["places"]:
         said = [r.get(p["key"]) or {} for r in readings]
         picks = [a.get("logo") for a in said]
         looked.append(p)
-        if picks[0] is None or picks[0] != picks[1]:
+        pick = agree("Which of its files is its logo?", p["key"],  # Two-checks' same: no answer is a check down
+                     told(*("" if not a else "none" if a.get("logo") is None else a["logo"] for a in said)),
+                     settle="same", agent="place logos", record=splits.append)
+        if pick is None or pick is False or pick == "none":  # `is`: a file numbered 0 is a pick
             why = next((a.get("why") for a in said if a.get("logo") is None and a.get("why")), "")
             what = ("the checks picked different files" if picks[0] is not None and picks[1] is not None
                     else f"a check found none of its files is its logo: {why}".rstrip(": ") if any(said)
                     else "the checks gave no answer")
             lines.append(f"- No logo yet: {p['name']}: {what}")
             continue
-        c = next((c for c in p["files"] if c["n"] == picks[0]), None)
+        c = next((c for c in p["files"] if c["n"] == pick), None)
         if not c:
-            lines.append(f"- No logo yet: {p['name']}: the checks picked a file it doesn't have ({picks[0]})")
+            lines.append(f"- No logo yet: {p['name']}: the checks picked a file it doesn't have ({pick})")
             continue
         white = all(a.get("white_inside") is True for a in said)
         drawn = all(a.get("picture") is True for a in said)  # a picture shows flat, as drawn (Jesse, 2026-11-20)
@@ -351,6 +355,7 @@ def kept_lines(run_, dry_run):
     if not dry_run:
         for p in looked:  # looked at today, whatever came of it: not again for LOOK_AGAIN days
             run_.db.rest("PATCH", f"places?{row_filter(p)}", {"logo_looked": found["today"]}, prefer="return=minimal")
+        record_rest(run_.db, splits)
     if found.get("later"):
         lines.append(f"- No logo yet: {found['later']} more places with a website, looked at on another morning")
     done.save(lines)
@@ -617,6 +622,10 @@ def selftest():
         looked = [c[1] for c in r.db.calls if c[0] == "PATCH" and c[2] == {"logo_looked": "2026-11-22"}]
         ok(looked == ["places?entry_id=eq.never", "places?place_id=eq.stjoe-old", "places?entry_id=eq.empty"],
            f"every place looked at today gets logo_looked: {looked}")
+        sent = [(x["agent"], x["item"], x["split"], x["down"]) for c in r.db.calls if c[1] == "rpc/record_two_check_splits"
+                for x in c[2]["p_rows"]]
+        ok(sent[0] == ("place logos", "p1", False, 0) and [x[3] for x in sent] == [0, 2],
+           f"each pick settled by Two-checks' same, its row kept; no answers is two checks down: {sent}")
         calls = len(r.db.calls)
         ok(keep(r) == lines and len(r.db.calls) == calls, "a finish run again neither writes nor reports twice")
 

@@ -23,7 +23,7 @@ answer with that line, and stop.
 **Helpers.** Start two helpers on your own model in one message, each on its own and with the same words: "Read
 `sources/models/event-part.md` and follow it for `.runs/morning/parts/batch.txt`. Answer with the JSON lines only."
 Write the first's lines to `.runs/morning/parts.jsonl` and the second's to `.runs/morning/parts-2.jsonl`, each whole.
-A part or a new time goes live only where both agree: never answer for them yourself.
+The script settles their two answers (Two-checks): never answer for them yourself.
 
 **Keep.** Run `python3 sources/scripts/event_parts.py keep --noon > .runs/morning/noon.txt 2>&1`, then Read the whole
 file. It writes the parts and the times both helpers agree on, and adds its lines to today's morning report under
