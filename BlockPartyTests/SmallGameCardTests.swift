@@ -64,6 +64,7 @@ final class SmallGameLineTests: XCTestCase {
         XCTAssertNil(line.dot)
         XCTAssertTrue(line.text.hasPrefix("Boys Hockey · "), line.text)
         XCTAssertTrue(line.text.hasSuffix("7 PM"), line.text)
+        XCTAssertEqual(line.short.map { "Boys Hockey · \($0)" }, line.text, "where it doesn't fit, the when alone")
     }
 
     func testOnWithNoScoreItSaysNow() {

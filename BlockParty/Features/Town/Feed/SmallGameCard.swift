@@ -47,9 +47,9 @@ struct SmallGameCard: View {
     @State private var zoomKey = UUID()
 
     var body: some View {
-        // On the minute, as the split card's chip turns to Now; each second while the clock runs.
+        // On the minute, as the split card's chip turns to Now; each second while the clock runs, never after the final.
         let minute = Calendar.current.dateInterval(of: .minute, for: .now)?.start ?? .now
-        TimelineView(.periodic(from: minute, by: game.live == nil ? 60 : 1)) { context in
+        TimelineView(.periodic(from: minute, by: game.live == nil || game.final != nil ? 60 : 1)) { context in
             row(at: context.date)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spoken(at: context.date))
@@ -83,9 +83,9 @@ struct SmallGameCard: View {
                         .font(.sansBold(17))
                         .foregroundStyle(Hue.ink)
                         .lineLimit(1)
-                        .frame(height: SmallGameMetric.titleLine)
+                        .frame(minHeight: SmallGameMetric.titleLine)
                     status(at: date)
-                        .frame(height: SmallGameMetric.statusLine)
+                        .frame(minHeight: SmallGameMetric.statusLine)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let score {
@@ -124,30 +124,36 @@ struct SmallGameCard: View {
             if let dot = line.dot {
                 Circle().fill(dot).frame(width: SmallGameMetric.dot, height: SmallGameMetric.dot)
             }
-            Text(line.text)
-                .font(.sansSemibold(15))
-                .foregroundStyle(Hue.inkSecondary)
-                .monospacedDigit()
-                .lineLimit(1)
+            // On a narrow phone the when alone, so the time is never cut off (taste/town.md, 2026-11-06).
+            ViewThatFits(in: .horizontal) {
+                ForEach([line.text, line.short].compactMap { $0 }, id: \.self) { words in
+                    Text(words)
+                        .font(.sansSemibold(15))
+                        .foregroundStyle(Hue.inkSecondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+            }
         }
     }
 
-    static func line(_ game: Game, _ item: FeedCardItem, at date: Date) -> (dot: Color?, text: String) {
+    /// The second line, its dot, and the words to fall back on where it doesn't fit (before the game, the when alone).
+    static func line(_ game: Game, _ item: FeedCardItem, at date: Date) -> (dot: Color?, text: String, short: String?) {
         // On penalties it says who won, as the split card's chip does, so a level score with one side faded reads right.
-        if let shootout = game.shootout { return (nil, "\(shootout.wins) on penalties") }
-        if game.final != nil { return (nil, "Final · \(game.sport)") }
+        if let shootout = game.shootout { return (nil, "\(shootout.wins) on penalties", nil) }
+        if game.final != nil { return (nil, "Final · \(game.sport)", nil) }
         if let live = game.live, live.isLive(at: date) {
             let clock = live.line(at: date)
-            return (Hue.live, clock.isEmpty ? "Live" : "Live\u{2002}\(clock)")
+            return (Hue.live, clock.isEmpty ? "Live" : "Live\u{2002}\(clock)", nil)
         }
-        if item.isNow(at: date) { return (Hue.now, "Now · \(game.sport)") }
-        return (nil, [game.sport, item.whenLine(at: date)?.text].compactMap { $0 }.joined(separator: " · "))
+        if item.isNow(at: date) { return (Hue.now, "Now · \(game.sport)", nil) }
+        let when = item.whenLine(at: date)?.text
+        return (nil, [game.sport, when].compactMap { $0 }.joined(separator: " · "), when)
     }
 
+    /// The teams and score as the split card says them, then what the row's second line says, then where.
     private func spoken(at date: Date) -> String {
-        let live = game.live?.isLive(at: date) == true
-        let before = game.final == nil && game.live == nil ? item.whenLine(at: date)?.text : nil
-        return [live ? "Live" : nil, game.spoken, before, SmallEventCard.place(item).first].compactMap { $0 }
+        [game.spoken, Self.line(game, item, at: date).text, SmallEventCard.place(item).first].compactMap { $0 }
             .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
@@ -158,19 +164,17 @@ struct SmallGamePicture: View {
 
     var body: some View {
         let colors = GameMatchup.splitColors(game.teams).map { $0.map { Color(hex: $0) } ?? Hue.poster }
-        GeometryReader { proxy in
-            ZStack {
-                Color.white
-                ForEach(0..<2, id: \.self) { side in
-                    LinearGradient(colors: [.black.opacity(SplitGameCard.Metric.topShade), .clear], startPoint: .top,
-                                   endPoint: .bottom)
-                        .background(colors[side])
-                        .clipShape(SplitSide(side: side, line: SmallGameMetric.line))
-                    LogoDisc(logo: game.teams[side].logo, initial: game.teams[side].initial, logoSide: SmallGameMetric.logo,
-                             letter: .display(13), disc: false, lift: .page)
-                        .frame(width: SmallGameMetric.logo, height: SmallGameMetric.logo)
-                        .position(x: proxy.size.width * SmallGameMetric.logoX[side], y: proxy.size.height / 2)
-                }
+        ZStack {
+            Color.white
+            ForEach(0..<2, id: \.self) { side in
+                LinearGradient(colors: [.black.opacity(SplitGameCard.Metric.topShade), .clear], startPoint: .top,
+                               endPoint: .bottom)
+                    .background(colors[side])
+                    .clipShape(SplitSide(side: side, line: SmallGameMetric.line))
+                LogoDisc(logo: game.teams[side].logo, initial: game.teams[side].initial, logoSide: SmallGameMetric.logo,
+                         letter: .display(13), disc: false, lift: .page)
+                    .frame(width: SmallGameMetric.logo, height: SmallGameMetric.logo)
+                    .position(x: SmallGameMetric.picture * SmallGameMetric.logoX[side], y: SmallGameMetric.picture / 2)
             }
         }
         .frame(width: SmallGameMetric.picture, height: SmallGameMetric.picture)
