@@ -36,6 +36,8 @@ struct FeedPostCard: View {
     @Environment(\.hostOpener) private var opener
     /// The Community tab, which "In Community" opens (friends 24).
     @Environment(Opener.self) private var shell: Opener?
+    /// An Owner's bar has no Friends tab, so there "In Community" opens nothing.
+    @Environment(OwnerModel.self) private var owner: OwnerModel?
     /// A link just opened: the tap under it doesn't also fold or open See more.
     @State private var linkTappedAt = Date.distantPast
     @State private var menuPresented = false
@@ -116,6 +118,14 @@ struct FeedPostCard: View {
                     .padding(.horizontal, Metric.side)
                     .padding(.top, Metric.wordsTop)
                     .padding(.bottom, post.photo == nil ? 0 : Metric.wordsBottom)
+            }
+            // Under the words here, out of the header's button, so a tap and VoiceOver reach it (friends 24).
+            if inCommunity && sendable {
+                communityLink
+                    .font(.sans(13))
+                    .padding(.horizontal, Metric.side)
+                    .padding(.top, post.words.isEmpty ? Metric.wordsTop : 0)
+                    .padding(.bottom, Metric.wordsBottom)
             }
             if post.photos.count > 1 && sendable {
                 PostPhotos(urls: post.photos, aspect: post.photoAspect, page: $photoPage, zooms: true,
@@ -338,8 +348,10 @@ struct FeedPostCard: View {
                     Text(nameLine)
                         .foregroundStyle(Hue.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    whenLine
+                    Text(subLine)
                         .font(.sans(13))
+                        .foregroundStyle(Hue.inkSecondary)
+                        .lineLimit(1)
                 }
             }
             .contentShape(Rectangle())
@@ -389,25 +401,30 @@ struct FeedPostCard: View {
         HStack(spacing: PostCardMetric.communityGap) {
             Text(inCommunity ? subLine + " ·" : subLine)
                 .foregroundStyle(Hue.inkSecondary)
-            if inCommunity {
-                Button { shell?.open(.friendsTab(.community)) } label: {
-                    HStack(spacing: PostCardMetric.communityGap) {
-                        Image(.tabCommunity)
-                            .resizable()
-                            .frame(width: PostCardMetric.communityPicture.width, height: PostCardMetric.communityPicture.height)
-                        Text("In Community")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(Hue.ink)
-                    }
-                    // A 44 pt reach on a 15 pt line.
-                    .contentShape(Rectangle().inset(by: -14))
-                }
-                .buttonStyle(.press(.dim))
-                .disabled(!sendable)
-                .accessibilityHint("Opens Community stories")
-            }
+            if inCommunity { communityLink }
         }
         .lineLimit(1)
+    }
+
+    /// The C2 picture and "In Community" in semibold ink; a tap opens the Community tab.
+    private var communityLink: some View {
+        Button { shell?.open(.friendsTab(.community)) } label: {
+            HStack(spacing: PostCardMetric.communityGap) {
+                Image(.tabCommunity)
+                    .resizable()
+                    .frame(width: PostCardMetric.communityPicture.width, height: PostCardMetric.communityPicture.height)
+                Text("In Community")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Hue.ink)
+            }
+            // A 44 pt reach that grows down and sideways, clear of the words' last line just above.
+            .padding(PostCardMetric.communityReach)
+            .contentShape(Rectangle())
+            .padding(-PostCardMetric.communityReach)
+        }
+        .buttonStyle(.press(.dim))
+        .disabled(!sendable || owner?.business == true)
+        .accessibilityHint("Opens Community stories")
     }
 
     /// "2h · Public", or "· Friends" when only friends see it.

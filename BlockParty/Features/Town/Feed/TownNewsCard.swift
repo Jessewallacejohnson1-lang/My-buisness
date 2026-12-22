@@ -566,6 +566,8 @@ enum PostCardMetric {
     /// 15 by 13, 4 from the dot before it and the words after it.
     static let communityPicture = CGSize(width: 15, height: 13)
     static let communityGap: CGFloat = 4
+    /// Its tap reaches 44 pt tall: 6 up (the words end 7 above), 24 down, 14 to each side.
+    static let communityReach = EdgeInsets(top: 6, leading: 14, bottom: 24, trailing: 14)
 }
 
 /// Nextdoor's local news card, measured off its screens as the approved round 3 mock draws it (BP app news 02,

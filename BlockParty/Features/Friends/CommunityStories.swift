@@ -21,20 +21,21 @@ final class CommunityStories {
 
     func read(now: Date = Date()) async {
         do {
-            async let news = api.getCommunityStories()
-            await CommunityPosts.shared.read()
-            // One read per picked post: an agent picks a few a week (none yet on 2026-12-21).
-            var posts: [TownPost] = []
-            for id in CommunityPosts.shared.ids {
-                if let post = await api.post(id), post.posted > now.addingTimeInterval(-90 * 86_400) { posts.append(post) }
-            }
-            stories = try await news
-            self.posts = posts
+            stories = try await api.getCommunityStories()
             failed = false
         } catch {
             Log.network("CommunityStories: \(error)")
             failed = true
+            return
         }
+        // The News shows first; the picked posts join as they land. One read each: an agent picks a few a week (none
+        // yet on 2026-12-21).
+        await CommunityPosts.shared.read()
+        var posts: [TownPost] = []
+        for id in CommunityPosts.shared.ids {
+            if let post = await api.post(id), post.posted > now.addingTimeInterval(-90 * 86_400) { posts.append(post) }
+        }
+        self.posts = posts
     }
 
     /// News and posts together, newest first; a post its poster just took out leaves at once.
@@ -69,15 +70,22 @@ final class CommunityPosts {
     private(set) var ids: Set<String> = []
     @ObservationIgnored private var asked = false
 
+    /// Until a read lands: a failed one is tried again by the next post drawn.
     func readOnce() async {
         guard !asked else { return }
         asked = true
-        await read()
+        asked = await read()
     }
 
     /// A failed read keeps what was there.
-    func read() async {
-        do { ids = try await CommunityAPI(.app).communityPostIDs() } catch { Log.network("CommunityPosts: \(error)") }
+    @discardableResult func read() async -> Bool {
+        do {
+            ids = try await CommunityAPI(.app).communityPostIDs()
+            return true
+        } catch {
+            Log.network("CommunityPosts: \(error)")
+            return false
+        }
     }
 
     /// Take out of Community: the line leaves at once; a refused delete puts it back.
