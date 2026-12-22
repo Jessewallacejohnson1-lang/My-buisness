@@ -704,23 +704,26 @@ struct EventGlassButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: glyph)
-                .font(.sansSemibold(EventLook.glassGlyph))
-                .foregroundStyle(tint ?? .white)
-                .frame(width: EventLook.glass, height: EventLook.glass)
-                .background {
-                    Circle()
-                        .fill(.black.opacity(EventLook.glassFill))
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay { Circle().strokeBorder(.white.opacity(EventLook.glassLine), lineWidth: 0.5) }
-                        .environment(\.colorScheme, .dark)
-                }
-                .frame(width: MeetupPillStyle.minTarget, height: MeetupPillStyle.minTarget)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.press(.squish))
-        .accessibilityLabel(label)
+        Button(action: action) { Self.circle(glyph, tint: tint) }
+            .buttonStyle(.press(.squish))
+            .accessibilityLabel(label)
+    }
+
+    /// The circle in its 44 pt tap, alone: a menu's label too (the Town page's •••, BP app backlog 102).
+    static func circle(_ glyph: String, tint: Color? = nil) -> some View {
+        Image(systemName: glyph)
+            .font(.sansSemibold(EventLook.glassGlyph))
+            .foregroundStyle(tint ?? .white)
+            .frame(width: EventLook.glass, height: EventLook.glass)
+            .background {
+                Circle()
+                    .fill(.black.opacity(EventLook.glassFill))
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay { Circle().strokeBorder(.white.opacity(EventLook.glassLine), lineWidth: 0.5) }
+                    .environment(\.colorScheme, .dark)
+            }
+            .frame(width: MeetupPillStyle.minTarget, height: MeetupPillStyle.minTarget)
+            .contentShape(Circle())
     }
 }
 

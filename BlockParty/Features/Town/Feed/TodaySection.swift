@@ -27,7 +27,7 @@ struct TodaySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             NavigationLink(value: TodayRoute()) {
-                TodayTitle(weekday: Self.weekday(now))
+                DayTitle(day: "Today", after: Self.weekday(now), under: "Near \(Town.townPage)")
             }
             .buttonStyle(.press(.dim))
             .accessibilityLabel("Today, \(Self.weekday(now)), near \(Town.townPage), see all")
@@ -41,24 +41,29 @@ struct TodaySection: View {
 }
 
 /// "Today / Sunday ›" over "Near Joetown", as Luma sets its day line: Going ›'s type, Apple's SF Semibold 18, the
-/// weekday, the chevron and the town's line in the weekday's grey.
-private struct TodayTitle: View {
-    let weekday: String
+/// weekday, the chevron and the town's line in the weekday's grey. The Town page's day lines too, with no line under
+/// ("Tomorrow / Tuesday ›", BP app backlog 102).
+struct DayTitle: View {
+    let day: String
+    let after: String
+    var under: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 5) {
-                Text("Today")
+                Text(day)
                     .foregroundStyle(Hue.ink)
-                Text("/ \(weekday)")
+                Text("/ \(after)")
                     .foregroundStyle(Hue.weekday)
                 Image(systemName: "chevron.right")
                     .font(.sans(17))
                     .foregroundStyle(Hue.weekday)
                     .padding(.leading, 1)
             }
-            Text("Near \(Town.townPage)")
-                .foregroundStyle(Hue.weekday)
+            if let under {
+                Text(under)
+                    .foregroundStyle(Hue.weekday)
+            }
         }
         .appleFont(18, weight: .semibold)
         .frame(minHeight: 44)

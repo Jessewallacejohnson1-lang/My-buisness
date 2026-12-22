@@ -615,6 +615,12 @@ nonisolated enum Hue {
     /// the fade and soft shadow under it.
     static let nameOnDark    = Color(hex: 0xFFFFFF)
     static let nameShadow    = Color(hex: 0x000000)
+    /// Joetown's Town page (BP app backlog 102, `references/whats-happening/make_mock.py`): the photo's trees (the mean
+    /// of its green pixels) darkened to 30% for the ground its photo fades into, lightened 55% for the words on it, and
+    /// lifted 35% for Follow. One value each: the page is dark in both appearances. A new Town's photo takes its own.
+    static let townPageTint   = Color(hex: 0x0F140C)
+    static let townPageWords  = Color(hex: 0xA2AB9E)
+    static let townPageFollow = Color(hex: 0x445E36)
     /// The map's ground, buildings and greens, Uber's (`BasemapPalette`; Jesse, 2026-10-23).
     /// One value each: the map is light cartography in both appearances.
     static let mapLand       = Color(hex: 0xECECF4)

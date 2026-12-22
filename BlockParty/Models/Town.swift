@@ -109,6 +109,8 @@ nonisolated enum Town {
     /// City's a free one on Wikimedia Commons (Jesse, 2026-10-27: "just take photos from web").
     static let townPagePhoto = (name: "joetown-page", credit: "joetown")
     static let cityPagePhoto = (name: "city-page", credit: "Skvader · CC BY-SA 4.0")
+    /// The line under the Town's name on its own page (BP app backlog 102).
+    static let townPageLine = "Trivia nights, church suppers, Saints games and live music. See what your neighbors are up to this week."
 
     /// The town's civic clock. Fixed: a traveling user still gets the town's day,
     /// not their hotel's.
