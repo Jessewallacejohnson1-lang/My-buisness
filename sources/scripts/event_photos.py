@@ -175,12 +175,21 @@ def showing(db, events):
 
 
 def todo_news(db, now):
-    """Published News found in a Facebook or Instagram post within LOOKBACK (the runs that can still be read again for
-    free), never looked at (town-feed 53)."""
-    since = (now - LOOKBACK).isoformat()
-    return db.rest("GET", "board_items?select=id,title,blurb,source_name,source_url,place_entry_id"
-                          f"&status=eq.published&photo_checked_at=is.null&created_at=gte.{quote(since)}"
-                          f"&source_url=match.{quote('(facebook|instagram)[.]com/')}&order=created_at&limit=300")
+    """News never looked at, found within LOOKBACK: published ones found in a Facebook or Instagram post (the runs that
+    can still be read again for free, town-feed 53), and a Newsroom's from its own story page, whose share picture is
+    the one its link shows in Messages (BP app area-news 03). An Area news waiting for its level (staging, with its
+    town) is looked at the morning it is found, so its picture is ready the day it shows; looked at once, shown or not."""
+    since, cols = (now - LOOKBACK).isoformat(), "id,title,blurb,source_name,source_url,place_entry_id"
+    posts = db.rest("GET", f"board_items?select={cols}"
+                           f"&status=eq.published&photo_checked_at=is.null&created_at=gte.{quote(since)}"
+                           f"&source_url=match.{quote('(facebook|instagram)[.]com/')}&order=created_at&limit=300")
+    pages = db.rest("GET", f"board_items?select={cols}&newsroom=is.true&source_url=like.http*"
+                           f"&or=(status.eq.published,and(status.eq.staging,town.not.is.null))"
+                           f"&photo_checked_at=is.null&created_at=gte.{quote(since)}&order=created_at&limit=300")
+    # A News whose link is a site's home page (Stearns County's) has the site's share picture, never the story's.
+    seen = {n["id"] for n in posts}
+    return posts + [n for n in pages if n["id"] not in seen and not POST.search(n["source_url"])
+                    and urlparse(n["source_url"]).path.strip("/")]
 
 
 def news_groups(news):
@@ -346,7 +355,7 @@ def groups_of(events, by=lambda e: e.get("source_url") or ""):
 
 def own_page_photos(group, read=None, pages=None):
     """The photos in an Event's own page, for a page that sets no share picture: [{url, about, from, page}]. Own means
-    the page's title names the Event; a list of events doesn't, and its photos are other Events'. `pages` keeps each
+    the page's title names the Event, or it is a News's own story; a list of events doesn't, and its photos are other Events'. `pages` keeps each
     page's read, so a list of twenty Events is read once."""
     src, pages = group["source_url"], {} if pages is None else pages
     if src not in pages:
@@ -356,12 +365,14 @@ def own_page_photos(group, read=None, pages=None):
             pages[src] = ([], "")
     pics, title = pages[src]
     words = lambda s: " ".join(re.findall(r"[a-z0-9]+", (s or "").lower()))
-    if not words(group["title"]) or words(group["title"]) not in words(title):
+    # A Newsroom's News links its own story, and its title is our short one, not the page's (area-news 03).
+    if not group.get("news") and (not words(group["title"]) or words(group["title"]) not in words(title)):
         return []
     return [{"url": u, "about": alt, "from": "page", "page": group["source_url"]} for u, alt in pics[:PER_PAGE]]
 
 
 def candidates(groups, rows, banners, share=share_picture, read=None):
+    import place_photos
     pages = {}
     for g in groups:
         src = g["source_url"]
@@ -374,7 +385,11 @@ def candidates(groups, rows, banners, share=share_picture, read=None):
             g["cands"] = [{"url": pic, "about": "", "from": "listing", "page": src}] if pic else []
         elif src.startswith("http"):
             pic = share(src)
-            g["cands"] = [{"url": pic, "about": "", "from": "page", "page": src}] if pic else own_page_photos(g, read, pages)
+            # Its full size first when the share picture is a site builder's small copy (The Record's 600 px,
+            # area-news 03); download keeps the wider of the two.
+            g["cands"] = ([{"url": u, "about": "", "from": "page", "page": src}
+                           for u in dict.fromkeys((place_photos.full_size(pic), pic))] if pic
+                          else own_page_photos(g, read, pages))
         else:
             g["cands"] = []
         had = {post_key(src)}
@@ -527,7 +542,7 @@ def prepare(out, now=None, db=None, rows=None, banners=None, share=share_picture
     news_pics = sum(1 for g in news if g["cands"])
     print(f"[photos] {len(events)} Events to look at ({len(groups) - len(news)} posts or pages, "
           f"{sum(1 for g in groups if g.get('retire'))} beside the photo they show now): {with_pics} with pictures, "
-          f"{len(groups) - len(news) - with_pics} with none; {len(news)} new News from posts, {news_pics} with pictures; "
+          f"{len(groups) - len(news) - with_pics} with none; {len(news)} new News from posts or story pages, {news_pics} with pictures; "
           f"{n} sheets ({folder})")
     for ln in failed:
         print(f"[photos]   {ln}")
@@ -635,7 +650,7 @@ def keep(out, dry_run=False, db=None, now=None):
                     try:
                         place_photos.save_picture(db, Image.open(pic["file"]), "news", pic["page"], town=TOWN,
                                                   events=[(n["id"], entry_of(n))], description=shows if at == 0 else None,
-                                                  credit=n.get("source_name") if POST.search(pic["page"]) else None,
+                                                  credit=n.get("source_name"),  # its post's place, or its outlet
                                                   position=at or None, whole=True if at == 0 and flyer else None,
                                                   proposed_by=OWN)
                     except DbError as e:
@@ -678,7 +693,7 @@ def keep(out, dry_run=False, db=None, now=None):
             + (f"{len(follow)} the one kept for their title, " if follow else "") + f"{own} from their own post or page, "
             f"{got - own} from their place's other posts; {flyers} of them their own flyer)" + (f"; none for {len(none)}: " + "; ".join(none[:20])
                                                                if none else "")
-            + (f"; {sum(1 for g in news if g['key'] in picks)} of {len(news)} new News from posts got their post's photo"
+            + (f"; {sum(1 for g in news if g['key'] in picks)} of {len(news)} new News got their own photo"
                if news else "")
             + (f"; {stayed} looked at again kept the photo they show" if (stayed := sum(
                 len(g["events"]) for g in groups if g["key"] in picks and picks[g["key"]][0]["from"] == "now showing")) else "")
@@ -1627,6 +1642,25 @@ def selftest():
     check(paths[0].startswith("board_items?") and "status=eq.published" in paths[0] and "photo_checked_at=is.null" in paths[0]
           and "source_url=match." in paths[0] and "created_at=gte.2026-10-31" in paths[0],
           "News asked for: published, found in a post, never looked at, within the 8 days Apify's runs can be read again")
+    check("newsroom=is.true" in paths[1] and "or=(status.eq.published,and(status.eq.staging,town.not.is.null))" in paths[1]
+          and "photo_checked_at=is.null" in paths[1],
+          "area-news 03: a Newsroom's story page too, an Area news waiting for its level included")
+    answers = iter([[{"id": "p1", "source_url": "https://www.facebook.com/cityofstjoseph/posts/1"}],
+                    [{"id": "p1", "source_url": "https://www.facebook.com/cityofstjoseph/posts/1"},
+                     {"id": "p2", "source_url": "https://www.facebook.com/cityofstjoseph/posts/2"},
+                     {"id": "w1", "source_url": "https://wjon.com/story/"},
+                     {"id": "h1", "source_url": "https://www.stearnscountymn.gov/"}]])
+    got = todo_news(type("Db", (), {"rest": lambda self, m, p, *a, **k: next(answers)})(), datetime(2026, 12, 24, tzinfo=timezone.utc))
+    check([n["id"] for n in got] == ["p1", "w1"], "each News once; a Newsroom's post goes by the post rule, its story page by its share picture, a home page not at all")
+    wg = news_groups([{"id": "w1", "title": "Library opens", "source_url": "https://www.csbsjurecord.com/library/"}])
+    candidates(wg, [], {}, share=lambda u: "https://www.csbsjurecord.com/wp-content/uploads/2026/11/DSC_9046-600x380.jpg")
+    check([c["url"].rsplit("/", 1)[1] for c in wg[0]["cands"]] == ["DSC_9046.jpg", "DSC_9046-600x380.jpg"]
+          and {c["from"] for c in wg[0]["cands"]} == {"page"},
+          "a story page offers its share picture, its full-size file first (The Record's 600 px copies)")
+    kg = news_groups([{"id": "k1", "title": "House fire in St. Joe", "source_url": "https://www.kvsc.org/fire/"}])
+    candidates(kg, [], {}, share=lambda u: None, read=lambda u: ([("https://www.kvsc.org/fire.jpg", "")], "Cause of St. Joseph house fire under investigation"))
+    check([c["url"] for c in kg[0]["cands"]] == ["https://www.kvsc.org/fire.jpg"],
+          "a story page with no share picture offers its own photos, whatever our short title says (KVSC)")
     merch = {"id": "news1", "title": "New Joetown merch", "blurb": "Fresh Joetown tees", "source_name": "JoeTown",
              "source_url": "https://www.instagram.com/p/MERCH/", "place_entry_id": "joetown"}
     ig = lambda code, pics: {"_task": "bp-busy-instagram", "url": f"https://www.instagram.com/p/{code}/", "shortCode": code,
@@ -1672,7 +1706,7 @@ def selftest():
               == {"news_id": "news1", "kind": "news", "position": 1, "description": None, "whole": None},
               "town-feed 77: the post's other picture follows the pick at position 1")
         check([(m, p) for m, p, b in fake.calls if m == "PATCH"] == [("PATCH", "board_items?id=eq.news1")]
-              and said.endswith("; 1 of 1 new News from posts got their post's photo"),
+              and said.endswith("; 1 of 1 new News got their own photo"),
               f"the News is marked looked at, and the line counts it: {said}")
         # town-feed 77: a flyer pick leads, marked whole, and the post's other pictures follow in the post's order;
         # one an earlier run saved (409) skips only itself.
