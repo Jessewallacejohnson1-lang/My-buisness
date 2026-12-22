@@ -762,24 +762,40 @@ struct CommunityAPI {
         try await db.rest("event_rsvps", method: "DELETE", [("event_id", "eq.\(eventId)"), ("user_id", "eq.\(uid)")])
     }
 
-    func addEvent(_ input: NewEventInput, clubId: String? = nil, status: ClubStatus = .pending,
-                  asPlace: PostingAs? = nil) async throws {
+    /// New event's rows, every date of a repeating one (backlog 100) in one insert, so a series saves whole or not at all.
+    func addEvents(_ inputs: [NewEventInput], clubId: String? = nil, status: ClubStatus = .pending,
+                   asPlace: PostingAs? = nil) async throws {
         let uid = try db.userID
-        var b: [String: Any] = [
-            "title": input.title, "event_date": input.eventDate, "start_time": input.startTime,
-            "location": input.location, "submitted_by": uid, "status": status.rawValue,
-            "club_id": clubId ?? NSNull(), "category": input.category,
-        ]
-        if let v = input.id { b["id"] = v }
-        if let v = input.description { b["description"] = v }
-        if let v = input.imageUrl { b["image_url"] = v }
-        if let v = input.forGender { b["for_gender"] = v }
-        if let v = input.ages { b["ages"] = v }
-        if !input.morePlaces.isEmpty { b["more_places"] = input.morePlaces }
-        if let v = input.endAt { b["end_at"] = v }
-        if input.friendsOnly { b["friends_only"] = true }
-        if let asPlace { b[asPlace.column] = asPlace.id }
-        try await db.rest("club_events", method: "POST", body: b, prefer: "return=minimal")
+        let rows: [[String: Any]] = inputs.map { input in
+            var b: [String: Any] = [
+                "title": input.title, "event_date": input.eventDate, "start_time": input.startTime,
+                "location": input.location, "submitted_by": uid, "status": status.rawValue,
+                "club_id": clubId ?? NSNull(), "category": input.category,
+            ]
+            if let v = input.id { b["id"] = v }
+            if let v = input.description { b["description"] = v }
+            if let v = input.imageUrl { b["image_url"] = v }
+            if let v = input.forGender { b["for_gender"] = v }
+            if let v = input.ages { b["ages"] = v }
+            if !input.morePlaces.isEmpty { b["more_places"] = input.morePlaces }
+            if let v = input.endAt { b["end_at"] = v }
+            if input.friendsOnly { b["friends_only"] = true }
+            if let v = input.series { b["series"] = v }
+            if let asPlace { b[asPlace.column] = asPlace.id }
+            return b
+        }
+        try await db.rest("club_events", method: "POST", body: rows, prefer: "return=minimal")
+    }
+
+    /// A repeating Event whose first date the check turned down (backlog 100): its other dates, still waiting, go, and
+    /// their photos with them. A row or file left behind waits in Review as any unchecked Event does.
+    func dropSeries(_ series: String, photoIds: [String]) async {
+        do {
+            try await db.rest("club_events", method: "DELETE", [("series", "eq.\(series)"), ("status", "eq.pending")],
+                              prefer: "return=minimal")
+        } catch { Log.network("CommunityAPI: series \(series)'s other dates left waiting: \(error)") }
+        guard !photoIds.isEmpty, let uid = try? db.userID.lowercased() else { return }
+        try? await db.removeFiles(bucket: "event-images", paths: photoIds.map { "\(uid)/\(Self.photoName(id: $0, n: 1))" })
     }
 
     /// An Event's places after the first (BP app town-feed 54), for its page; none when it has one or the read fails.
@@ -816,6 +832,14 @@ struct CommunityAPI {
     func uploadEventPhoto(_ jpeg: Data, id: String, n: Int = 1) async throws -> URL {
         let uid = try db.userID.lowercased()
         return try await db.upload(bucket: "event-images", path: "\(uid)/\(Self.photoName(id: id, n: n))", jpeg, type: "image/jpeg")
+    }
+
+    /// The first date's photo copied, in Storage, to another date of a repeating Event (backlog 100), so each date
+    /// keeps its own: a date turned down or taken down takes only its own photo with it.
+    func copyEventPhoto(from first: String, to id: String) async throws -> URL {
+        let uid = try db.userID.lowercased()
+        return try await db.copy(bucket: "event-images", from: "\(uid)/\(Self.photoName(id: first, n: 1))",
+                                 to: "\(uid)/\(Self.photoName(id: id, n: 1))")
     }
 
     /// Where that photo is, once sent: for a retry told it's already there.
@@ -870,25 +894,30 @@ struct CommunityAPI {
     /// Posts and Events the instant check takes from one account in any 24 hours (`claim_submit`, BP app feed-learns 17).
     nonisolated static let dayLimit = 10
 
-    /// `claim_submit`'s count, read as your own rows the check took since `now` less a day, at most `dayLimit` of them;
+    /// `claim_submit`'s count, read as your own rows the check took since `now` less a day, with each one's series (`counted`);
     /// posting as your Place, the Place's (business-accounts 09: its 10 are its own, apart from yours).
     nonisolated static func checkedQuery(uid: String, now: Date, asPlace: PostingAs? = nil) -> Supabase.Query {
         let whose: Supabase.Query = asPlace.map { [($0.column, "eq.\($0.id)")] }
             ?? [("submitted_by", "eq.\(uid)"), ("as_place", "is.null"), ("as_page", "is.null")]
-        return [("select", "id")] + whose
-            + [("checked_at", "gt.\(now.addingTimeInterval(-86_400).ISO8601Format())"), ("limit", "\(dayLimit)")]
+        return [("select", "id,series")] + whose
+            + [("checked_at", "gt.\(now.addingTimeInterval(-86_400).ISO8601Format())"), ("limit", "\(Supabase.pageMax)")]
+    }
+
+    /// The day's count as claim_submit keeps it: a repeating Event's dates once (backlog 100).
+    nonisolated static func counted(_ rows: [(id: String, series: String?)]) -> Int {
+        Set(rows.map { $0.series ?? $0.id }).count
     }
 
     /// Whether you've used the day's 10, so New post can say so before anything goes up (Jesse, 2026-12-02). False when
     /// it can't tell within 3 s: the post goes as before, and the database still holds the limit.
     func usedDay(now: Date = Date(), asPlace: PostingAs? = nil) async -> Bool {
-        struct Row: Decodable { let id: String }
+        struct Row: Decodable { let id: String; let series: String? }
         guard let uid = try? db.userID else { return false }
         let query = Self.checkedQuery(uid: uid, now: now, asPlace: asPlace)
         return await withTaskGroup(of: Bool?.self) { group in
             group.addTask {
                 let rows: [Row]? = try? Supabase.decode(await db.rest("club_events", query))
-                return rows.map { $0.count >= Self.dayLimit }
+                return rows.map { Self.counted($0.map { ($0.id, $0.series) }) >= Self.dayLimit }
             }
             group.addTask {
                 try? await Task.sleep(for: .seconds(3))

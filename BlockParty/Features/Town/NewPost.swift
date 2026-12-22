@@ -38,6 +38,12 @@ nonisolated struct NewEventDraft: Equatable {
     /// The end's clock: only its hour and minute count (`endsAt`).
     var end: Date
     static let endAfter: TimeInterval = 2 * 60 * 60
+    /// Repeat (BP app backlog 100): each date goes out as its own Event.
+    var repeats = EventRepeat.never
+    /// End repeat's day as picked; nil until it's changed, which is 3 months after the first date (`repeatUntil`).
+    var repeatEnd: Date?
+    /// A series runs at most 3 months past its first date (Jesse, 2026-12-22).
+    static let repeatMonths = 3
 
     init(now: Date = Date()) {
         when = Self.defaultWhen(now: now)
@@ -52,6 +58,36 @@ nonisolated struct NewEventDraft: Equatable {
         guard let same = Town.gregorian.date(bySettingHour: clock.hour ?? 0, minute: clock.minute ?? 0, second: 0, of: when)
         else { return nil }
         return same > when ? same : Town.gregorian.date(byAdding: .day, value: 1, to: same)
+    }
+
+    /// The latest End repeat takes: 3 months after the first date.
+    var lastRepeatDay: Date { Town.gregorian.date(byAdding: .month, value: Self.repeatMonths, to: when) ?? when }
+
+    /// End repeat as it goes out: the day picked, kept between the first date and `lastRepeatDay`.
+    var repeatUntil: Date { min(max(repeatEnd ?? lastRepeatDay, when), lastRepeatDay) }
+
+    /// Every date it happens, at the first date's clock in the town: the first to End repeat's day, both counted. Every
+    /// month keeps the day number and skips a month without it (the 31st skips 30-day months), as Apple Calendar does.
+    var dates: [Date] {
+        let step: (Calendar.Component, Int)
+        switch repeats {
+        case .never: return [when]
+        case .daily: step = (.day, 1)
+        case .weekly: step = (.day, 7)
+        case .biweekly: step = (.day, 14)
+        case .monthly: step = (.month, 1)
+        }
+        let calendar = Town.gregorian
+        let dayNumber = calendar.component(.day, from: when)
+        var out: [Date] = []
+        // 100 steps: more than 3 months of every day, 93 dates at most.
+        for n in 0..<100 {
+            guard let date = calendar.date(byAdding: step.0, value: n * step.1, to: when),
+                  calendar.compare(date, to: repeatUntil, toGranularity: .day) != .orderedDescending else { break }
+            if repeats == .monthly, calendar.component(.day, from: date) != dayNumber { continue }
+            out.append(date)
+        }
+        return out
     }
 
     var title: String { String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.nameLimit)) }
@@ -104,12 +140,31 @@ nonisolated struct NewEventDraft: Equatable {
         return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
     }
 
-    func input(id: String, imageURL: String?) -> NewEventInput {
+    /// One date of it as it goes out: `at` is one of `dates` (the first when nil), its end as far after it as the
+    /// first's, and `series` the link every date of a repeating Event shares (backlog 100).
+    func input(id: String, imageURL: String?, at date: Date? = nil, series: String? = nil) -> NewEventInput {
         let about = about.trimmingCharacters(in: .whitespacesAndNewlines)
-        return NewEventInput(id: id, title: title, eventDate: Town.day(when), startTime: Self.clock(when),
+        let start = date ?? when
+        let end = endsAt.map { start.addingTimeInterval($0.timeIntervalSince(when)) }
+        return NewEventInput(id: id, title: title, eventDate: Town.day(start), startTime: Self.clock(start),
                              location: location, description: about.isEmpty ? nil : String(about.prefix(NewPostDraft.wordsLimit)),
                              imageUrl: imageURL, forGender: gender?.rawValue, ages: ages.words, morePlaces: extraPlaces,
-                             endAt: endsAt.map { ISO8601DateFormatter().string(from: $0) }, friendsOnly: friendsOnly)
+                             endAt: end.map { ISO8601DateFormatter().string(from: $0) }, friendsOnly: friendsOnly, series: series)
+    }
+}
+
+/// New event's Repeat (BP app backlog 100; Jesse, 2026-12-22): its choices, in his words.
+nonisolated enum EventRepeat: CaseIterable, Hashable {
+    case never, daily, weekly, biweekly, monthly
+
+    var words: String {
+        switch self {
+        case .never: "Does not repeat"
+        case .daily: "Every day"
+        case .weekly: "Every week"
+        case .biweekly: "Every 2 weeks"
+        case .monthly: "Every month"
+        }
     }
 }
 
@@ -184,6 +239,8 @@ final class NewEventModel {
     /// Posted as your Place (business-accounts 09): its Event; nil, yours.
     var asPlace: PostingAs?
     private var posted = false
+    /// A repeating Event's link and its other dates' ids (backlog 100), made at the first Share and kept, as `id` is.
+    private var series: (id: String, others: [(id: String, at: Date)])?
 
     /// Posts it once, then asks the check. nil while it couldn't send at all.
     func share(api: CommunityAPI) async -> NewEventCheck? {
@@ -195,6 +252,10 @@ final class NewEventModel {
             fail(NewEventCopy.dayLimit)
             return nil
         }
+        if !posted, series == nil {
+            let dates = draft.dates
+            series = dates.count > 1 ? (UUID().uuidString.lowercased(), dates.dropFirst().map { (UUID().uuidString.lowercased(), $0) }) : nil
+        }
         do {
             if !posted {
                 if let photo, photoURL == nil {
@@ -202,7 +263,9 @@ final class NewEventModel {
                     photoURL = try await Self.once { try await api.uploadEventPhoto(data, id: id) }?.absoluteString
                         ?? api.eventPhotoURL(id: id)?.absoluteString
                 }
-                try await Self.once { try await api.addEvent(draft.input(id: id, imageURL: photoURL), clubId: clubId, asPlace: asPlace) }
+                let others = try await copies(api: api)
+                let first = draft.input(id: id, imageURL: photoURL, series: series?.id)
+                try await Self.once { try await api.addEvents([first] + others, clubId: clubId, asPlace: asPlace) }
                 posted = true
             }
         } catch {
@@ -210,14 +273,58 @@ final class NewEventModel {
             return nil
         }
         let check = await api.checkNewEvent(id)
-        if case .declined(let reason) = check {
+        switch check {
+        case .declined(let reason):
             fail(reason)
+            if let series { await api.dropSeries(series.id, photoIds: photoURL == nil ? [] : series.others.map(\.id)) }
             id = UUID().uuidString.lowercased()
             photoURL = nil
             posted = false
+            series = nil
+        case .live:
+            // The first date is live: the others go through the same check, each its own Event, after the sheet closes.
+            if let others = series?.others.map(\.id) { Task { await Self.check(others, api: api) } }
+        case .waiting:
+            // The first waits for Review, and its other dates with it, unchecked.
+            break
         }
         return check
     }
+
+    /// The other dates' rows, each with its own copy of the photo (`copyEventPhoto`), a few copies at a time.
+    private func copies(api: CommunityAPI) async throws -> [NewEventInput] {
+        guard let series else { return [] }
+        var links = [String?](repeating: nil, count: series.others.count)
+        if photoURL != nil {
+            let first = id
+            try await withThrowingTaskGroup(of: (Int, String?).self) { group in
+                for (n, other) in series.others.enumerated() {
+                    if n >= Self.atOnce, let (k, link) = try await group.next() { links[k] = link }
+                    group.addTask {
+                        let url = try await Self.once { try await api.copyEventPhoto(from: first, to: other.id) }
+                        return (n, (url ?? api.eventPhotoURL(id: other.id))?.absoluteString)
+                    }
+                }
+                for try await (k, link) in group { links[k] = link }
+            }
+        }
+        return series.others.enumerated().map { n, other in
+            draft.input(id: other.id, imageURL: links[n], at: other.at, series: series.id)
+        }
+    }
+
+    /// The instant check on each of `ids`, a few at a time. An answer lost leaves that date waiting for Review.
+    private static func check(_ ids: [String], api: CommunityAPI) async {
+        await withTaskGroup(of: Void.self) { group in
+            for (n, id) in ids.enumerated() {
+                if n >= atOnce { await group.next() }
+                group.addTask { _ = await api.checkNewEvent(id) }
+            }
+        }
+    }
+
+    /// Calls at once for a series' photo copies and checks.
+    nonisolated static let atOnce = 6
 
     /// A send that may already have landed: an answer lost on the way back leaves the photo or
     /// the Event saved, and the retry is told it already exists. That counts as sent; nil then.

@@ -44,6 +44,12 @@ struct NewEventPage: View {
                         startsRow
                         rule
                         endRow
+                        rule
+                        repeatRow
+                        if model.draft.repeats != .never {
+                            rule
+                            endRepeatRow.transition(.opacity)
+                        }
                     }
                     about
                 }
@@ -51,6 +57,7 @@ struct NewEventPage: View {
                 .padding(.top, NewEventPageMetric.bodyTop)
                 .padding(.bottom, NewEventPageMetric.gap)
                 .animation(reduceMotion ? nil : Motion.smooth, value: model.draft.ends)
+                .animation(reduceMotion ? nil : Motion.smooth, value: model.draft.repeats)
             }
             .scrollDismissesKeyboard(.interactively)
         }
@@ -242,6 +249,48 @@ struct NewEventPage: View {
         .frame(minHeight: NewEventPageMetric.row)
     }
 
+    /// Repeat (BP app backlog 100), Apple's menu with the mock's grey choice and up-down arrows: Does not repeat at the start.
+    private var repeatRow: some View {
+        HStack(spacing: 8) {
+            Text(NewEventPageCopy.repeats).font(.apple(17)).foregroundStyle(Hue.ink)
+            Spacer(minLength: 0)
+            Menu {
+                Picker(NewEventPageCopy.repeats, selection: $model.draft.repeats) {
+                    ForEach(EventRepeat.allCases, id: \.self) { Text($0.words).tag($0) }
+                }
+            } label: {
+                HStack(spacing: NewEventPageMetric.menuGap) {
+                    Text(model.draft.repeats.words).font(.apple(17))
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.glyph(NewEventPageMetric.menuGlyph, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Hue.composerValue)
+                .frame(minHeight: NewEventPageMetric.row)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(NewEventPageCopy.repeats)
+            .accessibilityValue(model.draft.repeats.words)
+        }
+        .padding(.horizontal, NewEventPageMetric.cell)
+        .frame(minHeight: NewEventPageMetric.row)
+    }
+
+    /// End repeat: Apple's day pill, from the first date to 3 months after it, set to 3 months after at the start.
+    private var endRepeatRow: some View {
+        HStack(spacing: 8) {
+            Text(NewEventPageCopy.endRepeat).font(.apple(17)).foregroundStyle(Hue.ink)
+            Spacer(minLength: 0)
+            DatePicker(NewEventPageCopy.endRepeat,
+                       selection: Binding(get: { model.draft.repeatUntil }, set: { model.draft.repeatEnd = $0 }),
+                       in: model.draft.when...model.draft.lastRepeatDay, displayedComponents: .date)
+                .labelsHidden()
+        }
+        .environment(\.timeZone, Town.timeZone)
+        .padding(.horizontal, NewEventPageMetric.cell)
+        .frame(minHeight: NewEventPageMetric.row)
+    }
+
     private var about: some View {
         TextField(NewPostCopy.about, text: $model.draft.about, axis: .vertical)
             .font(.apple(17))
@@ -311,6 +360,8 @@ enum NewEventPageCopy {
     static let addPhoto = "Add photo"
     static let starts = "Starts"
     static let endTime = "End time"
+    static let repeats = "Repeat"
+    static let endRepeat = "End repeat"
     static let share = "Share"
     static let discard = "Discard event?"
     static let discardWhy = "If you leave now, you'll lose this event."
@@ -342,4 +393,7 @@ private nonisolated enum NewEventPageMetric {
     static let about: CGFloat = 100
     static let aboutTop: CGFloat = 14
     static let share: CGFloat = 50
+    /// Repeat's choice and its arrows: the mock's 5 px gap and 10 x 16 px arrows.
+    static let menuGap: CGFloat = 5
+    static let menuGlyph: CGFloat = 14
 }

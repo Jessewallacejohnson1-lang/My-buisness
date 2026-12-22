@@ -491,12 +491,88 @@ final class NewEventTests: XCTestCase {
         XCTAssertNil(draft.input(id: "e1", imageURL: nil).description)
     }
 
+    // MARK: Repeat (BP app backlog 100)
+
+    private func repeating(_ repeats: EventRepeat, from start: String, until end: String? = nil) -> NewEventDraft {
+        var draft = NewEventDraft(now: town("2026-12-20 15:00"))
+        draft.name = "Holiday Lights Walk"
+        draft.place = "Millstream Park"
+        draft.when = town(start)
+        draft.repeats = repeats
+        draft.repeatEnd = end.map { town($0) }
+        return draft
+    }
+
+    private func days(_ draft: NewEventDraft) -> [String] { draft.dates.map(Town.day) }
+
+    func testAnEventDoesNotRepeatUntilPicked() {
+        let draft = NewEventDraft(now: town("2026-12-20 15:00"))
+        XCTAssertEqual(draft.repeats, .never)
+        XCTAssertEqual(draft.dates, [draft.when])
+        XCTAssertNil(draft.input(id: "e1", imageURL: nil).series)
+        XCTAssertEqual(EventRepeat.allCases.map(\.words),
+                       ["Does not repeat", "Every day", "Every week", "Every 2 weeks", "Every month"])
+    }
+
+    func testEveryWeekRunsThreeMonthsWithNoEndDayPicked() {
+        let dates = days(repeating(.weekly, from: "2026-12-26 18:00"))
+        XCTAssertEqual(dates.count, 13)
+        XCTAssertEqual(dates.prefix(3), ["2026-12-26", "2027-01-02", "2027-01-09"])
+        XCTAssertEqual(dates.last, "2027-03-20", "the last Saturday on or before Mar 26, 3 months after")
+        XCTAssertEqual(days(repeating(.biweekly, from: "2026-12-26 18:00")),
+                       ["2026-12-26", "2027-01-09", "2027-01-23", "2027-02-06", "2027-02-20", "2027-03-06", "2027-03-20"])
+    }
+
+    func testEndRepeatsDayIsCountedAndStaysInsideThreeMonths() {
+        XCTAssertEqual(days(repeating(.weekly, from: "2026-12-26 18:00", until: "2027-01-09 00:00")),
+                       ["2026-12-26", "2027-01-02", "2027-01-09"], "End repeat's own day counts")
+        XCTAssertEqual(days(repeating(.weekly, from: "2026-12-26 18:00", until: "2027-06-01 00:00")).last, "2027-03-20",
+                       "never past 3 months")
+        XCTAssertEqual(days(repeating(.weekly, from: "2026-12-26 18:00", until: "2026-12-01 00:00")), ["2026-12-26"],
+                       "an end before the start is the start")
+    }
+
+    func testEveryDayForThreeMonthsSavesWholeAtTheSameClock() {
+        let draft = repeating(.daily, from: "2027-06-01 19:00")
+        XCTAssertEqual(draft.dates.count, 93, "Jun 1 to Sep 1, both counted")
+        XCTAssertTrue(draft.dates.allSatisfy { NewEventDraft.clock($0) == "19:00" })
+        let fall = repeating(.weekly, from: "2027-03-06 19:00")
+        XCTAssertEqual(fall.dates.map(NewEventDraft.clock), Array(repeating: "19:00", count: fall.dates.count),
+                       "the clock holds across the change to daylight time on Mar 14")
+    }
+
+    func testEveryMonthKeepsTheDayNumberAndSkipsAMonthWithoutIt() {
+        XCTAssertEqual(days(repeating(.monthly, from: "2027-01-31 10:00")), ["2027-01-31", "2027-03-31"],
+                       "no Feb 31; Apr 30 is 3 months after")
+        XCTAssertEqual(days(repeating(.monthly, from: "2027-01-15 10:00")),
+                       ["2027-01-15", "2027-02-15", "2027-03-15", "2027-04-15"])
+    }
+
+    func testEachDateGoesOutAsItsOwnEventInOneSeries() {
+        var draft = repeating(.weekly, from: "2026-12-26 18:00")
+        draft.ends = true
+        draft.end = town("2026-12-26 20:00")
+        let second = draft.dates[1]
+        let input = draft.input(id: "e2", imageURL: "https://example.com/e2.jpg", at: second, series: "s1")
+        XCTAssertEqual(input.id, "e2")
+        XCTAssertEqual(input.eventDate, "2027-01-02")
+        XCTAssertEqual(input.startTime, "18:00")
+        XCTAssertEqual(input.series, "s1")
+        XCTAssertEqual(input.endAt, ISO8601DateFormatter().string(from: town("2027-01-02 20:00")), "its own end, 2 hours on")
+        XCTAssertEqual(input.title, "Holiday Lights Walk")
+    }
+
+    func testTheDaysTenCountsASeriesOnce() {
+        XCTAssertEqual(CommunityAPI.counted([("a", nil), ("b", "s1"), ("c", "s1"), ("d", "s1"), ("e", nil)]), 3)
+        XCTAssertEqual(CommunityAPI.counted((0..<92).map { ("d\($0)", "s1") }), 1, "an Every day series is one")
+    }
+
     /// feed-learns 17: Post first reads claim_submit's own count, your rows the check took in the last 24 hours, ten at most.
     func testTheDayLimitReadsYourCheckedRowsOfTheLastDay() {
         let now = ISO8601DateFormatter().date(from: "2026-12-02T15:30:00Z")!
         let query = CommunityAPI.checkedQuery(uid: "u1", now: now)
         XCTAssertEqual(Supabase.encode(query),
-                       "select=id&submitted_by=eq.u1&as_place=is.null&as_page=is.null&checked_at=gt.2026-12-01T15:30:00Z&limit=10")
+                       "select=id,series&submitted_by=eq.u1&as_place=is.null&as_page=is.null&checked_at=gt.2026-12-01T15:30:00Z&limit=1000")
         XCTAssertEqual(NewEventCopy.dayLimit, "You've posted 10 times today. Try again later.")
     }
 
@@ -510,9 +586,9 @@ final class NewEventTests: XCTestCase {
         let now = ISO8601DateFormatter().date(from: "2026-12-02T15:30:00Z")!
         let place = PostingAs(kind: .place, id: "own-cafe", name: "Own Cafe")
         XCTAssertEqual(Supabase.encode(CommunityAPI.checkedQuery(uid: "u1", now: now, asPlace: place)),
-                       "select=id&as_place=eq.own-cafe&checked_at=gt.2026-12-01T15:30:00Z&limit=10")
+                       "select=id,series&as_place=eq.own-cafe&checked_at=gt.2026-12-01T15:30:00Z&limit=1000")
         let page = PostingAs(kind: .page, id: "p1", name: "Joetown Rocks")
         XCTAssertEqual(Supabase.encode(CommunityAPI.checkedQuery(uid: "u1", now: now, asPlace: page)),
-                       "select=id&as_page=eq.p1&checked_at=gt.2026-12-01T15:30:00Z&limit=10")
+                       "select=id,series&as_page=eq.p1&checked_at=gt.2026-12-01T15:30:00Z&limit=1000")
     }
 }

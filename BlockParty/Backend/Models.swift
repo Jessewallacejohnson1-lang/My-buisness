@@ -958,6 +958,8 @@ struct NewEventInput {
     var endAt: String? = nil
     /// New event's Friends (backlog 93): `club_events.friends_only`.
     var friendsOnly = false
+    /// A repeating Event's link, the same on each of its dates (backlog 100): `club_events.series`; nil for a one-off.
+    var series: String? = nil
 }
 
 /// A friend or a place named with `@` in a post's words (BP app town-feed 60): the name as the words show it, and

@@ -129,6 +129,8 @@ nonisolated enum Hue {
     // as the mock draws them (BP app backlog 93)
     static let composerHint  = Color(light: 0xB9B9BD, dark: 0x6E6E73)
     static let composerDash  = Color(light: 0xD1D1D6, dark: 0x45443D)
+    // New event's Repeat choice and its up-down arrows (#8A8A8E), as the mock draws them (BP app backlog 100)
+    static let composerValue = Color(light: 0x8A8A8E, dark: 0x98989D)
 
     /// A border that has to be SEEN rather than merely felt — a dashed edge, a
     /// stronger rule. One step darker than `hairline`.

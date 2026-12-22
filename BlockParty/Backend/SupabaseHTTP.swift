@@ -227,6 +227,16 @@ struct Supabase {
         return SupabaseConfig.url.appendingPathComponent("storage/v1/object/public/\(bucket)/\(path)")
     }
 
+    /// Copies a file inside a bucket, in Storage, so its bytes aren't sent again, and answers where the copy can be read.
+    /// A refusal (a file already at `to` included) or no answer throws.
+    func copy(bucket: String, from: String, to: String) async throws -> URL {
+        var request = URLRequest(url: SupabaseConfig.storageURL.appendingPathComponent("object/copy"))
+        request.httpMethod = "POST"
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["bucketId": bucket, "sourceKey": from, "destinationKey": to])
+        try await perform(request, type: "application/json")
+        return SupabaseConfig.url.appendingPathComponent("storage/v1/object/public/\(bucket)/\(to)")
+    }
+
     /// Links that read files in a private bucket for `expires` seconds, by path: the bucket's read rule
     /// decides, and a path it refuses has none.
     func signedLinks(bucket: String, paths: [String], expires: Int) async throws -> [String: URL] {
