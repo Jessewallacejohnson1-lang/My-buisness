@@ -984,35 +984,42 @@ struct BusinessAsk: View {
     private static let pills = OnboardingNextBar.height * 2 + gap + footLift
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            QuestionLogoRows()
-                .frame(height: Self.bandHeight)
-                .padding(.bottom, Self.pills + Self.bandGap)
-            ScrollView {
-                VStack(spacing: 12) {
-                    Text("Would you like to sign up for a business or organization account?")
-                        .appleFont(30, weight: .bold)
-                        .kerning(-0.4)
-                        .foregroundStyle(Hue.ink)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityFocused($focused)
-                    Text("Find its page and post as it.")
-                        .font(.apple(16))
-                        .foregroundStyle(Hue.inkSecondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 28)
-                .padding(.top, Self.wordsTop)
+        // The logos fill what the words leave, up to 350 pt, 22 pt over Yes. Where larger text or a small phone leaves
+        // them under 120 pt, the words scroll alone.
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: 0) {
+                words
+                Spacer(minLength: 16)
+                QuestionLogoRows()
+                    .frame(minHeight: 120, maxHeight: Self.bandHeight)
+                    .padding(.bottom, Self.bandGap)
             }
-            // It scrolls only when larger text makes it taller.
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.hidden)
-            .padding(.bottom, Self.pills)
+            ScrollView { words }
+                .scrollIndicators(.hidden)
         }
+        .padding(.bottom, Self.pills)
         .ignoresSafeArea(.container, edges: .top)
+    }
+
+    private var words: some View {
+        VStack(spacing: 12) {
+            Text("Would you like to sign up for a business or organization account?")
+                .appleFont(30, weight: .bold)
+                .kerning(-0.4)
+                .foregroundStyle(Hue.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($focused)
+            Text("Find its page and post as it.")
+                .font(.apple(16))
+                .foregroundStyle(Hue.inkSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 28)
+        .padding(.top, Self.wordsTop)
     }
 }
 
@@ -1027,6 +1034,24 @@ struct QuestionLogoRows: View {
 
     @State private var urls: [URL] = []
     @State private var start = Date.now
+
+    /// The one read of the places and the 40 logos: started as onboarding opens, so they are in by Birthday.
+    private static var read: Task<[URL], Never>?
+
+    static func readAhead() -> Task<[URL], Never> {
+        if let read { return read }
+        let task = Task { @MainActor in
+            guard let pois = try? await CommunityAPI(.app).getPlaces() else {
+                read = nil   // no signal: the question asks again
+                return [URL]()
+            }
+            let urls = SearchModel.questionLogos(pois)
+            POILogoCache.shared.prefetch(urls)
+            return urls
+        }
+        read = task
+        return task
+    }
     @ObservedObject private var cache = POILogoCache.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1058,14 +1083,13 @@ struct QuestionLogoRows: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task {
-            guard urls.isEmpty, let pois = try? await CommunityAPI(.app).getPlaces() else { return }
-            urls = SearchModel.questionLogos(pois)
-            cache.prefetch(urls)
+            guard urls.isEmpty else { return }
+            urls = await Self.readAhead().value
             start = .now
         }
     }
 
-    /// One row: its logos three times over (more when it has few), moved left at the mock's speed, or right from 35 pt
+    /// One row: its logos as many times over as it takes to fill the width as it moves, moved left at the mock's speed, or right from 35 pt
     /// in on an even row (the mock's 2nd and 4th).
     private func row(_ logos: [UIImage], index: Int, t: TimeInterval, width: CGFloat) -> some View {
         let copy = CGFloat(logos.count) * Self.pitch

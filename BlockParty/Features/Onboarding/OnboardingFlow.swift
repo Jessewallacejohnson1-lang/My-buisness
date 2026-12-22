@@ -953,6 +953,8 @@ struct OnboardingFlow: View {
         #endif
         // One read for Schools and for Follow 3, while the earlier steps are up.
         .task { await readSuggestions() }
+        // The business question's logos, read while the steps before it are up (business-accounts 29).
+        .task { _ = await QuestionLogoRows.readAhead().value }
         .task { await readAlertsAnswered() }
         // Reached Follow 3 or Schools with nothing read (no signal back then): read again.
         .onChange(of: store.step) { _, step in
@@ -1343,7 +1345,6 @@ struct OnboardingFlow: View {
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.capsule)
-            .accessibilityLabel("No thanks")
         } else if let title = screen.step?.slot {
             // The ask's Not now at the mock's 17 pt (BP app backlog 65).
             OnboardingLink(title: title, size: screen == .step(.alerts) ? 17 : 15, action: go { [store] in
