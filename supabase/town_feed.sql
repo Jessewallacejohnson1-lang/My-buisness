@@ -839,11 +839,19 @@ as $$
     -- someone you follow (friends follow each other), plus New, plus what your taps taught (feed-learns 06), the whole
     -- halving every 24 hours and sinking as you see it (town-feed 41) and as your taps say (no lower than × 0.8).
     -- `followed` goes on the row too (daily-tab 23): the Block Party tab's Following shows these posts.
+    -- A fair turn as an Event's (town-feed 101; Jesse's yes, 2026-12-22): until 5 neighbours have seen a post, 1 reader
+    -- in 4 who doesn't follow its poster gets 2 points for it (followers have theirs), the same readers for the same
+    -- post. Without it, posts the same age tie for everyone who
+    -- doesn't follow the poster, and the same few win in every Feed while the rest reach only followers.
     select p.*,
            (1 + case when p.followed then (w->>'follow')::float8 else 0 end
               + case when not p.mine and p.created_at > least(lv.at, p_now - interval '24 hours')
                           and not exists (select 1 from my_seen_rows v where v.item_id = p.id)
                      then (w->>'new')::float8 else 0 end
+              + case when p_only is null and auth.uid() is not null and not p.followed and ts.event_id is not null
+                          and ('x' || substr(md5(p.id::text || ':' || auth.uid()::text), 1, 8))::bit(32)::bigint / 4294967296.0
+                              < (w->>'turnShare')::float8
+                     then (w->>'turn')::float8 else 0 end
               + (w->>'learned')::float8 * coalesce(ln.up, 0))
              * (1 - (1 - (w->>'learnedFloor')::float8) * coalesce(ln.down, 0))
              * power(0.5, extract(epoch from p_now - p.created_at) / 3600 / (w->>'newHalf')::float8)
@@ -854,6 +862,8 @@ as $$
     cross join weights
     cross join last_visit lv
     left join learned_rest ln on ln.item_id = p.id
+    left join private.turn_owed(array(select x.id from posts x), p_now, (select (w->>'turnSeen')::int from weights),
+                                (select (w->>'turnTown')::int from weights)) ts on ts.event_id = p.id
   ),
   -- Live first (town-feed 41, 56): up to 3, what you're Going to, then the most yours (interests, friends Going,
   -- following, gender, your town), then most Going, then importance, then the latest to start. Then what starts
