@@ -70,6 +70,12 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertNil(item.smallSquare.photo)
         XCTAssertNil(item.smallSquare.logo)
 
+        // A Group with no picture of its own falls to its place's photo: that is a cover too.
+        item.host = FollowRow(targetType: .club, targetId: "g", name: "Huskers Boosters", kind: nil,
+                              picture: nil, pictureKind: nil)
+        item.hostPicture = PlacePicture(url: coverURL, kind: .photo)
+        XCTAssertNil(item.smallSquare.photo)
+
         // A neighbour's own photo still shows.
         let face = URL(string: "https://example.com/sam.jpg")!
         item.host = FollowRow(targetType: .profile, targetId: "s", name: "Sam", kind: nil,

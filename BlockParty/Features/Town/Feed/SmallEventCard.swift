@@ -77,9 +77,10 @@ extension FeedCardItem {
         if face?.kind == .logo { return (nil, face?.url) }
         if case .placeLogo(let picture) = image { return (nil, picture.url) }
         if case .placeLogo(let picture)? = place { return (nil, picture.url) }
-        // A place host's photo is its cover by another road: only a person's or a Group's shows.
-        let placePhoto = host.map { $0.targetType == .place } ?? (hostAvatar == nil)
-        return (face?.kind == .photo && !placePhoto ? face?.url : nil, nil)
+        // A place's photo is its cover by another road: only a person's or a Group's own shows. With no face of its
+        // own, the mark is a neighbour's photo (`hostAvatar`), else a place's picture (`hostPicture`).
+        let placeHost = host?.face.map { _ in host?.targetType == .place } ?? (hostAvatar == nil)
+        return (face?.kind == .photo && !placeHost ? face?.url : nil, nil)
     }
 }
 
