@@ -4,12 +4,13 @@
 -- the rows retired and says when, by whom and why. What shows instead is unchanged: event_picture and place_picture
 -- read only live rows, so the card falls back as before.
 --
--- Guards, as today's three doors (retire_own_event_photos, judge_photos, set_action_photo): the Watch key (role
--- `watch`, the cloud routines) takes down only the morning's own picks, the photo step's and the dig's, and a team's
--- action photo; never a person's. The master key and a migration take down any live picture or decline a proposal.
--- A picture already down is left as it was. Adds only.
+-- Guards, the union of today's three doors (judge_photos, retire_own_event_photos, set_action_photo): the Watch key
+-- (role `watch`, the cloud routines; its role or its token's) takes down only a live pick of the photo step's or the
+-- dig's, or a team's action photo; never another picture. The master key and a migration take down any live picture or decline a proposal.
+-- A picture already down is left as it was; one put back up keeps its last take-down as history. Adds only. Apply
+-- before the push that makes the morning's scripts call it (sources/scripts/place_photos.retire).
 --
--- Roll back: drop function public.retire_pictures(bigint[], text, text); alter table public.place_photos
+-- Roll back: first 20261222051958_pictures_retire_one_way.sql's (its functions call this one); then drop function public.retire_pictures(bigint[], text, text); alter table public.place_photos
 -- drop column retired_at, drop column retired_by, drop column retired_why.
 
 alter table public.place_photos
@@ -17,7 +18,7 @@ alter table public.place_photos
   add column retired_by text,
   add column retired_why text;
 comment on column public.place_photos.retired_at is 'When the picture was taken down (public.retire_pictures). Null: never, or before 2026-12-22.';
-comment on column public.place_photos.retired_by is 'Who took it down: the skill or morning step (event photos, game photos, place-photos, the photo judge).';
+comment on column public.place_photos.retired_by is 'Who took it down: the morning step or skill (event photos, game photos, the photo judge, place-photos, event-photos, news-desk), or by hand.';
 comment on column public.place_photos.retired_why is 'Why it was taken down, in a few words.';
 
 create or replace function public.retire_pictures(p_ids bigint[], p_by text, p_why text)
@@ -35,8 +36,9 @@ begin
   update public.place_photos
      set status = 'retired', retired_at = now(), retired_by = left(trim(p_by), 60), retired_why = left(trim(p_why), 200)
    where id = any(p_ids) and status in ('live', 'proposed')
-     and (coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb->>'role' is distinct from 'watch'
-          or proposed_by in ('event photos', 'the dig') or kind = 'action');
+     and ('watch' not in (current_setting('role'),
+                          coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb->>'role')
+          or (status = 'live' and (proposed_by in ('event photos', 'the dig') or kind = 'action')));
   get diagnostics n = row_count;
   return n;
 end

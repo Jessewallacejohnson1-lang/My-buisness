@@ -561,7 +561,8 @@ def retire(db, ids, by, why):
     """The one way a picture comes down, by every writer: public.retire_pictures marks its rows retired with when,
     `by` (the skill or step) and `why` (a few words). What the card shows falls back in the database (event_picture,
     place_picture read only live rows), and the same file is never saved again (save_picture). The Watch key takes
-    down only the morning's own picks and a team's action photo; the master key any live picture or a proposal.
+    down only a live pick of the morning's photo step or the dig, or a team's action photo; the master key any live
+    picture, or declines a proposal.
     `db` is the Adapter: db.py's Db, or Unsent. Returns how many came down (None from Unsent)."""
     ids = [int(i) for i in ids]
     if not by.strip() or not why.strip():

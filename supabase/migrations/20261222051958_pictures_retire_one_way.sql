@@ -4,8 +4,8 @@
 --
 -- 1. public.judge_photos: its verdict as before; a 'down' now comes down through retire_pictures, by 'the photo judge'
 --    with the judge's why, under the same guard (the photo step's and the dig's own picks).
--- 2. public.set_action_photo: only puts a team's action photo back up (game_photos.py, when the newer one fails to save),
---    and clears its take-down. Taking one down is retire_pictures.
+-- 2. public.set_action_photo: only puts a team's action photo back up (game_photos.py, when the newer one fails to save);
+--    its take-down's when, who and why stay as history. Taking one down is retire_pictures.
 -- 3. public.retire_own_event_photos goes: the photo step calls retire_pictures.
 --
 -- Roll back: re-run 20261122172013_photo_judge.sql's 2, 20261202222149_action_photo_status.sql, and
@@ -43,7 +43,7 @@ language sql
 security definer
 set search_path = ''
 as $$
-  update public.place_photos set status = 'live', retired_at = null, retired_by = null, retired_why = null
+  update public.place_photos set status = 'live'
   where id = p_id and kind = 'action' and p_status = 'live' and status = 'retired'
 $$;
 revoke all on function public.set_action_photo(bigint, text) from public, anon, authenticated;

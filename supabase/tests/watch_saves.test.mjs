@@ -255,7 +255,7 @@ test('photos, map spots and hours: the photo, social and accounts routines and t
     [[before], 'game photos', 'a newer one']);
   await asJob('game photos: put back when the newer one fails', 'select public.set_action_photo($1, $2)', [before, 'live']);
   assert.deepEqual((await db.query('select status, retired_by from public.place_photos where id = $1', [before])).rows,
-    [{ status: 'live', retired_by: null }], 'back up, its take-down cleared');
+    [{ status: 'live', retired_by: 'game photos' }], 'back up, its last take-down kept as history');
   await asJob('game photos: put back only', 'select public.set_action_photo($1, $2)', [before, 'retired']);
   assert.equal((await db.query('select status from public.place_photos where id = $1', [before])).rows[0].status,
     'live', 'set_action_photo no longer takes one down: retire_pictures does');
@@ -320,6 +320,15 @@ test('a picture taken down says when, by whom and why, and the Watch key takes d
     { id: dug, status: 'retired', retired_by: 'event photos', retired_why: 'A better pick', dated: true },
     { id: action, status: 'retired', retired_by: 'event photos', retired_why: 'A better pick', dated: true },
     { id: persons, status: 'live', retired_by: null, retired_why: null, dated: false }]);
+  // The Watch key's role with no token (a direct connection) is still the Watch key; its own pick only while live.
+  const pick = await add('scene', 'the dig', 'proposed');
+  await db.exec(`discard plans; set role watch`);
+  try {
+    assert.equal((await db.query('select public.retire_pictures($1, $2, $3) as n', [[persons, pick], 'x', 'y'])).rows[0].n, 0,
+      "no token: still not a person's photo, and not a pick that isn't live");
+  } finally {
+    await db.exec('reset role');
+  }
   // The master key (a skill on Jesse's yes): a person's photo, and a proposal declined. Once down stays as it was.
   const proposal = await add('photo', 'the monthly refresh', 'proposed');
   await db.exec(`set role service_role; set request.jwt.claims = '{"role": "service_role"}'`);
@@ -337,7 +346,7 @@ test('a picture taken down says when, by whom and why, and the Watch key takes d
     { id: ours, status: 'retired', retired_by: 'event photos', retired_why: 'A better pick' },
     { id: persons, status: 'retired', retired_by: 'place-photos', retired_why: 'Jesse: not the place' },
     { id: proposal, status: 'retired', retired_by: 'place-photos', retired_why: 'Jesse: not the place' }]);
-  await db.query('delete from public.place_photos where id = any($1)', [[ours, dug, action, persons, proposal]]);
+  await db.query('delete from public.place_photos where id = any($1)', [[ours, dug, action, persons, proposal, pick]]);
 });
 
 // The finish's parts step (event_parts.keep, BP app happening-now 03): a long Event's parts, its new ones written before
