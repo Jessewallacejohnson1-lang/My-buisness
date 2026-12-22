@@ -62,7 +62,8 @@ final class WhatsHappeningTests: XCTestCase {
         XCTAssertEqual(line("Sat, Dec 26 · 5 PM", "Saturday, December 26 at 5 PM"), FeedWhenLine(text: "5 PM", spoken: "5 PM"))
         XCTAssertEqual(line("Tomorrow · 5 PM · Kids", "Tomorrow at 5 PM, Kids").text, "5 PM · Kids")
         XCTAssertEqual(line("Today · 1 PM", "Today at 1 PM").text, "1 PM")
-        XCTAssertEqual(line("Sat, Dec 26", "Saturday, December 26").text, "Sat, Dec 26", "a day alone keeps its words")
+        XCTAssertEqual(line("Sat, Dec 26", "Saturday, December 26").text, "All day", "a day with no time, as the mock")
+        XCTAssertEqual(line("Today", "Today").text, "Today")
         XCTAssertEqual(TodaySection.timeAlone(FeedWhenLine(text: "Sat, Dec 26 · 5 PM", spoken: "")).text, "Sat, Dec 26 · 5 PM")
     }
 
