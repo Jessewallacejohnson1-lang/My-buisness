@@ -299,6 +299,21 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertNil(SharePayload.eventLink(real(groupID: "gone"), groups: [open, closed]))
     }
 
+    /// A Friends Event (backlog 101) has no website link, and goes to a chat only from its poster: never from someone else.
+    func testAFriendsEventHasNoLinkAndGoesOnlyFromItsPoster() throws {
+        var card = real()
+        XCTAssertNotNil(SharePayload.eventLink(card, groups: nil))
+        XCTAssertNotNil(SharePayload.event(card).sends, "a Public one goes from anyone")
+        card.friendsOnly = true
+        XCTAssertNil(SharePayload.eventLink(card, groups: nil))
+        XCTAssertNil(SharePayload.event(card).sends, "not the poster's (no one signed in here)")
+        let row = try Supabase.decode(Data("""
+            {"id": "e1", "title": "Birthday", "event_date": "2033-12-02", "going_count": 0,
+             "created_at": "2033-11-01T12:00:00Z", "friends_only": true}
+            """.utf8), as: UpcomingEvent.self)
+        XCTAssertTrue(FeedCardItem(row).friendsOnly, "the card's friends_only reaches the share")
+    }
+
     /// The link reads back as its Event; nothing else does.
     func testAnEventsLinkNamesItAndNothingElse() {
         XCTAssertEqual(EventLink.eventID(from: URL(string: "https://www.blockpartymn.com/e/\(Self.realID.uppercased())")!), Self.realID)
