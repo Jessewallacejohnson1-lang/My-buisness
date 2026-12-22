@@ -92,7 +92,7 @@ struct ProfileView: View {
                     canSwitch: owner.linked != nil,
                     // An Owner's tab bar has no Friends tab: the list of every Group in its place. Not before the
                     // Groups are read, so a member is never told "No Groups yet".
-                    findGroups: groups.all == nil ? nil : { opener.open(owner.business ? .friends(.groups) : .groupsTab) }) {
+                    findGroups: groups.all == nil ? nil : { opener.open(owner.business ? .friends(.groups) : .friendsTab(.groups)) }) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
                 // Back, as a neighbour's Profile has it (you-tab 17).
                 ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: true) { dismiss() }

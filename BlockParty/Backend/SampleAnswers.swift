@@ -37,6 +37,10 @@ enum SampleAnswers {
         case "rpc/get_my_likes": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.likedRows(now: now)
         // Community stories (friends 23): the sample News, newest first as the Town feed's samples hold them.
         case "rpc/get_community_stories": TownFixtures.newsRows(now: now).map { ["news": $0] as [String: Any] }
+        // Marlene's sample post picked as a Community story (friends 24), with `-town-posts`, and read by its id.
+        case "community_stories":
+            LaunchFlags.has(.townPosts) ? [["post_id": "sample-post-1"]] : [[String: Any]]()
+        case "rpc/get_post": TownFixtures.postRows(now: now).filter { $0["id"] as? String == args["p_id"] as? String }
         case "club_events" where query.contains("no_place"): spotRows(request)
         // Search's Event calendar is the sample plans, none of them yours; a place's page shows its first six.
         case "rpc/get_town_calendar": calendarRows(now: now)

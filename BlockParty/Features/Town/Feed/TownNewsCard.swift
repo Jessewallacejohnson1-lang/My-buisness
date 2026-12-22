@@ -598,6 +598,12 @@ enum PostCardMetric {
     static let shadow: Double = 0.06
     static let shadowBlur: CGFloat = 20
     static let shadowY: CGFloat = 6
+    /// "In Community" on a picked post (friends 24, mock `references/community-tab/in-community.html`): the C2 picture at
+    /// 15 by 13, 4 from the dot before it and the words after it.
+    static let communityPicture = CGSize(width: 15, height: 13)
+    static let communityGap: CGFloat = 4
+    /// Its tap reaches 44 pt tall: 6 up (the words end 7 above), 24 down, 14 to each side.
+    static let communityReach = EdgeInsets(top: 6, leading: 14, bottom: 24, trailing: 14)
 }
 
 /// Nextdoor's local news card, measured off its screens as the approved round 3 mock draws it (BP app news 02,

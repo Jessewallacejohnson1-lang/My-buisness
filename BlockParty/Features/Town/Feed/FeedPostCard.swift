@@ -38,6 +38,10 @@ struct FeedPostCard: View {
     @Environment(\.pageGlass) private var glass
     /// The Profile it's on: a tap on that person's own name there opens nothing.
     @Environment(\.postsOf) private var postsOf
+    /// The Community tab, which "In Community" opens (friends 24).
+    @Environment(Opener.self) private var shell: Opener?
+    /// An Owner's bar has no Friends tab, so there "In Community" opens nothing.
+    @Environment(OwnerModel.self) private var owner: OwnerModel?
     /// A link just opened: the tap under it doesn't also fold or open See more.
     @State private var linkTappedAt = Date.distantPast
     @State private var menuPresented = false
@@ -82,7 +86,15 @@ struct FeedPostCard: View {
     private var inset: CGFloat { glass == nil ? TownFeedMetric.cardInset : ProfileMetric.pictureSide }
 
     private var post: TownPost { feed?.hides.edited(given) ?? given }
-    private var mine: Bool { given.editable(by: AuthStore.shared.userId) }
+    private var mine: Bool {
+        #if DEBUG
+        // `-town-posts-yours`: Marlene's sample post is yours, for its own menu's frames (friends 24).
+        if LaunchFlags.has(.townPostsYours), given.id == "sample-post-1" { return true }
+        #endif
+        return given.editable(by: AuthStore.shared.userId)
+    }
+    /// An agent picked it as a Community story (friends 24).
+    private var inCommunity: Bool { CommunityPosts.shared.ids.contains(post.id) }
 
     var body: some View {
         Group {
@@ -100,6 +112,7 @@ struct FeedPostCard: View {
         } message: {
             Text("You can't undo this.")
         }
+        .task { await CommunityPosts.shared.readOnce() }
         .task {
             guard opensComments, !openedComments else { return }
             openedComments = true
@@ -117,6 +130,14 @@ struct FeedPostCard: View {
                     .padding(.horizontal, Metric.side)
                     .padding(.top, Metric.wordsTop)
                     .padding(.bottom, post.photo == nil ? 0 : Metric.wordsBottom)
+            }
+            // Under the words here, out of the header's button, so a tap and VoiceOver reach it (friends 24).
+            if inCommunity && sendable {
+                communityLink
+                    .font(.sans(13))
+                    .padding(.horizontal, Metric.side)
+                    .padding(.top, post.words.isEmpty ? Metric.wordsTop : 0)
+                    .padding(.bottom, Metric.wordsBottom)
             }
             if post.photos.count > 1 && sendable {
                 PostPhotos(urls: post.photos, aspect: post.photoAspect, page: $photoPage, zooms: true,
@@ -220,10 +241,8 @@ struct FeedPostCard: View {
                         Button(PostWords.label(target)) { open(target) }
                     }
                 }
-            Text(subLine)
+            whenLine
                 .appleFont(12)
-                .foregroundStyle(sub)
-                .lineLimit(1)
                 .padding(.top, PostCardMetric.whenTop)
         }
         .padding(.horizontal, PostCardMetric.side)
@@ -306,6 +325,15 @@ struct FeedPostCard: View {
         if let feed {
             Button(PostEditCopy.edit, systemImage: "pencil") { feed.hides.editing = post }
         }
+        // Between Edit and Delete, with the C2 picture (friends 24): no confirm, it removes nothing of theirs.
+        if inCommunity {
+            Button {
+                Haptics.light()
+                Task { await CommunityPosts.shared.takeOut(post.id) }
+            } label: {
+                Label { Text("Take out of Community") } icon: { Image(.tabCommunity) }
+            }
+        }
         Button(PostEditCopy.delete, systemImage: "trash", role: .destructive) { deleting = true }
     }
 
@@ -383,6 +411,38 @@ struct FeedPostCard: View {
     private var boldNames: [String] {
         let tagged = post.tagged.count > 2 ? [post.tagged[0].name, "\(post.tagged.count - 1) others"] : post.tagged.map(\.name)
         return ([post.poster.name] + tagged + [post.place ?? ""]).filter { !$0.isEmpty }
+    }
+
+    /// When and who sees it; picked as a Community story, then " · ", the C2 picture and "In Community" in semibold ink,
+    /// which opens the Community tab (friends 24, mock `references/community-tab/in-community.html`). Everyone sees it.
+    private var whenLine: some View {
+        HStack(spacing: PostCardMetric.communityGap) {
+            Text(inCommunity ? subLine + " ·" : subLine)
+                .foregroundStyle(sub)
+            if inCommunity { communityLink }
+        }
+        .lineLimit(1)
+    }
+
+    /// The C2 picture and "In Community" in semibold ink; a tap opens the Community tab.
+    private var communityLink: some View {
+        Button { shell?.open(.friendsTab(.community)) } label: {
+            HStack(spacing: PostCardMetric.communityGap) {
+                Image(.tabCommunity)
+                    .resizable()
+                    .frame(width: PostCardMetric.communityPicture.width, height: PostCardMetric.communityPicture.height)
+                Text("In Community")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(ink)
+            }
+            // A 44 pt reach that grows down and sideways, clear of the words' last line just above.
+            .padding(PostCardMetric.communityReach)
+            .contentShape(Rectangle())
+            .padding(-PostCardMetric.communityReach)
+        }
+        .buttonStyle(.press(.dim))
+        .disabled(!sendable || owner?.business == true)
+        .accessibilityHint("Opens Community stories")
     }
 
     /// "2h · Public", or "· Friends" when only friends see it.

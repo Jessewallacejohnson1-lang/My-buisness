@@ -1284,6 +1284,20 @@ struct CommunityAPI {
         try Self.myLikesRows(from: await db.rpc("get_community_stories", anon: true)).news
     }
 
+    /// The neighbours' posts picked as Community stories (friends 24), by id: each one's "In Community" line, and the
+    /// Community tab reads each with `post(_:)`, by its rules on who sees what.
+    func communityPostIDs() async throws -> Set<String> {
+        struct Row: Decodable { let postId: String }
+        let rows: [Row] = try Supabase.decode(await db.rest("community_stories", [("select", "post_id"),
+                                                                                ("post_id", "not.is.null")], anon: true))
+        return Set(rows.map(\.postId))
+    }
+
+    /// Take out of Community: the poster deletes their post's story row (the database lets only them, friends 24).
+    func takeOutOfCommunity(_ postID: String) async throws {
+        try await db.rest("community_stories", method: "DELETE", [("post_id", "eq.\(postID)")], prefer: "return=minimal")
+    }
+
     /// `get_my_likes`' rows, read once: an Event's is its card, a story's is the Town feed's News row in `news`
     /// (inside-cards 22), read as the feed reads it. A row that doesn't decode is left out, never the read.
     static func myLikesRows(from data: Data) throws -> (events: [UpcomingEvent], news: [TownNews]) {
