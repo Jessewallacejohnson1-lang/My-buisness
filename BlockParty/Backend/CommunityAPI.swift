@@ -584,7 +584,9 @@ struct CommunityAPI {
             let small: Bool
             /// A News from a Newsroom (BP app post-card 02): it keeps the News card.
             let newsroom: Bool
-            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments, small, newsroom }
+            /// A post's poll (BP app backlog 95); nil when it is none or doesn't decode.
+            let poll: TownPoll?
+            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments, small, newsroom, poll }
             init(from decoder: Decoder) {
                 value = try? Poster(from: decoder)
                 let keys = try? decoder.container(keyedBy: Keys.self)
@@ -598,6 +600,7 @@ struct CommunityAPI {
                 comments = keys.flatMap { try? $0.decodeIfPresent(Int.self, forKey: .comments) } ?? 0
                 small = keys.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .small) } ?? false
                 newsroom = keys.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .newsroom) } ?? false
+                poll = keys.flatMap { try? $0.decodeIfPresent(TownPoll.self, forKey: .poll) }
             }
         }
 
@@ -617,7 +620,8 @@ struct CommunityAPI {
                                       friendsOnly: poster.friendsOnly ?? false,
                                       posted: posted, leavesAt: leavesAt, heartCount: heartCount ?? 0,
                                       hearted: hearted ?? false, comments: self.poster?.comments ?? 0,
-                                      followed: reason == "follow", host: poster.host, runs: poster.runs ?? false))
+                                      followed: reason == "follow", host: poster.host, runs: poster.runs ?? false,
+                                      poll: self.poster?.poll))
             }
             if kind == "news" {
                 guard let post = sourceUrl.flatMap(URL.init(string:)), let title else { return nil }
@@ -836,6 +840,17 @@ struct CommunityAPI {
         ]
         if let asPlace = post.asPlace { b[asPlace.column] = asPlace.id }
         try await db.rest("club_events", method: "POST", body: b, prefer: "return=minimal")
+    }
+
+    /// A post's poll (BP app backlog 95): its choices and length, put in while the post waits for its check (the
+    /// database's rule).
+    func addPoll(post id: String, choices: [String], days: Int) async throws {
+        try await db.rest("polls", method: "POST", body: ["post_id": id, "choices": choices, "days": days], prefer: "return=minimal")
+    }
+
+    /// Your vote, then the poll as it is now; a poll that has just ended answers with its final results.
+    func votePoll(post id: String, choice: Int) async throws -> TownPoll {
+        try Supabase.decode(await db.rpc("vote_poll", ["p_post": id, "p_choice": choice]))
     }
 
     /// Your own post goes, its photos with it (town-feed 29, 46), in one Storage call. The row first: a photo left

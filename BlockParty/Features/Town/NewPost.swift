@@ -273,6 +273,8 @@ struct NewPostDraft: Equatable {
 
     var words = ""
     var friendsOnly = false
+    /// A poll from the Poll tile (BP app backlog 95): the words are its question. nil: a plain post.
+    var poll: PollDraft? = nil
     var tagged: [Neighbor] = []
     /// The friends and places picked from the `@` row, in the order picked (town-feed 60).
     var atNames: [AtName] = []
@@ -301,8 +303,11 @@ struct NewPostDraft: Equatable {
         return place.isEmpty ? nil : place
     }
 
-    /// Words or a photo: Post lights up.
-    func ready(photo: Bool) -> Bool { photo || !text.isEmpty }
+    /// Words or a photo: Post lights up. A poll: a question and two choices (Nextdoor's).
+    func ready(photo: Bool) -> Bool {
+        if let poll { return !text.isEmpty && poll.kept.count >= TownPoll.fewest }
+        return photo || !text.isEmpty
+    }
 
     /// A pick from the `@` row (town-feed 60): "@Name " in place of what was typed from the `@`, and the name kept
     /// once. Returns where the cursor goes, just after it.
@@ -450,7 +455,7 @@ final class NewPostModel {
     var edited: Bool {
         if let editing { return draft.changed(from: editing) }
         return !photos.isEmpty || !draft.text.isEmpty || !draft.tagged.isEmpty || draft.location != nil
-            || eventModel.edited
+            || draft.poll?.kept.isEmpty == false || eventModel.edited
     }
 
     /// Post (or Done) lights. Editing: a change, and still words or the post's photo.
@@ -601,6 +606,8 @@ final class NewPostModel {
             // Three at a time (the debate round): ten one after another kept the sheet up on a slow line.
             var urls: [String] = []
             let id = id
+            // A poll goes without photos (Jesse, 2026-12-22: "yes to all 3").
+            let photos = draft.poll == nil ? photos : []
             for start in stride(from: 0, to: photos.count, by: 3) {
                 let batch = photos[start..<min(start + 3, photos.count)].enumerated().map { offset, photo in
                     Task { try await Self.upload(photo, n: start + offset + 1, id: id, api: api) }
@@ -610,6 +617,11 @@ final class NewPostModel {
             var input = draft.input(id: id, photos: urls, aspect: photos.first?.aspect)
             input.asPlace = asPlace
             try await NewEventModel.once { try await api.addPost(input) }
+            // Its poll while the post waits for its check, which reads the choices too. A lost answer: Post again
+            // finds both already there.
+            if let poll = draft.poll {
+                try await NewEventModel.once { try await api.addPoll(post: id, choices: poll.kept, days: poll.days) }
+            }
             return input
         } catch {
             fail(NewEventCopy.offline)
@@ -922,7 +934,7 @@ struct NewPostSheet: View {
         if let close { close() } else { dismiss() }
     }
 
-    enum Step: Hashable { case place, event, eventPlace }
+    enum Step: Hashable { case place, event, eventPlace, poll }
     private enum Field: Hashable { case words }
 
     var body: some View {
@@ -936,6 +948,7 @@ struct NewPostSheet: View {
                 case .place: NewEventPlace(places: places, place: $model.draft.place)
                 case .event: eventPage.toolbar(.hidden, for: .navigationBar)
                 case .eventPlace: NewEventPlace(places: places, place: Bindable(model.eventModel).draft.place)
+                case .poll: pollPage.toolbar(.hidden, for: .navigationBar)
                 }
             }
             // Apple's own picker numbering each pick in the order tapped, up to 10 (town-feed 46; Jesse at Check-in 1).
@@ -945,6 +958,10 @@ struct NewPostSheet: View {
         }
         .tint(Hue.ink)
         .onChange(of: model.picks) { Task { await model.load() } }
+        // Back on New post without the poll: a plain post, always Public (Jesse, 2026-12-20).
+        .onChange(of: path) { _, now in
+            if !now.contains(.poll), model.draft.poll != nil { model.draft.poll = nil; model.draft.friendsOnly = false }
+        }
         // A swipe down can't throw away what's typed or picked; the X asks first.
         .interactiveDismissDisabled(model.busy || model.edited)
         .task { if !me.loaded { await me.read() } }
@@ -976,6 +993,7 @@ struct NewPostSheet: View {
         } else if let back = PostOutbox.shared.back {
             model.restore(back)
             PostOutbox.shared.back = nil
+            if model.draft.poll != nil { path = [.poll] }
         } else if let again {
             model.eventModel.draft.again(again)
         }
@@ -997,6 +1015,15 @@ struct NewPostSheet: View {
                 try? await Task.sleep(for: .milliseconds(400))
                 selection = TextSelection(insertionPoint: model.draft.words.endIndex)
             }
+        }
+        // `-new-poll "Question|A|B"`: the Poll open, typed in (backlog 95).
+        if let typed = LaunchFlags.value(.newPoll), !eventOnly {
+            let parts = typed.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+            model.draft.words = parts.first ?? ""
+            var poll = PollDraft()
+            if parts.count > 1 { poll.choices = Array(parts.dropFirst().prefix(TownPoll.most)) + (parts.count == 2 ? [""] : []) }
+            model.draft.poll = poll
+            path = [.poll]
         }
         // `-new-event-places "A|B"`: New event open, named, at the first place.
         if let first = LaunchFlags.value(.newEventPlaces)?.split(separator: "|").first, !eventOnly {
@@ -1240,25 +1267,117 @@ struct NewPostSheet: View {
             }
             .padding(.horizontal, -(NewPostMetric.tap - NewPostMetric.round) / 2)
             if model.editing == nil {
-                Button(action: openEvent) {
-                    VStack(spacing: NewPostMetric.tileGap) {
-                        Image(systemName: "calendar").font(.glyph(NewPostMetric.tileGlyph, weight: .medium))
-                        Text(NewPostCopy.event).font(.displaySemi(16))
-                    }
-                    .foregroundStyle(Hue.ink)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: NewPostMetric.tile)
-                    .background(Hue.composerBox, in: RoundedRectangle(cornerRadius: NewPostMetric.tileCorner, style: .continuous))
-                    .contentShape(RoundedRectangle(cornerRadius: NewPostMetric.tileCorner, style: .continuous))
-                }
-                .buttonStyle(.press(.squish))
-                .accessibilityLabel(NewEventCopy.title)
+                tile(glyph: "calendar", word: NewPostCopy.event, action: openEvent)
+                    .accessibilityLabel(NewEventCopy.title)
+                // Under Event, 9 apart (01-new-post.html), the same size (BP app backlog 95).
+                tile(glyph: "chart.bar.doc.horizontal", word: NewPollCopy.tile, action: openPoll)
+                    .padding(.top, NewPostMetric.tilesGap - NewPostMetric.toolsGap)
             }
         }
         .padding(.horizontal, NewPostMetric.side)
         .padding(.top, NewPostMetric.toolsTop)
         .animation(.easeOut(duration: 0.18), value: model.problem)
         .background(Hue.paper)
+    }
+
+    private func tile(glyph: String, word: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: NewPostMetric.tileGap) {
+                Image(systemName: glyph).font(.glyph(NewPostMetric.tileGlyph, weight: .medium))
+                Text(word).font(.displaySemi(16))
+            }
+            .foregroundStyle(Hue.ink)
+            .frame(maxWidth: .infinity)
+            .frame(height: NewPostMetric.tile)
+            .background(Hue.composerBox, in: RoundedRectangle(cornerRadius: NewPostMetric.tileCorner, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: NewPostMetric.tileCorner, style: .continuous))
+        }
+        .buttonStyle(.press(.squish))
+    }
+
+    private func openPoll() {
+        focus = nil
+        if model.draft.poll == nil { model.draft.poll = PollDraft() }
+        path.append(.poll)
+    }
+
+    // MARK: Poll
+
+    /// The X and Post, your name with Public or Friends, then the poll's card (02-poll.html).
+    private var pollPage: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    pollWho
+                        .padding(.horizontal, NewPostMetric.side)
+                        .padding(.top, NewPostMetric.whoTop)
+                    NewPollCard(question: $model.draft.words,
+                                poll: Binding { model.draft.poll ?? PollDraft() } set: { model.draft.poll = $0 },
+                                remove: { path.removeAll { $0 == .poll } })
+                        .padding(.horizontal, NewPostMetric.side)
+                        .padding(.top, NewPostMetric.pollTop)
+                    if let problem = model.problem {
+                        Text(problem)
+                            .font(.apple(15))
+                            .foregroundStyle(Hue.declined)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, NewPostMetric.side)
+                            .padding(.top, 12)
+                    }
+                }
+                .padding(.bottom, NewPostMetric.side)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .background(Hue.paper)
+    }
+
+    /// Your picture and name, and Public or Friends under it: a poll and an Event are the two that ask (Jesse,
+    /// 2026-12-20). Your Place's poll is the Town's.
+    private var pollWho: some View {
+        HStack(spacing: NewPostMetric.whoGap) {
+            Group {
+                if let asPlace { HostMarkDisc(picture: asPlace.mark, name: name, size: NewPostMetric.picture, ringColor: Hue.paper) }
+                else { Avatar(picture, size: NewPostMetric.picture, blank: .figure) }
+            }
+            .frame(width: NewPostMetric.picture, height: NewPostMetric.picture)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).foregroundStyle(Hue.ink).font(.composer(NewPostMetric.name))
+                if asPlace == nil {
+                    Menu {
+                        Picker(NewPostCopy.who, selection: $model.draft.friendsOnly) {
+                            Label(NewPostCopy.everyone, systemImage: "globe.americas").tag(false)
+                            Label(NewPostCopy.friends, systemImage: "person.2").tag(true)
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: model.draft.friendsOnly ? "person.2" : "globe.americas")
+                                .font(.glyph(NewPostMetric.chipGlyph, weight: .medium))
+                            Text(model.draft.friendsOnly ? NewPostCopy.friends : NewPostCopy.everyone)
+                                .font(.apple(13, weight: .semibold))
+                            Image(systemName: "chevron.down")
+                                .font(.glyph(NewPostMetric.chevronDown, weight: .bold))
+                                .accessibilityHidden(true)
+                        }
+                        .foregroundStyle(Hue.ink)
+                        .padding(.horizontal, NewPostMetric.chipSide)
+                        .frame(height: NewPostMetric.chip)
+                        .background(Hue.composerBox, in: Capsule())
+                        .padding(.vertical, (NewPostMetric.tap - NewPostMetric.chip) / 2)
+                        .contentShape(Rectangle())
+                    }
+                    .padding(.vertical, -(NewPostMetric.tap - NewPostMetric.chip) / 2)
+                    .padding(.top, NewPostMetric.chipTop)
+                    .accessibilityLabel(NewPostCopy.who)
+                    .accessibilityValue(model.draft.friendsOnly ? NewPostCopy.friends : NewPostCopy.everyone)
+                } else {
+                    Text(Town.everyday)
+                        .font(.composer(NewPostMetric.town, regular: true))
+                        .foregroundStyle(Hue.inkSecondary)
+                }
+            }
+        }
     }
 
     private func openEvent() {
@@ -1385,7 +1504,8 @@ struct NewPostSheet: View {
                     leave()
                 }
             } else if let input = await model.save(api: api) {
-                onPosted(PostOutbox.Sent(id: input.id, draft: model.draft, photos: model.photos, picks: model.picks,
+                onPosted(PostOutbox.Sent(id: input.id, draft: model.draft, photos: model.draft.poll == nil ? model.photos : [],
+                                         picks: model.draft.poll == nil ? model.picks : [],
                                          name: name, picture: picture, asPlace: asPlace != nil, mark: asPlace?.mark,
                                          placeID: asPlace?.id,
                                          photoURL: input.imageURL.flatMap(URL.init(string:)), fall: fall))
@@ -1529,6 +1649,15 @@ nonisolated enum NewPostMetric {
     static let tileCorner: CGFloat = 14
     static let tileGap: CGFloat = 7
     static let tileGlyph: CGFloat = 22
+    /// Event over Poll, 9 apart (01-new-post.html).
+    static let tilesGap: CGFloat = 9
+    /// The Poll page's Public or Friends chip, 3 under your name, and the card 16 under your picture (02-poll.html).
+    static let chip: CGFloat = 26
+    static let chipSide: CGFloat = 9
+    static let chipGlyph: CGFloat = 12
+    static let chevronDown: CGFloat = 9
+    static let chipTop: CGFloat = 3
+    static let pollTop: CGFloat = 16
 }
 
 struct NewEventPlace: View {

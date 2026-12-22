@@ -131,6 +131,13 @@ struct FeedPostCard: View {
                     .padding(.top, Metric.wordsTop)
                     .padding(.bottom, post.photo == nil ? 0 : Metric.wordsBottom)
             }
+            // A poll's choices under its question (BP app backlog 95); a poll has no photo.
+            if let poll = post.poll {
+                PollChoices(post: post.id, given: poll, votes: sendable)
+                    .padding(.horizontal, Metric.side)
+                    .padding(.top, PollChoices.Metric.top)
+                    .padding(.bottom, PollChoices.Metric.bottom)
+            }
             // Under the words here, out of the header's button, so a tap and VoiceOver reach it (friends 24).
             if inCommunity && sendable {
                 communityLink
@@ -322,7 +329,8 @@ struct FeedPostCard: View {
     }
 
     @ViewBuilder private var ownItems: some View {
-        if let feed {
+        // A poll's question stays as its votes answered it (BP app backlog 95): no Edit, the database's rule too.
+        if let feed, post.poll == nil {
             Button(PostEditCopy.edit, systemImage: "pencil") { feed.hides.editing = post }
         }
         // Between Edit and Delete, with the C2 picture (friends 24): no confirm, it removes nothing of theirs.
