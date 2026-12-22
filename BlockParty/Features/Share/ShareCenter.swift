@@ -393,7 +393,6 @@ extension SharePayload {
     /// An Event's own page, for one anyone may see (share-sheet 03): none for a Group's Event unless that Group is
     /// public and approved, nor for a Friends Event, since its page would show nothing to anyone outside it.
     static func eventLink(_ item: FeedCardItem, groups: [TownGroup]?) -> URL? {
-        // A Friends Event's page would show nothing to anyone it reaches (backlog 101).
         guard !item.friendsOnly else { return nil }
         if let groupID = item.groupID?.lowercased() {
             guard let group = groups?.first(where: { $0.id.lowercased() == groupID }),
