@@ -46,8 +46,9 @@ reach that hook; its way out is `git push --no-verify`, for an emergency only. `
   landed on a sibling's `feat/dynamic-type`. `git-guard.sh` refuses a commit or push on a
   branch the session did not start on.
 - **Give `git worktree add` an explicit start-point.** `[hook]` Without one it branches from
-  the **current HEAD**, so the new worktree starts exactly as stale as this one. Name the
-  remote branch: `git worktree add <path> -b <branch> origin/main` (fetch first).
+  the **current HEAD**, so the new worktree starts exactly as stale as this one. Name it after
+  the path: `git worktree add <path> -b <branch> origin/main` (fetch first), or a local branch
+  such as implement-spec's `feat/<effort>`.
 - **Work you cannot isolate is not yours to commit.** `[prose]` When a change is woven into
   another session's uncommitted files — adjacent hunks, or a shared untracked file — surface
   the entanglement and let Jesse pick the scope instead of guessing or sweeping unrelated

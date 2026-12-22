@@ -63,6 +63,22 @@ expect "git add -A <file> && commit"   'git add -A a.swift && git commit -m "fix
 expect "git add <file>"                'git add BlockParty/A.swift' allow
 expect "git commit -m"                 'git commit -m "add a thing"' allow
 
+# A worktree needs a start-point: a remote, a local branch (implement-spec's integration branch) or a sha.
+expect "worktree -b <b> <local branch>"  'git worktree add ../wt -b feat/x feat/agent-architecture' allow
+expect "-C <dir> worktree <local start>" 'git -C ~/Documents/block-party.git worktree add ~/wt -b feat/x feat/agent-architecture' allow
+expect "worktree -b <b> origin/main"     'git fetch -q origin && git worktree add ../wt -b feat/x origin/main' allow
+expect "worktree -b first, start last"   'git worktree add -b feat/x ../wt origin/main' allow
+expect "worktree <existing branch>"      'git worktree add ../wt feat/agent-architecture' allow
+expect "worktree --detach"               'git worktree add --detach ../wt' allow
+expect "worktree list"                   'git worktree list' allow
+expect "worktree -b <b>, no start"       'git worktree add ../wt -b feat/x' deny
+expect "worktree -b <b> first, no start" 'git worktree add -b feat/x ../wt' deny
+expect "worktree -b <hex-like b>"        'git worktree add ../wt -b fix/deadbeef' deny
+expect "worktree <path> only"            'git worktree add ../wt' deny
+expect "-C <dir> worktree, no start"     'git -C ~/Documents/block-party.git worktree add ~/wt -b feat/x' deny
+expect "worktree, no start, 2>&1"        'git worktree add ../wt -b feat/x 2>&1' deny
+expect "worktree, no start, > file"      'git worktree add ../wt -b feat/x > /tmp/log' deny
+
 # The refusal names the form that stages a deletion.
 reason=$(jq -nc '{tool_input:{command:"git add -A"}}' | .claude/hooks/git-guard.sh \
          | jq -r '.hookSpecificOutput.permissionDecisionReason // empty')

@@ -12,7 +12,8 @@
 #
 #   git worktree add <path> -b <branch>   with no start-point
 #       Without one, git branches from the CURRENT HEAD, so a worktree created
-#       from a stale checkout is born behind. Name the remote: origin/main.
+#       from a stale checkout is born behind. Name one: origin/main, or a local
+#       branch such as implement-spec's feat/<effort> (Jesse, 2026-12-22).
 #
 # Exits 0 with an allow decision for everything else, and stays silent doing it.
 #
@@ -80,11 +81,36 @@ if [ "${BP_GUARD_OFF:-0}" != "1" ] \
 fi
 
 # A worktree created without a start-point inherits the current HEAD.
-if [ "${BP_GUARD_OFF:-0}" != "1" ] \
-   && printf '%s' "$cmd" | grep -Eq '(^|[;&|] *)git +(-[^ ]+ +)*worktree +add( |$)'; then
-    if ! printf '%s' "$cmd" | grep -Eq 'origin/|--detach|[0-9a-f]{7,40}'; then
-        deny "git worktree add without a start-point branches from the CURRENT HEAD, so the new worktree starts as stale as this one. Name the remote explicitly: git worktree add <path> -b <branch> origin/main (fetch first)."
-    fi
+# `git worktree add [<options>] <path> [<start-point>]`: the start-point is the second word that is
+# neither an option nor an option's value (-b/-B/--orphan/--reason <value>, a redirection's target).
+worktree_no_start() {
+    local seg args a skip words free
+    while IFS= read -r seg; do
+        seg="${seg#"${seg%%[! ]*}"}"
+        printf '%s' "$seg" | grep -Eq "^${git_pre}worktree +add( |$)" || continue
+        args=$(printf '%s' "$seg" | sed -E "s/^${git_pre}worktree +add//")
+        words=0 skip=0 free=0
+        set -f
+        for a in $args; do
+            [ "$skip" = 1 ] && { skip=0; continue; }
+            case "$a" in
+                '#'*) break ;;
+                *'>'|*'<') skip=1 ;;                     # 2> file, > file: the file is not a start-point
+                [0-9]'>'*|'>'*|'<'*) ;;                  # 2>&1, >/dev/null
+                -b|-B|--reason) skip=1 ;;
+                --detach) free=1 ;;
+                --orphan) free=1 skip=1 ;;               # an empty branch: nothing to be stale against
+                -*) ;;
+                *) words=$((words+1)) ;;
+            esac
+        done
+        set +f
+        [ "$words" -lt 2 ] && [ "$free" = 0 ] && return 0
+    done < <(printf '%s\n' "$cmd" | tr ';&|()' '\n\n\n\n\n')
+    return 1
+}
+if [ "${BP_GUARD_OFF:-0}" != "1" ] && worktree_no_start; then
+    deny "git worktree add without a start-point branches from the CURRENT HEAD, so the new worktree starts as stale as this one. Name one after the path: git worktree add <path> -b <branch> origin/main (fetch first), or a local branch such as feat/<effort>."
 fi
 
 # A commit or push landing on a branch this session did not start on. A parallel
