@@ -277,7 +277,7 @@ enum TownFixtures {
                 // A ticket price and the game's own ticket page, so the game page's Tickets row shows on fixed data (watch-every-place 51).
                 "price": g["price"] ?? NSNull(), "source_url": g["url"] ?? NSNull(),
                 // You's Going lists the game on (`liveGameCard`): its card says Going too.
-                "going": started,
+                "going": started && !LaunchFlags.has(.townLiveRow),
             ]
             return ["id": g["id"] ?? "", "card": card, "reason": day(hours),
                     "leaves_at": stamp(now.addingTimeInterval((hours + 2) * 3600))] as [String: Any]

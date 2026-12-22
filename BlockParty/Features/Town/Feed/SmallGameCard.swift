@@ -25,6 +25,9 @@ enum SmallGameMetric {
     static let bottom: CGFloat = 9
     /// The mock's 10 between cards and 9 above the row, less the column's own gap.
     static let top: CGFloat = 19 - TownFeedMetric.cardGap
+    /// The title's and the second line's line heights (the small card's 17 on 22 and 15 on 20).
+    static let titleLine: CGFloat = 22
+    static let statusLine: CGFloat = 20
     /// Between the words and the score.
     static let scoreGap: CGFloat = 10
     static let dot: CGFloat = 7
@@ -80,7 +83,9 @@ struct SmallGameCard: View {
                         .font(.sansBold(17))
                         .foregroundStyle(Hue.ink)
                         .lineLimit(1)
+                        .frame(height: SmallGameMetric.titleLine)
                     status(at: date)
+                        .frame(height: SmallGameMetric.statusLine)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let score {
@@ -93,11 +98,12 @@ struct SmallGameCard: View {
                 }
             }
             .frame(minHeight: SmallGameMetric.picture)
-            .padding(.trailing, SmallCardMetric.side)
             .padding(.bottom, SmallGameMetric.bottom)
+            // The mock's divider stops with the score, 20 pt short of the screen's edge.
             .overlay(alignment: .bottom) {
                 Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider)
             }
+            .padding(.trailing, SmallCardMetric.side)
         }
         .padding(.top, SmallGameMetric.top)
         .padding(.leading, SmallCardMetric.side)
@@ -113,7 +119,7 @@ struct SmallGameCard: View {
 
     /// "Girls Basketball · Tomorrow · 7:15 PM"; "● Now · Boys Hockey"; "● Live  Q3 · 4:12"; "Final · Basketball".
     private func status(at date: Date) -> some View {
-        let line = line(at: date)
+        let line = Self.line(game, item, at: date)
         return HStack(spacing: SmallGameMetric.dotGap) {
             if let dot = line.dot {
                 Circle().fill(dot).frame(width: SmallGameMetric.dot, height: SmallGameMetric.dot)
@@ -126,7 +132,7 @@ struct SmallGameCard: View {
         }
     }
 
-    private func line(at date: Date) -> (dot: Color?, text: String) {
+    static func line(_ game: Game, _ item: FeedCardItem, at date: Date) -> (dot: Color?, text: String) {
         // On penalties it says who won, as the split card's chip does, so a level score with one side faded reads right.
         if let shootout = game.shootout { return (nil, "\(shootout.wins) on penalties") }
         if game.final != nil { return (nil, "Final · \(game.sport)") }
