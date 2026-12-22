@@ -201,6 +201,12 @@ enum TownFixtures {
              "https://www.facebook.com/NeighborsEateryandSaloon/", "ChIJz-W_cL1ZtFIRnuug5NtJwqA/logo-ffdc8eb9.webp"),
             ("Stearns Electric Association", "Stearns Electric 2027 budget", "The co-op's board set its 2027 budget and rates.",
              "https://www.facebook.com/StearnsElectric/", nil),
+            // Two Area news from the saved week of 2026-12-22 (BP app area-news 04): their cards say their town.
+            ("WJON", "Storm Timing Shifts But Snow And Ice Still On The Way", "Storm Timing Shifts But Snow And Ice Still On The Way",
+             "https://wjon.com/storm-timing-shifts-but-snow-and-ice-still-on-the-way/", nil),
+            ("Newsleaders of St. Joseph and Sartell-St. Stephen", "Many stunned, saddened by Perkins closure",
+             "Many stunned, saddened by Perkins closure", "https://thenewsleaders.com/many-stunned-saddened-by-perkins-closure/",
+             "stjoe-the-newsleaders/pin-5269747b.png"),
         ]
         return samples.enumerated().map { i, s in
             var row: [String: Any] = [
@@ -219,6 +225,11 @@ enum TownFixtures {
             // A Newsroom's News with its own photo keeps the News card (BP app post-card 02); JoeTown's is a post.
             // The City's has no photo: a Newsroom's keeps the small card; the rest with none are posts (post-card 03).
             if s.0 == "City of St. Joseph" { row["poster"] = ["newsroom": true] }
+            if s.0 == "WJON" { row["poster"] = ["newsroom": true, "town": "Central Minnesota"] }
+            if s.0.hasPrefix("Newsleaders") {
+                row["image_url"] = "https://thenewsleaders.com/wp-content/uploads/2026/12/sartell-perkins-shuts-doors-after-20-years-sends-diners-to-st-cloud.webp"
+                row["poster"] = ["aspect": 760.0 / 442.0, "newsroom": true, "town": "Sartell"] as [String: Any]
+            }
             if s.0 == "Stearns Electric Association" {
                 row["image_url"] = logos + "news/news-ae45913a2e.webp"
                 row["poster"] = ["aspect": 1568.0 / 1045.0, "newsroom": true]
