@@ -62,15 +62,28 @@ test('a series carries only its own Event: one title, one poster, a day each, 93
   const [sameDay] = await newEvents(HOST, [{ series_id: series(3), event_date: townDay(3) }]);
   assert.equal(await claim(sameDay), false, 'a second row on a day the series has');
   const [theirs] = await newEvents(OTHER, [{ series_id: series(3), event_date: townDay(30) }]);
-  assert.equal(await claim(theirs, OTHER), true, 'someone else\'s row with that link counts as their own one');
+  assert.equal(await claim(theirs, OTHER), false, 'nobody else\'s row joins the series');
   const [after] = await newEvents(HOST, [{ series_id: series(3), event_date: townDay(31) }]);
-  assert.equal(await claim(after), false, 'once another poster\'s date is in it, the series carries nothing more');
+  assert.equal(await claim(after), true, 'its own next date still rides on it');
 
   await clear();
   for (let i = 0; i < 9; i++) await claim((await newEvents(HOST, [{ title: `One-off ${i}` }]))[0]);
   const long = await newEvents(HOST, everyDay(series(4), 94));
   for (const ev of long.slice(0, 93)) assert.equal(await claim(ev), true);
   assert.equal(await claim(long[93]), false, 'a 94th date counts, and the 10 are used');
+});
+
+test('on a fresh day too, a link carries only one Event: other titles under it are refused, not counted once', async () => {
+  await clear();
+  const [first, second] = await newEvents(HOST, everyDay(series(7), 2));
+  assert.equal(await claim(first), true);
+  const others = await newEvents(HOST, Array.from({ length: 5 }, (_, i) =>
+    ({ series_id: series(7), title: `Spam ${i}`, event_date: townDay(40 + i) })));
+  for (const ev of others) assert.equal(await claim(ev), false, 'another title under the link');
+  assert.equal(await claim(second), true, 'the series\' own date still goes');
+  const long = await newEvents(HOST, everyDay(series(8), 94));
+  for (const ev of long.slice(0, 93)) assert.equal(await claim(ev), true);
+  assert.equal(await claim(long[93]), false, 'a 94th date, with the day\'s 10 far from used');
 });
 
 test('a post never carries a series', async () => {

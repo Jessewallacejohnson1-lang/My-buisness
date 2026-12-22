@@ -253,6 +253,7 @@ struct NewEventPage: View {
     private var repeatRow: some View {
         HStack(spacing: 8) {
             Text(NewEventPageCopy.repeats).font(.apple(17)).foregroundStyle(Hue.ink)
+                .accessibilityHidden(true)  // The menu and the day pill say it.
             Spacer(minLength: 0)
             Menu {
                 Picker(NewEventPageCopy.repeats, selection: $model.draft.repeats) {
@@ -280,6 +281,7 @@ struct NewEventPage: View {
     private var endRepeatRow: some View {
         HStack(spacing: 8) {
             Text(NewEventPageCopy.endRepeat).font(.apple(17)).foregroundStyle(Hue.ink)
+                .accessibilityHidden(true)  // The menu and the day pill say it.
             Spacer(minLength: 0)
             DatePicker(NewEventPageCopy.endRepeat,
                        selection: Binding(get: { model.draft.repeatUntil }, set: { model.draft.repeatEnd = $0 }),

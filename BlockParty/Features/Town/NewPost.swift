@@ -252,11 +252,11 @@ final class NewEventModel {
             fail(NewEventCopy.dayLimit)
             return nil
         }
-        if !posted, series == nil {
-            let dates = draft.dates
-            var others: [(id: String, at: Date)] = []
-            for date in dates.dropFirst() { others.append((id: UUID().uuidString.lowercased(), at: date)) }
-            if !others.isEmpty { series = (id: UUID().uuidString.lowercased(), others: others) }
+        // Made again when the dates changed since a Share that couldn't send, so the old dates never go out.
+        let later = Array(draft.dates.dropFirst())
+        if !posted, series?.others.map(\.at) ?? [] != later {
+            series = later.isEmpty ? nil
+                : (id: UUID().uuidString.lowercased(), others: later.map { (id: UUID().uuidString.lowercased(), at: $0) })
         }
         do {
             if !posted {
@@ -314,8 +314,11 @@ final class NewEventModel {
         }
     }
 
-    /// The instant check on each of `ids`, a few at a time. An answer lost leaves that date waiting for Review.
+    /// The instant check on each of `ids`, a few at a time, with the extra time iOS gives once the app leaves the screen.
+    /// An answer lost, or a check iOS stops, leaves that date waiting for Review.
     private static func check(_ ids: [String], api: CommunityAPI) async {
+        let time = UIApplication.shared.beginBackgroundTask(withName: "Repeat's dates")
+        defer { if time != .invalid { UIApplication.shared.endBackgroundTask(time) } }
         await withTaskGroup(of: Void.self) { group in
             for (n, id) in ids.enumerated() {
                 if n >= atOnce { await group.next() }
