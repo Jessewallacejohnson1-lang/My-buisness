@@ -991,7 +991,7 @@ struct BusinessAsk: View {
         ViewThatFits(in: .vertical) {
             VStack(spacing: 0) {
                 words
-                Spacer(minLength: 16)
+                Spacer(minLength: 0)
                 QuestionLogoRows()
                     .frame(minHeight: Self.bandFloor, maxHeight: Self.bandHeight)
                     .padding(.bottom, Self.bandGap)
