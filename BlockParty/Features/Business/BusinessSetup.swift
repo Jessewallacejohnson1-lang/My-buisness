@@ -980,18 +980,20 @@ struct BusinessAsk: View {
     /// The logo band: 350 pt tall, ending 22 pt above Yes (356 to 706 on a 402 x 874 phone, the mock's).
     static let bandHeight: CGFloat = 350
     static let bandGap: CGFloat = 22
+    /// Two of the mock's rows (8 + 58 + 12 + 58): with less room the words scroll alone.
+    static let bandFloor: CGFloat = 136
     /// Under the words: the two pills and what lies between them and the band.
     private static let pills = OnboardingNextBar.height * 2 + gap + footLift
 
     var body: some View {
         // The logos fill what the words leave, up to 350 pt, 22 pt over Yes. Where larger text or a small phone leaves
-        // them under 120 pt, the words scroll alone.
+        // them under two rows, the words scroll alone.
         ViewThatFits(in: .vertical) {
             VStack(spacing: 0) {
                 words
                 Spacer(minLength: 16)
                 QuestionLogoRows()
-                    .frame(minHeight: 120, maxHeight: Self.bandHeight)
+                    .frame(minHeight: Self.bandFloor, maxHeight: Self.bandHeight)
                     .padding(.bottom, Self.bandGap)
             }
             ScrollView { words }
