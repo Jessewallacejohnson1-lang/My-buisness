@@ -109,6 +109,16 @@ Something to know rather than go to, even when it carries dates: a road closure,
 menu, a policy change. It shows in the Town feed as News, never as an Event.
 _Avoid_: event (for anything you cannot attend), announcement
 
+**Outlet**:
+A newsroom that reports on the whole area, not on itself: a radio station, a newspaper, a nearby
+city's news feed (`outlet: yes`). Its story comes in by where it happens, never by who posted it.
+_Avoid_: news source (every entry is a source), media
+
+**Area news**:
+News an outlet reports from outside the Town but within the town file's `area_miles`, or about an
+area that holds the Town. It shows only at importance 4 or 5, with its town on it.
+_Avoid_: regional news, nearby news
+
 **Series**:
 A repeating event stored once with its rule ("every Friday 3–7, May through October").
 _Avoid_: recurring event (fine in speech, but the series is the thing)

@@ -82,6 +82,7 @@ town, part's clock and database). Every command needs SUPABASE_URL and a key in 
 
 import argparse, collections, contextlib, io, json, math, os, re, shutil, subprocess, sys, time, unicodedata, urllib.error
 from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
@@ -160,8 +161,65 @@ def pages_to_read(changed, entries):
         if e and to_model(e, s) and c.get("snapshot") and not c.get("first_seen"):
             out.append({"file": Path(c["snapshot"]).stem, "url": c["url"], "snapshot": c["snapshot"],
                         "entry_id": e["id"], "name": e["_name"], "category": e.get("category"),
-                        "trust": s.get("trust") or "official"})
+                        "trust": s.get("trust") or "official", **({"outlet": True} if e.get("outlet") is True else {})})
     return out
+
+
+# A news outlet's feed (a registry entry marked `outlet: yes`; BP app area-news 02) is its newest stories, most of
+# them read yesterday: only the stories since the feed was last saved reach the models.
+OUTLET_NOTE = "This page is a news outlet's feed: each story below is one piece of News, wherever it happened."
+# A feed's last save is some minutes after its fetch, and a story published between the two was in neither read: the
+# stories of the hours before the save are read again, and the writer knows them by their links (repeat_of).
+OUTLET_OVERLAP = timedelta(hours=3)
+
+
+def story_time(block):
+    """When a feed's story was published (run.feed_text puts its date on a line of its own), or None."""
+    for ln in block.split("\n")[:3]:
+        for read in (parsedate_to_datetime, datetime.fromisoformat):
+            try:
+                at = read(ln.strip())
+            except (TypeError, ValueError):
+                continue
+            return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+    return None
+
+
+def new_stories(text, since, seen):
+    """An outlet's feed as the models read it: the stories published after `since` (all of them with none), without
+    those whose link is in `seen`, the links another feed of the outlet gave this morning (WJON's St. Joseph tag
+    repeats its local news); a story with no date is kept. Adds its links to `seen`. '' when nothing is new."""
+    kept = []
+    for block in text.split("\n\n"):
+        link = next((ln.strip() for ln in block.split("\n") if ln.startswith("http")), None)
+        at = story_time(block)
+        if not block.strip() or link in seen or since and at and at <= since:
+            continue
+        seen.add(link or block)
+        kept.append(block)
+    return "\n\n".join([OUTLET_NOTE, *kept]) if kept else ""
+
+
+def outlet_pages(pages, db):
+    """The changed pages with each outlet's feed cut to its new stories (new_stories), a feed with none left out.
+    `since` is the feed's last save (sources.last_changed_at) less OUTLET_OVERLAP; when it can't be read the whole
+    feed is read, and the writer leaves out what it has."""
+    feeds = [p for p in pages if p.get("outlet")]
+    if not feeds:
+        return pages
+    try:
+        ids = ",".join(sorted({p["entry_id"] for p in feeds}))
+        saved = {(r["entry_id"], r["url"]): r.get("last_changed_at")
+                 for r in db.rest("GET", f"sources?select=entry_id,url,last_changed_at&entry_id=in.({ids})") or []}
+    except Exception as e:  # a read that only saves the models work must never stop the morning
+        print(f"[morning] the outlets' last reads couldn't be read, so their whole feeds are read: {type(e).__name__}: {e}")
+        saved = {}
+    seen = collections.defaultdict(set)
+    for p in feeds:
+        at = saved.get((p["entry_id"], p["url"]))
+        since = datetime.fromisoformat(at.replace("Z", "+00:00")) - OUTLET_OVERLAP if at else None
+        p["text"] = new_stories(p["text"], since, seen[p["entry_id"]])
+    return [p for p in pages if not p.get("outlet") or p["text"]]
 
 
 MONTH = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}\b|\b\d{1,2}/\d{1,2}\b", re.I)
@@ -271,6 +329,7 @@ def prepare(run):
     pages = pages_to_read(report["changed"], entries)
     for p in pages:
         p["text"] = snapshot_text(run_dir / "snapshots" / p["snapshot"])
+    pages = outlet_pages(pages, db)
     for i, text in enumerate(layout(pages, today, TOWNS[town]["display"]), 1):
         (out / "batches" / f"batch-{i}.txt").write_text(text)
     (out / "pages.json").write_text(json.dumps([{k: v for k, v in p.items() if k != "text"} for p in pages], indent=1))
@@ -382,12 +441,15 @@ def summary_lines(prep, result, written):
     added = written["added"] if answered else {"events": [i for i, g in enumerate(g for g in result["events"] if g["row"])
                                                           if not g["old"]], "news": range(len(sent["p_news"]))}
     events, news = [sent["p_events"][i] for i in added["events"]], [sent["p_news"][i] for i in added["news"]]
+    # Area news is written unseen and shown only at level 4 or 5 (importance.py says which; BP app area-news 02).
+    area, news = [n for n in news if n.get("town")], [n for n in news if not n.get("town")]
     lines = [f"Social watch ({prep['run']}), {prep['today']}" if prep.get("run") else f"Morning watch, {prep['today']}",
              f"- Pages: {prep['fetched']} fetched, {prep['changed']} changed, {prep['to_read']} read by the cheap model"
              + (f", {prep['first_seen']} new kept as a starting copy" if prep.get("first_seen") else ""),
              f"- Events: {len(events)} new, {count.get('published', 0) + count.get('merged', 0) - len(events)} already listed",
-             f"- News: {len(news)} new, {count.get('news', 0) + count.get('repeat', 0) - len(news)} repeats left out"
+             f"- News: {len(news)} new, {count.get('news', 0) + count.get('repeat', 0) - len(news) - len(area)} repeats left out"
              + (f", {count['folded']} folded into the News of the post they came in" if count.get("folded") else ""),
+             *([f"- Area news: {len(area)} stories from the outlets wait for their level (shown at 4 or 5)"] if area else []),
              f"- Skipped: {count.get('skipped', 0)} (past, outside the area or unreadable)"]
     lines += [f"- Source failed: {f}" for f in prep.get("failed", [])]
     lines += [f"- {a}" for a in prep.get("aside", [])]
@@ -409,6 +471,7 @@ def summary_lines(prep, result, written):
                      "counts above are what was sent (apply_judged from before smooth-mornings 05)")
     lines += ["New Events:"] * bool(events) + event_lines(events)
     lines += ["New News:"] * bool(news) + [f"- {n['title']} ({n['source_name']})" for n in news]
+    lines += ["Area stories read:"] * bool(area) + [f"- {n['title']} ({n['source_name']}, {n['town']})" for n in area]
     notes = result.get("notes", [])
     pairs, rest = maybe_same(notes), [n for n in notes if not n.startswith("kept apart: ")]
     lines += ["Maybe the same:"] * bool(pairs) + [f"- {p}" for p in pairs]
@@ -2594,12 +2657,49 @@ def selftest():
     checks += set_aside_across_days()
     checks += one_town()
     checks += readers_across_days()
-    checks += instructions() + whole_morning()
+    checks += instructions() + whole_morning() + outlet_feeds()
     failed = [why for ok, why in checks if not ok]
     for why in failed:
         print(f"FAIL {why}")
     print(f"{len(checks) - len(failed)} passed, {len(failed)} failed")
     sys.exit(1 if failed else 0)
+
+
+def outlet_feeds():
+    """An outlet's feed reaches the models as its new stories only (BP app area-news 02)."""
+    story = lambda title, at, link: f"{title}\n{at}\n{link}\nWords."
+    local = "\n\n".join([story("Levy up", "Tue, 22 Dec 2026 14:46:48 GMT", "https://wjon.com/levy/"),
+                         story("Early story", "Mon, 21 Dec 2026 11:00:00 GMT", "https://wjon.com/early/"),
+                         story("Old story", "Sun, 20 Dec 2026 15:41:10 GMT", "https://wjon.com/old/"),
+                         "No date\nhttps://wjon.com/undated/\nWords."])
+    tag = "\n\n".join([story("Levy up", "Tue, 22 Dec 2026 14:46:48 GMT", "https://wjon.com/levy/"),
+                       story("Atom story", "2026-12-22T09:00:00-06:00", "https://wjon.com/atom/")])
+    page = lambda url, text, **more: {"entry_id": "wjon", "url": url, "text": text, "outlet": True, **more}
+    shop = {"entry_id": "krewe", "url": "https://krewe/", "text": "Menu"}
+    # Saved at 12:30 UTC on the 21st: the three hours before it are read again, the day before is not.
+    db = FakeDb(answers={"sources?": [{"entry_id": "wjon", "url": "a", "last_changed_at": "2026-12-21T12:30:00+00:00"},
+                                      {"entry_id": "wjon", "url": "b", "last_changed_at": "2026-12-21T12:30:00Z"}]})
+    got = outlet_pages([shop, page("a", local), page("b", tag)], db)
+    titles = lambda p: [b.split("\n")[0] for b in p["text"].split("\n\n")]
+
+    class Down:
+        def rest(self, *a, **k):
+            raise DbError("down")
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        whole = outlet_pages([page("a", local)], Down())
+    quiet = outlet_pages([shop, page("a", story("Old story", "Sun, 20 Dec 2026 15:41:10 GMT", "https://wjon.com/old/"))], db)
+    return [
+        (got[0] is shop and titles(got[1]) == [OUTLET_NOTE, "Levy up", "Early story", "No date"],
+         f"an outlet's feed keeps the stories since its last save, the hours before it and an undated one: {got[1]['text']}"),
+        (titles(got[2]) == [OUTLET_NOTE, "Atom story"], f"a story another feed of the outlet gave is read once: {got[2]['text']}"),
+        (quiet == [shop], "a feed with nothing new reaches no model"),
+        (titles(whole[0])[1:] == ["Levy up", "Early story", "Old story", "No date"] and "whole feeds are read" in said.getvalue(),
+         "when the last reads can't be read, the whole feed is read and the morning goes on"),
+        (pages_to_read([{"entry_id": "wjon", "url": "a", "snapshot": "wjon--1.md"}],
+                       [{"id": "wjon", "_name": "WJON", "tier": "watched", "outlet": True, "category": "radio",
+                         "sources": [{"url": "a", "kind": "rss", "method": "fetch", "trust": "squishy"}]}])[0].get("outlet") is True,
+         "an outlet's page is marked for the judge"),
+    ]
 
 
 def counts_what_the_database_did():

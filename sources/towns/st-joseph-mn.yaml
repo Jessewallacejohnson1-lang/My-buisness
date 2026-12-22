@@ -27,6 +27,22 @@ zips: ['56374']
 # calendar lists Saint John's events as "St. Joseph MN 56374"; its mail goes to
 # Collegeville (ADR-019). read_events.py keeps them: a St. Joseph source posted them.
 elsewhere: [Saint John's University, Abbey Plaza, Collegeville]
+# Area news (BP app area-news 02; Jesse, 2026-12-22): a news outlet's story from outside the town comes in only
+# when it happens within `area_miles` of the town's centre, straight line, and is level 4 or 5
+# (write_judged.outlet_place, importance.py). `area_towns` is every Census place whose centre is that
+# near (2024 Gazetteer, measured from St. Joseph's 45.56507, -94.30207 on 2026-12-22: Lake Henry is
+# 24.97 miles, Buckman 25.06 and out), then Collegeville and the unincorporated places everyone names.
+# A story the judge places in a town not listed here is outside. Never by a model's sense of distance.
+area_miles: 25
+area_towns: [Waite Park, Sartell, St. Cloud, Rockville, Sauk Rapids, Avon, St. Stephen, St. Augusta,
+  Cold Spring, Richmond, Albany, Rice, Holdingford, Clearwater, Clear Lake, St. Anthony, Fairhaven,
+  Kimball, Watkins, St. Martin, Bowlus, Royalton, Roscoe, South Haven, Freeport, Foley, Eden Valley,
+  Gilman, Elmdale, Upsala, New Munich, St. Rosa, Annandale, Ronneby, Silver Creek, Becker, Paynesville,
+  Lake Henry, Collegeville, St. Wendel, Luxemburg, Jacobs Prairie, Marty, Opole, Farming, St. Nicholas,
+  Pleasant Lake]
+# Areas a story can be about as a whole. The first four hold the town, so the story reaches it (the
+# map: "the county, a central Minnesota storm"); Benton County's towns are all inside the miles.
+area_regions: [Stearns County, Central Minnesota, St. Cloud area, Minnesota, Benton County]
 # South, west, north, east. Covers the city plus the immediate fringe, because
 # Milk & Honey is out on County Road 51 and still very much St. Joe.
 bbox: [45.54, -94.36, 45.59, -94.28]
