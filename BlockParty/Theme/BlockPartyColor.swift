@@ -375,6 +375,9 @@ nonisolated enum Hue {
     /// i agree with your pick", BP app business-accounts 29 and 30).
     static let businessBlue = Color(hex: 0x3D9BFF)
     static let businessBlueInk = Color(hex: 0xFFFFFF)
+    /// Its two shadows, mock v4's `.yes`: a tight one where it touches and a wide soft one.
+    static let businessBlueShadowNear = Color(hex: 0x002878, alpha: 0.18)
+    static let businessBlueShadowFar = Color(hex: 0x005ADC, alpha: 0.18)
     /// The Welcome's scrims over its photo, black at the mock's strengths.
     static let welcomeScrim  = Color(hex: 0x000000)
     /// A person's empty photo, Instagram's blank profile picture measured from its sign-up

@@ -416,8 +416,9 @@ struct OnboardingNextBar: View {
                 button.buttonStyle(NextBarStyle(allowed: allowed, account: account, height: Self.height))
             }
         }
-        // The blue's soft shadow under it (mock v4 `.yes`).
-        .shadow(color: blue ? Hue.businessBlue.opacity(0.25) : .clear, radius: 10, y: 8)
+        // The blue's two shadows (mock v4 `.yes`: 0 1 2 and 0 8 20; SwiftUI's radius is half CSS's blur).
+        .shadow(color: blue ? Hue.businessBlueShadowNear : .clear, radius: 1, y: 1)
+        .shadow(color: blue ? Hue.businessBlueShadowFar : .clear, radius: 10, y: 8)
         .noShake(shakes)
         .onChange(of: refused) { shakes += 1; Haptics.error() }
         .accessibilityIdentifier("onboarding-next")
