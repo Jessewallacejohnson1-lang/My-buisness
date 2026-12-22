@@ -69,4 +69,15 @@ DESCRIPTION:College of Saint Benedict Basketball vs Bethel - Alumnae Day\nStream
 URL:https://gobennies.com/calendar.aspx?game_id=10377&amp;sport_id=4
 PRIORITY:3
 END:VEVENT
+BEGIN:VEVENT
+UID:vcal_10527-gobennies.com
+DTSTAMP:20261220T120000Z
+DTSTART;VALUE=DATE:20270320
+DTEND;VALUE=DATE:20270321
+LOCATION:Cedar Rapids\, Iowa\, Alliant Energy PowerHouse
+SUMMARY:College of Saint Benedict Basketball vs NCAA Division III National Championship
+DESCRIPTION:College of Saint Benedict Basketball vs NCAA Division III National Championship\n
+URL:https://gobennies.com/calendar.aspx?game_id=10527&amp;sport_id=4
+PRIORITY:3
+END:VEVENT
 END:VCALENDAR

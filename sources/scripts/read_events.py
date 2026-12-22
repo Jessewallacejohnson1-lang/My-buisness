@@ -583,7 +583,7 @@ SIDEARM_TEAMS = {"SJU Athletics": ("saint-johns", "Saint John's", "SJU"),
                  "CSB Athletics": ("saint-benedict", "Saint Benedict", "CSB")}
 SIDEARM_GAME = re.compile(r"^(?:CSB|SJU) (?P<sport>.+?) (?P<how>vs\.?|at) (?P<them>.+)$")
 SIDEARM_WAITS = re.compile(r"^(tbd|tba|high seed host)$", re.I)  # a place still to come
-# Not a team: a playoff round ("NCAA Sweet Sixteen", "(MIAC Semifinals)"), a trip, a name still to come. A meet's
+# Not a team: a playoff round ("NCAA Sweet Sixteen", "(MIAC Semifinals)"), a trip, a name still to come. A meet sport's
 # opponent is its meet ("MIAC Championship") and stays.
 SIDEARM_NO_TEAM = re.compile(r"^$|^(tbd|tba)$|\bncaa\b|\bmiac\b|\btrip\b", re.I)
 SIDEARM_TICKETS = re.compile(r"Tickets:\s*(\S+)")
@@ -655,8 +655,10 @@ def sidearm_items(text, entry, src, today, portal=None):
         m = re.fullmatch(r"(.*?)(?:\s*\((.+)\)|\s+-\s+(.+))?", g["them"].strip())
         them, night = re.sub(r"^#\d+\s+", "", m[1]).strip(), m[2] or m[3]
         meet = BOUND_MEET.search(g["sport"]) or NOT_A_TEAM.search(them)
-        if not meet and SIDEARM_NO_TEAM.search(them):
-            continue  # a playoff game whose opponent is still to come
+        # A playoff game whose opponent is still to come, though a team sport's "NCAA Division III National
+        # Championship" names a meet (town data loop 480).
+        if not BOUND_MEET.search(g["sport"]) and SIDEARM_NO_TEAM.search(them):
+            continue
         home = g["how"].startswith("vs") and bool(HOME_GAME.search(place))
         # A town campus_town reads from "<town>, Minn."; a place with none ("Naples, Fla.") is far.
         near = bool(HOME_GAME.search(place)) or bool(re.search(r",\s*(?:MN|Minn\.)", place)) \
@@ -3072,6 +3074,11 @@ def t_sidearm():
     assert set(csb) == {"CSB Basketball vs Bethel: Alumnae Day", "CSB Softball vs UW-Stout",
                         "CSB Swim and Dive vs Rochester Invite"}, sorted(csb)
     assert not csb["CSB Softball vs UW-Stout"]["followers_only"], "St. Cloud's Husky Dome is near: everyone's"
+    # Town data loop 480: a team's NCAA final before it qualifies (Mar 20) waits, though "Championship" names a meet.
+    dec20 = [i["title"] for i in sidearm_items(sample("sidearm-gobennies.ics"), {"_name": "gobennies"},
+                                               {"url": "https://gobennies.com/calendar.ashx/calendar.ics"}, date(2026, 12, 20))
+             if i["kind"] == "event"]
+    assert "CSB Basketball vs NCAA Division III National Championship" not in dec20, "a playoff with no opponent yet"
     assert csb["CSB Basketball vs Bethel: Alumnae Day"]["blurb"].endswith("Alumnae Day."), "its night"
     assert sidearm_items("BEGIN:VCALENDAR\nEND:VCALENDAR", {"_name": "x"}, {"url": "https://gobennies.com/x"}, day) == [], \
         "an empty feed calls nothing off"

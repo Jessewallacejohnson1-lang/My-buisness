@@ -132,8 +132,11 @@ struct TownFeedColumn: View {
                 onShare: { Self.share(posting) }
             )
         case .event(let event), .again(let event, _):
-            // A game keeps its card; one in six Events with its own photo stays big, the rest are small (town-feed 87).
-            if big || event.game != nil {
+            // A regular game is a small row, a Big game keeps its card (game-card 48); one in six Events with its own
+            // photo stays big, the rest are small (town-feed 87).
+            if let game = event.game, !game.big {
+                SmallGameCard(item: event, game: game, onShare: { ShareCenter.shared.present(.event(event)) })
+            } else if big || event.game != nil {
                 FeedEventCard(
                     item: event,
                     onShare: { ShareCenter.shared.present(.event(event)) },

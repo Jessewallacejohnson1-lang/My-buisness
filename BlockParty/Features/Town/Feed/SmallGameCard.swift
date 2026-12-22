@@ -1,0 +1,184 @@
+//
+//  SmallGameCard.swift
+//  Block Party — a regular game's small card in the Town feed (BP app game-card 48; Jesse, 2026-12-21: "if it's just a
+//  regular game and there's nothing special about it, I want it to be a really small card on the town page", then
+//  mock B, 15% bigger: `references/game-small/mock.html`). A 56 pt square of the split card's two colours and white
+//  line, each logo on its side; "<team> vs <team>" over the sport and when; the score at the right once it's on. A Big
+//  game (`Game.big`) keeps the split card.
+//
+//  It holds still under a finger as every Town card does: a tap opens the Event page and a hold opens Apple's menu
+//  (`TownCardHold`), as the small card's do. No heart and no going line.
+//
+
+import SwiftUI
+
+/// The measures, off the approved mock's B.
+enum SmallGameMetric {
+    static let picture: CGFloat = 56
+    static let corner: CGFloat = 11
+    /// The white line between the colours, across, at the split card's lean.
+    static let line: CGFloat = 3.5
+    static let logo: CGFloat = 24
+    /// Each logo's centre across the square.
+    static let logoX: [CGFloat] = [0.27, 0.73]
+    /// Under the picture and under the words, to the divider.
+    static let bottom: CGFloat = 9
+    /// The mock's 10 between cards and 9 above the row, less the column's own gap.
+    static let top: CGFloat = 19 - TownFeedMetric.cardGap
+    /// The title's and the second line's line heights (the small card's 17 on 22 and 15 on 20).
+    static let titleLine: CGFloat = 22
+    static let statusLine: CGFloat = 20
+    /// Between the words and the score.
+    static let scoreGap: CGFloat = 10
+    static let dot: CGFloat = 7
+    static let dotGap: CGFloat = 5
+}
+
+struct SmallGameCard: View {
+    let item: FeedCardItem
+    let game: Game
+    var onShare: (() -> Void)? = nil
+
+    @Environment(RealLifeActions.self) private var actions
+    /// Opens its Event page on the shell's stack.
+    @Environment(Opener.self) private var opener: Opener?
+    /// Report from the hold menu: the ••• sheet, opened at its reasons.
+    @State private var menuPresented = false
+    @State private var zoomKey = UUID()
+
+    var body: some View {
+        // On the minute, as the split card's chip turns to Now; each second while the clock runs, never after the final.
+        let minute = Calendar.current.dateInterval(of: .minute, for: .now)?.start ?? .now
+        TimelineView(.periodic(from: minute, by: game.live == nil || game.final != nil ? 60 : 1)) { context in
+            row(at: context.date)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spoken(at: context.date))
+        }
+        .contentShape(Rectangle())
+        // A tap, not a button, as the small card's: a sideways drag across the row never opens it.
+        .onTapGesture {
+            opener?.markZoom(zoomKey, for: item.id)
+            opener?.open(.event(item))
+        }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { opener?.open(.event(item)) }
+        .accessibilityIdentifier("small-game-card")
+        .modifier(TownCardHold(id: item.id, hostName: item.hostName, why: item.why, share: onShare,
+                               story: { SharePayload.event(item).story }, report: item.why == nil ? nil : $menuPresented,
+                               event: item))
+        .modifier(FeedCardMenuSheet(isPresented: $menuPresented, item: item, report: item.image.report(place: item.whereLine)))
+        .onAppear { actions.cardOpened(item.id, group: item.groupID) }
+        .onDisappear { actions.cardClosed(item.id, group: item.groupID) }
+    }
+
+    private func row(at date: Date) -> some View {
+        let score = game.final ?? game.live?.score
+        return HStack(alignment: .top, spacing: SmallCardMetric.gap) {
+            SmallGamePicture(game: game)
+                .cardZoomSource(zoomKey, corner: SmallGameMetric.corner)
+                .padding(.bottom, SmallGameMetric.bottom)
+            HStack(spacing: SmallGameMetric.scoreGap) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(game.teams[0].short) vs \(game.teams[1].short)")
+                        .font(.sansBold(17))
+                        .foregroundStyle(Hue.ink)
+                        .lineLimit(1)
+                        .frame(minHeight: SmallGameMetric.titleLine)
+                    status(at: date)
+                        .frame(minHeight: SmallGameMetric.statusLine)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let score {
+                    scoreText(score)
+                        .font(.display(23))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize()
+                        .contentTransition(.numericText(countsDown: false))
+                }
+            }
+            .frame(minHeight: SmallGameMetric.picture)
+            .padding(.bottom, SmallGameMetric.bottom)
+            // The mock's divider stops with the score, 20 pt short of the screen's edge.
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider)
+            }
+            .padding(.trailing, SmallCardMetric.side)
+        }
+        .padding(.top, SmallGameMetric.top)
+        .padding(.leading, SmallCardMetric.side)
+    }
+
+    /// "38–31", the loser at half once the final is in.
+    private func scoreText(_ score: [Int]) -> Text {
+        let side = { (i: Int) in
+            Text("\(score[i])").foregroundStyle(Hue.ink.opacity(game.winner == 1 - i ? SplitGameCard.Metric.faded : 1))
+        }
+        return Text("\(side(0))\(Text("–").foregroundStyle(Hue.ink))\(side(1))")
+    }
+
+    /// "Girls Basketball · Tomorrow · 7:15 PM"; "● Now · Boys Hockey"; "● Live  Q3 · 4:12"; "Final · Basketball".
+    private func status(at date: Date) -> some View {
+        let line = Self.line(game, item, at: date)
+        return HStack(spacing: SmallGameMetric.dotGap) {
+            if let dot = line.dot {
+                Circle().fill(dot).frame(width: SmallGameMetric.dot, height: SmallGameMetric.dot)
+            }
+            // On a narrow phone the when alone, so the time is never cut off (taste/town.md, 2026-11-06).
+            ViewThatFits(in: .horizontal) {
+                ForEach([line.text, line.short].compactMap { $0 }, id: \.self) { words in
+                    Text(words)
+                        .font(.sansSemibold(15))
+                        .foregroundStyle(Hue.inkSecondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    /// The second line, its dot, and the words to fall back on where it doesn't fit (before the game, the when alone).
+    static func line(_ game: Game, _ item: FeedCardItem, at date: Date) -> (dot: Color?, text: String, short: String?) {
+        // On penalties it says who won, as the split card's chip does, so a level score with one side faded reads right.
+        if let shootout = game.shootout { return (nil, "\(shootout.wins) on penalties", nil) }
+        if game.final != nil { return (nil, "Final · \(game.sport)", nil) }
+        if let live = game.live, live.isLive(at: date) {
+            let clock = live.line(at: date)
+            return (Hue.live, clock.isEmpty ? "Live" : "Live\u{2002}\(clock)", nil)
+        }
+        if item.isNow(at: date) { return (Hue.now, "Now · \(game.sport)", nil) }
+        let when = item.whenLine(at: date)?.text
+        return (nil, [game.sport, when].compactMap { $0 }.joined(separator: " · "), when)
+    }
+
+    /// The teams and score as the split card says them, then what the row's second line says, then where.
+    private func spoken(at date: Date) -> String {
+        [game.spoken, Self.line(game, item, at: date).text, SmallEventCard.place(item).first].compactMap { $0 }
+            .filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+/// The 56 pt square: the split card's two colours either side of its white line, each team's logo bare on its side.
+struct SmallGamePicture: View {
+    let game: Game
+
+    var body: some View {
+        let colors = GameMatchup.splitColors(game.teams).map { $0.map { Color(hex: $0) } ?? Hue.poster }
+        ZStack {
+            Color.white
+            ForEach(0..<2, id: \.self) { side in
+                LinearGradient(colors: [.black.opacity(SplitGameCard.Metric.topShade), .clear], startPoint: .top,
+                               endPoint: .bottom)
+                    .background(colors[side])
+                    .clipShape(SplitSide(side: side, line: SmallGameMetric.line))
+                LogoDisc(logo: game.teams[side].logo, initial: game.teams[side].initial, logoSide: SmallGameMetric.logo,
+                         letter: .display(13), disc: false, lift: .page)
+                    .frame(width: SmallGameMetric.logo, height: SmallGameMetric.logo)
+                    .position(x: SmallGameMetric.picture * SmallGameMetric.logoX[side], y: SmallGameMetric.picture / 2)
+            }
+        }
+        .frame(width: SmallGameMetric.picture, height: SmallGameMetric.picture)
+        .clipShape(RoundedRectangle(cornerRadius: SmallGameMetric.corner, style: .continuous))
+        .environment(\.colorScheme, .light)
+    }
+}

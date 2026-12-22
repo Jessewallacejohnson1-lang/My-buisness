@@ -561,6 +561,9 @@ nonisolated enum LaunchFlags {
         /// (codebase-health-2 08). With `-town-volleyball`, `-town-soccer`, `-town-basketball`, `-town-hockey` or
         /// `-town-shootout` it replays that game instead.
         case townLive = "-town-live"
+        /// `-town-live-row` (with `-town-live`) leaves the replayed game off Going, so it plays in the Town feed's list
+        /// as a regular game's small row (BP app game-card 48).
+        case townLiveRow = "-town-live-row"
         /// `-agenda-games` (with `-town-samples`) puts four sample games on You's Agenda today (BP app backlog 47): CSB v
         /// Simpson's final, an hour and a half ago, SJU v Augsburg live with two friends going, Sartell v Anoka's 2–2
         /// final (Anoka has no logo) and SJU v Gustavus later tonight, so one still shows every state of the game card.

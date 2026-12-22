@@ -27,7 +27,7 @@ struct TodaySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             NavigationLink(value: TodayRoute()) {
-                TodayTitle(weekday: Self.weekday(now))
+                DayTitle(day: "Today", after: Self.weekday(now), under: "Near \(Town.townPage)")
             }
             .buttonStyle(.press(.dim))
             .accessibilityLabel("Today, \(Self.weekday(now)), near \(Town.townPage), see all")
@@ -41,24 +41,29 @@ struct TodaySection: View {
 }
 
 /// "Today / Sunday ›" over "Near Joetown", as Luma sets its day line: Going ›'s type, Apple's SF Semibold 18, the
-/// weekday, the chevron and the town's line in the weekday's grey.
-private struct TodayTitle: View {
-    let weekday: String
+/// weekday, the chevron and the town's line in the weekday's grey. The Town page's day lines too, with no line under
+/// ("Tomorrow / Tuesday ›", BP app backlog 102).
+struct DayTitle: View {
+    let day: String
+    let after: String
+    var under: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 5) {
-                Text("Today")
+                Text(day)
                     .foregroundStyle(Hue.ink)
-                Text("/ \(weekday)")
+                Text("/ \(after)")
                     .foregroundStyle(Hue.weekday)
                 Image(systemName: "chevron.right")
                     .font(.sans(17))
                     .foregroundStyle(Hue.weekday)
                     .padding(.leading, 1)
             }
-            Text("Near \(Town.townPage)")
-                .foregroundStyle(Hue.weekday)
+            if let under {
+                Text(under)
+                    .foregroundStyle(Hue.weekday)
+            }
         }
         .appleFont(18, weight: .semibold)
         .frame(minHeight: 44)
@@ -86,13 +91,18 @@ extension TodaySection {
 
     /// A today row's when line without its day, as Luma's rows say it: "Today · 1 PM" says "1 PM", "Tonight · 7 PM ·
     /// 21+" says "7 PM · 21+". A countdown, Now, or a line with no time keeps its words.
-    static func timeAlone(_ line: FeedWhenLine) -> FeedWhenLine {
+    /// `anyDay`: under a dated day line (the Town page's "Sunday / Dec 27", BP app backlog 102), "Tomorrow · 5 PM" and
+    /// "Sun, Dec 27 · 10 AM" say "5 PM" and "10 AM" too, and a day with no time says "All day", as the approved mock does.
+    static func timeAlone(_ line: FeedWhenLine, anyDay: Bool = false) -> FeedWhenLine {
         let parts = line.text.components(separatedBy: " · ")
-        guard parts.count > 1, ["Today", "Tonight"].contains(parts[0]) else { return line }
+        let dated = anyDay && (parts[0] == "Tomorrow" || parts[0].wholeMatch(of: /(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d{1,2}/) != nil)
+        if dated, parts.count == 1 { return FeedWhenLine(text: "All day", spoken: "All day") }
+        guard parts.count > 1, ["Today", "Tonight"].contains(parts[0]) || dated else { return line }
         var spoken = line.spoken
         for day in ["Today at ", "Tonight at ", "Today, ", "Tonight, "] where spoken.hasPrefix(day) {
             spoken = String(spoken.dropFirst(day.count))
         }
+        if dated, let at = spoken.range(of: " at ") { spoken = String(spoken[at.upperBound...]) }
         return FeedWhenLine(text: parts.dropFirst().joined(separator: " · "), spoken: spoken)
     }
 

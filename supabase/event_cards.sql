@@ -103,9 +103,11 @@ as $$
            'source_url', e.source_url,
            -- A game between two teams (game-card 01): its teams, host first, its final, live score and plays.
            -- Asked only of a game: anything else has none, and the photo half of `event_game` cost 80 ms for 841 Events.
+           -- Whether it is a Big game (importance 4 or 5), which keeps the split card in the Town feed (game-card 48).
            'game', case when cardinality(e.team_ids) = 2 and e.sport is not null
                         then private.event_game(e.sport, e.team_ids, e.occasion)
-                               || jsonb_build_object('final', e.final_score, 'live', e.live_score, 'plays', e.scoring_plays) end,
+                               || jsonb_build_object('final', e.final_score, 'live', e.live_score, 'plays', e.scoring_plays,
+                                                     'big', coalesce(e.importance, 0) >= 4) end,
            -- Up to three friends Going, newest Going first (town-feed 28).
            'friends_going', coalesce(fg.people, '[]'::jsonb),
            -- How its series repeats ("Every Sunday"), the Event page's day row from every door (inside-cards 23).

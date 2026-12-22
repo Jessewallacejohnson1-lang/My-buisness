@@ -184,12 +184,9 @@ private nonisolated enum TownBarMetric {
     /// over three passes on 2026-09-19, Jesse each time. It still clears the bell
     /// beside it, with the bar's 58pt content height as the hard ceiling.
     static let wordmarkHeight: CGFloat = 31
-    /// The wordmark's chevron, Instagram's logo menu (follows 04, `references/city-pages/mock.html`):
-    /// 6pt after the period, 11pt wide. The lockup, wordmark and chevron, is centred as one.
-    static let chevronGap: CGFloat = 6
-    static let chevronSize: CGFloat = 11
-    /// The lockup's width: the wordmark at its height, the gap and the chevron.
-    static let lockupWidth: CGFloat = BlockPartyWordmark.aspect * wordmarkHeight + chevronGap + chevronSize
+    /// The lockup's width: the wordmark at its height. Its chevron and menu went with BP app backlog 102: a tap opens
+    /// the Town's page.
+    static let lockupWidth: CGFloat = BlockPartyWordmark.aspect * wordmarkHeight
 
     /// Full size where the centred lockup clears the bell; smaller on a narrower phone. The
     /// trailing side takes `rowInset + YouButtonMetric.ring + controlGap + glyphTap` = 109pt.
@@ -197,7 +194,7 @@ private nonisolated enum TownBarMetric {
         let trailing = rowInset + YouButtonMetric.ring + controlGap + glyphTap
         return max(0.5, min(1, (barWidth / 2 - trailing) / (lockupWidth / 2)))
     }
-    /// The menu's pictures: the Town logo and the City's initial, 30pt as Apple's menu draws an icon.
+    /// A picture in Apple's menu (a Town card's collab menu), 30pt as the menu draws an icon.
     static let menuIcon: CGFloat = 30
     /// Instagram's top edge, MEASURED (2026-09-29, `references/soft-top-edge/SPEC.md`,
     /// from `instagram-top.mov`): the feed under it is blurred and mixed toward the
@@ -246,7 +243,7 @@ struct TownBar: View {
     @Environment(Notices.self) private var notices: Notices?
     /// The bell → notifications.
     var onOpenNotifications: () -> Void = {}
-    /// The wordmark's menu → the Town's own page or its City's (follows 04).
+    /// The wordmark → the Town's own page (BP app backlog 102; its City's is in that page's •••).
     var onOpenPage: (TownPageKind) -> Void = { _ in }
     /// The calendar button → the Event calendar on today (town-feed 97).
     var onOpenCalendar: () -> Void = {}
@@ -355,10 +352,10 @@ struct TownBar: View {
     /// Jost wordmark it replaced (Jesse, 2026-09-19).
     /// The calendar button leading, the bell and the round button trailing, and the centred mark still has to clear them.
     ///
-    /// The lockup with its chevron is 167.8pt wide (`lockupWidth`), so it claims 83.9pt
+    /// The wordmark is 150.8pt wide (`lockupWidth`), so it claims 75.4pt
     /// either side of the midline. The trailing side consumes `rowInset 16 + ring 45 +
-    /// controlGap 4 + glyphTap 44` = 109pt, which leaves `W/2 − 192.9`: **+3.6pt at 393,
-    /// +8.1 at 402, +27.1 at 440**; under 385.8pt (a 375pt phone) the lockup shrinks to fit
+    /// controlGap 4 + glyphTap 44` = 109pt, which leaves `W/2 − 184.4`: **+12.1pt at 393,
+    /// +16.6 at 402, +35.6 at 440**; under 368.8pt the wordmark shrinks to fit
     /// (`lockupScale`), never sliding aside (taste.md 2026-12-16). The leading side carries the calendar button, `rowInset 16 + ring 45` =
     /// 61pt, under the trailing 109, so the lockup's room is still the trailing side's (BP app town-feed 97). Instagram's
     /// + sat there from 2026-11-01 until the Post button took it (BP app backlog 45).
@@ -379,7 +376,7 @@ struct TownBar: View {
             // Only the lockup takes a touch; the controls beside it keep theirs. On a phone too
             // narrow for it beside the bell (under 386pt) it shrinks to fit rather than overlap.
             GeometryReader { proxy in
-                pagesMenu
+                wordmarkButton
                     .scaleEffect(TownBarMetric.lockupScale(barWidth: proxy.size.width))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -460,44 +457,18 @@ struct TownBar: View {
     }
 
 
-    /// The wordmark with a chevron after it opens Apple's menu of the Town's two pages, as
-    /// Instagram's logo opens its feeds (Jesse, 2026-10-26).
-    private var pagesMenu: some View {
-        Menu {
-            Button { onOpenPage(.town) } label: {
-                Label { Text(TownPageKind.town.name) } icon: { TownBar.townIcon }
-            }
-            Button { onOpenPage(.city) } label: {
-                Label { Text(TownPageKind.city.name) } icon: { TownBar.cityIcon }
-            }
-        } label: {
-            HStack(spacing: TownBarMetric.chevronGap) {
-                brandMark
-                Image(systemName: "chevron.down")
-                    .font(.glyph(TownBarMetric.chevronSize, weight: .bold))
-                    .foregroundStyle(Hue.ink)
-            }
-            .frame(height: TownBarRules.contentHeight)
-            .contentShape(Rectangle())
+    /// The wordmark opens the Town's own page, What's happening (BP app backlog 102; Jesse, 2026-12-21: "you can access
+    /// it by pressing the block party up top").
+    private var wordmarkButton: some View {
+        Button { onOpenPage(.town) } label: {
+            brandMark
+                .frame(height: TownBarRules.contentHeight)
+                .contentShape(Rectangle())
         }
-        .menuStyle(.button)
         .buttonStyle(.press(.squish))
         .accessibilityLabel("Block Party")
-        .accessibilityHint("Opens \(TownPageKind.town.name) or \(TownPageKind.city.name)")
+        .accessibilityHint("Opens what's happening in \(TownPageKind.town.name)")
         .accessibilityAddTraits(.isHeader)
-    }
-
-    /// The menu's pictures, drawn once: Apple's menu takes an image, not a view.
-    @MainActor private static let townIcon = menuIcon {
-        Image(Town.logo).resizable().interpolation(.high).scaledToFit()
-    }
-
-    @MainActor private static let cityIcon = menuIcon {
-        Text(String(TownPageKind.city.name.prefix(1)))
-            .font(.sansSemibold(15))
-            .foregroundStyle(Hue.ink.onLightCanvas)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Circle().fill(Hue.fill.onLightCanvas))
     }
 
     /// A picture for Apple's menu, which takes an image, not a view: drawn once, round, at the menu's size (a Town

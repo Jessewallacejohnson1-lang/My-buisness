@@ -1263,11 +1263,17 @@ struct CommunityAPI {
     /// for deleted that the read just couldn't see.
     func eventStatuses(_ ids: [String]) async -> [String: String]? {
         struct Row: Decodable { let id: String; let status: String }
-        guard db.mode == .live, (try? db.userID) != nil,
-              let data = try? await db.rest("club_events", [("select", "id,status"),
-                                                            ("id", "in.(\(ids.joined(separator: ",")))")]),
+        guard db.mode == .live, (try? db.userID) != nil, let only = Self.statusIDs(ids),
+              let data = try? await db.rest("club_events", [("select", "id,status"), ("id", only)]),
               let rows = try? Supabase.decode(data, as: [Row].self) else { return nil }
         return Dictionary(rows.map { ($0.id.lowercased(), $0.status) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// `eventStatuses`' id filter, nil when any id is not a real Event's (BP app backlog 98): a sample bell's made-up
+    /// ids ("e1", "sample-quiz") made the server refuse the whole read. No read is the same answer, a failed one.
+    static func statusIDs(_ ids: [String]) -> String? {
+        guard !ids.isEmpty, ids.allSatisfy({ UUID(uuidString: $0) != nil }) else { return nil }
+        return "in.(\(ids.joined(separator: ",")))"
     }
 
     /// The Events the neighbour hearted from `from` on, a Town day as "yyyy-MM-dd", and any
