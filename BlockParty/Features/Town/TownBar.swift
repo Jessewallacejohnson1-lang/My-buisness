@@ -132,13 +132,11 @@ nonisolated enum TownBarRules {
     }
 
     /// Is the bar floating over the feed, rather than sitting at home on the paper?
-    /// Instagram's side buttons are bare marks at the top of the feed and sit in
-    /// frosted circles once the bar has come back over the feed (recorded
-    /// 2026-09-27, `references/soft-top-edge/instagram-top.mov`).
+    /// Floating, it comes and goes on the direction rule; out of home the feed carries it
+    /// (`TownBar.carried`).
     ///
-    /// Floating starts the moment the bar leaves mid-feed, so it comes BACK with its
-    /// circles and never grows them on screen; the first scroll down from home, before
-    /// the bar leaves, stays bare. Only home ends it.
+    /// Floating starts the moment the bar leaves mid-feed, so it comes BACK floating;
+    /// the first scroll down from home, before the bar leaves, is still home. Only home ends it.
     static func chromeFloating(wasFloating: Bool, hidden: Bool, offset: CGFloat) -> Bool {
         guard offset > 0 else { return false }
         return wasFloating || hidden
@@ -182,8 +180,6 @@ private nonisolated enum TownBarMetric {
     /// The row's padding: the Profile button 16pt from the left and the pill 16pt from the right, as Luma's
     /// (MEASURED on Jesse's recording, BP app you-tab 18).
     static let rowInset: CGFloat = YouButtonMetric.side
-    /// Between the Profile button and the wordmark: the approved mock's 12pt (Luma's 13).
-    static let wordmarkGap: CGFloat = 12
     /// One button's touch box in the pill, and the pill's ends past them: 4 + 46 + 46 + 4 = the mock's 100pt pill,
     /// the ring's 45pt tall (BP app you-tab 18).
     static let pillTap: CGFloat = 46
@@ -253,7 +249,7 @@ struct TownBar: View {
     /// `TownBarRules.chromeHidden` owns the rule.
     var chromeHidden: Bool = false
     /// True while the bar floats over the feed rather than sitting at home on the
-    /// paper: the bell sits in a frosted circle, as Instagram's buttons do.
+    /// paper: it moves on the direction rule, not with the feed.
     /// `TownBarRules.chromeFloating` owns the rule.
     var chromeFloating: Bool = false
     /// How far the feed has carried the bar off the top (`TownBarRules.barTravel`).
@@ -308,6 +304,10 @@ struct TownBar: View {
             }
         }
         .frame(height: TownBarRules.contentHeight)
+        // Carried out of home, the bar goes UNDER the status bar's edge, cut off there, so nothing of it drifts
+        // behind the clock (review 2026-12-22: the faded wordmark sat behind it). Floating, it leaves and comes
+        // back whole, on its spring.
+        .clipShape(FromTopDown(open: chromeFloating))
         .frame(maxWidth: .infinity)
         // Luma's frosted band behind the bar, one piece from the top of the screen down to its straight edge 9pt
         // under the buttons (BP app you-tab 18): two pieces meeting at the status bar drew a seam there (eyes pass
@@ -344,7 +344,7 @@ struct TownBar: View {
         HStack(spacing: 0) {
             YouButton()
             wordmarkButton
-                .padding(.leading, TownBarMetric.wordmarkGap)
+                .padding(.leading, YouButtonMetric.wordmarkGap)
             Spacer(minLength: 0)
             sidePill
         }
@@ -404,7 +404,7 @@ struct TownBar: View {
             BellGlyph(size: TownBarMetric.bellGlyphSize)
                 .overlay(alignment: .topTrailing) {
                     if dot {
-                        UnreadDot(ring: Hue.surface, inkRight: TownBarMetric.bellInkRight, inkTop: TownBarMetric.bellInkTop)
+                        UnreadDot(ring: Hue.surface.onLightCanvas, inkRight: TownBarMetric.bellInkRight, inkTop: TownBarMetric.bellInkTop)
                     }
                 }
         }
@@ -509,18 +509,29 @@ extension View {
     }
 }
 
-/// Luma's frosted top (BP app you-tab 18): white over Apple's thinnest material, ending in a straight line with a
-/// hairline. Pinned light, as the bar's ink is (taste.md 2026-09-24).
+/// Luma's frosted top (BP app you-tab 18): the page's white over Apple's thinnest material, ending in a straight
+/// line with a hairline. The page's own colours, so the wordmark's ink reads on it in either appearance.
 private struct TopBand: View {
     var body: some View {
         Rectangle()
             .fill(.ultraThinMaterial)
-            .overlay(Hue.surface.onLightCanvas.opacity(TownBarMetric.bandWhite))
+            .overlay(Hue.paper.opacity(TownBarMetric.bandWhite))
             .overlay(alignment: .bottom) {
-                Hue.ink.onLightCanvas.opacity(TownBarMetric.bandRimInk)
+                Hue.ink.opacity(TownBarMetric.bandRimInk)
                     .frame(height: TownBarMetric.bandRim)
             }
-            .environment(\.colorScheme, .light)
+    }
+}
+
+/// The bar's clip: everything from its top down, far past its foot (the offline pill hangs under it), and to the
+/// sides. `open` lets it out above too.
+private struct FromTopDown: Shape {
+    var open: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let room = rect.height * 10
+        let top = open ? rect.minY - room : rect.minY
+        return Path(CGRect(x: rect.minX - room, y: top, width: rect.width + room * 2, height: rect.maxY + room - top))
     }
 }
 

@@ -20,8 +20,6 @@ nonisolated extension SearchMetric {
     /// the baseline lands 26 pt down; 1 pt more once the word beside it went, backlog 44, so the wordmark stays put).
     static let sportsTitle: CGFloat = 37
     static let sportsTitleLift: CGFloat = 3.3
-    /// Between your Profile's button and the wordmark, the Town bar's 12 pt (BP app you-tab 18).
-    static let wordmarkGap: CGFloat = 12
     static let sportsFieldTop: CGFloat = 17
     static let sportsFieldHeight: CGFloat = 43
     static let sportsFieldIconLead: CGFloat = 14
