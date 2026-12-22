@@ -63,9 +63,9 @@ test('a post has no day, time or end; a found, Group\'s or team\'s one is never 
   }
 });
 
-test('an Event stays the Town\'s: never Friends-only, never tagged', async () => {
+test('an Event may be for Friends (backlog 101), never tagged', async () => {
   assert.equal(await claim(await posted(ME, { kind: 'event' }), ME), true, 'town-plus\'s plain Event still goes');
-  assert.equal(await claim(await posted(ME, { kind: 'event', friends_only: true }), ME), false);
+  assert.equal(await claim(await posted(ME, { kind: 'event', friends_only: true }), ME), true);
   assert.equal(await claim(await posted(ME, { kind: 'event', tagged: [PAL] }), ME), false);
 });
 

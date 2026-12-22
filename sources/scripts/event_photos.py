@@ -107,7 +107,7 @@ def todo(db, now):
     today, since = now.astimezone(LOCAL).date(), (now - NEW).isoformat()
     rows = db.rest("GET", "club_events?select=id,title,event_date,location,description,category,sport,team_ids,"
                           "source_name,source_url,place_entry_id"
-                          f"&status=eq.approved&kind=eq.event&photo_checked_at=is.null&created_at=gte.{quote(since)}"
+                          f"&status=eq.approved&kind=eq.event&friends_only=is.false&photo_checked_at=is.null&created_at=gte.{quote(since)}"
                           f"&or={quote(f'(event_date.gte.{today},end_at.gte.{today})')}&order=created_at&limit=300")
     import place_photos
     return [r for r in rows if not place_photos.is_sport(r)]
@@ -747,7 +747,7 @@ def bare(db, now, since=NEW, weekly=False):
         which = f"&photo_dug_at=is.null&photo_checked_at=gte.{quote(start)}&or={quote(ahead)}&order=created_at"
     rows = db.rest("GET", "club_events?select=id,title,event_date,location,description,category,sport,team_ids,"
                           "source_name,source_url,place_entry_id"
-                          f"&status=eq.approved&kind=eq.event{which}&limit=300")
+                          f"&status=eq.approved&kind=eq.event&friends_only=is.false{which}&limit=300")
     import place_photos
     rows = [r for r in rows if not place_photos.is_sport(r)]
     if not rows:

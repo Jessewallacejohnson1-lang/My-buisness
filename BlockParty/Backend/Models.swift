@@ -236,6 +236,9 @@ nonisolated struct UpcomingEvent: Identifiable, Hashable {
     /// Its Interest id as the database writes it (`club_events.category`, one of `Interests.all`): the Event calendar's
     /// filter (BP app backlog 91). `category` keeps the older ten kinds. nil on a row with no category.
     var interest: String? = nil
+    /// Only its poster's friends may see it (`club_events.friends_only`, BP app backlog 101): Share sends it only from its
+    /// poster, one to one, with no website link. false on a card from before it said so.
+    var friendsOnly = false
 }
 
 /// A part of a long Event at a time its host wrote (`public.event_parts`, BP app happening-now 03), finished by the

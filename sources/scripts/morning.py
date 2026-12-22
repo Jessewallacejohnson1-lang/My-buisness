@@ -1430,7 +1430,7 @@ def todays_events(db, today, tags=None, abouts=None, levels=None):
     helpers' answers finish has yet to save, so an Event found this morning carries them too."""
     rows = db.rest("GET", "club_events?select=id,title,start_time,all_day,location,source_name,description,"
                           "interests,interests_tagged_at,category,importance,club_id,clubs(name,status,private)"
-                          f"&status=eq.approved&kind=eq.event&event_date=eq.{today}&cancelled_at=is.null&signups_closed_by=is.null"
+                          f"&status=eq.approved&kind=eq.event&friends_only=is.false&event_date=eq.{today}&cancelled_at=is.null&signups_closed_by=is.null"
                           "&or=(submitted_by.not.is.null,source_name.not.is.null)&order=start_time") or []
     rows = [r for r in rows if write_judged.town_sees(r)]
     if not rows:

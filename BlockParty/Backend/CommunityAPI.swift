@@ -64,7 +64,7 @@ extension UpcomingEvent: Decodable {
     private enum CardKeys: String, CodingKey {
         case id, title, eventDate, startTime, location, imageUrl, category, clubName, sourceName, endAt, allDay,
              createdAt, goingCount, going, heartCount, hearted, cancelled, placePicture, hostPicture, host, collabs, description, price, ages,
-             signupBy, what, sourceUrl, game, friendsGoing, liveKind, recurrence, lat, lng, noPlace, part
+             signupBy, what, sourceUrl, game, friendsGoing, liveKind, recurrence, lat, lng, noPlace, part, friendsOnly
     }
 
     init(from decoder: Decoder) throws {
@@ -98,6 +98,8 @@ extension UpcomingEvent: Decodable {
         collabs = (try c.decodeIfPresent([EventCollab.Lenient].self, forKey: .collabs) ?? []).compactMap(\.value)
         // Whose page its host's mark opens (codebase-health-3 10). A host that doesn't read is none, never a lost Event.
         host = try? c.decodeIfPresent(FollowRow.self, forKey: .host)
+        // Friends only (backlog 101); a card from before it said so is the Town's.
+        friendsOnly = try c.decodeIfPresent(Bool.self, forKey: .friendsOnly) ?? false
         // A part that doesn't read is no part, never a lost Event (happening-now 04).
         part = try? c.decodeIfPresent(EventPart.self, forKey: .part)
         // Where it is (inside-cards 19): a card from before it said so has no spot, and its Map opens Apple Maps.
