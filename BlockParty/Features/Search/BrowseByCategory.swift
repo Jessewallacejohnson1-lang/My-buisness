@@ -73,11 +73,11 @@ nonisolated enum BrowseMetric {
 
 /// The title and the two rows; nothing at all while no circle has an Event coming up.
 struct BrowseRow: View {
-    let events: [DailyEvent]
-    let now: Date
+    /// `BrowseByCategory.shown`, worked out once a visit by Search (backlog 109).
+    let picks: [InterestPick]
 
     var body: some View {
-        let shown = BrowseByCategory.shown(events, now: now)
+        let shown = picks
         if !shown.isEmpty {
             // The first half on top, the rest under (five and five with all ten), busiest first.
             let top = (shown.count + 1) / 2
