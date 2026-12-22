@@ -10,6 +10,9 @@ title and its blurb. Under it, numbered, is what the same place already has from
 its News (the day each was written) and its Events (the days each runs), each with its title and the
 start of its words.
 
+A news outlet's News is the one case with other posters under it: the rows there are every newsroom's News that
+shares a word with it, each ending with who posted it ("from KNSI"). Two outlets telling one story is the same story.
+
 ## Same story
 
 Answer with the number of the one it repeats when it tells a neighbour nothing they couldn't already

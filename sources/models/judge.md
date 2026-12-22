@@ -84,6 +84,36 @@ Read these first:
      never the items alone, in at most 160 characters, the best deals first when not all fit; the card
      folds it at two lines with "… more" (Jesse, 2026-12-19, BP app references/news-card-deals).
 
+## A news outlet's stories
+
+A page with `"outlet": true` in `pages.json` is a news outlet's feed (WJON, the Newsleaders, a nearby city's news
+flashes). An outlet reports on the whole area, so each story comes in by what it is about, not by who posted it (Jesse,
+2026-12-22, BP app area-news 02). The writer decides by the `town` you write: name the town where the story happens,
+never the outlet's.
+
+1. **Never in.** Drop it wherever it happened: crime and arrests, court cases, obituaries and death notices, state or
+   national politics and elections, crashes, opinion columns and letters, paid or sponsored posts, contests, national or
+   wire stories, classifieds, legal and public notices, the outlet's own promotions. One exception: a danger people must
+   act on today or tomorrow (a winter storm warning, a boil-water notice, a main road shut suddenly) is kept, and called
+   by its place like any story.
+2. **About St. Joseph.** St. Joseph, or a St. Joseph place, school or person, is the story's subject: `town`
+   "St. Joseph", `area` "town". A story about CSB or SJU, their teams and students included: `area` "campus". Keep
+   every such story that is no never-in kind, however small or soft: a neighbour's profile, a feature, a review of a
+   St. Joseph place, a city notice, a story weeks old in the feed. Its level decides how far it goes, not you. A passing
+   mention is not the subject ("12 students honoured, one from St. Joseph"; a St. Cloud story quoting a St. Joseph
+   man): call that story by where it happens.
+3. **Area.** Every other story: `area` "area", and `town` the one town it happens in, as a neighbour says it
+   ("Sartell", "St. Cloud", "Cold Spring"). A story about a whole area takes the area's name: "Stearns County",
+   "Benton County", "St. Cloud area", "Central Minnesota", or "Minnesota" for a statewide story that reaches St. Joseph
+   itself (a storm across the state, a rule every driver meets). You don't measure the miles and you don't decide how
+   big the story is: the writer keeps the towns within 25 miles, and two helpers rate the story before anyone sees it.
+   A story set somewhere far off, or with no place a neighbour could name, is `outside`.
+4. **News, not Events.** An outlet's story is `kind` "news", an upcoming event in another town too (a county fair's
+   dates are News). Only something in St. Joseph or at CSB or SJU that a neighbour can go to is an Event, as from any
+   page. A game story (a result, a preview, an athlete's award) is News like any other, called by its team's town.
+5. `source_url` is the story's own link, `trust` secondhand, and the `category` as for any News (`school` for a
+   school's or a team's story). The title and blurb are your own words, never the headline copied or the story's text.
+
 ## Event size
 
 How far ahead neighbours need to hear, not how many people go (Jesse, 2026-10-07: "it depends
