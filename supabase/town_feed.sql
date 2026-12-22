@@ -1113,7 +1113,9 @@ as $$
                                                            'friends_only', p.friends_only,
                                                            'at_names', private.post_at_names(p.at_names),
                                                            -- Its comments as its sheet lists them (backlog 38).
-                                                           'comments', private.comment_count(p.id))),
+                                                           'comments', private.comment_count(p.id),
+                                                           -- Its poll, when it is one (BP app backlog 95).
+                                                           'poll', private.post_poll(p.id))),
          null::jsonb,
          s.spot
   from posts_scored p

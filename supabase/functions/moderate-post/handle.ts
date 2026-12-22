@@ -154,6 +154,9 @@ const postFacts = (e: any, by?: string | null) => [
   e.event_date ? `When: ${e.event_date}${e.start_time ? ` ${e.start_time}` : ''}` : null,
   e.location ? `Location: ${[e.location, ...(e.more_places ?? [])].join('; ')}` : null,
   e.description ? `Description: ${e.description}` : null,
+  // A poll's choices (BP app backlog 95), read with its question.
+  // One-to-one, so PostgREST sends an object; a list is read too.
+  [e.polls].flat()[0]?.choices?.length ? `Poll choices: ${[e.polls].flat()[0].choices.join(' / ')}` : null,
 ].filter(Boolean).join('\n')
 // Who a posting speaks for when posted as a Place or an Organizer's page (BP app business-accounts 09): its name, so its
 // own news isn't read as an ad. Null for a neighbour's own, and when the read finds none.
@@ -260,7 +263,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (!claimed) return reply({ ok: false, reason: 'Not checked.' }, 429)
     const { data: e } = await admin.from('club_events')
-      .select('id, kind, title, event_date, start_time, location, more_places, description, image_url, more_photos, as_place, as_page').eq('id', id).single()
+      .select('id, kind, title, event_date, start_time, location, more_places, description, image_url, more_photos, as_place, as_page, polls(choices)').eq('id', id).single()
     if (!e) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     // An everyday post is also asked its kind (backlog 74); an Event is not.
     const said = await verdict(e.kind === 'post' ? SYSTEM + KIND_RULE : SYSTEM, postFacts(e, await postedBy(admin, e)), photosOf(e))
@@ -421,7 +424,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
   if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
   if (!claimed) return reply({ ok: true, reason: '' })
   const { data: e } = await admin.from('club_events')
-    .select('id, kind, title, location, more_places, description, image_url, more_photos, as_place, as_page').eq('id', body.recheck).single()
+    .select('id, kind, title, location, more_places, description, image_url, more_photos, as_place, as_page, polls(choices)').eq('id', body.recheck).single()
   if (!e) return reply({ ok: true, reason: '' })
   const said = await verdict(SYSTEM, postFacts(e, await postedBy(admin, e)), photosOf(e))
   if (!said) { await unclaim(); return reply({ ok: false, reason: 'Could not auto-check.' }, 502) }

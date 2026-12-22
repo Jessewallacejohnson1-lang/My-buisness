@@ -26,7 +26,9 @@ function fakeDb({ rpc = {}, rows = {}, failWrite = {} }) {
         select: (list) => (cols = list.split(',').map((c) => c.trim()), q),
         update: (set) => (delete call.read, Object.assign(call, { write: table, set }), q),
         eq: (col, v) => (call.where = { ...call.where, [col]: v }, q),
-        single: async () => ({ data: row ? Object.fromEntries(cols.map((c) => [c, row[c] ?? null])) : null, error: null }),
+        // An embedded table, `polls(choices)`, comes back under its own name, as PostgREST sends it.
+        single: async () => ({ data: row ? Object.fromEntries(cols.map((c) => c.replace(/\(.*\)$/, '')).map((c) => [c, row[c] ?? null]))
+                                         : null, error: null }),
         then: (done, failed) => Promise.resolve({ error: failWrite[table] ?? null }).then(done, failed),
       };
       return q;
@@ -174,6 +176,14 @@ test('submit, a post (backlog 74): the same reading names its kind, sent back on
   }
   assert.match(systems[0], /^You moderate posts[\s\S]*"kind": "<one name or none>"\}$/);
   assert.doesNotMatch(systems[1], /kind"/);
+});
+
+test('submit, a poll (BP app backlog 95): its choices are read with its question', async () => {
+  const poll = { ...POST, title: 'Best pizza in town?', image_url: null, more_photos: null, location: null,
+                 polls: { choices: ['Bad Habit', "Kay's Kitchen"] } };
+  const said = await send({ submit: 'e1' }, { rpc: { claim_submit: { data: true, error: null } }, rows: { club_events: poll },
+                                             answers: [yes] });
+  assert.deepEqual(said.asked[0].says, ["Kind: post\nWords: Best pizza in town?\nPoll choices: Bad Habit / Kay's Kitchen"]);
 });
 
 const CLUB = { name: 'Thursday Runners', kind: 'Running', image_url: PHOTO('user-1/group-g1.jpg') };
