@@ -1269,9 +1269,10 @@ struct CommunityAPI {
     }
 
     /// Your own just-posted Event's card (`get_event_card`, BP app inside-cards 29), for the bell's "Your event is
-    /// live" door: nil for any failure, and the door keeps the card New post made.
+    /// live" door: nil for any failure, and the door keeps the card New post made. A sample bell's made-up id
+    /// ("sample-swap") makes no read, as in `statusIDs`: the server takes only a uuid (BP app backlog 105).
     func eventCard(id: String) async -> FeedCardItem? {
-        guard let data = try? await db.rpc("get_event_card", ["p_event": id]) else { return nil }
+        guard UUID(uuidString: id) != nil, let data = try? await db.rpc("get_event_card", ["p_event": id]) else { return nil }
         return (try? Self.myGoingRows(from: data))?.first.map { FeedCardItem($0) }
     }
 
