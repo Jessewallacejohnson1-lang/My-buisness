@@ -244,7 +244,7 @@ def keep(run, dry_run=False, fetch=fetch_url):
 def kept_lines(db, today, dry_run, fetch):
     from db import every_row
     rows = every_row(db, "club_events?select=id,title,event_date,start_time,all_day,source_name,share_card_url"
-                         f"&kind=eq.event&status=eq.approved&event_date=gte.{today}"
+                         f"&kind=eq.event&friends_only=is.false&status=eq.approved&event_date=gte.{today}"
                          f"&event_date=lte.{today + timedelta(days=DAYS)}&order=id")
     with ThreadPoolExecutor(8) as pool:
         pics = list(pool.map(lambda e: db.rest("POST", "rpc/event_picture", {"p_event": e["id"]}), rows))
