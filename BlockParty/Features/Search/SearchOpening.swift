@@ -349,10 +349,13 @@ private struct ForYouCard: View {
         .padding(.horizontal, OpeningMetric.wordsSide)
         .padding(.bottom, OpeningMetric.wordsFoot)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Edge to edge, in the card's own top corners: glass draws past a clip, so its shape carries them.
-        .glassEffect(.regular.tint(.black.opacity(OpeningMetric.glassTint)),
-                     in: UnevenRoundedRectangle(topLeadingRadius: OpeningMetric.cardCorner,
-                                                topTrailingRadius: OpeningMetric.cardCorner, style: .continuous))
+        // Edge to edge under the card's own top corners (its clip). The ticket's fallback, not `.glassEffect`: Apple's
+        // glass drew past the card's clip and over Search's top bar while the card scrolled under it (iOS 26.5).
+        .background {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(Color.black.opacity(OpeningMetric.glassTint))
+        }
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(.white.opacity(OpeningMetric.glassLineWhite))
