@@ -1,9 +1,9 @@
 import XCTest
 @testable import BlockParty
 
-/// The rules behind the map's today bubbles (TodayBubbles.swift): when an event counts
-/// down, is on, or has ended; how the countdown reads; how much ring is left; which event
-/// a spot's bubble shows first; how big the zoom draws it; and how far the squishy drag can pull.
+/// The rules behind the map's today cards (TodayBubbles.swift): when an event counts down,
+/// is on, or has ended; how VoiceOver says the wait; which event a spot's stack shows first; how
+/// big the zoom draws it; how a stack lies and which titles show; and how far the drag can pull.
 @MainActor
 final class TodayBubblesTests: XCTestCase {
     private func ev(_ id: String, _ start: String?, endAt: Date? = nil) -> FeedCardItem {
@@ -28,39 +28,12 @@ final class TodayBubblesTests: XCTestCase {
         XCTAssertEqual(TodayBubbleRules.phase(ev("all", "All day"), now: sevenPM), .untimed)
     }
 
-    /// Only the last hour counts down, with the ring; further out the bubble is its plain grey ring
-    /// (Jesse, 2026-11-17: "only do the countdown when it's under 1 hour").
-    func testCountdownOnlyInTheLastHour() {
-        XCTAssertNil(TodayBubbleRules.countdown(5 * 3600 + 3 * 60 + 59))
-        XCTAssertNil(TodayBubbleRules.countdown(3600), "under an hour, not at it")
-        XCTAssertEqual(TodayBubbleRules.countdown(3599), "59:59")
-        XCTAssertEqual(TodayBubbleRules.countdown(485), "8:05")
-        XCTAssertEqual(TodayBubbleRules.countdown(-3), "0:00")
-    }
-
-    /// Once a minute until the last hour, landing on its first second, then every second, so the
-    /// countdown never shows up late or counts in minutes.
-    func testTicksEveryMinuteThenEverySecondFromTheLastHour() {
-        let fast = Date(timeIntervalSince1970: 1_000_000)
-        XCTAssertEqual(TodayBubbleRules.nextTick(after: fast - 600, fast: fast), fast - 540)
-        XCTAssertEqual(TodayBubbleRules.nextTick(after: fast - 30, fast: fast), fast, "lands on it, never past it")
-        XCTAssertEqual(TodayBubbleRules.nextTick(after: fast, fast: fast), fast + 1)
-        XCTAssertEqual(TodayBubbleRules.nextTick(after: fast + 90, fast: fast), fast + 91)
-    }
-
     func testVoiceOverSaysTheCountdownInWords() {
         XCTAssertEqual(TodayBubbleRules.spokenCountdown(37 * 60 + 30), "37 minutes")
         XCTAssertEqual(TodayBubbleRules.spokenCountdown(3600 + 23 * 60), "1 hour 23 minutes")
         XCTAssertEqual(TodayBubbleRules.spokenCountdown(2 * 3600 + 30), "2 hours")
         XCTAssertEqual(TodayBubbleRules.spokenCountdown(61), "1 minute")
         XCTAssertEqual(TodayBubbleRules.spokenCountdown(20), "under a minute")
-    }
-
-    func testRingOnlyInTheLastHourAndEmptiesToTheStart() {
-        XCTAssertNil(TodayBubbleRules.ringLeft(3600))
-        XCTAssertEqual(TodayBubbleRules.ringLeft(3599)!, 1, accuracy: 0.001)
-        XCTAssertEqual(TodayBubbleRules.ringLeft(1800)!, 0.5, accuracy: 0.0001)
-        XCTAssertEqual(TodayBubbleRules.ringLeft(0), 0)
     }
 
     func testOrderPutsOnNowThenNextToStartThenUntimedAndDropsEnded() {
@@ -145,35 +118,50 @@ final class TodayBubblesTests: XCTestCase {
                        "today's as before")
     }
 
-    /// Jesse's sizes: 36 pt zoomed out, 46 at the opening zoom, 72 two steps in, held past either end.
-    func testTheBeadGrowsWithTheZoomFrom36To72() {
+    /// Jesse's pick on the map-cards mock, "grow": Luma's 40 pt at the opening zoom, 64 two steps in, 34 out, held past.
+    func testTheCardGrowsWithTheZoomFrom34To64() {
         let open = SJMapView.openZoom
-        XCTAssertEqual(TodayBubbleRules.bead(zoom: open), 46)
-        XCTAssertEqual(TodayBubbleRules.bead(zoom: open + 1), 59)
-        XCTAssertEqual(TodayBubbleRules.bead(zoom: open + 2), 72)
-        XCTAssertEqual(TodayBubbleRules.bead(zoom: open + 4), 72)
-        XCTAssertEqual(TodayBubbleRules.bead(zoom: open - 1.6), 36, accuracy: 0.001)
-        XCTAssertEqual(TodayBubbleRules.bead(zoom: 10), 36)
+        XCTAssertEqual(TodayBubbleRules.side(zoom: open), 40)
+        XCTAssertEqual(TodayBubbleRules.side(zoom: open + 1), 52)
+        XCTAssertEqual(TodayBubbleRules.side(zoom: open + 2), 64)
+        XCTAssertEqual(TodayBubbleRules.side(zoom: open + 4), 64)
+        XCTAssertEqual(TodayBubbleRules.side(zoom: open - 1), 36, accuracy: 0.001)
+        XCTAssertEqual(TodayBubbleRules.side(zoom: open - 1.5), 34, accuracy: 0.001)
+        XCTAssertEqual(TodayBubbleRules.side(zoom: 10), 34)
     }
 
-    func testDragFollowsThenResistsAndStretchIsCapped() {
+    func testDragFollowsThenResists() {
         XCTAssertEqual(TodayBubbleRules.rubber(0), 0)
         XCTAssertLessThan(TodayBubbleRules.rubber(10), 10)
         XCTAssertLessThan(TodayBubbleRules.rubber(1000), 23)            // a 40 pt drag moves it about 11 pt
         XCTAssertEqual(TodayBubbleRules.rubber(100), 16.22, accuracy: 0.05)
         XCTAssertEqual(TodayBubbleRules.rubber(-40), -TodayBubbleRules.rubber(40), accuracy: 0.0001)
-        XCTAssertEqual(TodayBubbleRules.stretch(distance: 11, speed: 0), 0.1, accuracy: 0.0001)
-        XCTAssertEqual(TodayBubbleRules.stretch(distance: 12, speed: 4000), 0.13)
     }
 
-    func testStretchMatrixStretchesAlongThePullAboutTheCentre() {
-        let m = TodayEventBubble.stretchMatrix(angle: 0, along: 1.1, across: 1 / 1.1, size: 64)
-        let centre = CGPoint(x: 32, y: 32).applying(m)
-        XCTAssertEqual(centre.x, 32, accuracy: 0.001); XCTAssertEqual(centre.y, 32, accuracy: 0.001)
-        let right = CGPoint(x: 42, y: 32).applying(m)
-        XCTAssertEqual(right.x, 43, accuracy: 0.001)                    // 10 pt along the pull becomes 11
-        let diag = TodayEventBubble.stretchMatrix(angle: .pi / 4, along: 1.2, across: 1, size: 64)
-        let p = CGPoint(x: 42, y: 42).applying(diag)                   // along the 45° pull
-        XCTAssertEqual(p.x, 44, accuracy: 0.001); XCTAssertEqual(p.y, 44, accuracy: 0.001)
+    /// Luma's stack (references/map-cards/SPEC.md): front tilts right, the next left, a third upright over the top;
+    /// never more than three cards.
+    func testAStackLaysUpToThreeCardsAsLumas() {
+        XCTAssertEqual(MapCardStack.lays(1), [.init(dx: 0, dy: 0, degrees: 0)])
+        XCTAssertEqual(MapCardStack.lays(2).map(\.degrees), [5, -5])
+        XCTAssertEqual(MapCardStack.lays(7).count, 3)
+        XCTAssertLessThan(MapCardStack.lays(3)[2].dy, 0, "the third peeks over the top")
+        let one = MapCardStack.reach(1, side: 40)
+        XCTAssertEqual(one.half, 20); XCTAssertEqual(one.top, -20); XCTAssertEqual(one.bottom, 20)
+        XCTAssertEqual(MapCardStack.titleTop(1, side: 40), 26, "6 pt under the card")
+        XCTAssertGreaterThan(MapCardStack.titleTop(3, side: 40), 26, "a stack's title sits under its lowest card")
+    }
+
+    /// A title shows unless it would cover another stack's cards or a title shown before it (Luma's).
+    func testATitleHidesWhereItWouldCoverAnotherStack() {
+        let title = CGSize(width: 100, height: 26)
+        // Far apart: both show.
+        XCTAssertEqual(MapCardStack.titled([("a", CGPoint(x: 100, y: 100), 1, title), ("b", CGPoint(x: 300, y: 100), 1, title)],
+                                           side: 40), ["a", "b"])
+        // b's card sits right under a: a's title would cover it and hides; b's shows.
+        XCTAssertEqual(MapCardStack.titled([("a", CGPoint(x: 100, y: 100), 1, title), ("b", CGPoint(x: 100, y: 150), 1, title)],
+                                           side: 40), ["b"])
+        // Side by side, their titles would run into each other: the first keeps its own.
+        XCTAssertEqual(MapCardStack.titled([("a", CGPoint(x: 100, y: 100), 1, title), ("b", CGPoint(x: 160, y: 100), 1, title)],
+                                           side: 40), ["a"])
     }
 }

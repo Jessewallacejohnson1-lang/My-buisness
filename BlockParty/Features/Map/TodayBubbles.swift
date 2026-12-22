@@ -1,7 +1,15 @@
 //
 //  TodayBubbles.swift
-//  Block Party — today's events on the map as glass-ringed photo bubbles.
+//  Block Party — today's events on the map as Luma's photo cards.
 //
+//  Map cards (BP app backlog 104, references/map-cards/, Jesse 2026-12-22: "yes to all, grow and keep green dot"):
+//  each spot is a small square photo card with a white edge, Luma's map copied (SPEC.md there), its Event's title
+//  under it in bold over a white halo, Apple's green dot first while it's on. Spots that touch stack: the front card
+//  tilts right, the next left, a third peeks over the top, and "+2 more" sits under the title. The card grows with
+//  the zoom, 40 pt at the opening zoom. A title that would cover another card or title hides. The round bubble,
+//  its glass ring, breath, countdown and Now tag below are gone; the touch, the pop-in and the friends stay.
+//
+//  The history it replaces:
 //  Jesse's map-today idea (2026-10-22; References and the approved mock in BP app
 //  `references/map-today/`, pulse.html). One bubble per place with an event today:
 //  the event's photo, else the place's photo, else its logo. Since map-glass-ring
@@ -61,18 +69,6 @@ enum TodayBubbleRules {
         event.when.flatMap { $0.timed ? $0.start : nil } ?? .distantFuture
     }
 
-    /// The last hour before a start, in seconds: the only time a bubble counts down, with its ring
-    /// (Jesse, 2026-11-17: "only do the countdown when it's under 1 hour").
-    static let lastHour = 3600
-
-    /// "8:05" in the last hour, as its ring empties; nil further out, where the bubble is its
-    /// plain grey ring.
-    static func countdown(_ secondsLeft: Int) -> String? {
-        guard secondsLeft < lastHour else { return nil }
-        let s = max(0, secondsLeft)
-        return "\(s / 60):\(String(format: "%02d", s % 60))"
-    }
-
     /// The countdown as VoiceOver says it: "1 hour 23 minutes", "37 minutes", "under a minute".
     static func spokenCountdown(_ secondsLeft: Int) -> String {
         let m = max(0, secondsLeft) / 60, h = m / 60, rest = m % 60
@@ -81,18 +77,6 @@ enum TodayBubbleRules {
         if h == 0 { return mins }
         let hours = h == 1 ? "1 hour" : "\(h) hours"
         return rest == 0 ? hours : "\(hours) \(mins)"
-    }
-
-    /// How much of the ring is left: full an hour out, empty at the start; nil before the last hour.
-    static func ringLeft(_ secondsLeft: Int) -> Double? {
-        guard secondsLeft < lastHour else { return nil }
-        return max(0, Double(secondsLeft) / Double(lastHour))
-    }
-
-    /// A bubble's next redraw after `date`: once a minute until `fast`, the start of its last hour
-    /// (landing on it exactly), then every second, as the countdown shows seconds only then.
-    static func nextTick(after date: Date, fast: Date) -> Date {
-        date < fast ? min(date.addingTimeInterval(60), fast) : date.addingTimeInterval(1)
     }
 
     /// A spot's events in the order its bubble and card show them: the ones on now (earliest
@@ -115,7 +99,7 @@ enum TodayBubbleRules {
     }
 
     /// The tag under another day's bubble (inside-cards 19): "Tomorrow", "Thu, Nov 19", or "Until Dec 15"
-    /// while one that began before today is still on; never a countdown. nil for today's, which count down.
+    /// while one that began before today is still on; never a countdown. nil for today's.
     static func dayTag(_ event: FeedCardItem, now: Date) -> String? {
         guard let when = event.when, Town.days(from: now, to: when.start) != 0 else { return nil }
         if let until = event.row(at: now, when: when).until { return until }
@@ -136,12 +120,12 @@ enum TodayBubbleRules {
         events.firstIndex { !$0.friendsGoing.isEmpty } ?? 0
     }
 
-    /// The bead's width at a zoom, in points: 46 at the opening zoom, growing two zoom steps
-    /// in to 72 and shrinking 1.6 steps out to 36, and holding past either end.
-    static func bead(zoom: Double) -> CGFloat {
+    /// A card's side at a zoom, in points: Luma's 40 at the opening zoom, 12 more a zoom step in up to 64, 4 fewer a
+    /// step out down to 34, held past either end (Jesse's pick on the map-cards mock, "grow", 2026-12-22).
+    static func side(zoom: Double) -> CGFloat {
         let open = SJMapView.openZoom
-        if zoom >= open { return min(72, 46 + CGFloat(zoom - open) * 13) }
-        return max(36, 46 - CGFloat(open - zoom) * 6.25)
+        if zoom >= open { return min(64, 40 + CGFloat(zoom - open) * 12) }
+        return max(34, 40 - CGFloat(open - zoom) * 4)
     }
 
     /// Rubber-band pull: follows the finger at first, then resists. A 40 pt drag moves it about
@@ -149,12 +133,6 @@ enum TodayBubbleRules {
     static func rubber(_ distance: CGFloat, dimension: CGFloat = 23, constant: CGFloat = 0.55) -> CGFloat {
         (distance * dimension * constant) / (dimension + constant * abs(distance))
     }
-
-    /// How far the bubble stretches along the pull, from how far it's pulled and how fast.
-    static func stretch(distance: CGFloat, speed: CGFloat) -> CGFloat {
-        min(0.13, distance / 110 + speed / 5200)
-    }
-
 }
 
 // MARK: - Clock
@@ -189,12 +167,17 @@ struct TodayBubble: Identifiable {
     /// Its place in the opening pop-in, earliest start first.
     var order = 0
 
-    /// The one the bubble shows.
+    /// The one the front card shows.
     var event: FeedCardItem { events[0] }
 
-    /// Its picture, as the card's first photo: the event's own, else its place's photo, else
-    /// its place's logo (`isLogo` sits a logo inside the glass).
-    var picture: (url: URL, isLogo: Bool)? {
+    /// The front card's picture, as the map card's first photo.
+    var picture: (url: URL, isLogo: Bool)? { Self.picture(of: event) }
+
+    /// Every one of its events' pictures, for the prefetch: a stack shows up to three.
+    var pictures: [URL] { events.compactMap { Self.picture(of: $0)?.url } }
+
+    /// An event's picture: its own, else its place's photo, else its place's logo (`isLogo` sits a logo on white).
+    static func picture(of event: FeedCardItem) -> (url: URL, isLogo: Bool)? {
         switch event.photos().first {
         case .eventPhoto(let url), .placePhoto(let url, _, _, _): (url, false)
         case .placeLogo(let logo): (logo.url, true)
@@ -203,27 +186,82 @@ struct TodayBubble: Identifiable {
     }
 }
 
-/// The map's zoom as the bubbles size themselves by it, kept out of the map view so a pinch
-/// redraws only the bubbles (as `CompassHeading` keeps the bearing to the compass).
+/// The map's zoom as the cards size themselves by it, kept out of the map view so a pinch
+/// redraws only the cards (as `CompassHeading` keeps the bearing to the compass).
 @Observable
 final class MapZoom {
-    private(set) var bead: CGFloat = 46
+    private(set) var side: CGFloat = 40
 
     func update(_ zoom: Double) {
-        let new = TodayBubbleRules.bead(zoom: zoom)
-        if abs(new - bead) >= 0.25 { bead = new }
+        let new = TodayBubbleRules.side(zoom: zoom)
+        if abs(new - side) >= 0.25 { side = new }
     }
 }
 
-// MARK: - The bubble
+// MARK: - The stack (pure, tested in TodayBubblesTests)
+
+/// How a spot's cards lie, measured off Jesse's Luma screenshot (BP app references/map-cards/SPEC.md).
+enum MapCardStack {
+    /// One card's place: its offset from the stack's centre as shares of the card's side, and its tilt.
+    struct Lay: Equatable {
+        let dx: CGFloat, dy: CGFloat, degrees: Double
+    }
+
+    /// Front first: up to three cards. Luma's front card tilts 5° right of the stack's middle, the next 5° left,
+    /// the third sits upright over the top.
+    static func lays(_ count: Int) -> [Lay] {
+        switch count {
+        case ...1: [Lay(dx: 0, dy: 0, degrees: 0)]
+        case 2: [Lay(dx: 0.29, dy: 0, degrees: 5), Lay(dx: -0.29, dy: 0, degrees: -5)]
+        default: [Lay(dx: 0.29, dy: 0.17, degrees: 5), Lay(dx: -0.29, dy: 0.12, degrees: -5), Lay(dx: 0, dy: -0.2, degrees: 0)]
+        }
+    }
+
+    /// The stack's reach from its centre at `side`: half its width, its top and its bottom (a tilted card's
+    /// corner dips about 2 pt).
+    static func reach(_ count: Int, side: CGFloat) -> (half: CGFloat, top: CGFloat, bottom: CGFloat) {
+        let lays = lays(count), tilt: CGFloat = count > 1 ? 2 : 0
+        return (side / 2 + (lays.map { abs($0.dx) }.max() ?? 0) * side + tilt,
+                (lays.map(\.dy).min() ?? 0) * side - side / 2 - tilt,
+                (lays.map(\.dy).max() ?? 0) * side + side / 2 + tilt)
+    }
+
+    /// The title's top under the stack: Luma's card bottom to the cap's top is 8.5 pt, so the line box 6 below.
+    static func titleTop(_ count: Int, side: CGFloat) -> CGFloat { reach(count, side: side).bottom + 6 }
+
+    /// The title's widest line, as Luma's (SPEC.md: 122 to 126 pt).
+    static let titleWidth: CGFloat = 128
+
+    /// Which stacks keep their title (Luma's): in `stacks`' order, a title shows when it would cover no other stack's
+    /// cards and no title shown before it. `title` is each title's size, measured.
+    static func titled(_ stacks: [(id: String, at: CGPoint, count: Int, title: CGSize)], side: CGFloat) -> Set<String> {
+        let cards = stacks.map { s -> CGRect in
+            let r = reach(s.count, side: side)
+            return CGRect(x: s.at.x - r.half, y: s.at.y + r.top, width: 2 * r.half, height: r.bottom - r.top)
+        }
+        var shown: [CGRect] = [], ids = Set<String>()
+        for (i, s) in stacks.enumerated() {
+            let title = CGRect(x: s.at.x - s.title.width / 2, y: s.at.y + titleTop(s.count, side: side),
+                               width: s.title.width, height: s.title.height)
+            let covers = cards.enumerated().contains { $0.offset != i && $0.element.intersects(title) }
+                || shown.contains { $0.intersects(title) }
+            if !covers { shown.append(title); ids.insert(s.id) }
+        }
+        return ids
+    }
+}
+
+// MARK: - The cards
 
 struct TodayEventBubble: View {
     let bubble: TodayBubble
     let zoom: MapZoom
     var selected = false
-    /// On Search's small map (BP app happening-now 09): the bead alone, no tag and no faces, and the map under it
+    /// On Search's small map (BP app happening-now 09): the cards alone, no title and no faces, and the map under them
     /// takes the touch.
     var still = false
+    /// Its title under it; off where it would cover another stack (`MapCardStack.titled`).
+    var titled = true
     let onTap: () -> Void
 
     @ObservedObject private var images = POILogoCache.shared
@@ -231,52 +269,67 @@ struct TodayEventBubble: View {
 
     @State private var shown = false
     @State private var pull: CGSize = .zero
-    @State private var stretch: CGFloat = 0
     @State private var pressed = false
-    @State private var dragStart: Date?
+    @State private var touching = false
 
-    private static let bead: CGFloat = 46
-    /// The photo's share of the button: the record button's red, 0.845 of it (BP app
-    /// references/map-glass-ring/SPEC.md), so the glass ring is 3.5 pt wide at 46.
-    private static let window: CGFloat = 0.845
-    private static let ring: CGFloat = 53
-    private static let breath: Double = 2.4       // seconds per breath (Jesse's pick on the mock)
-    private static let swell: CGFloat = 0.04      // 4% bigger at the peak
+    /// Drawn at Luma's 40 pt and scaled as a whole, so a pinch never redraws the photos.
+    private static let card: CGFloat = 40
+    /// Luma's white edge and corners (SPEC.md): 2 pt, 6.5 pt outside, 4.5 inside.
+    private static let edge: CGFloat = 2
+    private static let corner: CGFloat = 6.5
 
     var body: some View {
-        // Drawn at 46 pt and scaled as a whole, so a pinch never redraws the photo.
-        let scale = zoom.bead / Self.bead * (selected ? 1.12 : 1)
+        let count = min(3, bubble.events.count)
+        let lays = MapCardStack.lays(count)
+        // The tapped one grows 15% (the mock's), a pressed one gives 5%.
+        let side = zoom.side * (selected ? 1.15 : 1) * (pressed ? 0.95 : 1)
         let friends = still ? [] : TodayBubbleRules.friends(bubble.events)
-        // Where the bubble's rim crosses its top right, at 45 degrees.
-        let rim = Self.bead * scale / 2 * 0.7071
-        // Room for the shadow bleed to spread (2.1x the bead) and the faces to reach past the rim
-        // without being clipped by the annotation's frame; only the bead and faces take touches.
-        let room = max(104 * scale, friends.isEmpty ? 0 : 2 * (rim + BubbleFaces.reach))
-        TimelineView(BubbleTicks(fast: fastFrom)) { tick in
+        let reach = MapCardStack.reach(count, side: zoom.side)
+        let titleTop = MapCardStack.titleTop(count, side: zoom.side)
+        // Room for the title under it, mirrored above so the stack's centre stays on the spot, and for the faces.
+        let width = max(MapCardStack.titleWidth, 2 * (reach.half * 1.15 + BubbleFaces.reach))
+        let height = 2 * (titleTop + 64)
+        TimelineView(.everyMinute) { tick in
             let now = TodayBubbleClock.now(tick.date)
             let phase = TodayBubbleRules.phase(bubble.event, now: now)
             // Another day's Event, its page's ask (inside-cards 19): its day, unless it's on now.
             let day = phase == .live ? nil : TodayBubbleRules.dayTag(bubble.event, now: now)
             ZStack {
                 ZStack {
-                    if phase == .live { LiveBleed(bead: Self.bead, period: Self.breath, still: reduceMotion) }
-                    breathing(phase == .live, gel(phase, scale: scale))
-                }
-                .scaleEffect(scale)
-                if !still {
-                    tag(phase, day: day)
-                        .offset(y: Self.bead * scale / 2 + 20)
-                }
-                if !friends.isEmpty {
-                    BubbleFaces(friends: friends)
-                        // A touch on a face is a touch on the bubble.
+                    ForEach(Array(lays.enumerated().reversed()), id: \.offset) { i, lay in
+                        card(bubble.events[i])
+                            .rotationEffect(.degrees(lay.degrees))
+                            .offset(x: lay.dx * Self.card, y: lay.dy * Self.card)
+                    }
+                    // The stack takes the touch, at least 44 pt to the finger however small the zoom draws it.
+                    let at40 = MapCardStack.reach(count, side: Self.card), least = 44 * Self.card / side
+                    Color.clear
+                        .frame(width: max(2 * at40.half, least), height: max(at40.bottom - at40.top, least))
+                        .contentShape(Rectangle())
+                        .offset(y: (at40.top + at40.bottom) / 2)
                         .gesture(squish)
-                        // They follow a drag with the bubble (`pull` is in the bubble's own points).
-                        .offset(x: rim + pull.width * scale, y: -rim + pull.height * scale)
+                }
+                .scaleEffect(side / Self.card)
+                .offset(pull)
+                if !friends.isEmpty, let front = lays.first {
+                    BubbleFaces(friends: friends)
+                        // A touch on a face is a touch on the card.
+                        .gesture(squish)
+                        // The first face's centre on the front card's top edge, a fifth in from its right: Luma has
+                        // none, so today's spot on the bubble's top right, kept (Jesse, map-cards Check-in 1).
+                        .offset(x: front.dx * side + side * 0.18 + 10 + pull.width,
+                                y: front.dy * side - side / 2 + pull.height)
+                }
+                if !still && titled {
+                    Color.clear
+                        .frame(width: 0, height: 0)
+                        .overlay(alignment: .top) { title(phase: phase, day: day) }
+                        .offset(x: pull.width, y: titleTop + pull.height)
                 }
             }
-            .frame(width: room, height: room)
+            .frame(width: width, height: height)
             .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.65), value: selected)
+            .animation(.spring(response: 0.18, dampingFraction: 0.8), value: pressed)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(a11yLabel(phase, day: day, friends: friends))
             .accessibilityAddTraits(.isButton)
@@ -291,181 +344,89 @@ struct TodayEventBubble: View {
         }
     }
 
-    /// When the bubble starts redrawing every second: the start of its last hour (the countdown
-    /// shows seconds only then, and the ring only moves then); on, untimed or over, now. Before
-    /// that it redraws once a minute (`BubbleTicks`).
-    private var fastFrom: Date {
-        let real = Date()
-        guard case .upcoming(let left) = TodayBubbleRules.phase(bubble.event, now: TodayBubbleClock.now(real))
-        else { return real }
-        return real.addingTimeInterval(TimeInterval(left - TodayBubbleRules.lastHour))
-    }
-
     // MARK: Parts
 
-    /// The bead: the Camera's record button, a Liquid Glass disc with the photo set flat in
-    /// its middle so the glass shows only as the ring, squished and stretched by the finger.
-    private func gel(_ phase: TodayBubbleRules.Phase, scale: CGFloat) -> some View {
-        let angle = Angle(radians: atan2(pull.height, pull.width))
-        // At least 44 pt to the finger however small the zoom draws it.
-        let target = max(Self.bead * 1.2, 44 / scale)
-        let base: CGFloat = pressed ? 0.95 : 1
-        return ZStack {
-            Circle()
-                .fill(MapBubbleInk.ink.opacity(0.30))
-                .frame(width: Self.bead - 6, height: Self.bead - 6)
-                .blur(radius: 7)
-                .offset(y: 5)
-            ring(phase)
-            photo
-                .frame(width: Self.bead, height: Self.bead)
-                // Plain, not .interactive(): the interactive glass swells and whitens under
-                // the finger on top of our own squish, which washed the photo out (frames
-                // 2026-10-22). The squish below is the touch response Jesse tuned.
-                // Dark like the Camera's, and the Now dot's green while it's on (Jesse, 2026-11-17).
-                // It turns at the start, with the tag's Now: the glass's tint doesn't animate (frames 2026-11-17).
-                .glassEffect(.regular.tint(phase == .live ? MapBubbleInk.live : MapBubbleInk.glass), in: Circle())
-                // The simulator's glass draws no edge light; the Camera's ring has one (frames 2026-11-17).
-                .overlay { RecordRim() }
-                // The glass never takes the touch itself: when it did, iOS lit it up and
-                // swelled it white over the photo and the ring (frames 2026-10-22). The
-                // clear disc on top takes the drag instead.
-                .allowsHitTesting(false)
-            Circle()
-                .fill(.clear)
-                .frame(width: target, height: target)
-                .contentShape(Circle())
-                .gesture(squish)
-        }
-        .frame(width: 64, height: 64)
-        // One affine matrix (stretch along the pull, thin across it) rather than rotate,
-        // scale, rotate back: the glass layer took the scale but not the rotations, so it
-        // stretched sideways while the photo stretched along the pull (frames 2026-10-22).
-        .transformEffect(Self.stretchMatrix(angle: angle.radians, along: base * (1 + stretch),
-                                            across: base / (1 + stretch), size: 64))
-        .offset(pull)
-    }
-
-    /// Scale by `along` in the pull's direction and `across` at right angles, about the
-    /// centre of a `size` square view.
-    static func stretchMatrix(angle: Double, along: CGFloat, across: CGFloat, size: CGFloat) -> CGAffineTransform {
-        let c = CGFloat(cos(angle)), s = CGFloat(sin(angle)), h = size / 2
-        let m = CGAffineTransform(a: along * c * c + across * s * s, b: (along - across) * c * s,
-                                  c: (along - across) * c * s, d: along * s * s + across * c * c,
-                                  tx: 0, ty: 0)
-        return CGAffineTransform(translationX: -h, y: -h).concatenating(m).concatenating(CGAffineTransform(translationX: h, y: h))
+    /// One card: the photo in a 2 pt white edge, with Luma's soft shadow.
+    private func card(_ event: FeedCardItem) -> some View {
+        let inner = Self.card - 2 * Self.edge
+        return picture(of: event, side: inner)
+            .frame(width: inner, height: inner)
+            .clipShape(RoundedRectangle(cornerRadius: Self.corner - Self.edge, style: .continuous))
+            .padding(Self.edge)
+            .background { RoundedRectangle(cornerRadius: Self.corner, style: .continuous).fill(MapBubbleInk.paper) }
+            .compositingGroup()
+            .shadow(color: MapBubbleInk.ink.opacity(0.16), radius: 2, x: 0, y: 1)
     }
 
     @ViewBuilder
-    private var photo: some View {
-        let picture = bubble.picture
+    private func picture(of event: FeedCardItem, side: CGFloat) -> some View {
+        let picture = TodayBubble.picture(of: event)
         let image = picture.flatMap { images.image(for: $0.url) }
-        let isLogo = picture?.isLogo ?? false
-        let side = Self.bead * Self.window
-        ZStack {
-            if let image, !isLogo {
-                Image(uiImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: side, height: side)
-            } else {
-                // A logo, or no picture at all, sits on white, as on the Camera's button the red does.
-                Circle().fill(MapBubbleInk.paper)
+        if let image, picture?.isLogo == false {
+            Image(uiImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: side, height: side)
+        } else {
+            // A logo, or no picture at all, sits on white.
+            ZStack {
+                MapBubbleInk.paper
                 if let image {
                     Image(uiImage: image)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .padding(4)
+                        .padding(3)
                 } else {
-                    Image(systemName: (bubble.event.category ?? .other).glyph)
-                        .font(.sans(17).weight(.semibold))
+                    Image(systemName: (event.category ?? .other).glyph)
+                        .font(.sans(15).weight(.semibold))
                         .foregroundStyle(MapBubbleInk.ink)
                 }
             }
         }
-        .frame(width: side, height: side)
-        // Cut clean, as the record button's red: no fade, no bend.
-        .clipShape(Circle())
     }
 
-    @ViewBuilder
-    private func ring(_ phase: TodayBubbleRules.Phase) -> some View {
-        if case .upcoming(let left) = phase, let rest = TodayBubbleRules.ringLeft(left) {
-            ZStack {
-                Circle().stroke(MapBubbleInk.ink.opacity(0.07), lineWidth: 2)
-                Circle()
-                    .trim(from: 0, to: rest)
-                    .stroke(MapBubbleInk.ink, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.9), value: rest)
-            }
-            .frame(width: Self.ring, height: Self.ring)
+    /// The title under the cards, Luma's: two lines at most, bold, ink over a white halo, Apple's green dot first
+    /// while it's on (Jesse: "keep green dot"); another day's day under it, then "+2 more" for a stack, in grey.
+    private func title(phase: TodayBubbleRules.Phase, day: String?) -> some View {
+        let dot = Text(Image(systemName: "circle.fill")).font(.glyph(6)).foregroundStyle(Hue.now)
+        let more = bubble.events.count - 1
+        return VStack(spacing: 1.5) {
+            (phase == .live ? Text("\(dot) \(bubble.event.title)") : Text(bubble.event.title))
+                .font(.sansBold(11))
+                .foregroundStyle(MapBubbleInk.ink.opacity(0.88))
+                .lineLimit(2)
+            if let day { Text(day).font(.sansBold(11)).foregroundStyle(MapBubbleInk.ink.opacity(0.75)) }
+            if more > 0 { Text("+\(more) more").font(.sansBold(11)).foregroundStyle(MapBubbleInk.ink.opacity(0.75)) }
         }
-    }
-
-    @ViewBuilder
-    private func tag(_ phase: TodayBubbleRules.Phase, day: String?) -> some View {
-        if let day {
-            Text(day).modifier(BubbleTag())
-        } else {
-            switch phase {
-            case .live:
-                HStack(spacing: 5) {
-                    Circle().fill(Hue.now).frame(width: 7, height: 7)
-                    Text("Now")
-                }
-                .modifier(BubbleTag())
-            case .upcoming(let left):
-                if let countdown = TodayBubbleRules.countdown(left) {
-                    Text(countdown)
-                        .monospacedDigit()
-                        .modifier(BubbleTag())
-                }
-            case .untimed, .ended:
-                EmptyView()
-            }
-        }
-    }
-
-    /// The slow breath while it's on: 1 → 1.04 → 1 every 2.4 s, eased like a sine.
-    @ViewBuilder
-    private func breathing<C: View>(_ on: Bool, _ content: C) -> some View {
-        if on && !reduceMotion {
-            TimelineView(.animation) { t in
-                let p = t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.breath) / Self.breath
-                content.scaleEffect(1 + Self.swell * CGFloat((1 - cos(2 * .pi * p)) / 2))
-            }
-        } else {
-            content
-        }
+        .multilineTextAlignment(.center)
+        .frame(width: MapCardStack.titleWidth)
+        .fixedSize(horizontal: false, vertical: true)
+        // The halo: map labels' white edge, so the words read over roads and parks.
+        .shadow(color: MapBubbleInk.paper, radius: 0.6)
+        .shadow(color: MapBubbleInk.paper, radius: 0.6)
+        .shadow(color: MapBubbleInk.paper.opacity(0.9), radius: 1.5)
+        .allowsHitTesting(false)
     }
 
     // MARK: Touch
 
-    /// Any direction: the bubble follows the finger with rubber-band resistance, stretches
-    /// along the pull and thins across it, then springs home with the release speed and one
-    /// small wobble. A touch that barely moves is a tap.
+    /// Any direction: the cards follow the finger with rubber-band resistance and spring home with one small wobble.
+    /// A touch that barely moves is a tap.
     private var squish: some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { v in
-                if dragStart == nil {
-                    dragStart = Date()
-                    withAnimation(.spring(response: 0.18, dampingFraction: 0.8)) { pressed = true }
-                }
+                if !touching { touching = true; pressed = true }
                 let raw = v.translation
                 let d = hypot(raw.width, raw.height)
                 let f = d > 0 ? TodayBubbleRules.rubber(d) / d : 0
-                let speed = hypot(v.velocity.width, v.velocity.height)
                 pull = CGSize(width: raw.width * f, height: raw.height * f)
-                stretch = TodayBubbleRules.stretch(distance: hypot(pull.width, pull.height), speed: speed)
             }
             .onEnded { v in
                 let moved = hypot(v.translation.width, v.translation.height)
-                dragStart = nil
+                touching = false
                 // Stiffness 300, damping 15: home in about half a second with one small overshoot.
                 withAnimation(.interpolatingSpring(stiffness: 300, damping: 15)) {
                     pull = .zero
-                    stretch = 0
                     pressed = false
                 }
                 if moved < 6 { onTap() }
@@ -485,7 +446,7 @@ struct TodayEventBubble: View {
     }
 }
 
-/// Friends Going, on a bubble's rim: up to two faces, then a white "+3". 20 pt, each tucked a third
+/// Friends Going, on a card's top right: up to two faces, then a white "+3". 20 pt, each tucked a third
 /// under the one before as `FriendFaces` does, the first face centred on the spot it's offset to
 /// (Jesse at five-tabs 08's Check-in 1, 2026-11-05: BP app references/friends-on-map).
 private struct BubbleFaces: View {
@@ -522,96 +483,9 @@ private struct BubbleFaces: View {
     }
 }
 
-/// A dark shadow bleeding out from under a live bubble once per breath, fading as it spreads.
-private struct LiveBleed: View {
-    let bead: CGFloat
-    let period: Double
-    let still: Bool
-
-    var body: some View {
-        if still {
-            disc.opacity(0.25)
-        } else {
-            TimelineView(.animation) { t in
-                let p = t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
-                let e = Self.ease(p)
-                disc.scaleEffect(0.95 + 1.15 * e).opacity(0.9 * (1 - e))
-            }
-        }
-    }
-
-    private var disc: some View {
-        Circle()
-            .fill(RadialGradient(stops: [
-                .init(color: MapBubbleInk.ink.opacity(0.6), location: 0.55),    // 1.5x the mock's 0.42:
-                .init(color: MapBubbleInk.ink.opacity(0.26), location: 0.78),   // faint on tan (Jesse, Check-in 2)
-                .init(color: .clear, location: 1),
-            ], center: .center, startRadius: 0, endRadius: bead / 2))
-            .frame(width: bead, height: bead)
-            .allowsHitTesting(false)
-    }
-
-    /// The mock's cubic-bezier(.2, .6, .35, 1): quick out, long soft tail.
-    static func ease(_ p: Double) -> Double {
-        UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.2, y: 0.6),
-                         endControlPoint: UnitPoint(x: 0.35, y: 1)).value(at: p)
-    }
-}
-
-/// A bubble's redraws: once a minute until `fast`, then every second (`TodayBubbleRules.nextTick`).
-/// Fixed times, so a bubble crossing into its last hour counts seconds even if nothing redraws it.
-private struct BubbleTicks: TimelineSchedule {
-    let fast: Date
-
-    func entries(from start: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
-        var next = start
-        return AnyIterator {
-            defer { next = TodayBubbleRules.nextTick(after: next, fast: fast) }
-            return next
-        }
-    }
-}
-
-/// The record button's edge: a thin light on the outer rim, bright top and bottom and faint at the
-/// sides, and a hairline just outside it, as measured off Jesse's Camera screenshot (BP app
-/// references/map-glass-ring/SPEC.md: the light's strength every 30 degrees from the top).
-private struct RecordRim: View {
-    private static let light: [Double] = [0.72, 0.42, 0.2, 0.05, 0.08, 0.36, 0.72, 0.33, 0.06, 0.05, 0.2, 0.42, 0.72]
-
-    var body: some View {
-        ZStack {
-            Circle().strokeBorder(
-                AngularGradient(stops: Self.light.enumerated().map { i, a in
-                    .init(color: MapBubbleInk.paper.opacity(a), location: Double(i) / 12)
-                }, center: .center, startAngle: .degrees(-90), endAngle: .degrees(270)),
-                lineWidth: 1)
-            Circle().stroke(MapBubbleInk.ink.opacity(0.45), lineWidth: 0.5)
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-/// The time tag under a bubble: a small glass capsule, ink text.
-private struct BubbleTag: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .font(.sans(13).weight(.bold))
-            .foregroundStyle(MapBubbleInk.ink)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .glassEffect(.regular, in: Capsule())
-            .fixedSize()
-            .allowsHitTesting(false)
-    }
-}
-
 /// The map is drawn light in both appearances, so the bubble's ink is the light-canvas ink.
 private enum MapBubbleInk {
     static let ink = Hue.ink.onLightCanvas
-    /// The record button's dark glass ring (BP app references/map-glass-ring).
-    static let glass = Hue.ink.onLightCanvas.opacity(0.66)
-    /// The ring while the event is on: the Now dot's green (Jesse, 2026-11-17).
-    static let live = Hue.now.onLightCanvas.opacity(0.85)
-    /// Under a logo, or a bubble with no picture.
+    /// The cards' white edge and the titles' halo; under a logo, or a card with no picture.
     static let paper = Hue.surface.onLightCanvas
 }
