@@ -47,9 +47,12 @@ final class PollTests: XCTestCase {
         XCTAssertEqual(TownPoll(choices: ["A", "B"], endsAt: ends, mine: 0, votes: [14, 10]).tally(now), "24 votes · 2 days left")
         XCTAssertEqual(TownPoll(choices: ["A", "B"], endsAt: ends, mine: 0, votes: [1, 0]).tally(now), "1 vote · 2 days left")
         XCTAssertEqual(TownPoll(choices: ["A", "B"], endsAt: now, votes: [3, 4]).tally(now), "7 votes · Final results")
+        XCTAssertEqual(TownPoll.left(3 * 86_400 - 90), "3 days left", "a new 3-day poll")
         XCTAssertEqual(TownPoll.left(86_400), "1 day left")
-        XCTAssertEqual(TownPoll.left(5 * 3_600 + 59 * 60), "5 hours left")
+        XCTAssertEqual(TownPoll.left(36 * 3_600 - 60), "1 day left")
+        XCTAssertEqual(TownPoll.left(5 * 3_600 + 59 * 60), "6 hours left")
         XCTAssertEqual(TownPoll.left(3_600), "1 hour left")
+        XCTAssertEqual(TownPoll.left(59 * 60), "59 minutes left")
         XCTAssertEqual(TownPoll.left(20), "1 minute left")
         XCTAssertEqual(TownPoll(choices: ["A", "B"], endsAt: ends, votes: [0, 0]).percents, [0, 0])
     }

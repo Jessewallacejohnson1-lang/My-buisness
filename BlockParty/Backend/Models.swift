@@ -628,10 +628,11 @@ nonisolated struct TownPoll: Hashable, Sendable, Decodable {
         return "\(total) \(total == 1 ? "vote" : "votes") · \(when)"
     }
 
-    /// Instagram's "2 days left": whole days, then hours, then minutes, rounded down.
+    /// "3 days left" from a new 3-day poll: days to the nearest once a day or more is left, then hours, then minutes.
     static func left(_ seconds: TimeInterval) -> String {
-        let minutes = max(Int(seconds / 60), 1)
-        let (days, hours) = (minutes / 1440, minutes / 60)
+        let minutes = max(Int((seconds / 60).rounded(.up)), 1)
+        let days = minutes >= 1440 ? Int((Double(minutes) / 1440).rounded()) : 0
+        let hours = minutes >= 60 ? Int((Double(minutes) / 60).rounded()) : 0
         if days > 0 { return days == 1 ? "1 day left" : "\(days) days left" }
         if hours > 0 { return hours == 1 ? "1 hour left" : "\(hours) hours left" }
         return minutes == 1 ? "1 minute left" : "\(minutes) minutes left"

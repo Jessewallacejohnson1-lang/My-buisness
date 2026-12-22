@@ -27,6 +27,21 @@ struct PollDraft: Equatable {
     static func length(_ days: Int) -> String { days == 7 ? "1 week" : days == 1 ? "1 day" : "\(days) days" }
 }
 
+/// The Poll tile's mark, as 01-new-post.html draws it: three ink bars of 17, 11 and 20 pt, 4.4 tall, 2.4 apart, in a
+/// 22 by 20 box. SF Symbols has no bars this plain (its `chart.bar.doc.horizontal` reads as a page).
+struct PollGlyph: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2.4) {
+            ForEach([17.0, 11.0, 20.0], id: \.self) { width in
+                Capsule().frame(width: width, height: 4.4)
+            }
+        }
+        .frame(width: 22, height: 20, alignment: .leading)
+        .foregroundStyle(Hue.ink)
+        .accessibilityHidden(true)
+    }
+}
+
 enum NewPollCopy {
     static let tile = "Poll"
     static let question = "Ask a question"

@@ -1267,10 +1267,12 @@ struct NewPostSheet: View {
             }
             .padding(.horizontal, -(NewPostMetric.tap - NewPostMetric.round) / 2)
             if model.editing == nil {
-                tile(glyph: "calendar", word: NewPostCopy.event, action: openEvent)
+                tile(word: NewPostCopy.event, action: openEvent) {
+                    Image(systemName: "calendar").font(.glyph(NewPostMetric.tileGlyph, weight: .medium))
+                }
                     .accessibilityLabel(NewEventCopy.title)
                 // Under Event, 9 apart (01-new-post.html), the same size (BP app backlog 95).
-                tile(glyph: "chart.bar.doc.horizontal", word: NewPollCopy.tile, action: openPoll)
+                tile(word: NewPollCopy.tile, action: openPoll) { PollGlyph() }
                     .padding(.top, NewPostMetric.tilesGap - NewPostMetric.toolsGap)
             }
         }
@@ -1280,10 +1282,10 @@ struct NewPostSheet: View {
         .background(Hue.paper)
     }
 
-    private func tile(glyph: String, word: String, action: @escaping () -> Void) -> some View {
+    private func tile<Glyph: View>(word: String, action: @escaping () -> Void, @ViewBuilder glyph: () -> Glyph) -> some View {
         Button(action: action) {
             VStack(spacing: NewPostMetric.tileGap) {
-                Image(systemName: glyph).font(.glyph(NewPostMetric.tileGlyph, weight: .medium))
+                glyph()
                 Text(word).font(.displaySemi(16))
             }
             .foregroundStyle(Hue.ink)

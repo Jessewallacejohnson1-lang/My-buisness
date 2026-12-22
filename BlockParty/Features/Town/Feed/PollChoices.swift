@@ -49,6 +49,8 @@ struct PollChoices: View {
 
     private var poll: TownPoll { PollVotes.shared.poll(post, given: given) }
     private var results: Bool { poll.votes != nil }
+    /// A tap still votes: no counts yet, and not the share's picture.
+    private var open: Bool { votes && !results }
 
     enum Metric {
         static let box: CGFloat = 48
@@ -66,20 +68,17 @@ struct PollChoices: View {
         let poll = poll, percents = poll.percents
         VStack(alignment: .leading, spacing: Metric.gap) {
             ForEach(Array(poll.choices.enumerated()), id: \.offset) { index, choice in
-                if results || !votes {
-                    row(choice, index: index, percent: percents[index], mine: poll.mine == index)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(choice)
-                        .accessibilityValue(results ? "\(percents[index]) percent" + (poll.mine == index ? ", your vote" : "") : "")
-                } else {
-                    Button { vote(index) } label: {
-                        row(choice, index: index, percent: 0, mine: false)
-                    }
-                    .buttonStyle(.press(.squish))
-                    .disabled(PollVotes.shared.sending.contains(post))
-                    .accessibilityLabel(choice)
-                    .accessibilityHint("Votes for this")
+                // One view before and after the vote, so the bars grow in place rather than the rows fading across.
+                let mine = poll.mine == index
+                Button { vote(index) } label: {
+                    row(choice, percent: percents[index], mine: mine)
                 }
+                .buttonStyle(.press(.squish))
+                .allowsHitTesting(open && !PollVotes.shared.sending.contains(post))
+                .accessibilityLabel(choice)
+                .accessibilityValue(results ? "\(percents[index]) percent" + (mine ? ", your vote" : "") : "")
+                .accessibilityHint(open ? "Votes for this" : "")
+                .accessibilityRemoveTraits(open ? [] : .isButton)
             }
             Text(poll.tally(.now))
                 .font(.sans(13))
@@ -90,7 +89,7 @@ struct PollChoices: View {
     }
 
     /// Nextdoor's grey box; once the results show, the bar grows from the left to the choice's share.
-    private func row(_ choice: String, index: Int, percent: Int, mine: Bool) -> some View {
+    private func row(_ choice: String, percent: Int, mine: Bool) -> some View {
         HStack(spacing: 6) {
             Text(choice)
                 .font(mine ? .sansSemibold(16) : .sans(16))
