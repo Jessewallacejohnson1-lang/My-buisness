@@ -10,6 +10,9 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-22 · `NeighborSearchTests.testNoResultsStaysWhileTheNextWordsAreAsked` · red, then green on its second try in
+  `xc.sh test` on the Mac (BP app backlog 103's run, which changed only the For you card's top; other chats' builds were
+  running) · cause not found
 - 2026-12-17 · `EventCardPhotoTapTests.testASidewaysSwipeOnTheCardOpensNothing` · red, then green on its second try in
   `xc.sh test` on the Mac (BP app backlog 67's run, which changed no Town card: its photo option is off there; load
   over 100 during the run) · cause not found
