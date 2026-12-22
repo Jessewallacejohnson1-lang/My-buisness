@@ -349,8 +349,10 @@ private struct ForYouCard: View {
         .padding(.horizontal, OpeningMetric.wordsSide)
         .padding(.bottom, OpeningMetric.wordsFoot)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Edge to edge under the card's own top corners (its clip), no corners of its own.
-        .glassEffect(.regular.tint(.black.opacity(OpeningMetric.glassTint)), in: Rectangle())
+        // Edge to edge, in the card's own top corners: glass draws past a clip, so its shape carries them.
+        .glassEffect(.regular.tint(.black.opacity(OpeningMetric.glassTint)),
+                     in: UnevenRoundedRectangle(topLeadingRadius: OpeningMetric.cardCorner,
+                                                topTrailingRadius: OpeningMetric.cardCorner, style: .continuous))
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(.white.opacity(OpeningMetric.glassLineWhite))
