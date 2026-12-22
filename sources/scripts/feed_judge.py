@@ -31,7 +31,7 @@ from db import DbError
 import main_source
 import write_judged
 from write_judged import words
-from two_checks import agree
+from two_checks import agree, record_rest
 
 DAYS = 2            # a row a check wrote this lately and no judge has read; a check that failed is picked up by the next
 PER_JUDGE = 20      # items in one judge's batch
@@ -309,12 +309,12 @@ def claim(j):
     return j["verdict"]
 
 
-def decide(it, a, b, names, now):
+def decide(it, a, b, names, now, record=None):
     """(outcome, why, the fix or None, the take-out's reason or None, the id of the copy kept or None); None while a
     judge has no answer (it waits). The two judges settle through Two-checks' `same` rule; two fixes are one when
-    same_fix finds them so."""
+    same_fix finds them so. `record` gets the settle's split row."""
     both = agree("Is this item right as the app shows it?", it["id"], [lambda q, i, j=j: claim(j) for j in (a, b)],
-                 settle="same")
+                 settle="same", agent="feed judges", record=record)
     if both is None:
         return None
     _, reason, keep = both if isinstance(both, tuple) else (both, None, None)
@@ -384,7 +384,8 @@ def keep(out, dry_run=False, db=None, now=None, settle=main_source.settle):
     kept = json.loads((folder / "laid.json").read_text()) if (folder / "laid.json").exists() else {"items": {}, "names": {}}
     laid, names = kept["items"], kept["names"]
     a, b = answers(folder / "a.jsonl", laid), answers(folder / "b.jsonl", laid)
-    say = {k: d for k in laid if (d := decide(laid[k], a.get(k), b.get(k), names, now))}
+    splits = []
+    say = {k: d for k in laid if (d := decide(laid[k], a.get(k), b.get(k), names, now, splits.append))}
     both = list(say)
     gone = {laid[k]["id"] for k, d in say.items() if d[0] == "taken out"}
     for k, d in say.items():  # two copies each taken out for the other: neither
@@ -431,6 +432,8 @@ def keep(out, dry_run=False, db=None, now=None, settle=main_source.settle):
     lines = [f"[feed judge] {len(both)} of {len(laid)} items judged: " + (", ".join(f"{v} {w}" for w, v in n.most_common()) or "none")
              + (f"; {len(laid) - len(both)} wait for the next check" if len(both) < len(laid) else "")
              + (" (dry run: nothing written)" if dry_run else "")] + told
+    if not dry_run:
+        record_rest(db, splits)
     print("\n".join(lines))
     return lines
 
@@ -518,6 +521,9 @@ def selftest():
                           [{**place, "fix": {"end": "7:00 PM", "place": "Riverview Intermediate School"}}, copy, fine("Black Friday deals"),
                            {"item": key["Chapel Anniversary"], "verdict": "fix", "fix": {"start": "7:30 PM"}, "why": "The page"}])
         got = {r["title"]: r for r in rows}
+        sent = [x for m, p, b in db.calls if p == "rpc/record_two_check_splits" for x in b["p_rows"]]
+        check(len(sent) == 4 and {x["agent"] for x in sent} == {"feed judges"} and sum(x["split"] for x in sent) == 1,
+              f"each item's two judges settled by Two-checks' same, the splits kept: {sent}")
         check(got["Grade 5 Band"]["outcome"] == "fixed" and got["Grade 5 Band"]["fix"]["location"] == "Riverview Intermediate School, Sartell"
               and got["Grade 5 Band"]["fix"]["end_at"] == "2026-12-08T19:00:00-06:00" and "place_entry_id" in got["Grade 5 Band"]["fix"],
               f"both fix the place and the end alike: written, the fuller place line kept ({got['Grade 5 Band']})")
