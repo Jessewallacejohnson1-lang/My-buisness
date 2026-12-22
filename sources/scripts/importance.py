@@ -149,7 +149,7 @@ def homecomings(db, today):
 def news_todo(db, now):
     """Published News the Town feed can still show, with no level yet: one line each."""
     since = quote((now - timedelta(days=30)).isoformat())
-    rows = pages(db, "board_items?select=id,title,blurb,category,source_name,published_at,created_at,posted_at,starts_at,ends_on"
+    rows = pages(db, "board_items?select=id,title,blurb,category,source_name,published_at,created_at,posted_at,starts_at,ends_on,town"
                      f"&status=eq.published&importance=is.null&category=in.({','.join(sorted(write_judged.NEWS_CATEGORIES))})&published_at=gte.{since}&order=id")
     line = lambda r: {"id": r["id"], "title": r["title"], "host": r.get("source_name") or "",
                       "about": " ".join((r.get("blurb") or "").split())[:300], "category": r["category"],
@@ -158,7 +158,9 @@ def news_todo(db, now):
     week = quote((now - timedelta(days=AREA_DAYS)).isoformat())
     area = pages(db, "board_items?select=id,title,blurb,category,source_name,town&status=eq.staging&town=not.is.null"
                      f"&importance=is.null&created_at=gte.{week}&order=id")
-    return [line(r) for r in rows if write_judged.news_times(r)[1] > now] + [{**line(r), "town": r["town"]} for r in area]
+    # An Area game story is up already (area-news 05): its line names its town too, so it is rated for here.
+    return [{**line(r), **({"town": r["town"]} if r.get("town") else {})} for r in rows if write_judged.news_times(r)[1] > now] \
+        + [{**line(r), "town": r["town"]} for r in area]
 
 
 def message(events):

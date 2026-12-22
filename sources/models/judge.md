@@ -111,6 +111,9 @@ never the outlet's.
 4. **News, not Events.** An outlet's story is `kind` "news", an upcoming event in another town too (a county fair's
    dates are News). Only something in St. Joseph or at CSB or SJU that a neighbour can go to is an Event, as from any
    page. A game story (a result, a preview, an athlete's award) is News like any other, called by its team's town.
+   Name its school teams in `teams` by the school's name, never the mascot (`"teams": ["Sartell", "Saint John's"]`, not
+   "Sabres" or "Johnnies"): the teams that played, or the athlete's school. The writer shows it to those teams' followers at any level (BP app area-news 05). Left out
+   for any other story.
 5. `source_url` is the story's own link, `trust` secondhand, and the `category` as for any News (`school` for a
    school's or a team's story). The title and blurb are your own words, never the headline copied or the story's text.
 
