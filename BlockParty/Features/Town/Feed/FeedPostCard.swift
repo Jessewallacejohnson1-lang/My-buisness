@@ -34,6 +34,8 @@ struct FeedPostCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Where an `@` name or a `#` tag in the words goes (town-feed 60).
     @Environment(\.hostOpener) private var opener
+    /// The Community tab, which "In Community" opens (friends 24).
+    @Environment(Opener.self) private var shell: Opener?
     /// A link just opened: the tap under it doesn't also fold or open See more.
     @State private var linkTappedAt = Date.distantPast
     @State private var menuPresented = false
@@ -70,7 +72,15 @@ struct FeedPostCard: View {
     }
 
     private var post: TownPost { feed?.hides.edited(given) ?? given }
-    private var mine: Bool { given.editable(by: AuthStore.shared.userId) }
+    private var mine: Bool {
+        #if DEBUG
+        // `-town-posts-yours`: Marlene's sample post is yours, for its own menu's frames (friends 24).
+        if LaunchFlags.has(.townPostsYours), given.id == "sample-post-1" { return true }
+        #endif
+        return given.editable(by: AuthStore.shared.userId)
+    }
+    /// An agent picked it as a Community story (friends 24).
+    private var inCommunity: Bool { CommunityPosts.shared.ids.contains(post.id) }
 
     var body: some View {
         Group {
@@ -88,6 +98,7 @@ struct FeedPostCard: View {
         } message: {
             Text("You can't undo this.")
         }
+        .task { await CommunityPosts.shared.readOnce() }
         .task {
             guard opensComments, !openedComments else { return }
             openedComments = true
@@ -202,10 +213,8 @@ struct FeedPostCard: View {
                         Button(PostWords.label(target)) { open(target) }
                     }
                 }
-            Text(subLine)
+            whenLine
                 .appleFont(12)
-                .foregroundStyle(Hue.inkSecondary)
-                .lineLimit(1)
                 .padding(.top, PostCardMetric.whenTop)
         }
         .padding(.horizontal, PostCardMetric.side)
@@ -288,6 +297,15 @@ struct FeedPostCard: View {
         if let feed {
             Button(PostEditCopy.edit, systemImage: "pencil") { feed.hides.editing = post }
         }
+        // Between Edit and Delete, with the C2 picture (friends 24): no confirm, it removes nothing of theirs.
+        if inCommunity {
+            Button {
+                Haptics.light()
+                Task { await CommunityPosts.shared.takeOut(post.id) }
+            } label: {
+                Label { Text("Take out of Community") } icon: { Image(.tabCommunity) }
+            }
+        }
         Button(PostEditCopy.delete, systemImage: "trash", role: .destructive) { deleting = true }
     }
 
@@ -320,10 +338,8 @@ struct FeedPostCard: View {
                     Text(nameLine)
                         .foregroundStyle(Hue.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(subLine)
+                    whenLine
                         .font(.sans(13))
-                        .foregroundStyle(Hue.inkSecondary)
-                        .lineLimit(1)
                 }
             }
             .contentShape(Rectangle())
@@ -365,6 +381,33 @@ struct FeedPostCard: View {
     private var boldNames: [String] {
         let tagged = post.tagged.count > 2 ? [post.tagged[0].name, "\(post.tagged.count - 1) others"] : post.tagged.map(\.name)
         return ([post.poster.name] + tagged + [post.place ?? ""]).filter { !$0.isEmpty }
+    }
+
+    /// When and who sees it; picked as a Community story, then " · ", the C2 picture and "In Community" in semibold ink,
+    /// which opens the Community tab (friends 24, mock `references/community-tab/in-community.html`). Everyone sees it.
+    private var whenLine: some View {
+        HStack(spacing: PostCardMetric.communityGap) {
+            Text(inCommunity ? subLine + " ·" : subLine)
+                .foregroundStyle(Hue.inkSecondary)
+            if inCommunity {
+                Button { shell?.open(.friendsTab(.community)) } label: {
+                    HStack(spacing: PostCardMetric.communityGap) {
+                        Image(.tabCommunity)
+                            .resizable()
+                            .frame(width: PostCardMetric.communityPicture.width, height: PostCardMetric.communityPicture.height)
+                        Text("In Community")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Hue.ink)
+                    }
+                    // A 44 pt reach on a 15 pt line.
+                    .contentShape(Rectangle().inset(by: -14))
+                }
+                .buttonStyle(.press(.dim))
+                .disabled(!sendable)
+                .accessibilityHint("Opens Community stories")
+            }
+        }
+        .lineLimit(1)
     }
 
     /// "2h · Public", or "· Friends" when only friends see it.

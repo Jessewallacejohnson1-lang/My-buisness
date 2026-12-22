@@ -32,4 +32,28 @@ final class CommunityStoriesTests: XCTestCase {
         let data = try XCTUnwrap(SampleAnswers.answer(request))
         XCTAssertFalse(try CommunityAPI.myLikesRows(from: data).news.isEmpty)
     }
+    /// A picked post sits among the News by when it was posted, newest first (friends 24).
+    @MainActor func testPickedPostsSitAmongTheNewsNewestFirst() {
+        let day = { (n: Double) in Date(timeIntervalSince1970: n * 86_400) }
+        let news = { (id: String, n: Double) in
+            TownNews(id: id, place: "JoeTown", words: id, post: URL(string: "https://example.com")!, leavesAt: day(99),
+                     published: day(n))
+        }
+        let post = { (id: String, n: Double) in
+            TownPost(id: id, poster: .init(id: "p", name: "Marlene"), words: id, posted: day(n), leavesAt: day(99))
+        }
+        let items = CommunityStories.merged(news: [news("n5", 5), news("n3", 3)],
+                                            posts: [post("p1", 1), post("p4", 4), post("p6", 6)])
+        XCTAssertEqual(items.map(\.id), ["post:p6", "news:n5", "post:p4", "news:n3", "post:p1"])
+    }
+
+    /// The samples read a picked post by its id, as the Town feed sends it (friends 24's frames).
+    func testTheSamplesAnswerAPostByItsID() throws {
+        var request = URLRequest(url: URL(string: "https://x.supabase.co/rest/v1/rpc/get_post")!)
+        request.httpMethod = "POST"
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["p_id": "sample-post-1"])
+        let lines = try CommunityAPI.townFeedLines(from: XCTUnwrap(SampleAnswers.answer(request)))
+        guard case .post(let post)? = lines.first else { return XCTFail("no post") }
+        XCTAssertEqual(post.poster.name, "Marlene Ostendorf")
+    }
 }

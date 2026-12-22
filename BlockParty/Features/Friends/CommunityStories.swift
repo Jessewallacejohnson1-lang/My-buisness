@@ -3,7 +3,8 @@
 //  Block Party — the Friends tab's Community tab (BP app friends 23): the Town's Community stories, the good or new
 //  things in the Town, newest first, each drawn as the Town feed draws the same News, a tap doing what it does there
 //  (mock `references/community-tab/stories.html`, Jesse's yes 2026-12-20). Agents pick them (the community-stories
-//  skill); the server keeps each 90 days.
+//  skill); the server keeps each 90 days. A neighbour's town-wide post can be one too (friends 24), drawn as the Town
+//  feed draws it, among the News by when it was posted.
 //
 
 import SwiftUI
@@ -13,16 +14,78 @@ import SwiftUI
 final class CommunityStories {
     /// Nil until the first read lands.
     private(set) var stories: [TownNews]?
+    /// The neighbours' posts picked (friends 24), as `get_post` shows them to you, within the stories' 90 days.
+    private(set) var posts: [TownPost] = []
     private(set) var failed = false
     @ObservationIgnored private let api = CommunityAPI(.app)
 
-    func read() async {
+    func read(now: Date = Date()) async {
         do {
-            stories = try await api.getCommunityStories()
+            async let news = api.getCommunityStories()
+            await CommunityPosts.shared.read()
+            // One read per picked post: an agent picks a few a week (none yet on 2026-12-21).
+            var posts: [TownPost] = []
+            for id in CommunityPosts.shared.ids {
+                if let post = await api.post(id), post.posted > now.addingTimeInterval(-90 * 86_400) { posts.append(post) }
+            }
+            stories = try await news
+            self.posts = posts
             failed = false
         } catch {
             Log.network("CommunityStories: \(error)")
             failed = true
+        }
+    }
+
+    /// News and posts together, newest first; a post its poster just took out leaves at once.
+    var items: [TownFeedItem]? {
+        guard let stories else { return nil }
+        let picked = posts.filter { CommunityPosts.shared.ids.contains($0.id) }
+        return Self.merged(news: stories, posts: picked)
+    }
+
+    /// The News in the server's order (newest first), each picked post put in before the first story older than it.
+    static func merged(news: [TownNews], posts: [TownPost]) -> [TownFeedItem] {
+        var items = news.map(TownFeedItem.news)
+        for post in posts.sorted(by: { $0.posted > $1.posted }) {
+            let at = items.firstIndex { item in
+                switch item {
+                case .news(let story): (story.published ?? .distantPast) < post.posted
+                case .post(let other): other.posted < post.posted
+                default: false
+                }
+            } ?? items.count
+            items.insert(.post(post), at: at)
+        }
+        return items
+    }
+}
+
+/// The neighbours' posts picked as Community stories (friends 24), by id, for each one's "In Community" line wherever a
+/// post is drawn. Read once a launch, and again on each visit to the Community tab.
+@MainActor @Observable
+final class CommunityPosts {
+    static let shared = CommunityPosts()
+    private(set) var ids: Set<String> = []
+    @ObservationIgnored private var asked = false
+
+    func readOnce() async {
+        guard !asked else { return }
+        asked = true
+        await read()
+    }
+
+    /// A failed read keeps what was there.
+    func read() async {
+        do { ids = try await CommunityAPI(.app).communityPostIDs() } catch { Log.network("CommunityPosts: \(error)") }
+    }
+
+    /// Take out of Community: the line leaves at once; a refused delete puts it back.
+    func takeOut(_ postID: String) async {
+        ids.remove(postID)
+        do { try await CommunityAPI(.app).takeOutOfCommunity(postID) } catch {
+            Log.network("CommunityPosts take out: \(error)")
+            ids.insert(postID)
         }
     }
 }
@@ -33,11 +96,11 @@ struct CommunityStoriesList: View {
 
     var body: some View {
         Group {
-            if let stories = model.stories {
-                if stories.isEmpty {
+            if let items = model.items {
+                if items.isEmpty {
                     FriendsEmptyLine(words: "No Community stories yet") { EmptyView() }
                 } else {
-                    TownFeedColumn(items: stories.map(TownFeedItem.news), entrance: false)
+                    TownFeedColumn(items: items, entrance: false)
                 }
             } else if model.failed {
                 ChatFailedLine { await read() }
@@ -61,5 +124,6 @@ struct CommunityStoriesList: View {
         await model.read()
         // Their hearts, every account's and yours, as the read sent them.
         if let stories = model.stories { actions.read(news: stories) }
+        actions.read(posts: model.posts)
     }
 }

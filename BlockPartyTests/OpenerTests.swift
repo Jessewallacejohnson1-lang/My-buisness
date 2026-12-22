@@ -304,10 +304,18 @@ final class OpenerTests: XCTestCase {
     func testFindGroupsOpensTheFriendsGroupsTab() async {
         let (opener, _, _, _, box) = await made(tab: .town)
         opener.open(.profile)
-        opener.open(.groupsTab)
+        opener.open(.friendsTab(.groups))
         XCTAssertEqual(box.selected, [.friends])
-        XCTAssertTrue(opener.askGroups)
+        XCTAssertEqual(opener.askFriendsTab, .groups)
         XCTAssertEqual(opener.path.count, 0, "off your Profile, so the Friends tab shows (you-tab 17)")
+    }
+
+    /// A picked post's "In Community": the Friends tab, asked to turn to Community (friends 24).
+    func testInCommunityOpensTheCommunityTab() async {
+        let (opener, _, _, _, box) = await made(tab: .town)
+        opener.open(.friendsTab(.community))
+        XCTAssertEqual(box.selected, [.friends])
+        XCTAssertEqual(opener.askFriendsTab, .community)
     }
 
     /// View on Map: our map on the Event's spot; with no spot known, Apple Maps at its place; the tap is counted.
