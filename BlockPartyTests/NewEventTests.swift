@@ -401,6 +401,16 @@ final class NewEventTests: XCTestCase {
         XCTAssertEqual(reread.items.count, 3, "kept on the phone")
     }
 
+    /// The Review read sends only real Event ids (BP app backlog 98): a sample bell's made-up id sends no read at all,
+    /// so the server never refuses one.
+    func testReviewReadSendsOnlyRealEventIDs() {
+        let real = "3F2504E0-4F89-11D3-9A0C-0305E82C3301"
+        XCTAssertEqual(CommunityAPI.statusIDs([real]), "in.(\(real))")
+        XCTAssertNil(CommunityAPI.statusIDs(["e1", real]), "one made-up id: no read")
+        XCTAssertNil(CommunityAPI.statusIDs(["sample-quiz", "sample-swap"]))
+        XCTAssertNil(CommunityAPI.statusIDs([]))
+    }
+
     // MARK: New post (town-feed 29)
 
     func testPostLightsUpWithWordsOrAPhoto() {
