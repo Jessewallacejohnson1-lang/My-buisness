@@ -193,15 +193,11 @@ struct PostingCard: View {
     @ViewBuilder
     private var imageContent: some View {
         GeometryReader { proxy in
-            Group {
-                if let url = posting.image.url {
-                    FeedCardURLPhoto(url: url)
-                } else {
-                    // Ink, matching the event card's undownloaded state — a pale box
-                    // would read as a broken image rather than as the card's own
-                    // fallback treatment.
-                    Rectangle().fill(Hue.ink)
-                }
+            PhotoOr(posting.image.url) {
+                // Ink, matching the event card's undownloaded state — a pale box
+                // would read as a broken image rather than as the card's own
+                // fallback treatment.
+                Rectangle().fill(Hue.ink)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipped()

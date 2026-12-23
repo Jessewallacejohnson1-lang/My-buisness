@@ -332,10 +332,10 @@ struct EditGroupSheet: View {
         Group {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
-            } else if let url = group.imageUrl ?? group.photos.first?.url {
-                FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
             } else {
-                Image(systemName: "photo").font(.glyph(28)).foregroundStyle(Hue.inkSecondary)
+                PhotoOr(group.imageUrl ?? group.photos.first?.url, loadingFill: Hue.fill) {
+                    Image(systemName: "photo").font(.glyph(28)).foregroundStyle(Hue.inkSecondary)
+                }
             }
         }
         .frame(maxWidth: .infinity)

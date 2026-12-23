@@ -207,15 +207,27 @@ struct FollowPicture: View {
                 .scaledToFit()
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
-        } else if row.pictureKind == "logo", let url {
-            shape
-                .fill(Hue.surface)
-                .overlay { FeedCardURLPhoto(url: url, loadingFill: Hue.surface).padding(size * 0.16) }
-                .frame(width: size, height: size)
-                .clipShape(shape)
-                .overlay(shape.strokeBorder(Hue.hairline, lineWidth: FriendsMetric.hairline))
-                .accessibilityHidden(true)
-        } else if corner != nil, url == nil, row.targetType != .profile {
+        } else if row.pictureKind == "logo" {
+            // A logo that can't load: what a row with no picture shows.
+            PhotoOr(url) { url, failed in
+                shape
+                    .fill(Hue.surface)
+                    .overlay { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.surface).padding(size * 0.16) }
+                    .frame(width: size, height: size)
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(Hue.hairline, lineWidth: FriendsMetric.hairline))
+                    .accessibilityHidden(true)
+            } fallback: {
+                face(nil, shape)
+            }
+        } else {
+            face(url, shape)
+        }
+    }
+
+    /// A photo, else with none the blank person or the first letter.
+    @ViewBuilder private func face(_ url: URL?, _ shape: RoundedRectangle) -> some View {
+        if corner != nil, url == nil, row.targetType != .profile {
             // On the host card's grey, a first letter sits on white, as a logo does: on the grey it
             // had no edge.
             shape

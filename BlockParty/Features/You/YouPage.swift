@@ -458,8 +458,6 @@ struct YouHighlight<Picture: View>: View {
 struct YouGroupPicture: View {
     let group: TownGroup?
     var placePhoto = false
-    /// A meeting Place's photo that failed to load: the glyph, never a blank square.
-    @State private var placeFailed = false
 
     /// Whether it draws the Group's photo, not its logo or the glyph: only a photo takes the Picture press
     /// (framed-card 04).
@@ -477,15 +475,14 @@ struct YouGroupPicture: View {
                 SearchFloor()
                 CastLogo(logo: logo, side: logoSide)
             }
-        } else if let photo = group?.imageUrl {
-            // A Group a neighbour started: the photo they picked, theirs to show (start-a-group 02).
-            FeedCardURLPhoto(url: photo, loadingFill: Hue.fill)
-        } else if placePhoto, !placeFailed, let photo = group?.photos.first {
-            FeedCardURLPhoto(url: photo.url, onFailure: { placeFailed = true }, loadingFill: Hue.fill)
         } else {
-            Image(systemName: "person.2")
-                .font(.glyph(glyph))
-                .foregroundStyle(Hue.inkSecondary)
+            // A Group a neighbour started: the photo they picked, theirs to show (start-a-group 02); else its meeting
+            // Place's. One that can't load: the glyph, never a blank square.
+            PhotoOr(group?.imageUrl ?? (placePhoto ? group?.photos.first?.url : nil), loadingFill: Hue.fill) {
+                Image(systemName: "person.2")
+                    .font(.glyph(glyph))
+                    .foregroundStyle(Hue.inkSecondary)
+            }
         }
     }
 }
