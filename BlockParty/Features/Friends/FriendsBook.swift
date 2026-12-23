@@ -316,6 +316,21 @@ final class FriendsBook {
         if (try? await markSeen()) != nil { await Push.badge() }
     }
 
+    /// Something new that only the Friends page shows (BP app break-it 19): an accepted line, which the server
+    /// sends until it is seen, or the dot's friend request. A Group invite lights the dot too; it shows on Groups.
+    var waiting: Bool { loaded && !failed && (!accepted.isEmpty || dot && !requests.isEmpty) }
+
+    /// A visit to the Friends tab: read it again, with the dot (a launch straight onto the tab reads the page
+    /// before the launch's dot is in). The Friends page has then drawn what was read: `seen`. Another of the
+    /// tab's pages showed none of what waits there, so it stays unseen and the dot stays on (break-it 19).
+    func visit(showsFriends: Bool) async {
+        await refresh()
+        await refreshDot()
+        // The tab was left meanwhile: a read called off says nothing about what waits.
+        guard !Task.isCancelled else { return }
+        if showsFriends || !waiting { await seen() }
+    }
+
     /// The dot, read on launch, on coming back to the app and on each visit to Town.
     func refreshDot() async {
         guard hasAccount() else { dot = false; return }

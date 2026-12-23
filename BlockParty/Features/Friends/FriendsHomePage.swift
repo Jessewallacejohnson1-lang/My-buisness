@@ -92,6 +92,10 @@ struct FriendsHomePage: View {
     @State private var search = NeighborSearch()
     /// The pill tapped, or the one the tab opened on once your chats were read; nil until then (`shownPill`).
     @State private var pill: FriendsPill?
+    /// This visit's tab can still turn to Friends for something new there (BP app break-it 19): until the visit's
+    /// read is in, a tab is tapped or one is asked for. Leaving the tab opens it again.
+    @State private var mayTurn = true
+    @Environment(\.tabOnScreen) private var tabOnScreen
     /// Whether the last read of your chats found one (`shownPill`).
     @AppStorage("friends.hadChats") private var hadChats = false
     /// + New chat's sheet.
@@ -135,6 +139,11 @@ struct FriendsHomePage: View {
     }
 
     private var tabs: [FriendsPill] { FriendsPill.tabs(starred: starred.ids) }
+
+    /// The Friends page is on screen, with its friend requests and accepted lines: always on the pushed page.
+    private var showsFriends: Bool { !tab || shownPill == .friends }
+    /// Something new waits on the Friends page and nobody chose this visit's tab: the tab turns to it (break-it 19).
+    private var turnsToFriends: Bool { tab && mayTurn && !showsFriends && book.waiting }
 
     private var typing: Bool { !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// What the search found, less anyone you just blocked.
@@ -275,6 +284,7 @@ struct FriendsHomePage: View {
         .onChange(of: shell.askFriendsTab, initial: true) { _, asked in
             guard let asked else { return }
             pill = asked
+            mayTurn = false
             shell.askFriendsTab = nil
         }
         .onChange(of: chats.chats == nil, initial: true) { _, reading in
@@ -284,17 +294,25 @@ struct FriendsHomePage: View {
         // Another account asks again, as itself.
         .onChange(of: auth.accountKey) {
             pill = nil
+            mayTurn = true
             search.search(words)
             Task { await starred.read(signedIn: book.hasAccount()) }
             Task { await book.refresh() }
             Task { await book.refreshSuggestions() }
         }
-        // Read on every visit; once drawn, the dot clears and accepted lines count as seen.
-        // The tab stays built (TabPages.swift): a visit is the tab coming on screen.
-        .visitTask {
-            await book.refresh()
-            await book.seen()
+        // Read on every visit, and again when the Friends page comes up or goes; once it has drawn them, the dot clears
+        // and accepted lines count as seen. Another of the tab's pages leaves both unseen, and a visit that finds them
+        // waiting turns to Friends (break-it 19). The tab stays built (TabPages.swift): a visit is the tab coming on screen.
+        .visitTask(id: showsFriends) {
+            // Known before the read (the dot from launch, the page from Town's hello): no stop on Chats first.
+            if turnsToFriends { pill = .friends; return }
+            await book.visit(showsFriends: showsFriends)
+            // The tab was left meanwhile: its next visit decides.
+            guard !Task.isCancelled else { return }
+            if turnsToFriends { pill = .friends }
+            mayTurn = false
         }
+        .onChange(of: tabOnScreen) { _, shown in if !shown { mayTurn = true } }
         .visitTask { await book.refreshSuggestions() }
         .visitTask { await townGroups.read() }
         .visitTask { if tab { await chats.refresh() } }
@@ -321,7 +339,7 @@ struct FriendsHomePage: View {
                 .opacity(mastheadHeight > 0 ? 1 - gone / mastheadHeight : 1)
                 .allowsHitTesting(!topHidden)
                 .accessibilityHidden(topHidden)
-            FriendsPills(shown: Binding { shownPill } set: { pill = $0 }, chatsUnread: chats.unread, tabs: tabs,
+            FriendsPills(shown: Binding { shownPill } set: { pill = $0; mayTurn = false }, chatsUnread: chats.unread, tabs: tabs,
                          program: { starred.programs[$0] })
             // Find Groups! stays with the tabs when the top leaves, on Groups only (friends 18).
             if shownPill == .groups {

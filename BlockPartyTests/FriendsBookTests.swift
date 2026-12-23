@@ -336,6 +336,68 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertEqual(server.seen, 1)
     }
 
+    // MARK: A visit to the Friends tab (BP app break-it 19)
+
+    /// The tab is on Chats or Groups, where no request shows: nothing counts as seen, and it waits for the Friends page.
+    func testAVisitOffTheFriendsPageLeavesANewRequestUnseen() async {
+        let server = Server()
+        server.dot = true
+        server.rows = [("request", Self.person("Sam", .received))]
+        let b = book(server)
+        await b.visit(showsFriends: false)
+        XCTAssertTrue(b.waiting, "the tab turns to Friends for it")
+        XCTAssertTrue(b.dot, "read by the visit itself, and kept until the request is shown")
+        XCTAssertEqual(server.seen, 0)
+    }
+
+    func testAVisitOnTheFriendsPageSeesTheRequest() async {
+        let server = Server()
+        server.dot = true
+        server.rows = [("request", Self.person("Sam", .received))]
+        let b = book(server)
+        await b.visit(showsFriends: true)
+        XCTAssertFalse(b.dot)
+        XCTAssertEqual(server.seen, 1)
+        // Seen, it still waits on your answer, and no visit turns to Friends for it again.
+        server.dot = false
+        await b.visit(showsFriends: false)
+        XCTAssertEqual(b.requests.count, 1)
+        XCTAssertFalse(b.waiting)
+    }
+
+    /// "Sam accepted your friend request." lights no dot; the server sends it until it is seen.
+    func testAnAcceptedLineWaitsForTheFriendsPage() async {
+        let server = Server()
+        server.rows = [("accepted", Self.person("Sam", .friends))]
+        let b = book(server)
+        await b.visit(showsFriends: false)
+        XCTAssertTrue(b.waiting)
+        XCTAssertEqual(server.seen, 0, "seen here, it would be gone from the next read, never shown")
+        await b.visit(showsFriends: true)
+        XCTAssertEqual(server.seen, 1)
+    }
+
+    /// A Group invite lights the dot too and shows on Groups: with no new request the visit clears it, as before.
+    func testAVisitWithNothingNewForFriendsClearsTheDotOnAnyPage() async {
+        let server = Server()
+        server.dot = true
+        server.rows = [("friend", Self.person("Ana", .friends))]
+        let b = book(server)
+        await b.visit(showsFriends: false)
+        XCTAssertFalse(b.waiting)
+        XCTAssertFalse(b.dot)
+        XCTAssertEqual(server.seen, 1)
+    }
+
+    func testAFailedVisitSeesNothingAndTurnsNowhere() async {
+        let server = Server()
+        let b = FriendsBook(read: { throw URLError(.notConnectedToInternet) }, readDot: { true },
+                            markSeen: { server.seen += 1 }, write: { _, _ in .stranger }, hasAccount: { true })
+        await b.visit(showsFriends: true)
+        XCTAssertFalse(b.waiting)
+        XCTAssertEqual(server.seen, 0)
+    }
+
     func testAnAnonymousAccountReadsNothingAndHasNoDot() async {
         let server = Server()
         server.dot = true
