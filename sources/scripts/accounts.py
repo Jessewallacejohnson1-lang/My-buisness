@@ -27,6 +27,13 @@ handle names the place when several do.
   python3 sources/scripts/accounts.py report [--town T]   the latest month's run, matched (.runs/accounts/)
   python3 sources/scripts/accounts.py tagged [--town T]   Instagram accounts our pages tagged 3+ times this month
                                                           (report prints them too)
+  python3 sources/scripts/accounts.py owner <entry id> <account url> ["<what the account calls itself>"]
+                                                          Two-checks, rule `both`: is the account that place's own?
+
+One account, one place: the body that runs it (Jesse, 2026-12-23: District 742's posts showed as Kennedy Community
+School's; BP app news 04). A page joins sources/social/<town>.json only with `owner_checked`: the day `owner` said
+yes, or the day it was set aside with `skip`; "waits" marks one neither settled yet. The selftest refuses a row
+without it, and `report` never offers a place an account the list files under another place.
   python3 sources/scripts/accounts.py --selftest
 """
 
@@ -39,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from db import key_headers
 from registry import find_root, load
 from social import api, by_name, items, story_tags
+from two_checks import agree
 from towns import DEFAULT, lookup
 
 TASK, ACTOR, CAP = "bp-monthly-places", "compass~crawler-google-places", 3.00
@@ -263,6 +271,22 @@ def match(entries, results, pages):
     return {"new": new, "changed": changed, "closed": closed, "hours": hours, "counts": dict(counts)}
 
 
+OWNER_QUESTION = (
+    "Is this Facebook or Instagram account run by the place it is filed under? Answer yes when it is that place's own "
+    "account (its own page, under any name it goes by; a local branch's or agent's own page; a joint account with the "
+    "one partner it shares everything with). Answer no when a different body runs it: a school district filed under "
+    "one school, a parent company, chain or national brand filed under one branch, a statewide program filed under "
+    "one site, another business, or a person. First word yes or no, then who runs it.")
+
+
+def owner(entry, url, calls_itself=None, checks=2, record=None):
+    """Two-checks, rule `both`: True when every check says the account is this place's own, False when one says
+    another body runs it, None when a check is down (the page waits)."""
+    item = {"id": url, "filed_under": entry["_name"], "other_names": entry.get("aka") or [],
+            "address": entry.get("address"), "category": entry.get("category"), "account_calls_itself": calls_itself}
+    return agree(OWNER_QUESTION, item, checks=checks, settle="both", agent="account-owner", record=record)
+
+
 def db(method, path, body=None):
     """The project's REST API with the routine's key (db.py); None when the keys aren't here."""
     url, keys = os.environ.get("SUPABASE_URL", "").rstrip("/"), key_headers()
@@ -460,6 +484,14 @@ def selftest():
         for p in json.loads(f.read_text()):
             filed.setdefault(p["url"].rstrip("/").lower(), set()).add(p["entry_id"])
     assert not {u: ids for u, ids in filed.items() if len(ids) > 1}, "one account, one place, in every town's page list"
+    unchecked = [p["url"] for f in (find_root() / "sources" / "social").glob("*.json") for p in json.loads(f.read_text())
+                 if not re.fullmatch(r"\d{4}-\d\d-\d\d|waits", str(p.get("owner_checked")))]
+    assert not unchecked, f"a page joins the list only once two checks agree who runs it (accounts.py owner): {unchecked[:5]}"
+    said = []
+    yes, no = (lambda q, i: "yes, its own page"), (lambda q, i: "no: its school district runs it")
+    assert owner(e, "https://www.facebook.com/KreweStJoe", checks=[yes, yes], record=said.append) is True
+    assert owner(e, "https://www.facebook.com/isd742.org", checks=[yes, no], record=said.append) is False, "one no is a no"
+    assert [r["split"] for r in said] == [False, True] and said[0]["agent"] == "account-owner"
     assert social("https://www.facebook.com/WordPresscom/") is None, "a theme's default link is not the place"
     assert social("https://www.facebook.com/sharer/sharer.php?u=x") is None and social("https://wix.com/x") is None, "share links and site builders"
     assert pick("Krewe", ["https://www.facebook.com/a", "https://www.facebook.com/krewe"], Counter()) == "https://www.facebook.com/krewe"
@@ -526,12 +558,13 @@ def selftest():
     assert tag_counts(rows + story, {"joetownmn", "krewe"}) == {"thehousefoodandtap": (3, ["joetownmn", "joetownsmash", "krewe"]),
                                                               "stearnshistorymuseum": (1, ["joetownmn"])}, \
         "an account a story tags is listed at its first tag, unless the list has it"
-    print("accounts.py selftest: 31 passed, 0 failed")
+    print("accounts.py selftest: 37 passed, 0 failed")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", nargs="?", choices=["setup", "report", "tagged"])
+    ap.add_argument("step", nargs="?", choices=["setup", "report", "tagged", "owner"])
+    ap.add_argument("page", nargs="*", help="owner: <entry id> <account url> [what the account calls itself]")
     ap.add_argument("--town", default=DEFAULT, help="report: the town whose places and page list to match "
                                                      "(setup searches every town's places, each in its own town)")
     ap.add_argument("--selftest", action="store_true")
@@ -539,7 +572,14 @@ def main():
     if args.selftest:
         return selftest()
     if not args.step:
-        ap.error("setup, report or tagged")
+        ap.error("setup, report, tagged or owner")
+    if args.step == "owner":
+        if len(args.page) < 2:
+            ap.error("owner: <entry id> <account url> [what the account calls itself]")
+        entry = next((e for e in load(find_root())[0] if e["id"] == args.page[0]), None) or ap.error(f"no entry {args.page[0]}")
+        said = owner(entry, args.page[1], args.page[2] if len(args.page) > 2 else None)
+        return print({True: "yes: the place's own account", False: "no: another body runs it; file it under that body, or set it aside",
+                      None: "a check was down: the page waits"}[said])
     lookup(args.town)
     if args.step == "tagged":
         return say_tagged(*tagged(args.town))
