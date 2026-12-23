@@ -41,12 +41,13 @@ struct FeedEventCardActionRow: View {
     private var ink: Color { glass?.ink ?? Hue.ink }
 
     /// Instagram's row, plain icons with no pill (BP app post-card 01, Jesse 2026-12-15: "remove the circles",
-    /// "match the spacing … to Instagram's"; mock `references/post-opens-page/`). Chunkier since BP app post-card 07
-    /// (Jesse 2026-12-22: "A with Cs share arrow", mock `references/chunky-icons/`): heart and comment are Tabler's
-    /// on a 28 pt box at a 2.0 line on the 24 grid (2.3 pt drawn), share is Phosphor Bold's fat arrow at 25 pt,
-    /// centred on the same box; gaps measured off Instagram.
+    /// "match the spacing … to Instagram's"; mock `references/post-opens-page/`). The icons are the chunky mock's set C
+    /// (BP app post-card 07 and 08, Jesse 2026-12-23: "actually C", mock `references/chunky-icons/`): Phosphor Bold's
+    /// heart and chat bubble at 26 pt and its fat share arrow at 25 pt, each centred on the 28 pt box; gaps measured
+    /// off Instagram. The catalog folder keeps Tabler's name from post-card 01.
     private enum Metric {
         static let box: CGFloat = 28
+        static let icon: CGFloat = 26
         static let share: CGFloat = 25
         static let countGap: CGFloat = 2.4
         static let afterCount: CGFloat = 11.5
@@ -95,7 +96,7 @@ struct FeedEventCardActionRow: View {
     private var heartButton: some View {
         control(action: performHeartTap) {
             // Red only when it is yours; the outline stays ink. It pumps on a like, as every heart does.
-            HeartPumpGlyph(hearted: state.isLiked, size: Metric.box, look: .tabler, tint: ink)
+            HeartPumpGlyph(hearted: state.isLiked, size: Metric.icon, look: .tabler, tint: ink)
             if state.likeCount > 0 {
                 heartCount
             }
@@ -142,11 +143,11 @@ struct FeedEventCardActionRow: View {
         .buttonStyle(.press(.squish))
     }
 
-    /// A Tabler mark from the asset catalog (template), in ink.
+    /// A mark from the asset catalog (template), in ink.
     private func icon(_ name: String) -> some View {
         Image(name)
             .resizable()
-            .frame(width: Metric.box, height: Metric.box)
+            .frame(width: Metric.icon, height: Metric.icon)
             .foregroundStyle(ink)
     }
 
