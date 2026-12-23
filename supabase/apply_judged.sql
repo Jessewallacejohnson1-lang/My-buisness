@@ -123,7 +123,7 @@ begin
     from jsonb_array_elements(p_news) with ordinality as a(item, n)
     cross join lateral jsonb_to_record(a.item) as x(title text, blurb text, category text, source_name text,
       source_url text, tier numeric, status text, starts_at timestamptz, ends_on date, shows_from timestamptz, interests text[], place_entry_id text,
-      newsroom boolean, town text)
+      newsroom boolean, town text, team_ids text[])
   ), judged as (
     select g.*,
       exists (select 1 from public.board_items b where lower(b.title) = lower(g.title) and b.source_name = g.source_name
@@ -131,14 +131,17 @@ begin
     from given g
   ), written as (
     insert into public.board_items (title, blurb, category, source_name, source_url, tier, status,
-      starts_at, ends_on, published_at, fetched_at, interests, place_entry_id, newsroom, town)
+      starts_at, ends_on, published_at, fetched_at, interests, place_entry_id, newsroom, town, team_ids)
     select x.title, x.blurb, x.category, x.source_name, x.source_url, x.tier, x.status, x.starts_at, x.ends_on,
       case when x.status = 'published' then greatest(now(), x.shows_from) end, now(), x.interests, x.place_entry_id,
       -- A Newsroom's News (BP app post-card 02): the registry's `newsroom: yes`, which the writer copies on.
       coalesce(x.newsroom, false),
       -- Area news (BP app area-news 02): the town or area an outlet's story happened in, null for the Town's own. The
       -- writer sends it `staging`, unseen, and importance.py publishes it at level 4 or 5.
-      x.town
+      x.town,
+      -- An outlet's game story (BP app area-news 05): the teams with a page it names; the writer sends it published and
+      -- the Town feed shows it to their followers at any level.
+      x.team_ids
     from judged as x
     on conflict (lower(title), source_name, coalesce(starts_at, '-infinity'::timestamptz)) do update set
       blurb = excluded.blurb, source_url = excluded.source_url, fetched_at = now(),
@@ -149,6 +152,7 @@ begin
       place_entry_id = coalesce(excluded.place_entry_id, board_items.place_entry_id),
       newsroom = board_items.newsroom or excluded.newsroom,
       town = coalesce(board_items.town, excluded.town),
+      team_ids = coalesce(board_items.team_ids, excluded.team_ids),
       status = case when board_items.status = 'staging' and excluded.status = 'published'
         then 'published' else board_items.status end,
       published_at = case when board_items.status = 'staging' and excluded.status = 'published'

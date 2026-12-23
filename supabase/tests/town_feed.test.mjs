@@ -5262,6 +5262,36 @@ test('level 1 News reaches only those who follow its place (feed-learns 05)', as
   await db.exec('reset role; delete from public.town_follows; delete from public.places;');
 });
 
+test("an outlet's game story reaches its teams' followers at any level, everyone at 4 or after a Big game (area-news 05)", async () => {
+  await reset();
+  await schools();
+  await add('Show', '2026-10-10');
+  await news('Sartell tops Cathedral in OT', '2026-10-08 07:00', { source_name: 'WJON', category: 'school' });
+  await db.exec(`reset role; update public.board_items set team_ids = '{sartell,cathedral}' where title = 'Sartell tops Cathedral in OT'`);
+  await rateNews('Sartell tops Cathedral in OT', 3);
+  const OTHER = '00000000-0000-0000-0000-00000000000b';
+  await follow(ME, 'team', 'sartell');
+  await people(db, OTHER);
+  const sees = async (who) => {
+    await signIn(who);
+    return (await newsTitles('2026-10-08 18:00')).includes('Sartell tops Cathedral in OT');
+  };
+  assert.equal(await sees(ME), true, 'a follower of a school sees its level 3 game story');
+  assert.equal(await sees(OTHER), false, 'a neighbour who follows neither team does not');
+  await follow(OTHER, 'activity', 'cathedral', 'Volleyball (girls)');
+  assert.equal(await sees(OTHER), true, "an activity's follower sees its school's game story");
+  await db.exec('reset role; delete from public.town_follows');
+  assert.equal(await sees(OTHER), false);
+  await rateNews('Sartell tops Cathedral in OT', 4);
+  assert.equal(await sees(OTHER), true, 'level 4: everyone');
+  await rateNews('Sartell tops Cathedral in OT', 3);
+  await game('Cathedral Volleyball vs Sartell', '2026-10-06', 'Volleyball', ['cathedral', 'sartell']);
+  assert.equal(await sees(OTHER), true, 'its Big game two days before: everyone');
+  await db.exec(`reset role; update public.club_events set importance = 3 where title = 'Cathedral Volleyball vs Sartell'`);
+  assert.equal(await sees(OTHER), false, 'a game that was not Big: followers only');
+  await db.exec('reset role; delete from public.town_follows;');
+});
+
 test('a must-know places by its score inside the 1-in-5 cap, and stays for your first two looks (news 02)', async () => {
   await reset();
   await eightShows();

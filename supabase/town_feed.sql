@@ -754,6 +754,19 @@ as $$
       and (coalesce(n.importance, 3) <> 1 or n.must_know
            or exists (select 1 from my_places pl where pl.entry_id = n.place_entry_id)
            or exists (select 1 from my_pages pg where pg.source = lower(n.source_name)))
+      -- An outlet's game story (BP app area-news 05; Jesse, 2026-12-22): a story with its teams (`board_items.team_ids`,
+      -- teams with a page) reaches their followers at any level, as their games do (`my_teams`), and everyone at level 4
+      -- or 5, or when one of its teams played a Big game in the 3 days before it went up.
+      and not exists (
+        select 1 from public.board_items b
+        where b.id = n.id and b.team_ids is not null
+          and coalesce(n.importance, 3) < 4
+          and not b.team_ids && (select mt.ids from my_teams mt)
+          and not exists (select 1 from public.club_events e
+                          where e.team_ids && b.team_ids and cardinality(e.team_ids) = 2 and e.sport is not null
+                            and coalesce(e.importance, 0) >= 4 and e.status = 'approved'
+                            and e.event_date between (b.published_at at time zone 'America/Chicago')::date - 3
+                                                 and (b.published_at at time zone 'America/Chicago')::date))
   ),
   -- A neighbour's post (town-feed 29, BP app references/post-screen): their own words, maybe a photo and a
   -- Place, from the last 7 days, once the instant check said yes. Only for an app that asks (p_news), as

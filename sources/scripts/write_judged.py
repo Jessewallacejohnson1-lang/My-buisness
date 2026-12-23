@@ -65,6 +65,9 @@ THE JUDGED ITEM: the contract the judge (ticket 05) produces, one JSON object pe
   game         events, optional: a game between two teams, {"sport": "Girls Soccer", "teams": ["Sartell",
                "St. Cloud"]}, the host's team first, as neighbours say them (read_events.py, the league's
                games). CSB and SJU Athletics games need none: the writer reads them off the title.
+  teams        an outlet's game story, optional: the school teams it names (["Sartell", "Tech"]). With a team that has
+               a page in the app (teams.local) it goes up at once with their ids in `team_ids`, and the Town feed
+               shows it to their followers at any level (BP app area-news 05)
   followers_only events, optional: true when only people following its activity or school see it (a JV
                game, an away game, a banquet; read_events.py's Bound reader, BP app school-activities 03)
   activity_team, activity_name
@@ -200,6 +203,10 @@ THE RULES
     its link is known and no morning reads it again). Anywhere else, and an outlet's Event in another town: skipped.
     One story from several outlets is one News: an outlet's News is asked beside every Newsroom's (told), and this
     morning's News from an outlet that asks for a subscription (`paywall: yes`) are planned after the free ones.
+  Game stories (BP app area-news 05; Jesse, 2026-12-22): an outlet's story that names a team with a page (`teams`,
+    story_teams) is written published with its `team_ids`, at home or in the area, and skips the Area bar: the Town feed
+    shows it to those teams' followers, and to everyone at level 4 or 5 or after a Big game. One with no such team goes
+    as any outlet story.
   Area: town, campus, game and announced are kept; outside is skipped, and so is "town" when the item's
     own town or ZIP says otherwise. Outside St. Joseph, the place line carries its town
     ("Saint John's Abbey Arboretum, Collegeville"). Past events and unreadable items are
@@ -755,11 +762,17 @@ def team_key(name):
     return team_id(team_name(name))
 
 
+class Known(dict):
+    """known_teams(): a name -> team id, and `local`, the ids of the teams with a page in the app (`teams.local`)."""
+    local = frozenset()
+
+
 def known_teams(db=None):
     """Every name a team goes by -> its id (public.teams: id, name, short name, aliases, school name). A team's own id and
     name come first: a co-op's short name ("Brainerd") never takes the name of a team that has it."""
-    rows = (db or Supabase()).rest("GET", "teams?select=id,name,short_name,aliases,school_name") or []
-    known = {team_key(n): r["id"] for r in rows for n in (r["id"], r["name"]) if n}
+    rows = (db or Supabase()).rest("GET", "teams?select=id,name,short_name,aliases,school_name,local") or []
+    known = Known({team_key(n): r["id"] for r in rows for n in (r["id"], r["name"]) if n})
+    known.local = frozenset(r["id"] for r in rows if r.get("local"))
     for r in rows:
         # A co-op's short name is often its first school's ("Centennial"), which isn't the co-op.
         short = [] if "-" in r["name"] else [r.get("short_name")]
@@ -806,6 +819,14 @@ def team_of(name, teams, may_make, made):
     teams[i] = teams[team_id(clean)] = i
     made[i] = new
     return i, new, True
+
+
+def story_teams(it, teams):
+    """The teams with a page in the app (Known.local) that an outlet's game story names in `teams` (BP app area-news 05),
+    as ids, in the judge's order; [] for any other story."""
+    names = it.get("teams") if isinstance(it.get("teams"), list) else []
+    found = (team_of(t, teams, False, {}) for t in names if isinstance(t, str) and t.strip()) if teams is not None else ()
+    return list(dict.fromkeys(f[0] for f in found if f and f[0] in getattr(teams, "local", ())))
 
 
 def game_of(it, title):
@@ -1989,9 +2010,15 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             spot = outlet_place(it, town) if outlet(it["source_name"]) else HOME_NEWS
             if spot != HOME_NEWS:
                 n["town"] = spot
-            n["status"] = "published" if spot == HOME_NEWS else "staging"
+            # A game story on a team with a page goes up at once, with its teams: the Town feed shows it to their
+            # followers at any level, to everyone at 4 or 5 or after a Big game (BP app area-news 05).
+            ours = story_teams(it, teams) if outlet(it["source_name"]) else []
+            if ours:
+                n["team_ids"] = ours
+            n["status"] = "published" if spot == HOME_NEWS or ours else "staging"
             news[(n["title"].lower(), n["source_name"], n["starts_at"])] = n
-            out["outcomes"][i] = ("news", "" if spot == HOME_NEWS else f"Area news ({spot}): shown at level 4 or 5")
+            out["outcomes"][i] = ("news", f"game story: {', '.join(ours)}'s followers" if ours
+                                  else "" if spot == HOME_NEWS else f"Area news ({spot}): shown at level 4 or 5")
         else:
             number = facebook_event(ev["row"]["source_url"])
             one_start = number and len(starts.get((ev["row"]["source_name"], number), ())) == 1
@@ -3506,6 +3533,30 @@ def t_area_news():
     assert outcome(r, 0) == "repeat", r["outcomes"]
 
 
+def t_game_story_teams():
+    """An outlet's game story that names a team with a page goes up at once with its teams, at home or in the area; one
+    naming only teams with no page, and any other story, goes as before (BP app area-news 05)."""
+    teams = Known({"sartell": "sartell", "tech": "tech", "kennedy": "kennedy", "willmar": "willmar"})
+    teams.local = frozenset({"sartell", "tech", "kennedy"})
+    story = lambda **kw: item(**{**dict(kind="news", start=None, category="school", source_name="WJON",
+                                        trust="secondhand", interest=None, place="", area="area", town="Sartell"), **kw})
+    r = plan([story(title="Sartell tops Tech in OT", teams=["Sartell", "Tech"], source_url="https://wjon.com/a/"),
+              story(title="Kennedy wins the meet", teams=["Kennedy"], town="St. Joseph", area="town", source_url="https://wjon.com/b/"),
+              story(title="Willmar beats Sartell", teams=["Willmar", "Sartell High School"], source_url="https://wjon.com/c/"),
+              story(title="Willmar wins at home", teams=["Willmar"], source_url="https://wjon.com/d/"),
+              story(title="Sartell bridge reopens", source_url="https://wjon.com/e/")], [], TODAY, INTERESTS, teams=teams)
+    rows = {n["title"]: (n["status"], n.get("team_ids")) for n in r["news"]}
+    assert rows == {"Sartell tops Tech in OT": ("published", ["sartell", "tech"]),
+                    "Kennedy wins the meet": ("published", ["kennedy"]),
+                    "Willmar beats Sartell": ("published", ["sartell"]),
+                    "Willmar wins at home": ("staging", None), "Sartell bridge reopens": ("staging", None)}, rows
+    assert r["outcomes"][0][1] == "game story: sartell, tech's followers", r["outcomes"]
+    # Not an outlet: a page's own News keeps no teams.
+    r = plan([item(kind="news", title="Sartell tops Tech", start=None, category="school", teams=["Sartell"])], [], TODAY,
+             INTERESTS, teams=teams)
+    assert "team_ids" not in r["news"][0], r["news"]
+
+
 def t_one_news_one_link():
     """One News is one link (smooth-mornings 05): a post's address or a feed item's link is its own, so
     repeat_of takes it again from the same source as a repeat. A home page, or a page the registry
@@ -4799,7 +4850,7 @@ def t_college_page_game():
 TESTS = [t_school_only_event_goes_to_its_followers, t_a_news_still_showing_is_asked_about, t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_an_event_that_is_its_hosts_news_is_asked, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_weekly_repost_past_the_feed_is_a_repeat, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_title_names_other_host, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
-         t_one_news_one_link, t_newsroom_marked_from_the_registry, t_area_news, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
+         t_one_news_one_link, t_newsroom_marked_from_the_registry, t_area_news, t_game_story_teams, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
          t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_place_is_not_its_title, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_post_link_known_after_its_week, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
