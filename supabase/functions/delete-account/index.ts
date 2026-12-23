@@ -5,7 +5,8 @@ import { type Key, revoke, trade } from "./apple.ts"
 // Deploy: supabase functions deploy delete-account
 //
 // Rows, then files, then the account, so a failure leaves a person who can still sign in and try again, and the retry
-// finishes the job. `public.delete_my_account` stays for "Come back when you're 13", which has no posts or files yet.
+// finishes the job. Settings, "No account found" and "Come back when you're 13" all ask here (BP app codebase-health-5
+// 01); `public.delete_my_account` stays on the server for app versions from before that.
 // An account made with Apple sends `apple_code`, a fresh code from Apple's sheet: Apple is told last, just before the
 // account goes, so a failed try leaves Apple's sign-in working for the next one (apple.ts; BP app onboarding 59).
 

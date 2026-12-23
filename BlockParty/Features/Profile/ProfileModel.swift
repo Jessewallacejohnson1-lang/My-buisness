@@ -481,10 +481,10 @@ final class ProfileModel {
     /// still deletes, without telling Apple: deleting must always work (Jesse, 2026-12-06).
     func deleteAccount(askApple: (() async throws -> Data?)? = nil) async -> Bool {
         deleteFailed = false
-        var body: [String: Any] = [:]
+        var code: String?
         if let askApple {
             do {
-                if let code = try await askApple().flatMap({ String(data: $0, encoding: .utf8) }) { body["apple_code"] = code }
+                code = try await askApple().flatMap { String(data: $0, encoding: .utf8) }
             } catch let error as ASAuthorizationError where error.code == .canceled {
                 return false
             } catch {
@@ -493,11 +493,27 @@ final class ProfileModel {
         }
         deletingAccount = true
         defer { deletingAccount = false }
+        return await deleteAccount(appleCode: code) || deleteDidFail()
+    }
+
+    /// The one delete, for every screen that asks (BP app codebase-health-5 01): Settings above, "No account found"'s
+    /// Log in another way and under 13's Close. Apple's code goes with it when there is one; a code Apple turns down
+    /// (the server's 409: it is good for about 5 minutes) goes once more without it, so the account still goes. True
+    /// when it is gone: `gone` runs, then the phone signs out. `gone` is the screen's own move, for one the plain
+    /// reset at the sign-out (`RootView`) would beat. False leaves the account signed in, to try again, and what
+    /// shows is the asking screen's.
+    func deleteAccount(appleCode: String?, gone: () -> Void = {}) async -> Bool {
         do {
-            try await supabase.invoke("delete-account", body)
+            do {
+                try await supabase.invoke("delete-account", appleCode.map { ["apple_code": $0] } ?? [:])
+            } catch where appleCode != nil && (error as? SupabaseError)?.status == 409 {
+                try await supabase.invoke("delete-account", [:])
+            }
         } catch {
-            return deleteDidFail()
+            Log.network("ProfileModel: account not deleted: \(error)")
+            return false
         }
+        gone()
         await endSession()
         await Push.clearBadge()
         return true

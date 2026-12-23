@@ -264,6 +264,85 @@ final class YourProfileTests: XCTestCase {
         XCTAssertEqual(body(server.requests[1]), [:])
     }
 
+    /// The one delete (BP app codebase-health-5 01), as Settings, "No account found" and under 13's Close ask it: Apple's
+    /// code goes with it when there is one, and once the account is gone the screen's own move runs, then the phone
+    /// signs out.
+    func testTheOneDeleteSendsApplesCodeWhenThereIsOne() async {
+        var steps: [String] = []
+        let profile = ProfileModel(supabase: Supabase(auth: auth, send: server.send), phone: phone,
+                                   signOut: { steps.append("sign out") })
+
+        let gone = await profile.deleteAccount(appleCode: "apple-code") { steps.append("the screen's move") }
+        XCTAssertTrue(gone)
+        XCTAssertEqual(steps, ["the screen's move", "sign out"])
+
+        let goneWithout = await profile.deleteAccount(appleCode: nil)
+        XCTAssertTrue(goneWithout)
+        XCTAssertEqual(steps.count, 3)
+
+        XCTAssertEqual(server.requests.map { $0.url!.path }, Array(repeating: "/functions/v1/delete-account", count: 2))
+        XCTAssertEqual(server.requests.map(body), [["apple_code": "apple-code"], [:]])
+    }
+
+    /// A code Apple turns down (it is good for about 5 minutes) is the server's 409: the delete goes once more
+    /// without it, so the account still goes. With no code sent, a 409 is a no like any other.
+    func testACodeAppleTurnsDownGoesAgainWithoutIt() async {
+        var signOuts = 0
+        let server = server
+        server.answers["delete-account"] = FakeServer.Answer(status: 409, body: #"{"ok":false,"apple":"stale"}"#)
+        let send = Supabase.Send { @MainActor request in
+            // Only the try that carries the code is turned down.
+            if request.httpBody.map({ String(decoding: $0, as: UTF8.self) }) == "{}" { server.answers["delete-account"] = nil }
+            return try await server.send.run(request)
+        }
+        let profile = ProfileModel(supabase: Supabase(auth: auth, send: send), phone: phone, signOut: { signOuts += 1 })
+
+        let gone = await profile.deleteAccount(appleCode: "old-code")
+
+        XCTAssertTrue(gone)
+        XCTAssertEqual(signOuts, 1)
+        XCTAssertEqual(server.requests.map(body), [["apple_code": "old-code"], [:]])
+
+        server.answers["delete-account"] = FakeServer.Answer(status: 409, body: #"{"ok":false}"#)
+        let plain = ProfileModel(supabase: Supabase(auth: auth, send: server.send), phone: phone, signOut: { signOuts += 1 })
+        let kept = await plain.deleteAccount(appleCode: nil)
+
+        XCTAssertFalse(kept)
+        XCTAssertEqual(signOuts, 1)
+        XCTAssertEqual(server.requests.count, 3, "one try, no second")
+    }
+
+    /// Not gone, whichever screen asked (under 13's Close too: Jesse's pick A, 2026-12-23): no signal, the server's
+    /// no, or a no on the try without Apple's code all leave the account signed in, to try again.
+    func testADeleteThatDidNotGoStaysSignedIn() async {
+        var signOuts = 0
+        let profile = ProfileModel(supabase: Supabase(auth: auth, send: server.send), phone: phone,
+                                   signOut: { signOuts += 1 })
+
+        server.failure = URLError(.notConnectedToInternet)
+        let offline = await profile.deleteAccount(appleCode: nil) { XCTFail("not gone: the screen stays") }
+        XCTAssertFalse(offline)
+
+        server.failure = nil
+        server.answers["delete-account"] = FakeServer.Answer(status: 502, body: #"{"ok":false}"#)
+        let refused = await profile.deleteAccount(appleCode: "apple-code")
+        XCTAssertFalse(refused)
+        XCTAssertEqual(server.requests.count, 2, "only a 409 goes again")
+
+        server.answers["delete-account"] = FakeServer.Answer(status: 409, body: #"{"ok":false,"apple":"stale"}"#)
+        let twice = await profile.deleteAccount(appleCode: "old-code")
+        XCTAssertFalse(twice)
+        XCTAssertEqual(server.requests.count, 4, "the try without the code is the last")
+
+        XCTAssertEqual(signOuts, 0)
+        XCTAssertFalse(profile.deleteFailed, "Settings' line is Settings' to show")
+
+        server.answers["delete-account"] = nil
+        let gone = await profile.deleteAccount(appleCode: nil)
+        XCTAssertTrue(gone)
+        XCTAssertEqual(signOuts, 1)
+    }
+
     private func body(_ request: URLRequest) -> [String: String]? {
         request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String]
     }

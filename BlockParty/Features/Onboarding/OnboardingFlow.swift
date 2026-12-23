@@ -788,6 +788,11 @@ struct OnboardingFlow: View {
     /// "No account found"'s Log in another way is deleting the empty account; `noAccountLine` when it couldn't.
     @State private var deletingEmpty = false
     @State private var noAccountLine: String?
+    /// Under 13's Close is deleting the account made before Birthday. When it couldn't: `closeFailed` shows Settings'
+    /// line under Close, and each of `closeFailures` shakes it.
+    @State private var closing = false
+    @State private var closeFailed = false
+    @State private var closeFailures = 0
     /// What "You already have an account" does once it has closed: Apple's and Google's sheets wait for it to go.
     @State private var afterTaken: (() -> Void)?
     /// Contacts' check, held here so back to Find your friends and on again spends no second one of
@@ -907,6 +912,7 @@ struct OnboardingFlow: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .onChange(of: store.account, initial: true) { form.forgetSignInLine() }
+        .onChange(of: store.tooYoung) { closeFailed = false }
         // A code sent: kept for its hour, so a relaunch comes back to it; any other screen forgets it.
         .onChange(of: store.account) { _, way in keepPendingCode(way) }
         .onChange(of: form.resendWait.sentAt) { _, sent in if sent != nil { keepPendingCode(store.account) } }
@@ -1025,7 +1031,7 @@ struct OnboardingFlow: View {
                     if store.screen == .step(store.firstQuestion) { store.reset() } else if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else if store.askingBusiness { store.notBusiness() } else { store.back() }
                 })
                     // Not while Log in or Create account waits on the server: its answer moves on.
-                    .disabled(form.busy || form.signingIn)
+                    .disabled(form.busy || form.signingIn || closing)
                     // On the first Name step it signs out, so VoiceOver says so.
                     .accessibilityLabel(screen == .step(store.firstQuestion) ? "Log out" : "Back")
                 OnboardingProgressBar(index: store.barIndex, total: store.barTotal, deep: screen.deep)
@@ -1319,7 +1325,8 @@ struct OnboardingFlow: View {
                     .transition(.opacity)
             }
             OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
-                              busy: linking && form.asking == .facebook, refused: linking ? form.facebookRefusals : 0,
+                              busy: linking && form.asking == .facebook || closing,
+                              refused: (linking ? form.facebookRefusals : 0) + closeFailures,
                               glass: true, blue: business, action: act(next.action))
             if !keyboardUp && !onWheel && !profilePart { slot.frame(height: business ? OnboardingNextBar.height : 44) }
         }
@@ -1345,6 +1352,14 @@ struct OnboardingFlow: View {
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.capsule)
+        } else if screen == .tooYoung, closeFailed {
+            // Under 13's Close couldn't delete the account (BP app codebase-health-5 01, Jesse's pick A): Settings'
+            // words, drawn as "No account found"'s line.
+            Text(ProfileModel.deleteFailedLine)
+                .font(.apple(15))
+                .foregroundStyle(Hue.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         } else if let title = screen.step?.slot {
             // The ask's Not now at the mock's 17 pt (BP app backlog 65).
             OnboardingLink(title: title, size: screen == .step(.alerts) ? 17 : 15, action: go { [store] in
@@ -1363,12 +1378,7 @@ struct OnboardingFlow: View {
     private func act(_ action: OnboardingNext.Action) -> () -> Void {
         switch action {
         case .submit: return submitAccount
-        case .close:
-            return go { [store] in
-                store.reset()
-                // The account made before this step goes too: nothing stays.
-                if AuthStore.shared.hasAccount { Task { await AuthStore.shared.deleteAccount() } }
-            }
+        case .close: return { Task { await closeTooYoung() } }
         case .business: return go { [store] in store.answerBusiness(true) }
         case .askContacts: return askContacts
         case .linkFacebook: return linkFacebook
@@ -1459,7 +1469,8 @@ struct OnboardingFlow: View {
                         guard case .appleID(let credential) = try await authorization.performRequest(request) else {
                             return (nil, nil)
                         }
-                        // Kept for "No account found"'s delete, which hands it to Apple (good for about 5 minutes).
+                        // Kept for "No account found"'s delete and under 13's Close, which hand it to Apple (good for
+                        // about 5 minutes).
                         appleCode = credential.authorizationCode
                         return (credential.identityToken, credential.fullName)
                     }
@@ -1497,9 +1508,8 @@ struct OnboardingFlow: View {
         }
     }
 
-    /// "No account found"'s Log in another way: the account the sign-in just made goes (with Apple's code, so the
-    /// phone's Sign in with Apple list drops BlockParty; a stale code goes again without it), then the phone signs
-    /// out and Log in stays. No answer keeps the sheet up, signed in, with the offline line, to try again.
+    /// "No account found"'s Log in another way: the account the sign-in just made goes, the phone signs out and Log in
+    /// stays. No answer keeps the sheet up, signed in, with the offline line, to try again.
     private func deleteEmptyAccount() async {
         guard !deletingEmpty else { return }
         noAccountLine = nil
@@ -1508,23 +1518,44 @@ struct OnboardingFlow: View {
         #endif
         deletingEmpty = true
         defer { deletingEmpty = false }
-        let code = appleCode.flatMap { String(data: $0, encoding: .utf8) }
-        appleCode = nil
-        do {
-            do {
-                _ = try await Supabase.app.invoke("delete-account", code.map { ["apple_code": $0] } ?? [:])
-            } catch where code != nil && (error as? SupabaseError)?.status == 409 {
-                _ = try await Supabase.app.invoke("delete-account", [:])
-            }
-        } catch {
-            Log.network("OnboardingFlow: empty account not deleted: \(error)")
+        guard await deleteAccount() else {
             noAccountLine = AuthStore.Words.offline
             Haptics.error()
             AccessibilityNotification.Announcement(AuthStore.Words.offline).post()
             return
         }
-        await AuthStore.shared.signOut()
         go { [store] in store.noAccountClosed() }()
+    }
+
+    /// Under 13's Close: the account made before Birthday goes first, so "We didn't save anything you entered" is
+    /// true on the server too, then every answer is dropped and the Welcome is back. Not gone (no signal): the screen
+    /// stays, signed in, Close shakes and Settings' line shows under it, to try again (Jesse's pick A, BP app
+    /// codebase-health-5 01). With no account there is nothing to delete.
+    private func closeTooYoung() async {
+        guard !closing else { return }
+        var asks = AuthStore.shared.hasAccount
+        #if DEBUG
+        // `-town-offline` (with `-onboarding`, which makes no account): Close asks anyway, and gets no answer.
+        if case .offline = Supabase.app.mode { asks = true }
+        #endif
+        guard asks else { return go { [store] in store.reset() }() }
+        closing = true
+        defer { closing = false }
+        closeFailed = false
+        if await deleteAccount(gone: go { [store] in store.reset() }) { return }
+        closeFailed = store.tooYoung
+        closeFailures += 1   // the pill's shake buzzes
+        AccessibilityNotification.Announcement(ProfileModel.deleteFailedLine).post()
+    }
+
+    /// The account this launch signed in goes, by the one delete (`ProfileModel`), with Apple's code from the sign-in
+    /// when it was Apple's, so the phone's Sign in with Apple list drops BlockParty. The code is kept until the account
+    /// is gone: a try with no signal never used it.
+    private func deleteAccount(gone: () -> Void = {}) async -> Bool {
+        let code = appleCode.flatMap { String(data: $0, encoding: .utf8) }
+        guard await profile.deleteAccount(appleCode: code, gone: gone) else { return false }
+        appleCode = nil
+        return true
     }
 
     /// The Facebook step's Continue with Facebook: Facebook's page in Apple's sheet adds Facebook to this account, then
