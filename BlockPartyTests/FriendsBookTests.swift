@@ -344,7 +344,7 @@ final class FriendsBookTests: XCTestCase {
         server.dot = true
         server.rows = [("request", Self.person("Sam", .received))]
         let b = book(server)
-        await b.visit(showsFriends: false)
+        await b.visit { false }
         XCTAssertTrue(b.waiting, "the tab turns to Friends for it")
         XCTAssertTrue(b.dot, "read by the visit itself, and kept until the request is shown")
         XCTAssertEqual(server.seen, 0)
@@ -355,12 +355,12 @@ final class FriendsBookTests: XCTestCase {
         server.dot = true
         server.rows = [("request", Self.person("Sam", .received))]
         let b = book(server)
-        await b.visit(showsFriends: true)
+        await b.visit { true }
         XCTAssertFalse(b.dot)
         XCTAssertEqual(server.seen, 1)
         // Seen, it still waits on your answer, and no visit turns to Friends for it again.
         server.dot = false
-        await b.visit(showsFriends: false)
+        await b.visit { false }
         XCTAssertEqual(b.requests.count, 1)
         XCTAssertFalse(b.waiting)
     }
@@ -370,10 +370,10 @@ final class FriendsBookTests: XCTestCase {
         let server = Server()
         server.rows = [("accepted", Self.person("Sam", .friends))]
         let b = book(server)
-        await b.visit(showsFriends: false)
+        await b.visit { false }
         XCTAssertTrue(b.waiting)
         XCTAssertEqual(server.seen, 0, "seen here, it would be gone from the next read, never shown")
-        await b.visit(showsFriends: true)
+        await b.visit { true }
         XCTAssertEqual(server.seen, 1)
         // Shown, the line stays on the page until the next read, and the next visit turns nowhere for it.
         XCTAssertEqual(b.accepted.count, 1)
@@ -381,6 +381,19 @@ final class FriendsBookTests: XCTestCase {
         // Still coming from the server (the mark never reached it): it waits again.
         await b.refresh()
         XCTAssertTrue(b.waiting)
+    }
+
+    /// The Friends tab was tapped while the visit's read was out: what shows when it lands is what counts.
+    func testAVisitAsksWhatShowsOnceItsReadIsIn() async {
+        let server = Server()
+        server.dot = true
+        var shows = false
+        let b = FriendsBook(read: { shows = true; return [("request", Self.person("Sam", .received))] },
+                            readDot: { server.dot }, markSeen: { server.seen += 1 }, write: { _, _ in .stranger },
+                            hasAccount: { true })
+        await b.visit { shows }
+        XCTAssertEqual(server.seen, 1)
+        XCTAssertFalse(b.dot)
     }
 
     /// The tab opens on Friends from what is known as it comes on screen, so the dot never shows before the page is read.
@@ -403,7 +416,7 @@ final class FriendsBookTests: XCTestCase {
         server.dot = true
         server.rows = [("friend", Self.person("Ana", .friends))]
         let b = book(server)
-        await b.visit(showsFriends: false)
+        await b.visit { false }
         XCTAssertFalse(b.waiting)
         XCTAssertFalse(b.dot)
         XCTAssertEqual(server.seen, 1)
@@ -413,7 +426,7 @@ final class FriendsBookTests: XCTestCase {
         let server = Server()
         let b = FriendsBook(read: { throw URLError(.notConnectedToInternet) }, readDot: { true },
                             markSeen: { server.seen += 1 }, write: { _, _ in .stranger }, hasAccount: { true })
-        await b.visit(showsFriends: true)
+        await b.visit { true }
         XCTAssertFalse(b.waiting)
         XCTAssertEqual(server.seen, 0)
     }

@@ -97,6 +97,8 @@ struct FriendsHomePage: View {
     @State private var turned = false
     /// A link asked for this visit's tab (`askFriendsTab`): it opens there, whatever waits on Friends.
     @State private var asked = false
+    /// This page is the one on screen: its tab is, and no pushed page covers it (`onScreen`).
+    @State private var onScreen = false
     @Environment(\.tabOnScreen) private var tabOnScreen
     /// Whether the last read of your chats found one (`shownPill`).
     @AppStorage("friends.hadChats") private var hadChats = false
@@ -315,10 +317,15 @@ struct FriendsHomePage: View {
         .onChange(of: tabOnScreen, initial: true) { _, shown in
             if shown { turned = tab && !asked && book.waiting } else { asked = false }
         }
-        // Read on every visit, and again when the Friends page comes up or goes; once it has drawn them, the dot clears
-        // and accepted lines count as seen. Another of the tab's pages leaves both unseen, with the dot on (break-it 19).
+        // Read on every visit; once the Friends page has drawn them, the dot clears and accepted lines count as seen.
+        // Another of the tab's pages leaves both unseen, with the dot on (break-it 19).
         // The tab stays built (TabPages.swift): a visit is the tab coming on screen.
-        .visitTask(id: showsFriends) { await book.visit(showsFriends: showsFriends) }
+        .visitTask { await book.visit { showsFriends } }
+        // Later in the visit the Friends page comes up with something new on it, or something new comes onto it
+        // (the dot's read): read again, then seen. Nothing new: no read, and a line already shown stays.
+        .onChange(of: onScreen && showsFriends && book.waiting) { _, unseen in
+            if unseen { Task { await book.visit { showsFriends } } }
+        }
         .visitTask { await book.refreshSuggestions() }
         .visitTask { await townGroups.read() }
         .visitTask { if tab { await chats.refresh() } }
@@ -331,7 +338,7 @@ struct FriendsHomePage: View {
         .visitTask { if tab, actions.canAct, you.going == nil { await you.refresh() } }
         // The Town tab reads the feed; a launch straight onto Friends reads it here.
         .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
-        .onScreen { book.screenOpened() } disappear: { book.screenClosed() }
+        .onScreen { book.screenOpened(); onScreen = true } disappear: { book.screenClosed(); onScreen = false }
     }
 
     /// The tab's top over the list: BlockParty. and the Town's logo, which the scroll carries off and the rule brings

@@ -69,6 +69,8 @@ final class FriendsBook {
     private(set) var dot = false
     /// The last read has been `seen`: its accepted lines stay until the next read, and wait for nobody.
     private var pageSeen = false
+    /// A `visit` is under way.
+    private var visiting = false
     /// Said in an alert, then cleared by it.
     var problem: Problem?
     /// The person whose friend sheet is up (ticket 04).
@@ -327,12 +329,17 @@ final class FriendsBook {
     /// A visit to the Friends tab: read it again, with the dot (a launch straight onto the tab reads the page
     /// before the launch's dot is in). The Friends page has then drawn what was read: `seen`. Another of the
     /// tab's pages showed none of what waits there, so it stays unseen and the dot stays on (break-it 19).
-    func visit(showsFriends: Bool) async {
+    /// `showsFriends` is asked once the read is in: the page may have come up meanwhile. One visit at a time:
+    /// a second one's `seen` could land before the first one's read, which would then come back without its lines.
+    func visit(showsFriends: () -> Bool) async {
+        guard !visiting else { return }
+        visiting = true
+        defer { visiting = false }
         await refresh()
         await refreshDot(readsPage: false)
         // The tab was left meanwhile: a read called off says nothing about what waits.
         guard !Task.isCancelled else { return }
-        if showsFriends || !waiting { await seen() }
+        if showsFriends() || !waiting { await seen() }
     }
 
     /// The dot, read on launch, on coming back to the app and on each visit to Town. Coming on, it reads the page
