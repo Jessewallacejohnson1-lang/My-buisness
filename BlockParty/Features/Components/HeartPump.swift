@@ -119,7 +119,7 @@ struct HeartPumpGlyph: View {
     enum Look {
         /// The app's own drawn heart (`FeedActionGlyphView`): Town cards, Event pages, the map, the calendar.
         case drawn
-        /// Tabler's plain heart on a post's row (post-card 01).
+        /// The plain heart on a post's row: Phosphor Bold's (BP app post-card 08), in Tabler's catalog folder.
         case tabler
     }
 
