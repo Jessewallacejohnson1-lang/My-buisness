@@ -8,8 +8,9 @@
 The map puts each of today's Events at `club_events.lat, lng`: the spot where.py's Ladder gives its place line (a
 hand spot, no one place, a named venue, its Place's `at:`, and with --maps its Place's address where the Census and
 Overture agree), else where Overture and OpenStreetMap agree on the line (find_spots.py; BP app inside-cards 20,
-Jesse 2026-11-06), when the maps were read. An Online line, a bare town or a hand `none` sets `no_place` instead, so
-the Event page shows no Map button (inside-cards 06). An Event with no spot is listed, so its venue can be added.
+Jesse 2026-11-06), when the maps were read. An Online line, a bare town, a town and another state, a state or region alone, or a hand `none` sets `no_place`
+instead, so the Event page shows no Map button (inside-cards 06, no-one-place 01); each line newly marked is listed
+with its case. An Event with no spot is listed, so its venue can be added.
 
 The morning job's finish runs this over every upcoming Event, writing only the spots that changed, so a
 new Event gets its spot the morning it arrives and a moved one follows it; the first run filled the ones
@@ -28,7 +29,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import registry  # noqa: E402
 from towns import DEFAULT, TOWNS  # noqa: E402
-from where import NOWHERE, Where, geocode, hand_spots, line_key, no_venue  # noqa: E402
+from where import NOWHERE, Where, geocode, hand_spots, line_key, no_venue, nowhere_why  # noqa: E402
 from db import every_row  # noqa: E402
 
 LOCAL = ZoneInfo("America/Chicago")
@@ -49,7 +50,7 @@ def fill(db, today, write, entries=None, maps=None, hand=None, geocode=None):
     found = {}  # place line -> the maps' answer: a line repeats on a team's whole season
     rows = every_row(db, "club_events?select=id,title,event_date,location,place_entry_id,source_uid,lat,lng,no_place,spot_looked_at"
                          f"&event_date=gte.{today}&status=eq.approved&order=event_date,id")
-    changed, missing, nowhere, new = 0, [], 0, {}
+    changed, missing, nowhere, new, new_nowhere = 0, [], 0, {}, {}
     for r in rows:
         # A blank line is its poster's grounds, unless its reader's blank means no venue (Bound's; inside-cards 44).
         at = NOWHERE if no_venue(r["location"], r.get("source_uid")) else places.where(r["location"], None, r["place_entry_id"])["spot"]
@@ -62,9 +63,10 @@ def fill(db, today, write, entries=None, maps=None, hand=None, geocode=None):
             if r["location"] not in found:
                 found[r["location"]] = maps.find(r["location"])
             at, why = found[r["location"]]
-        if at is None and maps is None and (r.get("no_place") or r.get("lat") is not None
-                                            and (r["lat"], r["lng"]) not in given):
-            continue  # the maps placed it (or found it a town) on an earlier morning: kept until they're read again
+        if at is None and maps is None and r.get("lat") is not None and (r["lat"], r["lng"]) not in given:
+            continue  # the maps placed it on an earlier morning: kept until they're read again
+        # A no-one-place mark is not kept that way (no-one-place 01): the rules give it every morning (a town the maps
+        # once found is on the city list now), so a line marked by mistake gets its Map button back with the rule's fix.
         nowhere += at == NOWHERE
         if not at:
             missing.append(r)
@@ -75,6 +77,10 @@ def fill(db, today, write, entries=None, maps=None, hand=None, geocode=None):
         changed += 1
         if spot[0] is not None and r.get("lat") is None:
             new.setdefault((r["location"] or "(no place line)", why), []).append(r)
+        if want["no_place"] and not r.get("no_place"):  # it loses its Map button this morning (no-one-place 01)
+            case = ("a hand line" if line_key(r["location"]) in places.hand else "its reader gave no venue"
+                    if no_venue(r["location"], r.get("source_uid")) else nowhere_why(r["location"]) or "a town, by the maps")
+            new_nowhere.setdefault((r["location"] or "(no place line)", case + ", had a spot" * (r.get("lat") is not None)), []).append(r)
         if write:
             db.rest("PATCH", f"club_events?id=eq.{quote(r['id'])}", want, prefer="return=minimal")
     verb = "set" if write else "would set"
@@ -85,6 +91,11 @@ def fill(db, today, write, entries=None, maps=None, hand=None, geocode=None):
         lines.append(f"- New spots: {sum(map(len, new.values()))} Events at {len(new)} places")
         lines += [f"  - {line} ({len(rs)}): {why}" for (line, why), rs in list(new.items())[:15]]
         lines += [f"  - and {len(new) - 15} more places"] * (len(new) > 15)
+    # And the ones newly at no one place, so a venue marked by mistake is seen the morning it loses its Map button.
+    if new_nowhere:
+        lines.append(f"- New at no one place: {sum(map(len, new_nowhere.values()))} Events on {len(new_nowhere)} place lines")
+        lines += [f"  - {line} ({len(rs)}): {case}" for (line, case), rs in list(new_nowhere.items())[:15]]
+        lines += [f"  - and {len(new_nowhere) - 15} more place lines"] * (len(new_nowhere) > 15)
     lines += ["- With no spot:"] * bool(missing)
     lines += [f"  - {r['event_date']} {r['title']} · {r['location'] or '(no place line)'} ({r['place_entry_id']})"
               for r in missing[:25]]
@@ -140,17 +151,39 @@ def selftest():
                                   ("e5", {"lat": 45.98, "lng": -94.1, "no_place": False}),
                                   ("e6", {"lat": None, "lng": None, "no_place": True})],
                    f"fill writes only what changed: a new spot, a moved one, the maps' one, no one place: {db.patched}"))
-    checks.append((lines[:4] == ["- Map spots: set 4, 5 placed, 1 at no one place, 1 with no spot",
+    checks.append((lines[:6] == ["- Map spots: set 4, 5 placed, 1 at no one place, 1 with no spot",
                                  "- New spots: 2 Events at 2 places",
                                  "  - Municipal Athletic Center, St. Cloud (1): the registry",
-                                 "  - Pierz High School MAC GYM (1): Overture's 'Pierz Healy High School'"]
-                   and "Volleyball" in lines[-1], f"the report lists the new spots and the ones with none: {lines}"))
+                                 "  - Pierz High School MAC GYM (1): Overture's 'Pierz Healy High School'",
+                                 "- New at no one place: 1 Events on 1 place lines",
+                                 "  - Online (1): online"]
+                   and "Volleyball" in lines[-1], f"the report lists the new spots, the new no one place and the ones with none: {lines}"))
+    # A town, a state or a region alone is no one place with no maps read; a venue there is not (no-one-place 01).
+    away = [row("a1", "Carleton Basketball vs SJU", "Northfield", "sju"), row("a2", "Carleton Hockey vs SJU", "Northfield", "sju"),
+            row("a3", "SJU Basketball vs Olivet", "Naples, Fla.", "sju"), row("a4", "Rose Parade Trip", "Southern California", "bar-grill-sals"),
+            row("a5", "CSB Softball vs Simpson", "Eau Claire, Wis., Sonnentag Fieldhouse", "activities-athletic-csb"),
+            row("a6", "Volleyball", "Northfield High School", "activities-athletic-csb")]
+    db = FakeDb(away)
+    lines = fill(db, date(2026, 10, 30), True, entries, None, hand)
+    gone = {"lat": None, "lng": None, "no_place": True}
+    checks.append((db.patched == [("a1", gone), ("a2", gone), ("a3", gone), ("a4", gone)]
+                   and lines[:5] == ["- Map spots: set 4, 0 placed, 4 at no one place, 2 with no spot",
+                                     "- New at no one place: 4 Events on 3 place lines",
+                                     "  - Northfield (2): a Minnesota town", "  - Naples, Fla. (1): a town and another state",
+                                     "  - Southern California (1): a state or a region"],
+                   f"a town, a state or a region alone loses its Map button and is listed; a venue there keeps it: {db.patched} {lines}"))
+    db = FakeDb([dict(r, no_place=r["id"] <= "a4") for r in away])
+    lines = fill(db, date(2026, 10, 30), True, entries, None, hand)
+    checks.append((not db.patched and not any("New at no one place" in x for x in lines),
+                   f"the next morning writes nothing and lists none of them again: {db.patched} {lines}"))
     db = FakeDb(rows + [row("e8", "Moved off", "Rush City High School", "sju", 45.5810, -94.3926),
-                        row("e9", "Town only the maps know", "Ham Lake", "sju", no_place=True)])
+                        row("e9", "A town on the city list", "Ham Lake", "sju", no_place=True),
+                        row("e15", "Marked by the maps, a campus", "Saint John's, Collegeville", "bar-grill-sals", no_place=True)])
     fill(db, date(2026, 10, 30), True, entries, None, hand)
-    checks.append(([i for i, _ in db.patched] == ["e1", "e4", "e6", "e8"],
-                   f"maps not read: their old spot (e7) and town (e9) stay, none is found (e5), and a registry "
-                   f"spot whose line changed is emptied (e8): {db.patched}"))
+    checks.append(([i for i, _ in db.patched] == ["e1", "e4", "e6", "e8", "e15"]
+                   and db.patched[-1][1] == {"lat": None, "lng": None, "no_place": False},
+                   f"maps not read: their old spot (e7) stays, a town stays marked by the city list (e9), none is found "
+                   f"(e5), a registry spot whose line changed is emptied (e8), and a mark no rule gives is lifted (e15): {db.patched}"))
     # A spot placed by street address (spot_looked_at set, venue_spots.py) stays when the maps ARE read and don't agree.
     db = FakeDb(rows + [dict(row("e10", "Found by address", "Brand New Arena", "sju", 46.1, -94.2), spot_looked_at="2026-11-10T11:00:00+00:00")])
     fill(db, date(2026, 10, 30), True, entries, FakeMaps(), hand)

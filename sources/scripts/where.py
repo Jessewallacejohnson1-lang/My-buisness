@@ -17,8 +17,9 @@ place rule is one edit with one test.
     poster stands in for its picture.
   - The spot's Ladder, first rung that answers:
       1. sources/spots/*.yaml, the line matched whole with its town: a hand spot, or none (no one place);
-      2. an Online line or a bare town: no one place (NOWHERE); so is a blank line whose reader gave no venue
-         (no_venue, spots.fill's: the line alone can't tell it from an Event at its poster's);
+      2. an Online line, a bare town, a town and another state, or a state or region alone (is_nowhere): no one
+         place (NOWHERE), unless the line is a Place's or a venue's own name; so is a blank line whose reader gave no
+         venue (no_venue, spots.fill's: the line alone can't tell it from an Event at its poster's);
       3. a venue the town file's `venue_at:` names: the line whole, else the longest venue inside it, from the
          poster's own Place or, 16 letters and up, anyone's ("City Hall" from another town's host is not ours);
       4. the Place the line names (its poster's own for an empty line): its `at:`, else its address where the Census
@@ -131,10 +132,71 @@ def is_online(line):
     return bool(ws & ONLINE_WORDS) and ws <= ONLINE_WORDS | ONLINE_TOO
 
 
+# The other 49 states: name, postal code, and the short forms a schedule prints ("Naples, Fla.", "Fargo, N.D.").
+# "Was." is one schedule's own Wash. (no-one-place 01).
+STATES = [s.split() for s in """Alabama AL Ala|Alaska AK|Arizona AZ Ariz|Arkansas AR Ark|California CA Calif Cal|
+Colorado CO Colo|Connecticut CT Conn|Delaware DE Del|Florida FL Fla|Georgia GA|Hawaii HI|Idaho ID|Illinois IL Ill|
+Indiana IN Ind|Iowa IA|Kansas KS Kan Kans|Kentucky KY|Louisiana LA|Maine ME|Maryland MD|Massachusetts MA Mass|
+Michigan MI Mich|Mississippi MS Miss|Missouri MO|Montana MT Mont|Nebraska NE Neb Nebr|Nevada NV Nev|New_Hampshire NH|
+New_Jersey NJ|New_Mexico NM|New_York NY|North_Carolina NC|North_Dakota ND|Ohio OH|Oklahoma OK Okla|Oregon OR Ore|
+Pennsylvania PA Penn|Rhode_Island RI|South_Carolina SC|South_Dakota SD|Tennessee TN Tenn|Texas TX Tex|Utah UT|
+Vermont VT|Virginia VA|Washington WA Wash Was|West_Virginia WV W.Va|Wisconsin WI Wis Wisc|Wyoming WY Wyo""".split("|")]
+STATE_CODES = {s[1] for s in STATES}  # as written, capitals: "Gym, ms" in small letters is no state
+STATE_WORDS = {re.sub(r"[^a-z]", "", w.lower()) for s in STATES for w in [s[0], *s[2:]]}
+MINNESOTA = {"mn", "minn", "minnesota"}
+COMPASS = {"northern", "southern", "eastern", "western", "central", "upstate"}
+# Words that end a place's name (find_spots' rule 2 cuts at them), and a few more that make a line a venue's: "Pierz
+# High School MAC GYM, Wis." is no town. A town that holds one ("Overland Park, Kan.") only keeps its Map button.
+HEADS = {"school", "schools", "arena", "center", "centre", "university", "college", "academy", "complex", "hall",
+         "fieldhouse", "rink", "forum", "stadium", "church", "park", "zoo"}
+VENUE_WORDS = HEADS | {"gym", "gymnasium", "field", "dome", "pool"}
+
+
+def other_state(part):
+    """A comma part that names a state other than Minnesota: "Fla.", "S.C.", "IA", "Iowa", "North Dakota"."""
+    bare = re.sub(r"[.\s]", "", part or "")
+    return bare in STATE_CODES or bare.lower() in STATE_WORDS
+
+
+def mn_cities(_keys=[]):
+    """The key of each of Minnesota's cities (sources/spots/minnesota-cities.txt), read once, when first asked."""
+    if not _keys:
+        lines = (Path(__file__).resolve().parent.parent / "spots" / "minnesota-cities.txt").read_text(encoding="utf-8")
+        _keys.append({place_key(t) for t in lines.splitlines() if t and not t.startswith("#")})
+    return _keys[0]
+
+
+def region(part):
+    """A comma part that is a state, with or without a compass word: "Florida", "Southern California", "Central
+    Minnesota". A compass word alone is none."""
+    rest = [w for w in part.split() if w.lower() not in COMPASS]
+    return bool(rest) and (other_state(" ".join(rest)) or len(rest) < len(part.split()) and " ".join(rest).lower() in MINNESOTA)
+
+
+def nowhere_why(line):
+    """Why a place line names no one place, in the report's words, else None. Works without the maps, on the whole
+    line: a town inside a longer line ("Northfield High School", "Naples, Fla., Community School of Naples") is a
+    venue's. A note in brackets at its end is not read ("Northfield, Minn. (STO)")."""
+    parts = [p.strip() for p in re.sub(r"\([^)]*\)\s*$", "", line or "").split(",") if words(p)]
+    if not parts:
+        return None
+    if is_online(line):
+        return "online"
+    if all(place_key(p) in TOWN_KEYS for p in parts):
+        return "a near town"
+    if len(parts) == 2 and other_state(parts[1]) and not set(words(parts[0])) & VENUE_WORDS:
+        return "a town and another state"
+    if all(region(p) for p in parts):
+        return "a state or a region"
+    if all(place_key(p) in TOWN_KEYS | mn_cities() or place_key(p) in MINNESOTA for p in parts):
+        return "a Minnesota town"
+    return None
+
+
 def is_nowhere(line):
-    """An Online line or a bare town ("St. Cloud, MN" too): works without the maps."""
-    parts = [p for p in (line or "").split(",") if words(p)]
-    return bool(parts) and (is_online(line) or all(place_key(p) in TOWN_KEYS for p in parts))
+    """An Online line, a bare town ("St. Cloud, MN", "Northfield"), a town and another state ("Naples, Fla.") or a
+    state or region alone ("Southern California"): works without the maps."""
+    return nowhere_why(line) is not None
 
 
 # --- the Place a line names -----------------------------------------------------------------------------
@@ -275,9 +337,10 @@ class Where:
     def spot_of(self, line, poster, ids):
         if line_key(line) in self.hand:
             return self.hand[line_key(line)]
-        if is_nowhere(line):
-            return NOWHERE
         key = place_key(line)
+        # A Place or a venue named as a town is ("Knife River" is a business here and a place up north) stays itself.
+        if is_nowhere(line) and key not in self.names and key not in self.venues:
+            return NOWHERE
         if key in self.venues:
             return self.venues[key][1]
         inside = longest_inside(key, [k for k, (owner, _) in self.venues.items() if owner == poster or len(k) >= ANYONE_S])
@@ -415,6 +478,7 @@ def selftest():
          "_extra": {"venue_at": {"Municipal Athletic Center": [45.5731, -94.2276]}}},
         {"id": "st-cloud-area-school-district-742", "_name": "St. Cloud Area School District 742",
          "_extra": {"venue_at": {"South Junior High School": [45.54686, -94.16724]}}},
+        {"id": "harmony", "_name": "Harmony", "_extra": {"at": [45.5650, -94.3190]}},  # a shop; Harmony is a city too
     ]
     hand = {line_key("Downtown St. Cloud"): [45.5604, -94.1590], line_key("Catholic Community Schools"): NOWHERE}
     small = Where(entries, TOWNS[DEFAULT], hand)
@@ -429,6 +493,10 @@ def selftest():
         ("Rush City High School", "activities-athletic-csb", None, "an unknown place is never the host's grounds"),
         ("Online", "sju", NOWHERE, "online is no one place"),
         ("Collegeville", "sju", NOWHERE, "a bare town is no one place"),
+        ("Northfield", "sju", NOWHERE, "so is any Minnesota town (no-one-place 01)"),
+        ("Naples, Fla.", "sju", NOWHERE, "a town and another state"),
+        ("Southern California", "bar-grill-sals", NOWHERE, "a region"),
+        ("Harmony", "sju", [45.5650, -94.3190], "a Place named as a Minnesota city is stays that Place"),
         ("Great Hall, SJU", "csbsju-events", [45.5809, -94.3920], "anyone's line that is the venue's name whole"),
         ("Sartell Great Hall", "sartell-high-school", None, "a short venue name inside another host's line is not it"),
         ("South Junior High School Gym, East", "kennedy-community-school", [45.54686, -94.16724],
@@ -445,7 +513,20 @@ def selftest():
     # Is it no one place, with no maps (from find_spots.py's table).
     for line, want in (("Zoom webinar", True), ("Online via Zoom", True), ("St. Joseph", True), ("St. Cloud, MN", True),
                        ("Online Store Pickup Lot", False), ("Virtual Reality Center", False),
-                       ("St. Cloud, Lake George Park", False), ("", False)):
+                       ("St. Cloud, Lake George Park", False), ("", False),
+                       # A town, a state or a region alone, as the live lines of 2026-12-23 wrote them (no-one-place 01).
+                       ("Southern California", True), ("Florida", True), ("Central Minnesota", True),
+                       ("Naples, Fla.", True), ("Shawnee, Kan.", True), ("Spokane, Was.", True), ("Fargo, N.D.", True),
+                       ("Myrtle Beach, S.C.", True), ("Indianola, Iowa", True), ("Northfield", True),
+                       ("Northfield, Minn. (STO)", True), ("Minneapolis", True), ("St. Paul", True), ("Arden Hills", True),
+                       # A venue, whatever town or state its line holds.
+                       ("Eau Claire, Wis., Sonnentag Fieldhouse", False), ("Naples, Fla., Community School of Naples", False),
+                       ("Husky Dome, St. Cloud", False), ("Mora Civic Center", False), ("Blake School", False),
+                       ("Fargodome, Ndsu", False), ("Northfield High School", False), ("Buena Vista Ski Resort", False),
+                       ("Minnesota State Capitol, St. Paul", False), ("Diocese event", False),
+                       ("Pierz High School MAC GYM, Wis.", False), ("Gym, ms", False), ("Central", False),
+                       # The Census's unincorporated places are not on the list: this one is our own Place's name.
+                       ("St. John's University", False)):
         check(is_nowhere(line) == want, f"is_nowhere({line!r}) is {not want}")
     try:
         got = hand_spots(root)

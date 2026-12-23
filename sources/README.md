@@ -239,9 +239,11 @@ his ticks (ADR-022). Discovery never re-tiers on its own.
   `scripts/spots.py` puts each upcoming Event at a spot, in this order: `spots/<town>-mn.yaml`
   (a place line matched whole with its town, chosen by hand: a downtown, an away place the maps
   miss, or `null` for a line naming no one place); an entry's `venue_at` and `at`; else where
-  Overture and OpenStreetMap agree (`scripts/find_spots.py`, rules in its docstring). Online and
-  a bare town name no one place too: `club_events.no_place` is set and the Event page shows no
-  Map button. Apple's spots are never used, since Apple's terms forbid storing them or drawing
+  Overture and OpenStreetMap agree (`scripts/find_spots.py`, rules in its docstring). Online, a bare town
+  (the near towns, and any Minnesota city on `spots/minnesota-cities.txt`), a town and another state ("Naples, Fla.")
+  and a state or region alone ("Southern California") name no one place too (`where.is_nowhere`, BP app no-one-place
+  01): `club_events.no_place` is set and the Event page shows no Map button. The morning report lists each line newly
+  marked, with its case, under "New at no one place". Apple's spots are never used, since Apple's terms forbid storing them or drawing
   them on our Mapbox map (Jesse, 2026-11-06). A place line the maps can't agree on stays without
   a spot and opens Apple Maps, until someone adds it here, or until two searches agree on its street address:
   `spots/found-by-address.yaml` holds the 81 found by hand on 2026-11-09, and `scripts/venue_spots.py` does the same
