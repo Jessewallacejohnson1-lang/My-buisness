@@ -527,7 +527,8 @@ final class ChatBookTests: XCTestCase {
         })
         let thread = ChatThread(api: ChatAPI(slow), me: "me", chat: "c1")
         let words = Task { await thread.send("hi") }
-        while held == nil { await Task.yield() }
+        for _ in 0..<1_000 where held == nil { await Task.yield() }
+        XCTAssertNotNil(held, "the words are out, waiting at the server")
         let event = await thread.send(card: trivia)
         XCTAssertNil(event, "the Event went: the words' refusal isn't its to raise")
         held?.resume()
