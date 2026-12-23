@@ -139,6 +139,24 @@ test('a code works five tries, and a Claim gets five codes', async () => {
   assert.equal(await checkCode(OWNER, await lastCode()), 'linked', 'a new code starts its own five tries');
 });
 
+test('an account gets five codes a day, however often it switches Claims (onboarding-fixes 12)', async () => {
+  await reset();
+  const emails = async () => (await db.query(`select count(*)::int as n from fake.calls
+                                              where uri = 'https://api.resend.com/emails'`)).rows[0].n;
+  const tries = [];
+  for (let i = 0; i < 6; i++) {
+    await claim(OWNER, i % 2 ? 'far-cafe' : 'own-cafe');   // each switch deletes the old waiting Claim
+    tries.push(await sendCode(OWNER, 'jo').then(() => 'sent', (e) => e.message));
+  }
+  console.log(tries.map((t, i) => `try ${i + 1}: ${t}`).join('\n'));
+  assert.deepEqual(tries, ['sent', 'sent', 'sent', 'sent', 'sent', 'claim_code_limit']);
+  assert.equal(await emails(), 5, 'the 6th try sends no email');
+  await claim(RIVAL, 'own-cafe');
+  assert.equal(await sendCode(RIVAL, 'sam'), 'sam@owncafe.com', 'another account still gets its own');
+  await db.query(`update private.claim_code_sends set sent_at = now() - interval '25 hours' where user_id = $1`, [OWNER]);
+  assert.equal(await sendCode(OWNER, 'jo'), 'jo@farcafe.com', 'a day later the account may send again');
+});
+
 test('a shared domain is refused: a site host\'s or a chain\'s, and only the part before the @ is typed', async () => {
   await reset();
   for (const [entry, name] of [['hosted-salon', 'hosted salon'], ['chain-north', 'chain store north']]) {

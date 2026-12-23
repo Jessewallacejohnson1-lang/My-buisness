@@ -236,6 +236,9 @@ nonisolated struct UpcomingEvent: Identifiable, Hashable {
     /// Its Interest id as the database writes it (`club_events.category`, one of `Interests.all`): the Event calendar's
     /// filter (BP app backlog 91). `category` keeps the older ten kinds. nil on a row with no category.
     var interest: String? = nil
+    /// Only its poster's friends may see it (`club_events.friends_only`, BP app backlog 101): Share sends it only from its
+    /// poster, one to one, with no website link. false on a card from before it said so.
+    var friendsOnly = false
 }
 
 /// A part of a long Event at a time its host wrote (`public.event_parts`, BP app happening-now 03), finished by the
@@ -432,6 +435,9 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     var comments = 0
     /// From a Newsroom, a news outlet or a public office (BP app post-card 02): it keeps the News card. Missing is false.
     var newsroom = false
+    /// Area news (BP app area-news 04): the town or area its outlet's story happened in, which its card says in place of
+    /// "News"; nil for the Town's own News.
+    var town: String? = nil
 
     /// A business's, a school's or a team's News with its own photo draws as a post, its Strip under the photo; a
     /// Newsroom's keeps the News card (BP app post-card 02).
@@ -537,6 +543,8 @@ nonisolated struct TownPost: Hashable, Identifiable, Sendable {
     var host: FollowRow? = nil
     /// You run that Place: your Edit and Delete.
     var runs = false
+    /// Its poll, when it is one (BP app backlog 95): the words are the question.
+    var poll: TownPoll? = nil
 
     /// "Jesse is with Sam Lee at Sal's.", Facebook's line, or the name alone.
     var line: String { Self.line(name: poster.name, with: tagged.map(\.name), at: place) }
@@ -565,6 +573,75 @@ nonisolated struct TownPost: Hashable, Identifiable, Sendable {
     var photoAspect: Double {
         guard let aspect, aspect.isFinite, aspect > 0 else { return 4.0 / 5.0 }
         return min(max(aspect, 4.0 / 5.0), 1.91)
+    }
+}
+
+/// A post's poll as its card reads it (BP app backlog 95, `private.post_poll`): 2 to 6 choices, when it ends, your vote,
+/// and the counts per choice once you may see them (you voted, you posted it, or it has ended).
+nonisolated struct TownPoll: Hashable, Sendable, Decodable {
+    let choices: [String]
+    let endsAt: Date
+    /// The choice you voted for; nil until you vote.
+    var mine: Int?
+    /// Votes per choice, in the choices' order; nil while the counts are hidden from you.
+    var votes: [Int]?
+
+    /// Nextdoor's lengths (Jesse, 2026-12-22: "yes to all 3"): 1 day, 3 days, a week; 3 days at the start.
+    static let lengths = [1, 3, 7]
+    static let startLength = 3
+    /// 2 to 6 choices (Nextdoor), each up to 80 letters (the database's check).
+    static let fewest = 2
+    static let most = 6
+    static let choiceLimit = 80
+    /// Nextdoor's question: 250 letters at most.
+    static let questionLimit = 250
+
+    init(choices: [String], endsAt: Date, mine: Int? = nil, votes: [Int]? = nil) {
+        self.choices = choices
+        self.endsAt = endsAt
+        self.mine = mine
+        self.votes = votes
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        choices = try c.decode([String].self, forKey: .choices)
+        guard let ends = DateHelpers.timestamp(try c.decode(String.self, forKey: .endsAt)), choices.count >= Self.fewest else {
+            throw DecodingError.dataCorruptedError(forKey: .endsAt, in: c, debugDescription: "no end or too few choices")
+        }
+        endsAt = ends
+        mine = try c.decodeIfPresent(Int.self, forKey: .mine)
+        let counts = try c.decodeIfPresent([Int].self, forKey: .votes)
+        votes = counts?.count == choices.count ? counts : nil
+    }
+
+    private enum Keys: String, CodingKey { case choices, endsAt, mine, votes }
+
+    func ended(_ now: Date) -> Bool { now >= endsAt }
+    var total: Int { votes?.reduce(0, +) ?? 0 }
+
+    /// Each choice's share, whole percents; 0 for all with no votes yet.
+    var percents: [Int] {
+        guard let votes, total > 0 else { return choices.map { _ in 0 } }
+        return votes.map { Int((Double($0) * 100 / Double(total)).rounded()) }
+    }
+
+    /// The line under the choices: "2 days left" before you vote, "24 votes · 2 days left" once the counts show,
+    /// "24 votes · Final results" once it ends.
+    func tally(_ now: Date) -> String {
+        let when = ended(now) ? "Final results" : Self.left(endsAt.timeIntervalSince(now))
+        guard votes != nil else { return when }
+        return "\(total) \(total == 1 ? "vote" : "votes") · \(when)"
+    }
+
+    /// "3 days left" from a new 3-day poll: days to the nearest once a day or more is left, then hours, then minutes.
+    static func left(_ seconds: TimeInterval) -> String {
+        let minutes = max(Int((seconds / 60).rounded(.up)), 1)
+        let days = minutes >= 1440 ? Int((Double(minutes) / 1440).rounded()) : 0
+        let hours = minutes >= 60 ? Int((Double(minutes) / 60).rounded()) : 0
+        if days > 0 { return days == 1 ? "1 day left" : "\(days) days left" }
+        if hours > 0 { return hours == 1 ? "1 hour left" : "\(hours) hours left" }
+        return minutes == 1 ? "1 minute left" : "\(minutes) minutes left"
     }
 }
 

@@ -264,6 +264,10 @@ nonisolated enum LaunchFlags {
         /// only goes up with an account. Pair with `-new-event-photo`, `-new-post-words` and `-new-event-places` to
         /// fill it, since nothing here can pick photos or type.
         case newPost = "-new-post"
+        /// `-new-poll "Question^Choice 1^Choice 2…"` (with `-new-post`) opens New post on its Poll, typed in, since AXe
+        /// can't type on BP Build; `-new-poll ""` opens it empty (BP app backlog 95). `^`, not `|`: eyes.py's scenario
+        /// lines split on `|`.
+        case newPoll = "-new-poll"
         /// `-new-post-state posting|notposted|waiting` shows a sample post's card ("Burger night at Sal's. Who's in?"
         /// with the Rocktoberfest photo) on top of Town in that state: `posting` faded with a spinner and "Posting…",
         /// `waiting` faded with "Waiting for review", `notposted` at full strength with "This post didn't go up", and a

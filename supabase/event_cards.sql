@@ -111,7 +111,9 @@ as $$
            -- Up to three friends Going, newest Going first (town-feed 28).
            'friends_going', coalesce(fg.people, '[]'::jsonb),
            -- How its series repeats ("Every Sunday"), the Event page's day row from every door (inside-cards 23).
-           'recurrence', sr.recurrence)
+           'recurrence', sr.recurrence,
+           -- Only its poster's friends may see it (BP app backlog 101): Share sends it only from its poster, to a friend.
+           'friends_only', e.friends_only)
   from ev e
   left join public.clubs c on c.id = e.group_id
   left join private.friends_going(p_events) fg on fg.event_id = e.id

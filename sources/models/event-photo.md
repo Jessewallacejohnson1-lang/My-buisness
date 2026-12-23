@@ -91,7 +91,7 @@ look:
 ## A News
 
 A line with `"news": true` is a News found in a place's post (BP app town-feed 53): a new product, a sale, a
-win, a menu item. Its pictures are its own post's only. Pick the real photo that draws the eye most in a
+win, a menu item; or a news outlet's or an office's story (last point). Its pictures are its own post's or story's only. Pick the real photo that draws the eye most in a
 neighbour's feed, the way the post's best picture would on Instagram:
 - People doing something before one person posing, and a group before a portrait: of JoeTown's new merch post,
   Jesse took the four friends in the tees with their fists up over a sharp photo of one woman in the tee ("the
@@ -105,6 +105,11 @@ neighbour's feed, the way the post's best picture would on Instagram:
   shows it with no headline of ours, since its own words say it (BP app town-feed 77; Jesse, 2026-11-17, of WELL's
   "Black Friday at WELL" over its staff photo: "there is already text ... we can just remove" our headline).
   You see the post's first 3 pictures; every picture of the post is kept after your pick for its page's swipe.
+- A picture `from` `page` is the share picture of a news outlet's or an office's story (BP app area-news 03): the one
+  its link shows in Messages, often a file photo the outlet uses again. It runs when it shows this story's own place,
+  person or thing: La Playette's front for a story on La Playette, the school for the school's story. A picture of the
+  town in general does not (the water tower, the city sign, City Hall on a story that is not about City Hall): pick
+  none, the story stays a card with words. Never a logo, never the outlet's own default picture.
 
 ## Answer
 

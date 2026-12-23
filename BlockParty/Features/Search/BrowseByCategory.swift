@@ -2,8 +2,8 @@
 //  BrowseByCategory.swift
 //  Block Party — "Browse by category" on Search's All page, under Popular this weekend (BP app backlog 76): onboarding's
 //  Interest circles as chips, Apple's symbol in Luma's colour and the word, two rows that scroll sideways together. A
-//  circle shows only while the Event calendar holds an Event not over that fits it. A tap pushes its own page: its
-//  Events by day, the Place page's list.
+//  circle shows only while the Event calendar holds an Event not over that fits it, the busiest first, and none that a
+//  tile at the top already opens (backlog 109). A tap pushes its own page: its Events by day, the Place page's list.
 //
 //  Reference: Luma Discover's Browse by Category, and the mock Jesse said yes to (2026-12-21: "ink icons same colors as
 //  lumas", then "yes add to build list"; https://claude.ai/artifact/HsxpAouL1PPByrHBdYeMXb,
@@ -14,9 +14,28 @@ import SwiftUI
 
 /// Which circles show and what each holds, pure so the tests drive them with fixed dates.
 enum BrowseByCategory {
-    /// The circles with an Event not over by `now`, in onboarding's order.
-    static func shown(_ events: [DailyEvent], now: Date) -> [InterestPick] {
-        Interests.circles.filter { pick in events.contains { !$0.isOver(now) && EventCalendar.fits($0, pick) } }
+    /// Circles a tile at the top of Search already opens (backlog 109, Jesse 2026-12-22: "not being repeated at the
+    /// top"): the Sports tile, and the Schools tile for Campus life.
+    static let onTiles: Set<String> = ["Sports", "Campus life"]
+
+    /// How far ahead the order counts: the next 60 days, the window of the counts Jesse said yes to (backlog 109).
+    static let busyDays: TimeInterval = 60 * 24 * 60 * 60
+
+    /// The circles with an Event not over by `now`, the tiles' aside: the reader's own Interests (`picked`) first
+    /// (Jesse, 2026-12-22: "make the persons intrests at the top"), then the most different Events in the next 60 days
+    /// first (a repeat counts once, by title), so the order follows the seasons; a tie keeps onboarding's order.
+    static func shown(_ events: [DailyEvent], now: Date, picked: [String] = []) -> [InterestPick] {
+        let coming = events.filter { !$0.isOver(now) }
+        let soon = coming.filter { $0.starts < now.addingTimeInterval(busyDays) }
+        let picks = Interests.circles.filter { pick in
+            !onTiles.contains(pick.label) && coming.contains { EventCalendar.fits($0, pick) }
+        }
+        let counts: [Int] = picks.map { pick in
+            Set(soon.filter { EventCalendar.fits($0, pick) }.map { $0.item.title.lowercased() }).count
+        }
+        let mine: [Bool] = picks.map { $0.isOn(in: picked) }
+        // Swift's sort is stable, so a tie keeps onboarding's order.
+        return picks.indices.sorted { mine[$0] != mine[$1] ? mine[$0] : counts[$0] > counts[$1] }.map { picks[$0] }
     }
 
     /// A circle's Events, in the calendar's order; the list drops those over.
@@ -56,13 +75,13 @@ nonisolated enum BrowseMetric {
 
 /// The title and the two rows; nothing at all while no circle has an Event coming up.
 struct BrowseRow: View {
-    let events: [DailyEvent]
-    let now: Date
+    /// `BrowseByCategory.shown`, worked out once a visit by Search (backlog 109).
+    let picks: [InterestPick]
 
     var body: some View {
-        let shown = BrowseByCategory.shown(events, now: now)
+        let shown = picks
         if !shown.isEmpty {
-            // The first half on top, the rest under (six and six with all twelve), onboarding's order.
+            // The first half on top, the rest under (five and five with all ten), busiest first.
             let top = (shown.count + 1) / 2
             ShelfTitle(title: "Browse by category", shelf: nil, chevron: false)
             ScrollView(.horizontal, showsIndicators: false) {

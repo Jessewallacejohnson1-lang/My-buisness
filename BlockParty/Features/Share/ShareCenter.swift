@@ -105,9 +105,14 @@ struct SharePayload: Identifiable {
         let mine: Bool
     }
 
-    /// What the people row sends, if anything: an Event, or a post anyone it reaches can open.
+    /// What the people row sends, if anything: an Event, or a post anyone it reaches can open. A Friends Event goes as a
+    /// Friends post does (Jesse, backlog 101): only from its poster, one to one, to a friend.
     var sends: ChatDraft? {
-        if let card { return .event(card.id) }
+        if let card {
+            let me = AuthStore.shared.userId?.lowercased()
+            guard !card.friendsOnly || (me != nil && card.host?.targetId.lowercased() == me) else { return nil }
+            return .event(card.id)
+        }
         guard let post, !post.friendsOnly || post.mine else { return nil }
         return .post(post.id)
     }
@@ -386,8 +391,9 @@ extension SharePayload {
     }
 
     /// An Event's own page, for one anyone may see (share-sheet 03): none for a Group's Event unless that Group is
-    /// public and approved, since its page would show nothing to anyone outside it.
+    /// public and approved, nor for a Friends Event, since its page would show nothing to anyone outside it.
     static func eventLink(_ item: FeedCardItem, groups: [TownGroup]?) -> URL? {
+        guard !item.friendsOnly else { return nil }
         if let groupID = item.groupID?.lowercased() {
             guard let group = groups?.first(where: { $0.id.lowercased() == groupID }),
                   !group.isPrivate, group.status == .approved else { return nil }

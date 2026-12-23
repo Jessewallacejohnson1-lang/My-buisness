@@ -127,6 +127,8 @@ struct FeedCardItem: Identifiable, Hashable {
     var sourceURL: URL? = nil
     /// A long Event's part on now, else its next (`UpcomingEvent.part`, BP app happening-now 04).
     var part: EventPart? = nil
+    /// Only its poster's friends may see it (`UpcomingEvent.friendsOnly`, BP app backlog 101).
+    var friendsOnly = false
 
     /// The words as a card shows them, beside the title: none on a game, whose title is already its
     /// sport, and none when the title already has every one of them ("Christmas Craft Sale", "Craft

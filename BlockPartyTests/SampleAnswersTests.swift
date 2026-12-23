@@ -18,7 +18,7 @@ final class SampleAnswersTests: XCTestCase {
         XCTAssertEqual(entries.count, rows.count, "a row the decoder left out")
         XCTAssertEqual(entries.compactMap(\.card).count, 7 + TownFixtures.gameRows(now: now).count)
         XCTAssertEqual(entries.compactMap(\.post).count, 2)
-        XCTAssertEqual(entries.compactMap(\.news).count, 7)
+        XCTAssertEqual(entries.compactMap(\.news).count, 9)  // two Area news since BP app area-news 04
     }
 
     /// What the samples are for survives the decoder: the market's saved photo keeps its credit, the council meeting

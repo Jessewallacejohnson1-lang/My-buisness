@@ -18,6 +18,10 @@ News showing in the Town feed is rated the same way (BP app feed-learns 05; Jess
 (a snow emergency, a boil-water notice, a school closing): only when both say so is it saved as one, and the Town feed
 then puts it first for 24 hours from when it went up.
 
+Area news (BP app area-news 02; Jesse, 2026-12-22): a news outlet's story from another town within the Town's miles is
+written unseen (`staging`, with its `town`; write_judged.py) and rated here the same way, for a neighbour of the Town. A
+level of AREA_LEAST or more, which takes both helpers, publishes it; a lower one stays unseen for good.
+
   python3 sources/scripts/importance.py prepare
   python3 sources/scripts/importance.py keep --dry-run
   python3 sources/scripts/importance.py news-prepare      the social watch: the News alone
@@ -47,6 +51,8 @@ SAVE = 100  # Events to a save: their ids are in its address
 LEVELS = (1, 2, 3, 4, 5)
 WEEKLY_MOST, CITY_LEAST = 3, 2
 MUST_KNOW_LEAST = 4
+AREA_LEAST = 4  # an Area news shows from this level (Jesse, 2026-12-22)
+AREA_DAYS = 7   # how long one with no level is still asked: a News's week
 LEVEL_Q = "How many of the town would make a point of going, 1 to 5?"  # the question Two-checks keeps with a split
 TITLE_MOST = 30  # a Big game's own title (game-card 39)
 READINGS = ("importance.jsonl", "importance-2.jsonl")  # the two helpers' answers, in the run's folder
@@ -145,10 +151,14 @@ def news_todo(db, now):
     since = quote((now - timedelta(days=30)).isoformat())
     rows = pages(db, "board_items?select=id,title,blurb,category,source_name,published_at,created_at,posted_at,starts_at,ends_on"
                      f"&status=eq.published&importance=is.null&category=in.({','.join(sorted(write_judged.NEWS_CATEGORIES))})&published_at=gte.{since}&order=id")
-    return [{"id": r["id"], "title": r["title"], "host": r.get("source_name") or "",
-             "about": " ".join((r.get("blurb") or "").split())[:300], "category": r["category"],
-             **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {})}
-            for r in rows if write_judged.news_times(r)[1] > now]
+    line = lambda r: {"id": r["id"], "title": r["title"], "host": r.get("source_name") or "",
+                      "about": " ".join((r.get("blurb") or "").split())[:300], "category": r["category"],
+                      **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {})}
+    # Area news waiting unseen for its level (area-news 02): its line names its town, and the brief rates it for here.
+    week = quote((now - timedelta(days=AREA_DAYS)).isoformat())
+    area = pages(db, "board_items?select=id,title,blurb,category,source_name,town&status=eq.staging&town=not.is.null"
+                     f"&importance=is.null&created_at=gte.{week}&order=id")
+    return [line(r) for r in rows if write_judged.news_times(r)[1] > now] + [{**line(r), "town": r["town"]} for r in area]
 
 
 def message(events):
@@ -327,6 +337,22 @@ def save_news(db, by_id):
                     {"importance": pair[0], "must_know": pair[1]}, prefer="return=minimal")
 
 
+def publish_area(db, ids, now=None):
+    """Puts each Area news that reached its level in the Town feed, from now; one already out of `staging` is left alone."""
+    at = (now or datetime.now(write_judged.LOCAL)).isoformat()
+    for i in range(0, len(ids), SAVE):
+        db.rest("PATCH", f"board_items?id=in.({','.join(ids[i:i + SAVE])})&status=eq.staging",
+                {"status": "published", "published_at": at}, prefer="return=minimal")
+
+
+def area_lines(news, by_id):
+    """The report's Area news count (area-news 02): how many of the rated stories went in the Town feed, each named."""
+    rated = [n for n in news if n.get("town") and n["id"] in by_id]
+    shown = [n for n in rated if by_id[n["id"]][0] >= AREA_LEAST]
+    return [f"- Area news: {len(shown)} in the Town feed, {len(rated) - len(shown)} under the bar (level {AREA_LEAST} or 5 shows)",
+            *(f"- Area news in: {n['title']} ({n['host']}, {n['town']}), level {by_id[n['id']][0]}" for n in shown)] if rated else []
+
+
 def news_lines(run_, dry_run):
     news = news_given(run_.folder)
     if not news:
@@ -336,6 +362,7 @@ def news_lines(run_, dry_run):
     by_id = decide_news(news, first, second, splits.append)
     if not dry_run:
         save_news(run_.db, by_id)
+        publish_area(run_.db, sorted(n["id"] for n in news if n.get("town") and by_id.get(n["id"], (0,))[0] >= AREA_LEAST))
         record_rest(run_.db, splits)
     n = collections.Counter(v[0] for v in by_id.values())
     both = [i for i in (x["id"] for x in news) if i in first and i in second]
@@ -345,7 +372,7 @@ def news_lines(run_, dry_run):
     return [f"[importance] rated {len(by_id)} News (5/4/3/2/1: {'/'.join(str(n[v]) for v in reversed(LEVELS))}); the helpers "
             f"agreed on {same} of {len(both)}" + (f" ({same / len(both):.0%})" if both else "")
             + f", {len(news) - len(by_id)} wait for tomorrow; must-know: {len(must)}" + (" (dry run: nothing written)" if dry_run else ""),
-            *(f"- must-know: {title[i]}" for i in must)]
+            *(f"- must-know: {title[i]}" for i in must), *area_lines(news, by_id)]
 
 
 def save(db, by_id):
@@ -510,30 +537,42 @@ def selftest():
         item = lambda i, at, **more: {"id": i, "title": i, "blurb": " Roads\n closed ", "category": "announcement",
                                       "source_name": "City of St. Joseph", "published_at": at, "created_at": at, **more}
         now = datetime(2026, 11, 29, 8, 0, tzinfo=write_judged.LOCAL)
-        db = FakeDb(answers={"board_items?": [item("snow", "2026-11-29T06:00:00-06:00"), item("gone", "2026-11-10T06:00:00-06:00")]})
+        area = lambda i, town: {k: v for k, v in item(i, None, town=town, source_name="WJON").items() if k != "published_at"}
+        db = FakeDb(answers={"board_items?": lambda m, path, b: [area("costco", "St. Cloud"), area("cafe", "Foley"), area("wait", "Rice")]
+                             if "status=eq.staging" in path else [item("snow", "2026-11-29T06:00:00-06:00"), item("gone", "2026-11-10T06:00:00-06:00")]})
         r = Run(Path(tmp), date(2026, 11, 29), db)
         prepare(r, now)
         laid = news_given(r.folder)
         read = next(c[1] for c in db.calls if c[1].startswith("board_items?"))
-        ok([n["id"] for n in laid] == ["snow"] and laid[0]["city"] and laid[0]["about"] == "Roads closed"
+        ok([n["id"] for n in laid] == ["snow", "costco", "cafe", "wait"] and laid[0]["city"] and laid[0]["about"] == "Roads closed"
            and "importance=is.null" in read and "status=eq.published" in read,
-           f"only News still showing and with no level is laid out: {laid}")
+           f"only News still showing and with no level is laid out, then the Area news waiting unseen: {laid}")
+        ok([(n.get("town"), "city" in n) for n in laid] == [(None, True), ("St. Cloud", False), ("Foley", False), ("Rice", False)],
+           f"an Area news's line names its town: {laid}")
         ok((r.folder / "importance/news-batch-1.txt").exists(), "News has batches of its own")
         calls = len(db.calls)
         prepare(r, now, events=False)
         ok(not (r.folder / "importance/events.json").exists() and news_given(r.folder) == laid
            and not any(c[1].startswith("club_events") for c in db.calls[calls:]),
            "the social watch's prepare lays out the News alone and reads no Events")
-        (r.folder / NEWS_READINGS[0]).write_text('{"id": "snow", "importance": 4, "must_know": true}\n')
-        (r.folder / NEWS_READINGS[1]).write_text('{"id": "snow", "importance": 4, "must_know": true}\n')
+        both = ('{"id": "snow", "importance": 4, "must_know": true}\n{"id": "costco", "importance": %d, "must_know": false}\n'
+                '{"id": "cafe", "importance": 2, "must_know": false}\n')
+        (r.folder / NEWS_READINGS[0]).write_text(both % 4)
+        (r.folder / NEWS_READINGS[1]).write_text(both % 5)
         lines = keep(r)
         w = db.writes("board_items")
-        ok([(c[1], c[2]) for c in w] == [("board_items?id=in.(snow)&importance=is.null", {"importance": 4, "must_know": True})],
+        ok([(c[1], c[2]) for c in w[:3]] == [("board_items?id=in.(cafe)&importance=is.null", {"importance": 2, "must_know": False}),
+                                             ("board_items?id=in.(costco)&importance=is.null", {"importance": 4, "must_know": False}),
+                                             ("board_items?id=in.(snow)&importance=is.null", {"importance": 4, "must_know": True})],
            f"News saved with its must-know, never over a level it has: {w}")
-        ok("rated 1 News" in lines[0] and "must-know: 1" in lines[0] and lines[1] == "- must-know: snow" and keep(r) == lines
-           and len(db.writes("board_items")) == 1, f"the report names each must-know; a second finish writes nothing: {lines}")
+        ok(len(w) == 4 and w[3][1] == "board_items?id=in.(costco)&status=eq.staging" and w[3][2]["status"] == "published"
+           and w[3][2]["published_at"], f"an Area news at level 4 goes in the Town feed; one under the bar, or not yet rated, stays unseen: {w}")
+        ok("rated 3 News" in lines[0] and "must-know: 1" in lines[0] and lines[1] == "- must-know: snow" and keep(r) == lines
+           and len(db.writes("board_items")) == 4, f"the report names each must-know; a second finish writes nothing: {lines}")
+        ok(lines[2:4] == ["- Area news: 1 in the Town feed, 1 under the bar (level 4 or 5 shows)",
+                          "- Area news in: costco (WJON, St. Cloud), level 4"], f"the report counts the day's Area news: {lines}")
         ok([x["agent"] for c in db.calls if c[1] == "rpc/record_two_check_splits" for x in c[2]["p_rows"]]
-           == ["news importance", "news must-know"], "the News's splits are sent with its levels")
+           == ["news importance", "news must-know"] * 3, "the News's splits are sent with its levels")
 
     with tempfile.TemporaryDirectory() as tmp:
         class Down:

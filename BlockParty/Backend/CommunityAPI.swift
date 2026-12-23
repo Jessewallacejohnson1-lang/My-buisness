@@ -64,7 +64,7 @@ extension UpcomingEvent: Decodable {
     private enum CardKeys: String, CodingKey {
         case id, title, eventDate, startTime, location, imageUrl, category, clubName, sourceName, endAt, allDay,
              createdAt, goingCount, going, heartCount, hearted, cancelled, placePicture, hostPicture, host, collabs, description, price, ages,
-             signupBy, what, sourceUrl, game, friendsGoing, liveKind, recurrence, lat, lng, noPlace, part
+             signupBy, what, sourceUrl, game, friendsGoing, liveKind, recurrence, lat, lng, noPlace, part, friendsOnly
     }
 
     init(from decoder: Decoder) throws {
@@ -98,6 +98,8 @@ extension UpcomingEvent: Decodable {
         collabs = (try c.decodeIfPresent([EventCollab.Lenient].self, forKey: .collabs) ?? []).compactMap(\.value)
         // Whose page its host's mark opens (codebase-health-3 10). A host that doesn't read is none, never a lost Event.
         host = try? c.decodeIfPresent(FollowRow.self, forKey: .host)
+        // Friends only (backlog 101); a card from before it said so is the Town's.
+        friendsOnly = try c.decodeIfPresent(Bool.self, forKey: .friendsOnly) ?? false
         // A part that doesn't read is no part, never a lost Event (happening-now 04).
         part = try? c.decodeIfPresent(EventPart.self, forKey: .part)
         // Where it is (inside-cards 19): a card from before it said so has no spot, and its Map opens Apple Maps.
@@ -584,7 +586,11 @@ struct CommunityAPI {
             let small: Bool
             /// A News from a Newsroom (BP app post-card 02): it keeps the News card.
             let newsroom: Bool
-            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments, small, newsroom }
+            /// An Area news's town or area ("Sartell", "Stearns County"; BP app area-news 04); nil for the Town's own.
+            let town: String?
+            /// A post's poll (BP app backlog 95); nil when it is none or doesn't decode.
+            let poll: TownPoll?
+            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments, small, newsroom, town, poll }
             init(from decoder: Decoder) {
                 value = try? Poster(from: decoder)
                 let keys = try? decoder.container(keyedBy: Keys.self)
@@ -598,6 +604,8 @@ struct CommunityAPI {
                 comments = keys.flatMap { try? $0.decodeIfPresent(Int.self, forKey: .comments) } ?? 0
                 small = keys.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .small) } ?? false
                 newsroom = keys.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .newsroom) } ?? false
+                town = keys.flatMap { try? $0.decodeIfPresent(String.self, forKey: .town) }
+                poll = keys.flatMap { try? $0.decodeIfPresent(TownPoll.self, forKey: .poll) }
             }
         }
 
@@ -617,7 +625,8 @@ struct CommunityAPI {
                                       friendsOnly: poster.friendsOnly ?? false,
                                       posted: posted, leavesAt: leavesAt, heartCount: heartCount ?? 0,
                                       hearted: hearted ?? false, comments: self.poster?.comments ?? 0,
-                                      followed: reason == "follow", host: poster.host, runs: poster.runs ?? false))
+                                      followed: reason == "follow", host: poster.host, runs: poster.runs ?? false,
+                                      poll: self.poster?.poll))
             }
             if kind == "news" {
                 guard let post = sourceUrl.flatMap(URL.init(string:)), let title else { return nil }
@@ -632,7 +641,7 @@ struct CommunityAPI {
                                       photo: imageUrl.flatMap(URL.init(string:)), photoAspect: poster?.aspect,
                                       photoIsFlyer: poster?.flyer ?? false, photos: poster?.photos ?? [],
                                       small: poster?.small ?? false, comments: poster?.comments ?? 0,
-                                      newsroom: poster?.newsroom ?? false))
+                                      newsroom: poster?.newsroom ?? false, town: poster?.town))
             }
             guard let event = card?.value else { return nil }
             return .event(TownFeedRow(event: event, leavesAt: leavesAt,
@@ -836,6 +845,17 @@ struct CommunityAPI {
         ]
         if let asPlace = post.asPlace { b[asPlace.column] = asPlace.id }
         try await db.rest("club_events", method: "POST", body: b, prefer: "return=minimal")
+    }
+
+    /// A post's poll (BP app backlog 95): its choices and length, put in while the post waits for its check (the
+    /// database's rule).
+    func addPoll(post id: String, choices: [String], days: Int) async throws {
+        try await db.rest("polls", method: "POST", body: ["post_id": id, "choices": choices, "days": days], prefer: "return=minimal")
+    }
+
+    /// Your vote, then the poll as it is now; a poll that has just ended answers with its final results.
+    func votePoll(post id: String, choice: Int) async throws -> TownPoll {
+        try Supabase.decode(await db.rpc("vote_poll", ["p_post": id, "p_choice": choice]))
     }
 
     /// Your own post goes, its photos with it (town-feed 29, 46), in one Storage call. The row first: a photo left
@@ -1252,9 +1272,10 @@ struct CommunityAPI {
     }
 
     /// Your own just-posted Event's card (`get_event_card`, BP app inside-cards 29), for the bell's "Your event is
-    /// live" door: nil for any failure, and the door keeps the card New post made.
+    /// live" door: nil for any failure, and the door keeps the card New post made. A sample bell's made-up id
+    /// ("sample-swap") makes no read, as in `statusIDs`: the server takes only a uuid (BP app backlog 105).
     func eventCard(id: String) async -> FeedCardItem? {
-        guard let data = try? await db.rpc("get_event_card", ["p_event": id]) else { return nil }
+        guard UUID(uuidString: id) != nil, let data = try? await db.rpc("get_event_card", ["p_event": id]) else { return nil }
         return (try? Self.myGoingRows(from: data))?.first.map { FeedCardItem($0) }
     }
 

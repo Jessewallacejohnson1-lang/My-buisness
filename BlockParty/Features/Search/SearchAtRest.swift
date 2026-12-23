@@ -20,6 +20,9 @@ struct SearchAtRest: View {
     /// waits for the next one rather than changing the cards under a thumb. Waiting for the order's read instead left
     /// For you shimmering for over 45 s on BP Build, signed out.
     @State private var order: CalendarOrder?
+    /// Browse by category's chips as they stood when this visit's calendar was in: your Interests, then the busiest,
+    /// so they hold still under a thumb until the next visit, as For you does (backlog 109).
+    @State private var browse: [InterestPick] = []
 
     var body: some View {
         // Each minute, so an Event that started says Now and today's cards turn to tomorrow's.
@@ -42,11 +45,14 @@ struct SearchAtRest: View {
                     PopularRow(events: loading ? [] : SearchOpening.popular(cards, without: Set(forYou.map(\.id)), now: now),
                                loading: loading, now: now)
                     // Under Popular, the Luma order (backlog 76): the Event calendar's Interests with something coming up.
-                    BrowseRow(events: model.calendar.events ?? [], now: now)
+                    BrowseRow(picks: browse)
                 }
             }
         }
         .visitTask { order = model.calendar.order }
+        .visitTask(id: model.calendar.events == nil) {
+            browse = BrowseByCategory.shown(model.calendar.events ?? [], now: DailyClock.now(.now), picked: Interests.get())
+        }
         // Suggested for you reads what the Friends tab reads, on Search's own visit when it has none yet: someone who
         // opens Search before Friends still sees the people they may know.
         .visitTask { if book.suggested.isEmpty { await book.refreshSuggestions() } }

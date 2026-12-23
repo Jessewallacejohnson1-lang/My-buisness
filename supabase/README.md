@@ -54,6 +54,8 @@ Jesse's standing rules for what the feed shows, to whom and in what order, moved
 on 2026-12-03 (BP app faster-ships 07). They outrank this file's other notes; rewrite a rule's line
 when Jesse changes it.
 
+- 2026-12-22 — **A poll's counts show once you vote** (Jesse: "i agree", then "yes to all 3"; BP app backlog 95; `polls`, `poll_votes`, `private.post_poll`, `vote_poll`): a poll is a post with 2 to 6 choices that runs 1 day, 3 days or a week. One vote each, never taken back; the counts show to you once you vote, to the poster from the start, to everyone once it ends. Nobody sees who voted, and its question can't be edited.
+- 2026-12-22 — **A post gets a fair turn, as an Event does** (Jesse: "yes" to the plan; BP app town-feed 101, `supabase/town_feed.sql`): until 5 neighbours have seen a post, 1 reader in 4 who doesn't follow its poster gives it 2 points, once 10 neighbours read the Feed that week. Followers keep only the follow's lift, so a business posting 10 a day never has two cards in a follower's top 10. Hearts, comments and shares don't move a post yet.
 - 2026-12-21 — **A school's own family night is for its followers** (Jesse: "event is available for people who follow the school"; BP app backlog 81; `club_events.followers_only`, `activity_team`): an Event only a school's own students, families or staff can go to shows only to that school's followers; a game, concert, play, open house or fundraiser stays everyone's. The judge marks it (`sources/models/judge.md`); the writer finds the school by the host's name (`teams.school_name`), and with no school nobody sees it.
 - 2026-12-18 — **A school's sports meet is for its schools' followers** (Jesse: "yes", twice; BP app town-feed 93, 95; `read_events.games`, `club_events.meet_teams`): a league meet nearby shows only to the followers of every school of ours the league lists in it, the host's included, as a game shows to its two teams' followers. A playoff meet stays everyone's.
 - 2026-12-17 — **Past "You're all caught up" comes the mix** (Jesse: "show the next 30 days of events mixed up ... a never-ending scroll"; BP app town-feed 92, `get_town_more`, `supabase/town_feed.sql`): only Events on now or starting within 30 days, each once a round, round after round; no Places, News or posts. Who sees which, games included, is the list's rule. Each round is a weighted shuffle, new at each read: an Event not yet in the list × 3 (never a game), one from the list × 2 at its top down to × 1 at its end; never one host twice in a row; none of the last 20 shown in the next round's first 20 (half the round when smaller); at most one card in 5 a game, the rest wait for the next round. A round with fewer than 12 Events that are not games shows once and the feed ends, the same on every draw (town-feed 94). No card past the line counts a view.
@@ -76,6 +78,11 @@ when Jesse changes it.
   business, 2 small (a class, bingo), 3 a normal public Event, 4 many people plan for it, 5 the whole Town turns out. Two Sonnet
   helpers rate each Event apart and the lower level wins (`sources/scripts/importance.py`). A weekly Event is 3 at most; a City's
   Event is 1 only when it is a meeting.
+- 2026-12-22 — **Area news: an outlet's story from within 25 miles shows only at level 4 or 5** (Jesse; BP app area-news
+  02). A news outlet's story about St. Joseph comes in as any News. One from another town within the town file's
+  `area_miles`, or about an area that holds the Town, is written `staging` with its `board_items.town`, which no feed
+  shows; the two importance helpers rate it for a St. Joseph neighbour and `sources/scripts/importance.py` publishes it at
+  level 4 or 5. A lower one stays `staging` for good. Once published it is News like any other: no section, no pin, no cap.
 - 2026-11-29 — **News carries importance 1 to 5 too, and a real alert is must-know** (Jesse; BP app feed-learns 05): the same two
   Sonnet helpers rate it (`sources/models/news-importance.md`), the lower level wins; level 1 News reaches only its place's
   followers. Must-know needs both helpers and only a real alert (snow emergency, boil-water, a school closing for weather):
