@@ -400,15 +400,15 @@ struct BusinessSetup: View {
     private var kind: some View {
         VStack(alignment: .leading, spacing: 0) {
             topButton("chevron.left", label: "Close") { done(nil) }
-            title("Is it a business or an organization?", size: 32)
+            title("Is it a business or an organization?")
             VStack(spacing: 0) {
                 kindRow("Business", "A shop, restaurant or service", page: false)
                 kindRow("Organization", "A club, church, team or event", page: true)
             }
             .padding(.top, 24)
             Spacer()
-            // Onboarding's yellow glass Next, butter until a row is ticked (BP app taste, onboarding 2026-12-09).
-            OnboardingNextBar(title: "Next", allowed: flow.kindPicked, glass: true) { flow.kindNext() }
+            // The business question's light blue glass Next, faded until a row is ticked (BP app business-accounts 30).
+            OnboardingNextBar(title: "Next", allowed: flow.kindPicked, glass: true, blue: true) { flow.kindNext() }
                 .padding(.bottom, 8)
         }
         .padding(.horizontal, 20)
@@ -454,11 +454,11 @@ struct BusinessSetup: View {
             let hello = flow.kindAsked ? nil : ClaimFlow.hello(profile.displayName)
             if let hello {
                 Text(hello)
-                    .font(.display(22))
+                    .font(.sansSemibold(20))
                     .foregroundStyle(Hue.ink)
                     .padding(.top, 8)
             }
-            title(flow.findTitle, size: flow.kindAsked ? 32 : 28)
+            title(flow.findTitle)
                 .padding(.top, hello == nil ? 0 : 6)
             nameBox.padding(.top, 20)
             problem
@@ -561,7 +561,7 @@ struct BusinessSetup: View {
             if flow.matches?.isEmpty == true {
                 VStack(spacing: 0) {
                     Text("Not here?")
-                        .font(.display(28))
+                        .businessTitle()
                         .foregroundStyle(Hue.ink)
                         .accessibilityAddTraits(.isHeader)
                     Text("Add it, and we'll make its page.")
@@ -604,7 +604,7 @@ struct BusinessSetup: View {
                 Spacer()
                 logo(side: 120)
                 Text("Is this yours?")
-                    .font(.display(28))
+                    .businessTitle()
                     .foregroundStyle(Hue.ink)
                     .multilineTextAlignment(.center)
                     .padding(.top, 26)
@@ -703,7 +703,7 @@ struct BusinessSetup: View {
             Spacer()
             ArtSpace(width: 240, height: 240)
             Text("Checking it")
-                .font(.display(28))
+                .businessTitle()
                 .foregroundStyle(Hue.ink)
                 .padding(.top, 26)
                 .accessibilityAddTraits(.isHeader)
@@ -737,7 +737,7 @@ struct BusinessSetup: View {
             }
             .accessibilityHidden(true)
             Text("We'll check it")
-                .font(.display(28))
+                .businessTitle()
                 .foregroundStyle(Hue.ink)
                 .padding(.top, 26)
                 .accessibilityAddTraits(.isHeader)
@@ -768,7 +768,7 @@ struct BusinessSetup: View {
                 }
             }
             Text(linked ? "You're all set" : "We'll check it")
-                .font(.display(28))
+                .businessTitle()
                 .foregroundStyle(Hue.ink)
                 .padding(.top, 26)
                 .accessibilityAddTraits(.isHeader)
@@ -803,9 +803,9 @@ struct BusinessSetup: View {
 
     // MARK: - Parts
 
-    private func title(_ words: String, size: CGFloat = 28) -> some View {
+    private func title(_ words: String) -> some View {
         Text(words)
-            .font(.display(size))
+            .businessTitle()
             .foregroundStyle(Hue.ink)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 8)
@@ -848,10 +848,10 @@ struct BusinessSetup: View {
         .padding(.top, 8)
     }
 
-    /// The setup's black pill, Onboarding's Next: a spinner while the server answers, faded until it may go, a shake
-    /// on a wrong code.
+    /// The setup's button, the business question's light blue glass Yes (business-accounts 30): a spinner while the
+    /// server answers, faded until it may go, a shake on a wrong code.
     private func pill(_ words: String, allowed: Bool, action: @escaping () async -> Void) -> some View {
-        OnboardingNextBar(title: words, allowed: allowed, busy: flow.busy, refused: flow.wrongs, account: true) {
+        OnboardingNextBar(title: words, allowed: allowed, busy: flow.busy, refused: flow.wrongs, glass: true, blue: true) {
             Task { await action() }
         }
     }
@@ -1006,8 +1006,7 @@ struct BusinessAsk: View {
     private var words: some View {
         VStack(spacing: 12) {
             Text("Would you like to sign up for a business or organization account?")
-                .appleFont(30, weight: .bold)
-                .kerning(-0.4)
+                .businessTitle()
                 .foregroundStyle(Hue.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1023,6 +1022,12 @@ struct BusinessAsk: View {
         .padding(.horizontal, 28)
         .padding(.top, Self.wordsTop)
     }
+}
+
+extension View {
+    /// The business question's title, Apple's font bold 30 pt, -0.4 pt apart (mock v4 `.t`): Business setup's and Add
+    /// your business's titles wear it too (business-accounts 30).
+    func businessTitle() -> some View { appleFont(30, weight: .bold).kerning(-0.4) }
 }
 
 /// The business question's logos (business-accounts 29, mock v4 look A): the Town's 40 best-known, 58 pt, bare and at

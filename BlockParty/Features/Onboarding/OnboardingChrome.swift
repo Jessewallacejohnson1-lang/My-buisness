@@ -386,8 +386,6 @@ struct OnboardingNextBar: View {
     var busy = false
     /// Bumped when the server said no (a wrong password): the bar shakes as on a tap too early.
     var refused = 0
-    /// Phone's not-allowed look, the black pill at 28% (onboarding 39, 57): the business setup's.
-    var account = false
     /// Onboarding's yellow glass.
     var glass = false
     /// The glass in light blue with white words, at 35% until it can go on: the business question's Yes (BP app
@@ -413,12 +411,13 @@ struct OnboardingNextBar: View {
                     .tint(tint)
                     .animation(.easeOut(duration: 0.2), value: allowed)
             } else {
-                button.buttonStyle(NextBarStyle(allowed: allowed, account: account, height: Self.height))
+                button.buttonStyle(NextBarStyle(allowed: allowed, height: Self.height))
             }
         }
         // The blue's two shadows (mock v4 `.yes`: 0 1 2 and 0 8 20; SwiftUI's radius is half CSS's blur).
-        .shadow(color: blue ? Hue.businessBlueShadowNear : .clear, radius: 1, y: 1)
-        .shadow(color: blue ? Hue.businessBlueShadowFar : .clear, radius: 10, y: 8)
+        // Not ready, it has none (mock v3 `.pill.dis`, business-accounts 30).
+        .shadow(color: blue && allowed ? Hue.businessBlueShadowNear : .clear, radius: 1, y: 1)
+        .shadow(color: blue && allowed ? Hue.businessBlueShadowFar : .clear, radius: 10, y: 8)
         .noShake(shakes)
         .onChange(of: refused) { shakes += 1; Haptics.error() }
         .accessibilityIdentifier("onboarding-next")
@@ -575,7 +574,6 @@ private struct WhitePillPress: ButtonStyle {
 
 private struct NextBarStyle: ButtonStyle {
     let allowed: Bool
-    let account: Bool
     let height: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
@@ -590,16 +588,15 @@ private struct NextBarStyle: ButtonStyle {
                     .animation(.easeOut(duration: Press.inSeconds), value: down)
             }
             .contentShape(Capsule())
-            .opacity(account && !allowed ? 0.28 : 1)
             .press(.squish, down: down)
             .animation(.easeOut(duration: 0.2), value: allowed)
             .onChange(of: down) { _, pressed in if pressed { Haptics.light() } }
     }
 
-    private var words: Color { allowed || account ? Hue.surface : Hue.nextOffWords }
+    private var words: Color { allowed ? Hue.surface : Hue.nextOffWords }
 
     private func fill(down: Bool) -> Color {
-        allowed || account ? (down ? Hue.nextPressed : Hue.ink) : Hue.nextOff
+        allowed ? (down ? Hue.nextPressed : Hue.ink) : Hue.nextOff
     }
 }
 
