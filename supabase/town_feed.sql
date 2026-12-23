@@ -217,7 +217,7 @@ set search_path = public
 as $$
   with weights as (
     -- The recipe's weights (town-feed 36, 41). Changing one is a migration.
-    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30,"learned":2,"learnedFloor":0.8,"age":2,"mustKnowHours":24,"turn":2,"turnShare":0.25,"turnSeen":5,"turnTown":10,"laterDays":30}'::jsonb as w
+    select '{"interest":3,"friend":3,"follow":3,"new":2,"importance":0.75,"soonHalf":7,"newHalf":24,"acted":0.4,"notInterested":0.3,"repeatHost":0.5,"repeatCampus":0.8,"repeatKind":0.8,"seen":0.6,"seenFloor":0,"town":1.5,"townMiles":4.5,"meeting":0.3,"liveMax":3,"liveHours":12,"newsEvery":5,"top":5,"topFrom":8,"topMine":4,"topYours":2,"topDays":7,"topSoonHalf":14,"topRepeat":0.5,"noAbout":0.5,"noPlace":0.5,"aboutMin":30,"learned":2,"learnedFloor":0.8,"age":2,"mustKnowHours":24,"turn":2,"turnShare":0.25,"turnSeen":5,"turnPollSeen":20,"turnTown":10,"laterDays":30}'::jsonb as w
   ),
   town as (
     select 'America/Chicago'::text as zone,
@@ -847,6 +847,14 @@ as $$
                 where v.item_id is null or (n.big and v.times < 3) or (n.must_know and v.times < 2)) n) n
     cross join weights
   ),
+  -- The posts that are open polls you haven't voted on (backlog 114).
+  open_polls as materialized (
+    select pl.post_id
+    from public.polls pl
+    join posts x on x.id = pl.post_id
+    where p_now < x.created_at + make_interval(days => pl.days)
+      and not exists (select 1 from public.poll_votes v where v.post_id = pl.post_id and v.user_id = auth.uid())
+  ),
   posts_scored as (
     -- An Event's recipe by age instead of day (town-feed 29): 1, plus following for your own post or one from
     -- someone you follow (friends follow each other), plus New, plus what your taps taught (feed-learns 06), the whole
@@ -856,12 +864,14 @@ as $$
     -- in 4 who doesn't follow its poster gets 2 points for it (followers have theirs), the same readers for the same
     -- post. Without it, posts the same age tie for everyone who
     -- doesn't follow the poster, and the same few win in every Feed while the rest reach only followers.
+    -- An open poll you haven't voted on keeps that turn until 20 neighbours have seen it (backlog 114; Jesse's yes,
+    -- 2026-12-22), so a 3-day or week poll gets votes past its first hour; voted or ended, it is a plain post again.
     select p.*,
            (1 + case when p.followed then (w->>'follow')::float8 else 0 end
               + case when not p.mine and p.created_at > least(lv.at, p_now - interval '24 hours')
                           and not exists (select 1 from my_seen_rows v where v.item_id = p.id)
                      then (w->>'new')::float8 else 0 end
-              + case when p_only is null and auth.uid() is not null and not p.followed and ts.event_id is not null
+              + case when p_only is null and auth.uid() is not null and not p.followed and coalesce(ts.event_id, tp.event_id) is not null
                           and ('x' || substr(md5(p.id::text || ':' || auth.uid()::text), 1, 8))::bit(32)::bigint / 4294967296.0
                               < (w->>'turnShare')::float8
                      then (w->>'turn')::float8 else 0 end
@@ -875,8 +885,11 @@ as $$
     cross join weights
     cross join last_visit lv
     left join learned_rest ln on ln.item_id = p.id
-    left join private.turn_owed(array(select x.id from posts x), p_now, (select (w->>'turnSeen')::int from weights),
+    left join private.turn_owed(array(select x.id from posts x where x.id <> all(array(select o.post_id from open_polls o))),
+                                p_now, (select (w->>'turnSeen')::int from weights),
                                 (select (w->>'turnTown')::int from weights)) ts on ts.event_id = p.id
+    left join private.turn_owed(array(select o.post_id from open_polls o), p_now, (select (w->>'turnPollSeen')::int from weights),
+                                (select (w->>'turnTown')::int from weights)) tp on tp.event_id = p.id
   ),
   -- Live first (town-feed 41, 56): up to 3, what you're Going to, then the most yours (interests, friends Going,
   -- following, gender, your town), then most Going, then importance, then the latest to start. Then what starts
