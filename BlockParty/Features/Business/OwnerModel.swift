@@ -213,11 +213,19 @@ final class OwnerModel {
 
     /// Where the business setup opens.
     enum Setup: Identifiable, Equatable {
-        /// From sign-up: find your business by name.
+        /// From sign-up: a business or an organization, then its name (BP app business-accounts 27).
+        case kind
+        /// From the app's Add your business: find your business by name.
         case find
         /// From a Place page's "Is this yours?": that Place, at Confirm it's yours.
         case place(PlaceMatch)
-        var id: String { if case .place(let p) = self { p.entryId } else { "find" } }
+        var id: String {
+            switch self {
+            case .kind: "kind"
+            case .find: "find"
+            case .place(let p): p.entryId
+            }
+        }
     }
 
     private(set) var mine: Mine?
@@ -326,12 +334,13 @@ final class OwnerModel {
         #if DEBUG
         if LaunchFlags.has(.businessSetup), !Self.flagUsed {
             Self.flagUsed = true
-            setup = LaunchFlags.value(.businessSetup).flatMap { SampleClaim.place($0) }.map { .place($0) } ?? .find
+            let value = LaunchFlags.value(.businessSetup)
+            setup = value == "kind" ? .kind : value.flatMap { SampleClaim.place($0) }.map { .place($0) } ?? .find
             return
         }
         #endif
         guard OnboardingStore.takeSetup(defaults) else { return }
-        setup = .find
+        setup = .kind
     }
 
     #if DEBUG

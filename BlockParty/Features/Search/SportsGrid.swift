@@ -102,11 +102,14 @@ struct SearchHead {
 struct SportsTitle: View {
     /// The pill's word (Search, Calendar, Businesses, Sports or Events), for VoiceOver only.
     let word: String
+    /// Where the wordmark starts: past your Profile's button on Search's head (you-tab 18), else the page's side.
+    var lead: CGFloat = SearchMetric.side
 
     var body: some View {
         BlockPartyWordmark(height: SearchMetric.sportsWordmark)
             .foregroundStyle(Hue.ink)
-            .padding(.horizontal, SearchMetric.side)
+            .padding(.leading, lead)
+            .padding(.trailing, SearchMetric.side)
             .padding(.bottom, SearchMetric.sportsTitleLift)
             .frame(height: SearchMetric.sportsTitle, alignment: .bottomLeading)
             .accessibilityElement(children: .ignore)

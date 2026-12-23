@@ -262,6 +262,50 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertNil(ClaimFlow.typed(in: sals, "  "))
     }
 
+    // From sign-up: the kind first, then its name (business-accounts 27).
+
+    func testSignUpAsksTheKindFirstAndNextWaitsForARow() {
+        let flow = flow(FakeServer(), start: .kind)
+        XCTAssertEqual(flow.step, .kind)
+        XCTAssertFalse(flow.kindPicked, "nothing picked: Next is butter")
+        flow.kindNext()
+        XCTAssertEqual(flow.step, .kind, "Next waits for a row")
+        flow.pickKind(page: false)
+        flow.kindNext()
+        XCTAssertEqual(flow.step, .find)
+        XCTAssertEqual(flow.findTitle, "What's the business name?")
+    }
+
+    func testAnOrganizationsNameAndAddSkipsItsKindQuestion() async {
+        let flow = flow(FakeServer(), start: .kind)
+        flow.pickKind(page: true)
+        flow.kindNext()
+        XCTAssertEqual(flow.findTitle, "What's the organization name?")
+        flow.query = "Millstream Arts Festival"
+        flow.add()
+        XCTAssertEqual(flow.step, .add(.intro))
+        XCTAssertEqual(flow.addSteps, [.name, .links], "the kind was asked already")
+        await flow.addNext()
+        XCTAssertEqual(flow.step, .add(.name), "intro to the name, no What are you adding?")
+        XCTAssertTrue(flow.addPage)
+    }
+
+    func testFindsBackGoesToTheKindAndKeepsThePick() {
+        let flow = flow(FakeServer(), start: .kind)
+        flow.pickKind(page: true)
+        flow.kindNext()
+        flow.backToKind()
+        XCTAssertEqual(flow.step, .kind)
+        XCTAssertTrue(flow.kindPicked && flow.addPage, "the organization stays ticked")
+    }
+
+    func testTheAppsAddYourBusinessKeepsTodaysStart() {
+        let flow = flow(FakeServer(), start: .find)
+        XCTAssertFalse(flow.kindAsked)
+        XCTAssertEqual(flow.findTitle, "What's the name?")
+        XCTAssertEqual(flow.addSteps.first, .kind, "Add still asks what it is")
+    }
+
     // Onboarding: a business sign-up.
 
     private var defaults: UserDefaults!
@@ -298,8 +342,24 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(store.step, .alerts, "no interests, places or friends: the alerts ask, then its page (notifications 05)")
         store.answeredAlerts()
         XCTAssertTrue(store.finished, "a business finds its page instead")
+        XCTAssertFalse(store.welcoming, "the welcome waits for the setup (business-accounts 27)")
+        XCTAssertTrue(store.welcomeOwed)
         XCTAssertTrue(OnboardingStore.takeSetup(defaults))
         XCTAssertFalse(OnboardingStore.takeSetup(defaults), "once")
+        store.setupClosed()
+        XCTAssertTrue(store.welcoming, "the setup closed: the welcome drops last")
+        XCTAssertFalse(store.welcomeOwed)
+        store.welcoming = false
+        store.setupClosed()
+        XCTAssertFalse(store.welcoming, "only once")
+    }
+
+    func testANeighboursFinishWelcomesAtOnce() {
+        let store = onBirthday("1990-05-01")
+        store.answerBusiness(false, now: day("2026-12-06"))
+        store.finish()
+        XCTAssertTrue(store.welcoming)
+        XCTAssertFalse(store.welcomeOwed)
     }
 
     func testNoGoesOnAsANeighbourAndIsNotAskedAgain() {

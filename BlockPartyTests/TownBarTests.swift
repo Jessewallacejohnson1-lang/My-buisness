@@ -30,6 +30,30 @@ final class TownBarTests: XCTestCase {
         XCTAssertGreaterThan(TownBarRules.contentHeight, YouButtonMetric.ring)
     }
 
+    // MARK: - Luma's frosted band (BP app you-tab 18)
+
+    /// Nothing at home, so the bar sits on the white page; full once the feed is 24pt down and wherever it is after;
+    /// a rubber-band pull above the top shows none.
+    func testTheBandShowsOnlyOffHome() {
+        XCTAssertEqual(TownBarRules.bandShown(travel: 0), 0)
+        XCTAssertEqual(TownBarRules.bandShown(travel: -40), 0)
+        XCTAssertEqual(TownBarRules.bandShown(travel: 12), 0.5, accuracy: 0.001)
+        XCTAssertEqual(TownBarRules.bandShown(travel: 24), 1)
+        XCTAssertEqual(TownBarRules.bandShown(travel: TownBarRules.contentHeight), 1)
+    }
+
+    /// The band's straight edge sits 9pt under the buttons, and as the feed carries the bar out it rises by exactly
+    /// that much, so its edge lands on the status bar's as the bar goes, never short of it or past it.
+    func testTheBandsEdgeFollowsTheBarUpToTheStatusBar() {
+        XCTAssertEqual(TownBarRules.bandBelow, (TownBarRules.contentHeight + YouButtonMetric.ring) / 2 + 9)
+        XCTAssertEqual(TownBarRules.bandLift(carried: 0), 0)
+        XCTAssertEqual(TownBarRules.bandLift(carried: TownBarRules.contentHeight), TownBarRules.bandBelow)
+        XCTAssertEqual(TownBarRules.bandLift(carried: TownBarRules.contentHeight / 2), TownBarRules.bandBelow / 2,
+                       accuracy: 0.001)
+        XCTAssertEqual(TownBarRules.bandLift(carried: 500), TownBarRules.bandBelow)
+        XCTAssertEqual(TownBarRules.bandLift(carried: -10), 0)
+    }
+
     // MARK: - The chrome leaves on a downward scroll and comes back on an upward one
 
     /// The rule Jesse asked for, in one function: down hides, up shows, wherever
@@ -205,65 +229,42 @@ final class TownBarTests: XCTestCase {
 
     // MARK: - What the bar carries
 
-    /// INVERTED on 2026-12-20. The leading corner stayed empty from 2026-12-10, when Instagram's + left for the Post
-    /// button beside the tab bar (backlog 45); the Event calendar's glass button holds it now (BP app town-feed 97). Its
-    /// ink calendar mark is what counts: `ImageRenderer` draws its UIKit glass as a placeholder.
-    func testTheLeadingCornerCarriesTheCalendarButton() throws {
+    /// Luma's pill (BP app you-tab 18): the Event calendar's mark and the bell share one glass pill at the trailing
+    /// edge, 100pt wide. Their ink marks are what count: `ImageRenderer` draws the UIKit glass as a placeholder.
+    func testTheTrailingPillCarriesTheCalendarAndTheBell() throws {
         let bitmap = try renderedHeaderBitmap()
-        let inkPixelCount = bitmap.countPixels(
-            xFraction: 0.00..<0.18,
-            yFraction: 0.10..<1.00,
-            where: isInk
-        )
-        XCTAssertGreaterThan(inkPixelCount, 20, "The Town bar's leading corner carries the calendar button's mark")
+        // The pill runs 274 to 374pt of 390; each mark sits in its own half.
+        let calendar = bitmap.countPixels(xFraction: 0.70..<0.83, yFraction: 0.10..<1.00, where: isInk)
+        let bell = bitmap.countPixels(xFraction: 0.83..<0.97, yFraction: 0.10..<1.00, where: isInk)
+        XCTAssertGreaterThan(calendar, 20, "The pill's leading half carries the calendar's mark")
+        XCTAssertGreaterThan(bell, 20, "The pill's trailing half carries the bell")
     }
 
-    /// INVERTED on 2026-09-19. This used to assert the centre was empty, from the
-    /// round where the Joetown lockup had just been torn out. The header now carries
-    /// the real brand mark there on purpose (Jesse: "the actual logo, not just a
-    /// font"), so the guard is that the mark is PRESENT — a silent revert to a bare
-    /// or text-only centre is what would now be the regression.
-    ///
-    /// Counted as INK, not as the mark's yellow: since 2026-09-19 the header carries
-    /// `BlockPartyWordmark`, the letterforms lifted off their yellow field and tinted
-    /// `Hue.ink`, so the yellow is no longer on this part of the screen at all. A
-    /// missing asset or a bare centre still fails — paper is not ink.
-    ///
-    /// Since 2026-12-17 (BP app you-tab 17) the count is the lockup's own. `ImageRenderer` draws
-    /// Apple's menu, which the lockup is, as its yellow placeholder, so a test sees that where the
-    /// phone draws the wordmark; until then the map disc's pin and the bell, both inside the old
-    /// band, carried the count whether the mark drew or not. Either way the lockup sits on the
-    /// bar's midline, whatever buttons sit beside it (taste.md 2026-12-16).
-    func testTheCentreOfTheBarCarriesTheBrandMark() throws {
+    /// The wordmark sits at the left, 12pt after your Profile's 45pt button (BP app you-tab 18, Jesse 2026-12-22:
+    /// replaces the 2026-12-16 centred mark), so it starts 16 + 45 + 12 = 73pt in. Counted as INK: the letterforms
+    /// are `Hue.ink` on nothing, so a missing asset or a bare spot still fails.
+    func testTheWordmarkSitsBesideTheProfileButton() throws {
         let bitmap = try renderedHeaderBitmap()
-        // Up to the bell's touch box, which starts 109pt in from the trailing edge (390 − 109 = 281pt).
-        let band = 0.18..<0.72
-        let lockup = { (r: UInt8, g: UInt8, b: UInt8, a: UInt8) in
-            self.isInk(red: r, green: g, blue: b, alpha: a) || self.isMenuPlaceholder(red: r, green: g, blue: b, alpha: a)
-        }
-
-        let markedPixelCount = bitmap.countPixels(xFraction: band, yFraction: 0.10..<1.00, where: lockup)
-        XCTAssertGreaterThan(
-            markedPixelCount,
-            400,
-            "The centred Block Party wordmark must render in the Town bar"
-        )
-        let span = try XCTUnwrap(bitmap.span(xFraction: band, yFraction: 0.10..<1.00, where: lockup))
-        XCTAssertEqual(Double(span.lowerBound + span.upperBound) / 2 / 2, 195, accuracy: 2,
-                       "BlockParty. stays centred beside the bell and the round button")
+        // From past the button to before the pill.
+        let band = 0.17..<0.68
+        let markedPixelCount = bitmap.countPixels(xFraction: band, yFraction: 0.10..<1.00, where: isInk)
+        XCTAssertGreaterThan(markedPixelCount, 400, "The Block Party wordmark must render in the Town bar")
+        let span = try XCTUnwrap(bitmap.span(xFraction: band, yFraction: 0.10..<1.00, where: isInk))
+        XCTAssertEqual(Double(span.lowerBound) / 2, 73, accuracy: 2,
+                       "BlockParty. starts 12pt after the Profile button")
     }
 
     /// INVERTED on 2026-12-17. The yellow map disc sat inboard of the bell until your Profile's
     /// round button took the trailing edge (BP app you-tab 17); the full map opens from Search's
-    /// map and an Event page's. A disc coming back puts about 7,800 yellow pixels here.
-    /// Counted right of the lockup, where the disc sat: the bell's yellow unread dot puts about 180
-    /// pixels there, a 44pt disc about 6,000.
+    /// map and an Event page's. Counted as BP yellow (#FCE804, green over 220), not `ImageRenderer`'s
+    /// yellow placeholder for the pill's UIKit glass (green 190 to 215): the bell's yellow unread dot
+    /// puts about 180 pixels here, a 44pt disc about 6,000.
     func testTheBarCarriesNoMapDisc() throws {
         let bitmap = try renderedHeaderBitmap()
         let yellowPixelCount = bitmap.countPixels(
-            xFraction: 0.73..<1.00,
+            xFraction: 0.60..<1.00,
             yFraction: 0.10..<1.00,
-            where: isYellow
+            where: { r, g, b, a in a > 200 && r > 230 && g > 220 && b < 90 }
         )
         XCTAssertLessThan(yellowPixelCount, 1_000, "The Town bar's map disc left with you-tab 17")
     }
@@ -280,15 +281,6 @@ final class TownBarTests: XCTestCase {
 
     private func isInk(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
         alpha > 200 && max(red, green, blue) < 90
-    }
-
-    /// What `ImageRenderer` draws for a view it can't render, Apple's menu among them: a yellow box.
-    private func isMenuPlaceholder(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
-        alpha > 200 && red > 240 && (190...215).contains(green) && blue < 30
-    }
-
-    private func isYellow(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
-        alpha > 200 && red > 200 && green > 180 && blue < 90
     }
 
     private func isBrandColour(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {

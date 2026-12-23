@@ -176,7 +176,8 @@ struct RootView: View {
                     .allowsHitTesting(!onboarding.finished || !hasAccount)
                     .transition(.opacity)
             } else {
-                MainTabsView(profile: profile, waiting: $waiting, welcoming: onboarding.welcoming).transition(.opacity)
+                MainTabsView(profile: profile, waiting: $waiting, welcoming: onboarding.welcoming,
+                             welcomeOwed: onboarding.welcomeOwed, setupClosed: onboarding.setupClosed).transition(.opacity)
             }
         }
         .animation(.smooth(duration: 0.35), value: flowUp)
@@ -241,11 +242,18 @@ struct MainTabsView: View {
     @Binding private var waiting: Opener.Waiting
     /// Onboarding's Done island is up.
     private let welcoming: Bool
+    /// A business sign-up's Done island waits for the setup to close (business-accounts 27): the hello pill holds too.
+    private let welcomeOwed: Bool
+    /// The setup's cover went down.
+    private let setupClosed: () -> Void
     private let launch = LaunchStage.shared
 
-    init(profile: ProfileModel, waiting: Binding<Opener.Waiting>, welcoming: Bool) {
+    init(profile: ProfileModel, waiting: Binding<Opener.Waiting>, welcoming: Bool, welcomeOwed: Bool,
+         setupClosed: @escaping () -> Void) {
         _waiting = waiting
         self.welcoming = welcoming
+        self.welcomeOwed = welcomeOwed
+        self.setupClosed = setupClosed
         // Town, or a DEBUG screenshot run's first tab (`Opener.launchTab`).
         _tabs = State(initialValue: TabSelection(MainTabsView.firstTab))
         let session = AppSession(profile: profile)
@@ -393,7 +401,14 @@ struct MainTabsView: View {
             .environment(searchModel)
             .environment(session.calendar)
         }
-        .onChange(of: codeReady, initial: true) { if codeReady { session.owner.openSetupIfAsked() } }
+        .onChange(of: codeReady, initial: true) {
+            guard codeReady else { return }
+            session.owner.openSetupIfAsked()
+            // Nothing opened: a held welcome never waits on a setup that isn't coming.
+            if session.owner.setup == nil { setupClosed() }
+        }
+        // Every way the cover goes down: a sign-up's held welcome drops then (business-accounts 27).
+        .onChange(of: session.owner.setup == nil) { _, closed in if closed { setupClosed() } }
         // An Owner's bar has Insights, a neighbour's not (five-tabs 17): off a tab the bar no longer has, back to Town.
         .onChange(of: session.owner.business, initial: true) {
             tabs.bar = bar
@@ -426,7 +441,7 @@ struct MainTabsView: View {
         }
         // The day's first open says hello, then one thing about the town (hello-drop 01).
         .overlay(alignment: .top) {
-            HelloDropView(pill: session.helloPill, open: { opener.open(hello: $0) }, held: welcoming)
+            HelloDropView(pill: session.helloPill, open: { opener.open(hello: $0) }, held: welcoming || welcomeOwed)
         }
         // After Join group: "Add to your Agenda?" (rsvp-and-groups 09), over the Group page's bar
         // or the tab bar.

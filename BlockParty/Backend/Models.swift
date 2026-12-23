@@ -435,6 +435,9 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     var comments = 0
     /// From a Newsroom, a news outlet or a public office (BP app post-card 02): it keeps the News card. Missing is false.
     var newsroom = false
+    /// Area news (BP app area-news 04): the town or area its outlet's story happened in, which its card says in place of
+    /// "News"; nil for the Town's own News.
+    var town: String? = nil
 
     /// A business's, a school's or a team's News with its own photo draws as a post, its Strip under the photo; a
     /// Newsroom's keeps the News card (BP app post-card 02).

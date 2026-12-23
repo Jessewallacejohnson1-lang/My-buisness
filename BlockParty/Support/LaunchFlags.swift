@@ -15,7 +15,8 @@ nonisolated enum LaunchFlags {
         /// Each step is a kept write, so the run leaves the choice on System.
         case appearanceDemo = "-appearance-demo"
         /// `-business-setup` (with `-town-samples`) opens the business setup at Find your business once the app is up,
-        /// as a business sign-up does; `-business-setup <entry>` opens it at Confirm it's yours for that Place, as its
+        /// as the app's Add your business does; `-business-setup kind` at Business or organization?, as a business
+        /// sign-up does (business-accounts 27); `-business-setup <entry>` opens it at Confirm it's yours for that Place, as its
         /// page's "Is this yours?" does (business-accounts 03). The samples answer it: "bad habit" finds Bad
         /// Habit Brewing with an email at badhabitbeer.com, a salon has none; the code 123456 links, any other is wrong.
         case businessSetup = "-business-setup"

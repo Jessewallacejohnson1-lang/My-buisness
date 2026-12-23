@@ -167,6 +167,9 @@ final class OnboardingStore {
     private(set) var finishedHere = false
     /// The Done island is up: from a finish here until it closes. Never saved.
     var welcoming = false
+    /// A business sign-up's Done waits for its setup to close, so the welcome drops last (BP app business-accounts 27).
+    /// Never saved.
+    private(set) var welcomeOwed = false
     /// Had the app before onboarding was switched on: in without it, so nothing to stamp (24).
     private(set) var arrivedBefore = false
     /// The way the last move went, so the next question slides in from the right side.
@@ -635,6 +638,7 @@ final class OnboardingStore {
         // code: someone there is waiting for an email (the launch with no account resets).
         if account != .logIn && account?.takesCode != true { account = nil }
         welcoming = false
+        welcomeOwed = false
         finished = false
         finishedHere = false
         arrivedBefore = false
@@ -699,8 +703,17 @@ final class OnboardingStore {
 
     func finish() {
         finishedHere = true
-        welcoming = true
+        // A business's yes: the setup opens first, and its close plays the welcome (`setupClosed`).
+        welcomeOwed = defaults.bool(forKey: Self.setupKey)
+        welcoming = !welcomeOwed
         markFinished()
+    }
+
+    /// The business setup closed, a page found, sent or not: the welcome it held back drops now.
+    func setupClosed() {
+        guard welcomeOwed else { return }
+        welcomeOwed = false
+        welcoming = true
     }
 
     /// The server's `onboarded_at` says this account finished on another install. Taken only
@@ -940,6 +953,8 @@ struct OnboardingFlow: View {
         #endif
         // One read for Schools and for Follow 3, while the earlier steps are up.
         .task { await readSuggestions() }
+        // The business question's logos, read while the steps before it are up (business-accounts 29).
+        .task { _ = await QuestionLogoRows.readAhead().value }
         .task { await readAlertsAnswered() }
         // Reached Follow 3 or Schools with nothing read (no signal back then): read again.
         .onChange(of: store.step) { _, step in
@@ -1291,7 +1306,9 @@ struct OnboardingFlow: View {
         let next = store.nextBar(form: form, suggestions: suggestions)
         let profilePart = screen.profilePart
         let onWheel = wheelUp
-        return VStack(spacing: 6) {
+        // The business question's two pills, 12 pt apart (business-accounts 29, mock v4).
+        let business = screen == .business
+        return VStack(spacing: business ? BusinessAsk.gap : 6) {
             // The Facebook step's link spins on its pill and shakes it on a no, as the Welcome's pills do.
             let linking = screen == .step(.facebook)
             // Add photo, 12 pt over Next till a photo is in (onboarding 71, Jesse's pick A); Next holds its spot. It
@@ -1303,8 +1320,8 @@ struct OnboardingFlow: View {
             }
             OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
                               busy: linking && form.asking == .facebook, refused: linking ? form.facebookRefusals : 0,
-                              glass: true, action: act(next.action))
-            if !keyboardUp && !onWheel && !profilePart { slot.frame(height: 44) }
+                              glass: true, blue: business, action: act(next.action))
+            if !keyboardUp && !onWheel && !profilePart { slot.frame(height: business ? OnboardingNextBar.height : 44) }
         }
         .padding(.horizontal, profilePart ? ProfilePicStep.nextSide : FollowGridMetric.gutter)
         // Over the birthday wheel as over a keyboard.
@@ -1312,12 +1329,22 @@ struct OnboardingFlow: View {
         // The home indicator's 34 pt safe area is the mock's 34 under the slot; over an open keyboard,
         // 12 pt above its measured top.
         .padding(.bottom, Self.keyboardLift(top: keyboardTop, floor: barFloor) ?? (profilePart ? ProfilePicStep.nextLift : 0))
+        // No thanks 38 pt above the bottom edge: 4 over the home indicator's 34.
+        .padding(.bottom, business ? BusinessAsk.footLift : 0)
     }
 
     /// No thanks on the business page, Not now on Find your friends (which skips Contacts too), else empty.
     @ViewBuilder private var slot: some View {
         if screen == .business {
-            OnboardingLink(title: "No thanks", action: go { [store] in store.answerBusiness(false) })
+            // Clear glass, as Log in's "Log in another way" (business-accounts 29).
+            Button(action: go { [store] in store.answerBusiness(false) }) {
+                Text("No thanks")
+                    .font(.apple(17, weight: .semibold))
+                    .foregroundStyle(Hue.ink)
+                    .frame(maxWidth: .infinity, minHeight: OnboardingNextBar.height - OnboardingNextBar.glassMargins)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.capsule)
         } else if let title = screen.step?.slot {
             // The ask's Not now at the mock's 17 pt (BP app backlog 65).
             OnboardingLink(title: title, size: screen == .step(.alerts) ? 17 : 15, action: go { [store] in
