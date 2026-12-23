@@ -22,6 +22,15 @@ final class NewsPostPillUITests: XCTestCase {
     func testThePillOpensThePlacesPage() {
         let pill = app.buttons["WELL & Company"].firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 15), "no place pill on the News post card")
+        // The launch jump can leave the pill under the clock's strip, which since you-tab 18's frosted band covers it
+        // (or below the screen): drag it to the middle first, as a thumb would.
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<4 where abs(pill.frame.midY - screen.midY) > screen.height / 4 {
+            let by = max(-screen.height / 2, min(screen.height / 2, screen.midY - pill.frame.midY))
+            let from = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: screen.midX, dy: screen.midY - by / 2))
+            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: by)))
+        }
         pill.tap()
         XCTAssertTrue(app.buttons["Follow, WELL & Company St. Joseph"].waitForExistence(timeout: 5),
                       "a tap on the pill didn't open the place's page")
