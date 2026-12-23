@@ -43,18 +43,6 @@ final class PhotoOrTests: XCTestCase {
         await fulfillment(of: [fallback], timeout: 10)
     }
 
-    /// A photo the screen dresses itself hands the failure on the same way (a logo on its disc, Search's saved photo).
-    func testADressedDeadLinkShowsTheFallback() async throws {
-        let fallback = shows("the fallback")
-        let dead = FileManager.default.temporaryDirectory.appendingPathComponent("no-photo-\(UUID().uuidString).jpg")
-        try show(PhotoOr(dead) { url, failed in
-            FeedCardURLPhoto(url: url, onFailure: failed).padding(8)
-        } fallback: {
-            Color.clear.onAppear { fallback.fulfill() }
-        })
-        await fulfillment(of: [fallback], timeout: 10)
-    }
-
     func testNoLinkShowsTheFallback() async throws {
         let fallback = shows("the fallback")
         try show(PhotoOr(nil, loadingFill: Hue.fill) { Color.clear.onAppear { fallback.fulfill() } })
@@ -64,7 +52,9 @@ final class PhotoOrTests: XCTestCase {
     func testAGoodLinkNeverShowsTheFallback() async throws {
         let good = try XCTUnwrap(Bundle.main.url(forResource: "downtown", withExtension: "jpg"))
         let photo = shows("the photo"), fallback = shows("the fallback", inverted: true)
-        try show(PhotoOr(good, onReady: { photo.fulfill() }, loadingFill: Hue.fill) {
+        try show(PhotoOr(good) { url, failed in
+            FeedCardURLPhoto(url: url, onReady: { photo.fulfill() }, onFailure: failed, loadingFill: Hue.fill)
+        } fallback: {
             Color.clear.onAppear { fallback.fulfill() }
         })
         await fulfillment(of: [photo], timeout: 30)

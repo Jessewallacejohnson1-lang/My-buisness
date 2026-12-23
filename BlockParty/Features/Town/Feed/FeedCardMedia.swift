@@ -130,18 +130,20 @@ struct PhotoOr<Photo: View, Fallback: View>: View {
             // The photo's own fade, for what takes its place.
             photo(url) { withAnimation(.easeOut(duration: 0.2)) { failed = url } }
         } else {
-            fallback
+            // Off screen it forgets the failure, so a link that was only out of signal is read again on the way
+            // back, as the photo itself is.
+            fallback.onDisappear { failed = nil }
         }
     }
 }
 
 extension PhotoOr where Photo == FeedCardURLPhoto {
     /// The photo as `FeedCardURLPhoto` draws it.
-    init(_ url: URL?, onReady: (() -> Void)? = nil, loadingFill: Color = Hue.ink, whole: CGFloat? = nil,
-         centered: Bool = false, anchor: UnitPoint? = nil, @ViewBuilder fallback: () -> Fallback) {
+    init(_ url: URL?, loadingFill: Color = Hue.ink, whole: CGFloat? = nil, centered: Bool = false,
+         anchor: UnitPoint? = nil, @ViewBuilder fallback: () -> Fallback) {
         self.init(url, photo: { url, failed in
-            FeedCardURLPhoto(url: url, onReady: onReady, onFailure: failed, loadingFill: loadingFill, whole: whole,
-                             centered: centered, anchor: anchor)
+            FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: loadingFill, whole: whole, centered: centered,
+                             anchor: anchor)
         }, fallback: fallback)
     }
 }
