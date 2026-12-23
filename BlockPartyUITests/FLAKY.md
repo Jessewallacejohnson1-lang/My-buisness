@@ -110,6 +110,11 @@ flake moves to Fixed, dated, and stays there.
 
 ## Fixed
 
+- 2026-12-23 · `PushTests.testAppleGetsBothAnswersOnTheMainThread` · red twice on GitHub in two days (run 51135352500;
+  run 51312323471 on 57c617a, a News card change): "Exceeded timeout of 2 seconds, with unfulfilled expectations: alert
+  answered", green on the Mac each time · cause: the test hands both answers to the main thread and waited 2 s for
+  them; GitHub's machine, in the middle of 1,911 tests, was slower · fix in this commit (BP app backlog 20): the wait
+  is 10 s, and a pass still takes as long as the answers do
 - 2026-12-21 · `NewsPostPillUITests.testATapOnThePhotoStillOpensThePhotos` · red 2 of its first 15 GitHub runs on
   main (042c2ac, 8846c99; both green on the next run): "a tap on the photo didn't open the photos" · cause: the
   `-feed-scrolled-y 1150` launch jump sometimes does nothing (the photo at y 1337, exactly 1150 pt below where it lands,
