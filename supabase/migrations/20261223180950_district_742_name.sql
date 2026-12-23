@@ -9,10 +9,9 @@
 -- The place goes by the name neighbours use; the registry keeps the long one as another name.
 update public.places set name = 'District 742' where entry_id = 'st-cloud-area-school-district-742';
 
--- Kennedy has no Facebook or Instagram of its own: the two on its page were the district's.
-update public.places
-set links = (select coalesce(jsonb_agg(l), '[]'::jsonb) from jsonb_array_elements(links) l
-             where l->>'url' not ilike '%facebook.com/isd742.org%' and l->>'url' not ilike '%instagram.com/schooldistrict742%')
+-- Kennedy has no Facebook or Instagram of its own: the two on its page were the district's. Its website link
+-- opened Bound's home page (the registry's first source is its Bound calendar); it is the school's own site.
+update public.places set links = '[{"kind": "website", "url": "https://kennedy.isd742.org/"}]'::jsonb
 where entry_id = 'kennedy-community-school';
 
 -- News: the district's posts and its board's stories.
