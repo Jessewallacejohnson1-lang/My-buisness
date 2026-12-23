@@ -210,6 +210,9 @@ sources:
     method: fetch
     trust: official
     reader: finalsite-news
+    # The page shows the district's "742 News" board: a story from it is District 742's News, not Kennedy's (BP app news 04).
+    boards:
+      742-news-st-cloud-area-school-district-742-516: District 742
 at: [45.5421, -94.30472]
 venue_at:
   "kennedy community school": [45.5421, -94.30472]
@@ -233,6 +236,8 @@ disallows `/fs/` (where the iCal and RSS exports live) and the story pages
 calendar page with `?cal_date=YYYY-MM-01` for this month and next, the news page for titles.
 The runner checks robots on every read, so a new refusal stops the read rather than being
 worked around (ADR-001). The calendar mixes Kennedy and District 742 events.
+
+2026-12-23 (BP app news 04): Kennedy has no Facebook or Instagram in the social watch's page list. The two filed here until today, `facebook.com/isd742.org` and `instagram.com/schooldistrict742`, are District 742's and moved to its entry: an account is filed under the body that runs it.
 
 ## College of Saint Benedict
 ```yaml
@@ -9743,7 +9748,7 @@ venue_at:
 ```
 Notes: Proposed on 2026-10-18 for BP app place-photos 04 (a picture for every event place). Campus calendar events name only its address, "14215 Fruit Farm Road, Collegeville". Unreviewed — tier `listed`, so it publishes nothing until promoted. Not watched: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 4 and 5 of 10, both 5 or below: Its weekly sits already come from the portal; the JSON adds about one special a month but is 185 KB to 800 KB with dates in the address, so without a new reader the daily model read costs too much (with a reader it would score 6).
 
-## St. Cloud Area School District 742
+## District 742
 ```yaml
 id: st-cloud-area-school-district-742
 status: proposed
@@ -9752,7 +9757,7 @@ category: "gov"
 place_type: "School / college"
 address: "1201 2nd St S"
 phone: "+13203708000"
-aka: ["ISD 742", "District Administration Office"]
+aka: ["St. Cloud Area School District 742", "ISD 742", "District Administration Office"]
 added_by: agent:place-photos
 sources:
   - url: https://www.isd742.org/
@@ -9767,7 +9772,7 @@ venue_at:
   "North Junior High School": [45.57383, -94.19159]
   "north junior high school": [45.57383, -94.19159]
 ```
-Notes: Proposed on 2026-10-18 for BP app place-photos 04 (a picture for every event place). Kennedy Community School's school board meetings are held at its District Administration Office in Waite Park. Unreviewed — tier `listed`, so it publishes nothing until promoted. Not watched: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 1 and 2 of 10, both 5 or below: A Waite Park office; its board meetings already arrive through Kennedy's calendar.
+Notes: Proposed on 2026-10-18 for BP app place-photos 04 (a picture for every event place). Kennedy Community School's school board meetings are held at its District Administration Office in Waite Park. Unreviewed — tier `listed`, so it publishes nothing until promoted. Not watched: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 1 and 2 of 10, both 5 or below: A Waite Park office; its board meetings already arrive through Kennedy's calendar. 2026-12-23 (BP app news 04; Jesse: "It should be District 742"): named District 742, and its own Facebook and Instagram are filed under it in `sources/social/st-joseph-mn.json`, moved from Kennedy Community School, whose name every district post had worn since 2026-10-22. The stories of its "742 News" board that Kennedy's news page shows are its News too (`boards:` on that source).
 
 ## Scheels Athletic Complex
 ```yaml
