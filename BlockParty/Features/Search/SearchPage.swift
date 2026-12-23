@@ -1255,13 +1255,15 @@ struct SearchPhoto: View {
                 case .card(let source):
                     // Only a photo is an Event's `.card` (`SearchModel.events`): a logo is its `logo`. A flyer
                     // shows whole over its blur, so its words aren't cut (BP app event-photos 18).
-                    if let url = source.url {
-                        FeedCardURLPhoto(url: url, onFailure: onFailure, loadingFill: .clear,
+                    PhotoOr(source.url) { url, failed in
+                        FeedCardURLPhoto(url: url, onFailure: { failed(); onFailure?() }, loadingFill: .clear,
                                          whole: item.card?.whole == true ? 0 : nil)
                         if credit, let credit = source.attribution {
                             PhotoCredit(names: [credit])
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         }
+                    } fallback: {
+                        NoPhoto(item: item)
                     }
                 case nil:
                     NoPhoto(item: item)
@@ -1282,23 +1284,22 @@ private struct SavedPhoto: View {
     var credit = true
     var onFailure: (() -> Void)? = nil
     @State private var shown = false
-    @State private var failed = false
 
     var body: some View {
-        if failed {
-            NoPhoto(item: item)
-        } else {
+        PhotoOr(picture.url) { url, failed in
             // A photo already decoded elsewhere draws at once: so does its credit.
-            let ready = shown || FeedCardImageLoader.shared.largest(for: picture.url) != nil
+            let ready = shown || FeedCardImageLoader.shared.largest(for: url) != nil
             ZStack {
                 if !ready { Rectangle().fill(Hue.fill).shimmering() }
-                FeedCardURLPhoto(url: picture.url, onReady: { withAnimation(.easeOut(duration: 0.2)) { shown = true } },
-                                 onFailure: { failed = true; onFailure?() }, loadingFill: .clear)
+                FeedCardURLPhoto(url: url, onReady: { withAnimation(.easeOut(duration: 0.2)) { shown = true } },
+                                 onFailure: { failed(); onFailure?() }, loadingFill: .clear)
                 if ready, credit, let credit = picture.creditLine {
                     PhotoCredit(names: [credit])
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
             }
+        } fallback: {
+            NoPhoto(item: item)
         }
     }
 }

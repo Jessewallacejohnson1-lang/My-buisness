@@ -649,10 +649,8 @@ struct ChatEventFace: View {
         Hue.chatFill
             .frame(width: size, height: size)
             .overlay {
-                if let url = card.image.url {
-                    FeedCardURLPhoto(url: url, loadingFill: Hue.chatFill)
-                } else if let logo = card.image.logo {
-                    CastLogo(logo: logo, side: size)
+                PhotoOr(card.image.url, loadingFill: Hue.chatFill) {
+                    if let logo = card.image.logo { CastLogo(logo: logo, side: size) }
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: size * ChatMetric.eventFaceCorner / ChatMetric.face, style: .continuous))

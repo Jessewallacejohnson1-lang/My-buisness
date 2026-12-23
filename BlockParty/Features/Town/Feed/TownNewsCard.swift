@@ -654,17 +654,11 @@ enum NewsCardMetric {
 private struct NewsCardPhoto: View {
     let news: TownNews
     let url: URL
-    @State private var failed = false
 
     var body: some View {
         Hue.fill
             .aspectRatio(NewsCardMetric.photoAspect(news), contentMode: .fit)
-            .overlay {
-                if !failed {
-                    FeedCardURLPhoto(url: url, onFailure: { failed = true }, loadingFill: Hue.fill,
-                                     whole: news.photoIsFlyer ? 0 : nil)
-                }
-            }
+            .overlay { FeedCardURLPhoto(url: url, loadingFill: Hue.fill, whole: news.photoIsFlyer ? 0 : nil) }
             .clipped()
             .overlay(alignment: .bottomLeading) {
                 if !news.place.isEmpty {

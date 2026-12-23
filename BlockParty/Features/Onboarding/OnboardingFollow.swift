@@ -592,13 +592,15 @@ private struct FollowCircleArt: View {
                     TrimmedLogo(logo: logo).frame(width: logoSide, height: logoSide)
                 } else if suggestion.isTown {
                     Image(Town.logo).resizable().interpolation(.high).scaledToFit().frame(width: logoSide, height: logoSide)
-                } else if let url = suggestion.picture, suggestion.logo == nil {
-                    FeedCardURLPhoto(url: url, loadingFill: .clear)
-                        .padding(suggestion.isLogo ? side * 0.16 : 0)
                 } else {
-                    Text(suggestion.initials)
-                        .font(.apple(28, weight: .bold))
-                        .foregroundStyle(Hue.deepPillWords)
+                    PhotoOr(suggestion.logo == nil ? suggestion.picture : nil) { url, failed in
+                        FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: .clear)
+                            .padding(suggestion.isLogo ? side * 0.16 : 0)
+                    } fallback: {
+                        Text(suggestion.initials)
+                            .font(.apple(28, weight: .bold))
+                            .foregroundStyle(Hue.deepPillWords)
+                    }
                 }
             }
             .clipShape(Circle())
@@ -756,13 +758,15 @@ private struct FollowTileArt: View {
                 } else if suggestion.isTown {
                     Image(Town.logo).resizable().interpolation(.high).scaledToFit()
                         .padding(Self.inset)
-                } else if let url = suggestion.picture {
-                    FeedCardURLPhoto(url: url, loadingFill: Hue.surface)
-                        .padding(suggestion.isLogo ? Self.side * 0.16 : 0)
                 } else {
-                    Text(suggestion.initials)
-                        .font(.apple(22, weight: .bold))
-                        .foregroundStyle(Hue.ink)
+                    PhotoOr(suggestion.picture) { url, failed in
+                        FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.surface)
+                            .padding(suggestion.isLogo ? Self.side * 0.16 : 0)
+                    } fallback: {
+                        Text(suggestion.initials)
+                            .font(.apple(22, weight: .bold))
+                            .foregroundStyle(Hue.ink)
+                    }
                 }
             }
             .clipShape(Circle())
