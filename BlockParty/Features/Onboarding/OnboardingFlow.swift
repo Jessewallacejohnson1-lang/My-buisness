@@ -1533,13 +1533,13 @@ struct OnboardingFlow: View {
     /// codebase-health-5 01). With no account there is nothing to delete.
     private func closeTooYoung() async {
         guard !closing else { return }
-        var asks = AuthStore.shared.hasAccount
         #if DEBUG
         // `-town-offline` (with `-onboarding`, which makes no account): Close asks anyway, and gets no answer.
         let shot = if case .offline = Supabase.app.mode { true } else { false }
-        if shot { asks = true }
+        #else
+        let shot = false
         #endif
-        guard asks else { return go { [store] in store.reset() }() }
+        guard AuthStore.shared.hasAccount || shot else { return go { [store] in store.reset() }() }
         closing = true
         defer { closing = false }
         closeFailed = false
