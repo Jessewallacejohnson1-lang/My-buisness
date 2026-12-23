@@ -118,8 +118,7 @@ struct ChatPage: View {
             ChatEventSheet { card in
                 guard let thread else { return }
                 Task {
-                    await thread.send(card: card)
-                    surfaceRefusal(thread)
+                    if let why = await thread.send(card: card) { problem = why }
                 }
             }
         }
@@ -595,8 +594,7 @@ struct ChatPage: View {
         rising = reduceMotion ? nil : id
         withAnimation(reduceMotion ? nil : Motion.smooth) { replying = nil }
         Task {
-            await thread.send(text, id: id, replying: answering)
-            surfaceRefusal(thread)
+            if let why = await thread.send(text, id: id, replying: answering) { problem = why }
             // The first message sent: the ask before Apple's (notifications 03). Not after a refusal or a failure.
             if thread.messages.first(where: { $0.id == id })?.state == .sent {
                 PushAsk.shared.reached(.message(to: isGroup ? nil : others.first?.displayName))
@@ -622,10 +620,6 @@ struct ChatPage: View {
         let k = min(1, ChatMetric.photoUpload / max(image.size.width * image.scale, 1))
         let size = CGSize(width: image.size.width * image.scale * k, height: image.size.height * image.scale * k)
         await thread.send(photo: await image.byPreparingThumbnail(ofSize: size) ?? image)
-    }
-
-    private func surfaceRefusal(_ thread: ChatThread) {
-        if let why = thread.lastRefusal { problem = why }
     }
 
     private func report(_ reason: ReportReason) {

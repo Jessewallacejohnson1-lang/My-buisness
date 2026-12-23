@@ -234,10 +234,10 @@ final class ChatBookTests: XCTestCase {
     func testAHostsSendIsAnUpdateAtOnceAndARefusalSendsThePageAway() async throws {
         server.answers["rpc/send_chat_message"] = .init(status: 403, body: #"{"message":"chat_not_going"}"#)
         let thread = ChatThread(api: api, me: "me", chat: "g1", going: nil, isHost: true)
-        await thread.send("Doors at 9")
+        let why = await thread.send("Doors at 9")
         XCTAssertEqual(thread.messages.first?.host, true)
         XCTAssertTrue(thread.gone)
-        XCTAssertEqual(thread.lastRefusal, "You're not in this chat anymore.")
+        XCTAssertEqual(why, "You're not in this chat anymore.")
     }
 
     // MARK: Group chats
@@ -488,25 +488,52 @@ final class ChatBookTests: XCTestCase {
     func testARefusalSaysWhy() async {
         server.answers["rpc/send_chat_message"] = .init(status: 400, body: #"{"message":"chat_limit"}"#)
         let thread = ChatThread(api: api, me: "me", chat: "c1")
-        await thread.send("hi")
-        XCTAssertEqual(thread.lastRefusal, "You've sent a lot of new messages today. Try again tomorrow.")
+        let why = await thread.send("hi")
+        XCTAssertEqual(why, "You've sent a lot of new messages today. Try again tomorrow.")
         XCTAssertEqual(thread.messages[0].state, .refused, "no retry: it would only be refused again")
     }
 
-    /// break-it 06: the page raises `lastRefusal` as an alert after an Event sends, so an old one must be gone by then.
-    func testAGoodEventSendForgetsAnOlderRefusal() async {
-        let card = FeedCardItem(UpcomingEvent(id: "e1", title: "Trivia", eventDate: "2026-11-05", startTime: "6 PM",
-                                              location: nil, goingCount: 0, createdAt: ""))
+    private var trivia: FeedCardItem {
+        FeedCardItem(UpcomingEvent(id: "e1", title: "Trivia", eventDate: "2026-11-05", startTime: "6 PM", location: nil,
+                                   goingCount: 0, createdAt: ""))
+    }
+
+    /// break-it 06: the page raises what a send hands back as an alert, so a good Event send hands back nothing,
+    /// whatever an older send was refused for.
+    func testAGoodEventSendRaisesNoOlderRefusal() async {
         let thread = ChatThread(api: api, me: "me", chat: "c1")
         for refusal in ["chat_slow_down", "chat_event_gone"] {
             server.answers["rpc/send_chat_message"] = .init(status: 400, body: #"{"message":"\#(refusal)"}"#)
-            if refusal == "chat_slow_down" { await thread.send("hi") } else { await thread.send(card: card) }
-            XCTAssertNotNil(thread.lastRefusal, refusal)
+            let refused = refusal == "chat_slow_down" ? await thread.send("hi") : await thread.send(card: trivia)
+            XCTAssertNotNil(refused, refusal)
             server.answers["rpc/send_chat_message"] = sent()
-            await thread.send(card: card)
+            let good = await thread.send(card: trivia)
             XCTAssertEqual(thread.messages.last?.state, .sent)
-            XCTAssertNil(thread.lastRefusal, "after \(refusal), a good Event send raises no alert")
+            XCTAssertNil(good, "after \(refusal), a good Event send raises no alert")
         }
+    }
+
+    private var held: CheckedContinuation<Void, Never>?
+
+    /// Sending fast is how "You're sending a lot" comes, so sends are out together: each still says only its own.
+    func testSendsOutTogetherEachSayTheirOwnRefusal() async {
+        let good = sent().body
+        // Words wait at the server, then are refused; an Event goes at once.
+        let slow = Supabase(auth: FakeTokenProvider(userId: "me"), send: Supabase.Send { @MainActor [self] request in
+            let words = request.httpBody.map { String(decoding: $0, as: UTF8.self).contains("p_body") } ?? false
+            if words { await withCheckedContinuation { held = $0 } }
+            let response = HTTPURLResponse(url: request.url!, statusCode: words ? 400 : 200, httpVersion: nil, headerFields: nil)!
+            return (Data((words ? #"{"message":"chat_slow_down"}"# : good).utf8), response)
+        })
+        let thread = ChatThread(api: ChatAPI(slow), me: "me", chat: "c1")
+        let words = Task { await thread.send("hi") }
+        while held == nil { await Task.yield() }
+        let event = await thread.send(card: trivia)
+        XCTAssertNil(event, "the Event went: the words' refusal isn't its to raise")
+        held?.resume()
+        let why = await words.value
+        XCTAssertEqual(why, "You're sending a lot. Try again in a few minutes.")
+        XCTAssertEqual(thread.messages.map(\.state), [.refused, .sent])
     }
 
     func testALongMessageIsCutToWhatTheDatabaseTakes() async throws {

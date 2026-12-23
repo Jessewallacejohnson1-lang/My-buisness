@@ -208,8 +208,6 @@ final class ChatThread {
     private(set) var hasOlder = false
     /// One more each time a send fails, for its bubble's shake.
     private(set) var failures = 0
-    /// What the server refused the last send for, in words, when there are any.
-    private(set) var lastRefusal: String?
     /// Who's typing now, by id.
     private(set) var typing: Set<String> = []
     /// Links to the chat's photos, by path, for as long as the page is up.
@@ -376,18 +374,21 @@ final class ChatThread {
     // MARK: Sending
 
     /// `id`: the phone's id for it, given by the page when the bubble comes up out of the composer. `replying`: the
-    /// message it answers, quoted over it at once.
-    func send(_ words: String, id: String = UUID().uuidString.lowercased(), replying: ChatMessage? = nil) async {
+    /// message it answers, quoted over it at once. Back comes what the server refused this send for, in words, when
+    /// there are any: each send answers for itself, so one that went never raises another's refusal (break-it 06).
+    @discardableResult
+    func send(_ words: String, id: String = UUID().uuidString.lowercased(), replying: ChatMessage? = nil) async -> String? {
         // The database's own limit, kept here so a long message isn't refused whole.
         let words = String(words.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ChatThread.longest))
-        guard !words.isEmpty else { return }
+        guard !words.isEmpty else { return nil }
         // A host's update shows their face at once, from their last one when there is one.
-        await deliver(ChatMessage(id: id, senderID: me, content: .text(words), at: .now,
+        return await deliver(ChatMessage(id: id, senderID: me, content: .text(words), at: .now,
                                   state: .sending, sender: isHost ? messages.last { $0.senderID == me }?.sender : nil,
                                   host: isHost, reply: replying?.quote))
     }
 
-    func send(card: FeedCardItem) async {
+    @discardableResult
+    func send(card: FeedCardItem) async -> String? {
         await deliver(ChatMessage(id: UUID().uuidString.lowercased(), senderID: me, content: .event(card), at: .now,
                                   state: .sending))
     }
@@ -408,15 +409,14 @@ final class ChatThread {
         await deliver(messages[i], placed: true)
     }
 
-    private func deliver(_ message: ChatMessage, placed: Bool = false) async {
-        // Every send starts clean, words or not: the page raises what's here as an alert once a send is back (break-it 06).
-        lastRefusal = nil
+    @discardableResult
+    private func deliver(_ message: ChatMessage, placed: Bool = false) async -> String? {
         if !placed {
             withAnimation(ChatMotion.rise) { messages.append(message) }
             Haptics.light()
         }
         #if DEBUG
-        if sample, let i = messages.firstIndex(where: { $0.id == message.id }) { messages[i].state = .sent; return }
+        if sample, let i = messages.firstIndex(where: { $0.id == message.id }) { messages[i].state = .sent; return nil }
         #endif
         do {
             let draft = try await draft(for: message)
@@ -424,8 +424,6 @@ final class ChatThread {
                                           reply: message.reply?.answers, draft)
             let first = chatID == nil
             chatID = sent.chatId
-            // It went: a refusal another send met while this one was out is not this one's.
-            lastRefusal = nil
             if let i = messages.firstIndex(where: { $0.id == message.id }) {
                 messages[i].state = .sent
                 messages[i].serverID = sent.id
@@ -436,11 +434,12 @@ final class ChatThread {
             await sign()
             // Waiting for the first read: this chat's own socket-less start. A host's first update reads who they are.
             if first || (message.host && message.sender == nil) { await read() }
+            return nil
         } catch {
             Log.network("ChatThread send: \(error)")
-            lastRefusal = ChatWords.refused(error)
+            let why = ChatWords.refused(error)
             gone = (error as? SupabaseError)?.message == "chat_not_going"
-            let refused = lastRefusal != nil
+            let refused = why != nil
             if let i = messages.firstIndex(where: { $0.id == message.id }) {
                 messages[i].state = refused ? .refused : .failed
             }
@@ -448,6 +447,7 @@ final class ChatThread {
             Haptics.error()
             // Refused: where the chat stands has changed, and its foot should say so.
             if refused { await book?.refresh() }
+            return why
         }
     }
 
