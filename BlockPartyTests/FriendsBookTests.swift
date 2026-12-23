@@ -375,6 +375,12 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertEqual(server.seen, 0, "seen here, it would be gone from the next read, never shown")
         await b.visit(showsFriends: true)
         XCTAssertEqual(server.seen, 1)
+        // Shown, the line stays on the page until the next read, and the next visit turns nowhere for it.
+        XCTAssertEqual(b.accepted.count, 1)
+        XCTAssertFalse(b.waiting)
+        // Still coming from the server (the mark never reached it): it waits again.
+        await b.refresh()
+        XCTAssertTrue(b.waiting)
     }
 
     /// A Group invite lights the dot too and shows on Groups: with no new request the visit clears it, as before.

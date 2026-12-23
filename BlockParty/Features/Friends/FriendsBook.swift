@@ -67,6 +67,8 @@ final class FriendsBook {
     private(set) var failed = false
     /// A request newer than your last visit to Friends.
     private(set) var dot = false
+    /// The last read has been `seen`: its accepted lines stay until the next read, and wait for nobody.
+    private var pageSeen = false
     /// Said in an alert, then cleared by it.
     var problem: Problem?
     /// The person whose friend sheet is up (ticket 04).
@@ -286,6 +288,7 @@ final class FriendsBook {
             withAnimation(.easeInOut(duration: RealLifeActions.flip)) { page = next }
             loaded = true
             failed = false
+            pageSeen = false
         } catch {
             failed = true
         }
@@ -310,6 +313,7 @@ final class FriendsBook {
     func seen() async {
         guard loaded, !failed, hasAccount() else { return }
         dot = false
+        pageSeen = true
         // Shown here, so the hello pill never says them after (hello-drop 06).
         HelloInbox.shared.tellAccepted(Set(page.accepted.map(\.id)))
         // Seen, the app icon's number takes the server's again (notifications 03).
@@ -318,7 +322,7 @@ final class FriendsBook {
 
     /// Something new that only the Friends page shows (BP app break-it 19): an accepted line, which the server
     /// sends until it is seen, or the dot's friend request. A Group invite lights the dot too; it shows on Groups.
-    var waiting: Bool { loaded && !failed && (!accepted.isEmpty || dot && !requests.isEmpty) }
+    var waiting: Bool { loaded && !failed && !pageSeen && (!accepted.isEmpty || dot && !requests.isEmpty) }
 
     /// A visit to the Friends tab: read it again, with the dot (a launch straight onto the tab reads the page
     /// before the launch's dot is in). The Friends page has then drawn what was read: `seen`. Another of the
@@ -344,6 +348,7 @@ final class FriendsBook {
         loaded = false
         failed = false
         dot = false
+        pageSeen = false
         menu = nil
         blockedRead = []
         blockedLoaded = false
