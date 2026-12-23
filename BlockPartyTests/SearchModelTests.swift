@@ -126,6 +126,20 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(FollowSuggestions.interests(ofKind: "cidery"), ["bars"])
     }
 
+    /// The app's one table of kinds (BP app codebase-health-5 07): Follow 3's interests, Search's Coffee row and New
+    /// post's drink places all read `FollowSuggestions.kinds`.
+    func testOneTableOfKinds() {
+        XCTAssertEqual(Set(FollowSuggestions.kinds.keys.filter(FollowSuggestions.isCoffee)), ["coffee_shop", "cafe", "bakery"])
+        XCTAssertEqual(SearchModel.places(from: [poi("b", "Flour & Flower", .food, "bakery")])[0].kind, .coffee)
+        XCTAssertEqual(SearchModel.places(from: [poi("k", "Krewe", .food, "cajun_restaurant")])[0].kind, .restaurant)
+        let business = { (type: String) in SearchModel.places(from: [self.poi(type, type, .business, type)])[0] }
+        for kind in ["bar", "pub", "wine_bar", "cocktail_bar", "brewery", "cidery", "winery", "distillery"] {
+            XCTAssertTrue(NewEventPlaces.likely(business(kind)), kind)
+        }
+        XCTAssertFalse(NewEventPlaces.likely(business("car_repair")))
+        XCTAssertEqual(FollowSuggestions.interests(ofKind: "winery"), [], "no kind's interests changed")
+    }
+
     /// A place's row says the word it uses for itself (`places.category`, search-helpful 09); with none, Google's
     /// type in a neighbour's words, and nothing for a catch-all. The type's word still finds a place with its own.
     func testAPlacesOwnWord() throws {

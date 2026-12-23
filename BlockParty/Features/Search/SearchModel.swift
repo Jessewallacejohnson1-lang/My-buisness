@@ -794,8 +794,6 @@ final class SearchModel {
         ordered(places(from: pois).filter { $0.logo?.onWall == true && !$0.takenOut }).prefix(count).compactMap(\.logo?.url)
     }
 
-    static let coffeeTypes: Set<String> = ["coffee_shop", "cafe", "bakery"]
-
     /// `photos`: what Block Party saved of each place, by registry entry (`places.entry_id`). A
     /// food card shows the cover; a business shows its logo on the row, its photos on its page. A
     /// city park's row (place-pages 01) is left out here: Search already shows the park from
@@ -807,7 +805,7 @@ final class SearchModel {
             let logo = poi.searchLogo.map { SearchLogo(placeId: key, row: $0) }
             let type = poi.primaryType ?? ""
             let kind: SearchItem.Kind = poi.family == .business ? .business
-                : coffeeTypes.contains(type) ? .coffee : .restaurant
+                : FollowSuggestions.isCoffee(type) ? .coffee : .restaurant
             let saved = poi.entryId.flatMap { photos[$0] } ?? []
             // The place's own word, else Google's type in a neighbour's words, which still finds it (search-helpful 09).
             let typeWord = label(type)

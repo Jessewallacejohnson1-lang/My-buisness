@@ -36,8 +36,8 @@ struct FollowSuggestion: Identifiable, Equatable {
     /// like it that following it pulls up (Jesse, 2026-11-02: "similar ones appear category wise").
     var categories: Set<String> = []
     var events = 0
-    /// 18 and over (`places.adults_only`): for adults only.
-    var adultsOnly = false
+    /// Somebody under 18 never sees it in Follow 3: its row says so (`places.for_adults`), and nothing here decides it.
+    var forAdults = false
     /// A Thin place taken out (`POI.thinAt`, BP app thin-places 03): no circle of its own, but the search box finds it.
     var takenOut = false
 
@@ -45,10 +45,6 @@ struct FollowSuggestion: Identifiable, Equatable {
     var isSchool: Bool { categories.contains("school") }
     /// On the Schools step rather than Follow 3 (onboarding 61): a school, or a team the step names.
     var schoolLike: Bool { isSchool || Town.schoolsStep.contains { $0.key == key } }
-    /// A bar, brewery or distillery by its kind, not a bar and grill.
-    var isBar: Bool { categories.contains("bars") && !categories.contains("dining") }
-    /// Somebody under 18 never sees it in Follow 3: a bar by its kind, or a Place for 18 and over.
-    var forAdults: Bool { isBar || adultsOnly }
     /// "CS" of "City of St. Joseph": the first two capitals that start a word, so "of" is skipped.
     var initials: String {
         String(name.split(separator: " ").compactMap { $0.first }.filter(\.isUppercase).prefix(2))
@@ -56,8 +52,10 @@ struct FollowSuggestion: Identifiable, Equatable {
 }
 
 enum FollowSuggestions {
-    /// The interests a Place's kind (Google's type) fits on its own, before its Events say more.
-    /// Any `_restaurant` is Food & dining and any `_store` Markets & shopping.
+    /// The app's one table of kinds: the interests a Place's kind (Google's type) fits on its own, before its Events
+    /// say more. Any `_restaurant` is Food & dining and any `_store` Markets & shopping. Search's Coffee row and New
+    /// post's drink places are read off it (`isCoffee`, `drinkKinds`). Which kinds are for adults is the database's
+    /// (`places.for_adults`), not this table's.
     static let kinds: [String: [String]] = [
         "coffee_shop": ["coffee"], "cafe": ["coffee"], "bakery": ["coffee", "dining"],
         "restaurant": ["dining"], "sandwich_shop": ["dining"], "ice_cream_shop": ["dining", "families_kids"],
@@ -75,6 +73,13 @@ enum FollowSuggestions {
         "bowling_alley": ["games", "play_sports"], "golf_course": ["play_sports"], "sports_complex": ["play_sports"],
         "day_care_center": ["families_kids"], "playground": ["families_kids"],
     ]
+
+    /// Search's Coffee row: a kind that fits Coffee.
+    static func isCoffee(_ type: String) -> Bool { kinds[type]?.contains("coffee") == true }
+
+    /// Somewhere to drink: every kind that fits Bars, and the drink kinds with no interest of their own.
+    static let drinkKinds = Set(kinds.filter { $0.value.contains("bars") }.keys)
+        .union(["cocktail_bar", "sports_bar", "brewpub", "taproom", "winery", "distillery"])
 
     /// How many places like it a follow pulls up, as Spotify adds about three artists.
     static let likeIt = 3
@@ -129,7 +134,7 @@ enum FollowSuggestions {
                                          photo: photo(of: poi, live: poi.entryId.flatMap { photos[$0] } ?? []),
                                          line: poi.followSpot,
                                          categories: Set(fit + (poi.primaryType.map { ["type:\($0)"] } ?? [])),
-                                         adultsOnly: poi.adultsOnly == true, takenOut: poi.thinAt != nil),
+                                         forAdults: poi.forAdults == true, takenOut: poi.thinAt != nil),
                         fit, poi.entryId.flatMap { byPlace[$0] } ?? [])
         }
         let fromSchools = schools.map { school in
