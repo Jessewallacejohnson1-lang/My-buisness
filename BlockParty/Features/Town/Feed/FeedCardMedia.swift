@@ -377,6 +377,10 @@ final class FeedCardImageLoader {
     }
 
     private func load(_ request: FeedCardImageRequest) async -> CGImage? {
+        #if DEBUG
+        // `-dead-photos`: every link dead, for a still of what shows in a picture's place.
+        if LaunchFlags.has(.deadPhotos) { return nil }
+        #endif
         guard let thumbnail = await Self.decode(request) else { return nil }
         // Before it shows, so it never jumps. A small square one (a face in its circle) has nothing to cut. Not in
         // a UI test: Vision on the simulator's CPU held XCUITest's every look for up to 25 s (`LaunchFlags.uiTests`).
