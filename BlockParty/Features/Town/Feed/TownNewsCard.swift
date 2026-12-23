@@ -105,7 +105,8 @@ struct TownNewsCard: View {
     }
 
     private var spoken: String {
-        [news.place.isEmpty ? "News" : "News from \(news.place)", news.headline, news.facts,
+        [news.place.isEmpty ? "News" : "News from \(news.place)" + (news.town.map { ", \($0)" } ?? ""),
+         news.headline, news.facts,
          news.published?.formatted(.relative(presentation: .named))]
             .compactMap { $0 }.joined(separator: ". ")
     }
@@ -811,8 +812,10 @@ extension TownNews {
 
     /// "News · 2d" under the headline, in a neighbour's post's short form, from when Block Party found it
     /// (not when the place posted it); "News" with no date. Replaces NEW (Jesse, 2026-11-06, BP app
-    /// inside-cards 12), and left its pill for plain words (inside-cards 26).
+    /// inside-cards 12), and left its pill for plain words (inside-cards 26). An Area news says its town in News's
+    /// place, "Sartell · 2d", as Nextdoor's posts say their neighbourhood (Jesse, 2026-12-22, BP app area-news 04).
     func when(now: Date = .now) -> String {
-        published.map { "News · \(DateHelpers.ago($0, now: now))" } ?? "News"
+        let lead = town ?? "News"
+        return published.map { "\(lead) · \(DateHelpers.ago($0, now: now))" } ?? lead
     }
 }

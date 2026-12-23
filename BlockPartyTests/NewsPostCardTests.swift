@@ -52,6 +52,13 @@ final class NewsPostCardTests: XCTestCase {
         XCTAssertFalse(try line(poster: #"{"newsroom":true}"#).drawsAsTextPost)
     }
 
+    /// An Area news's town comes in its poster (BP app area-news 04); the Town's own News has none.
+    func testTheTownComesInThePoster() throws {
+        XCTAssertEqual(try line(poster: #"{"newsroom":true,"town":"Sartell"}"#, image: nil).town, "Sartell")
+        XCTAssertNil(try line(poster: #"{"newsroom":true}"#, image: nil).town)
+        XCTAssertNil(try line(poster: nil).town)
+    }
+
     func testAReadWithoutTheMarkIsABusinesss() throws {
         XCTAssertTrue(try line(poster: nil).drawsAsPost)
     }

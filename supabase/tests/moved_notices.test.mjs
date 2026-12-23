@@ -332,6 +332,6 @@ test('the bell sends a bare Event card with empties, never a missing key', async
     club_name: null, source_name: null, end_at: null, all_day: false, created_at: card.created_at,
     going_count: 2, going: true, heart_count: 0, hearted: false, cancelled: true, place_picture: null,
     host: null, host_picture: null, collabs: [], description: null, price: null, ages: null, signup_by: null, lat: null, lng: null, no_place: false,
-    what: null, source_url: null, game: null, friends_going: [{ name: 'Anna', photo: null }], live_kind: false, friends_going_at: card.friends_going_at, recurrence: null,
+    what: null, source_url: null, game: null, friends_going: [{ name: 'Anna', photo: null }], live_kind: false, friends_going_at: card.friends_going_at, recurrence: null, friends_only: false,
   });
 });

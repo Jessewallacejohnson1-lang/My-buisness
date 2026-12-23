@@ -254,7 +254,7 @@ struct TownView: View {
         // passes underneath it, but `.safeAreaBar` let iOS adapt the bar to what was
         // behind it and flip it dark over photos — white logo and marks, dark paper
         // (recorded 2026-09-24). `.safeAreaInset` opts out of that adaptation, and
-        // the bar brings its own soft edge instead (`StatusEdge`, `BarEdge`), which
+        // the bar brings its own frosted band instead (`TopBand`), which
         // also covers the status band when the bar is away. Height stays the constant 58pt.
         .safeAreaInset(edge: .top, spacing: 0) {
             TownBar(onOpenNotifications: { opener.open(.notifications) },

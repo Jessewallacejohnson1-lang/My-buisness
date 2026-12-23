@@ -60,6 +60,7 @@ extension FeedCardItem {
             part: event.part
         )
         interest = event.interest
+        friendsOnly = event.friendsOnly
     }
 
     private static func nonempty(_ value: String?) -> String? {

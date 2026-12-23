@@ -411,6 +411,16 @@ final class NewEventTests: XCTestCase {
         XCTAssertNil(CommunityAPI.statusIDs([]))
     }
 
+    /// The bell's Event card read asks the server only for a real Event id (BP app backlog 105).
+    func testBellCardReadAsksOnlyForARealEventID() async {
+        let server = FakeServer()
+        let api = CommunityAPI(Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        _ = await api.eventCard(id: "sample-swap")
+        XCTAssertTrue(server.requests.isEmpty, "a made-up id: no read")
+        _ = await api.eventCard(id: "3F2504E0-4F89-11D3-9A0C-0305E82C3301")
+        XCTAssertEqual(server.requests.last?.url?.lastPathComponent, "get_event_card")
+    }
+
     // MARK: New post (town-feed 29)
 
     func testPostLightsUpWithWordsOrAPhoto() {
