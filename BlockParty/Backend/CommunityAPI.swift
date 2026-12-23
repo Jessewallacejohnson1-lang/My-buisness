@@ -586,9 +586,11 @@ struct CommunityAPI {
             let small: Bool
             /// A News from a Newsroom (BP app post-card 02): it keeps the News card.
             let newsroom: Bool
+            /// An Area news's town or area ("Sartell", "Stearns County"; BP app area-news 04); nil for the Town's own.
+            let town: String?
             /// A post's poll (BP app backlog 95); nil when it is none or doesn't decode.
             let poll: TownPoll?
-            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments, small, newsroom, poll }
+            private enum Keys: String, CodingKey { case aspect, atNames, morePhotos, flyer, photos, comments, small, newsroom, town, poll }
             init(from decoder: Decoder) {
                 value = try? Poster(from: decoder)
                 let keys = try? decoder.container(keyedBy: Keys.self)
@@ -602,6 +604,7 @@ struct CommunityAPI {
                 comments = keys.flatMap { try? $0.decodeIfPresent(Int.self, forKey: .comments) } ?? 0
                 small = keys.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .small) } ?? false
                 newsroom = keys.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .newsroom) } ?? false
+                town = keys.flatMap { try? $0.decodeIfPresent(String.self, forKey: .town) }
                 poll = keys.flatMap { try? $0.decodeIfPresent(TownPoll.self, forKey: .poll) }
             }
         }
@@ -638,7 +641,7 @@ struct CommunityAPI {
                                       photo: imageUrl.flatMap(URL.init(string:)), photoAspect: poster?.aspect,
                                       photoIsFlyer: poster?.flyer ?? false, photos: poster?.photos ?? [],
                                       small: poster?.small ?? false, comments: poster?.comments ?? 0,
-                                      newsroom: poster?.newsroom ?? false))
+                                      newsroom: poster?.newsroom ?? false, town: poster?.town))
             }
             guard let event = card?.value else { return nil }
             return .event(TownFeedRow(event: event, leavesAt: leavesAt,

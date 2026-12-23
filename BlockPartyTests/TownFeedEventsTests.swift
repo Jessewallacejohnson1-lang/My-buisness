@@ -551,6 +551,17 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(news(nil).when(now: now), "News")
     }
 
+    /// An Area news says its town in News's place (BP app area-news 04); the Town's own keeps "News".
+    func testAreaNewsLineSaysItsTown() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var news = TownNews(id: "n", place: "WJON", words: "Storm", post: URL(string: "https://x/p")!, leavesAt: .distantFuture,
+                            published: now.addingTimeInterval(-2 * 86_400), title: "Storm")
+        news.town = "Sartell"
+        XCTAssertEqual(news.when(now: now), "Sartell · 2d")
+        news.published = nil
+        XCTAssertEqual(news.when(now: now), "Sartell")
+    }
+
     /// A flyer shows whole only while it is the card's picture: an Event's own photo beats it, and
     /// a picture that doesn't say so fills as ever (BP app event-photos 16).
     func testAFlyerIsWholeOnlyWhileItIsTheCardsPicture() throws {

@@ -377,6 +377,13 @@ nonisolated enum Hue {
     static let welcomeGlassInk = Color(hex: 0xFFFFFF)
     /// Continue with Facebook's glass: Meta's brand blue #0866FF at the mock's 80% (Jesse, 2026-12-13, BP app friends 13).
     static let facebookGlass = Color(hex: 0x0866FF, alpha: 0.8)
+    /// The business question's Yes, and Business setup's buttons: light blue glass, white words (Jesse, 2026-12-22: "yes
+    /// i agree with your pick", BP app business-accounts 29 and 30).
+    static let businessBlue = Color(hex: 0x3D9BFF)
+    static let businessBlueInk = Color(hex: 0xFFFFFF)
+    /// Its two shadows, mock v4's `.yes`: a tight one where it touches and a wide soft one.
+    static let businessBlueShadowNear = Color(hex: 0x002878, alpha: 0.18)
+    static let businessBlueShadowFar = Color(hex: 0x005ADC, alpha: 0.18)
     /// The Welcome's scrims over its photo, black at the mock's strengths.
     static let welcomeScrim  = Color(hex: 0x000000)
     /// A person's empty photo, Instagram's blank profile picture measured from its sign-up

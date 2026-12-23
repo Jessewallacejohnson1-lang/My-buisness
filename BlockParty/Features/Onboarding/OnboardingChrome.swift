@@ -390,7 +390,15 @@ struct OnboardingNextBar: View {
     var account = false
     /// Onboarding's yellow glass.
     var glass = false
+    /// The glass in light blue with white words, at 35% until it can go on: the business question's Yes (BP app
+    /// business-accounts 29).
+    var blue = false
     let action: () -> Void
+
+    private var tint: Color {
+        if blue { return allowed ? Hue.businessBlue : Hue.businessBlue.opacity(0.35) }
+        return allowed ? Hue.brandDisc : Hue.nextButter
+    }
 
     static let height: CGFloat = 48
 
@@ -402,12 +410,15 @@ struct OnboardingNextBar: View {
                 button
                     .buttonStyle(.glassProminent)
                     .buttonBorderShape(.capsule)
-                    .tint(allowed ? Hue.brandDisc : Hue.nextButter)
+                    .tint(tint)
                     .animation(.easeOut(duration: 0.2), value: allowed)
             } else {
                 button.buttonStyle(NextBarStyle(allowed: allowed, account: account, height: Self.height))
             }
         }
+        // The blue's two shadows (mock v4 `.yes`: 0 1 2 and 0 8 20; SwiftUI's radius is half CSS's blur).
+        .shadow(color: blue ? Hue.businessBlueShadowNear : .clear, radius: 1, y: 1)
+        .shadow(color: blue ? Hue.businessBlueShadowFar : .clear, radius: 10, y: 8)
         .noShake(shakes)
         .onChange(of: refused) { shakes += 1; Haptics.error() }
         .accessibilityIdentifier("onboarding-next")
@@ -429,7 +440,8 @@ struct OnboardingNextBar: View {
                 // 48 pt as those margins leave. Ink on either yellow (white on it is 1.26:1).
                 words
                     .frame(maxWidth: .infinity, minHeight: Self.height - Self.glassMargins)
-                    .foregroundStyle(Hue.onBrandDisc)
+                    .foregroundStyle(blue ? Hue.businessBlueInk : Hue.onBrandDisc)
+                    .background { if blue { BlueSheen().padding(.vertical, -Self.glassMargins / 2).padding(.horizontal, -Self.glassSide) } }
             } else {
                 words
             }
@@ -441,7 +453,7 @@ struct OnboardingNextBar: View {
     private var words: some View {
         ZStack {
             if busy {
-                ProgressView().tint(glass ? Hue.onBrandDisc : allowed ? Hue.surface : Hue.nextOffWords)
+                ProgressView().tint(blue ? Hue.businessBlueInk : glass ? Hue.onBrandDisc : allowed ? Hue.surface : Hue.nextOffWords)
             } else {
                 Text(title)
                     .lineLimit(1)
@@ -457,6 +469,25 @@ struct OnboardingNextBar: View {
 
     /// What the glass button adds over and under its label (measured on the BP Build simulator).
     static let glassMargins: CGFloat = 14
+    /// What it adds each side of its label.
+    static let glassSide: CGFloat = 14
+}
+
+/// The blue glass's shine (business-accounts 29, mock v4 `.yes`): white over the top half fading out, and a line of light
+/// inside the top, drawn inside the glass so it moves with Apple's press.
+private struct BlueSheen: View {
+    var body: some View {
+        Capsule()
+            .fill(LinearGradient(stops: [.init(color: Hue.businessBlueInk.opacity(0.22), location: 0),
+                                         .init(color: Hue.businessBlueInk.opacity(0), location: 0.55)],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay {
+                Capsule().strokeBorder(LinearGradient(stops: [.init(color: Hue.businessBlueInk.opacity(0.45), location: 0),
+                                                              .init(color: Hue.businessBlueInk.opacity(0), location: 0.12)],
+                                                      startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            }
+            .allowsHitTesting(false)
+    }
 }
 
 extension View {

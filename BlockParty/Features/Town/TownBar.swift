@@ -1,13 +1,13 @@
 //
 //  TownBar.swift
-//  Block Party — the Town tab's fixed top bar: the wordmark centred, the Event calendar's glass button
-//  leading, a notifications bell and your Profile's round button trailing.
+//  Block Party — the Town tab's fixed top bar, Luma's Home top (BP app you-tab 18): your Profile's round glass
+//  button leading with the wordmark beside it, the Event calendar's mark and the bell in one glass pill trailing.
 //
 //  Replaces `Masthead`, the 34pt wordmark + date line that used to scroll away with
 //  the content. This bar is chrome: it is present immediately (no spring entrance),
 //  it does not scroll with the content, it LEAVES on a downward scroll and returns
 //  on an upward one (Jesse, 2026-09-21, naming Instagram), and it carries no rule of
-//  its own — the feed shows through a soft blurred edge (`StatusEdge`, `BarEdge`).
+//  its own — over the feed it sits on a frosted band (`TopBand`, since 2026-12-22).
 //
 //  The Joetown lockup was retired on 2026-09-17; the profile avatar — the ⋮-lineage
 //  button that opened the town menu — was retired on 2026-09-18 (Jesse's call). For
@@ -34,6 +34,11 @@
 //
 //  On 2026-12-20 the empty leading edge took the Event calendar's round glass button, the Profile
 //  button's mirror (BP app town-feed 97, references/calendar-button).
+//
+//  On 2026-12-22 the bar became Luma's (BP app you-tab 18, references/profile-top-left): the Profile button
+//  moved to the leading edge in Apple's glass, the wordmark left the centre to sit beside it, the calendar and
+//  the bell share one glass pill, and over the feed a frosted band with a straight edge sits behind the bar
+//  (`TopBand`), shrinking to the clock's strip when the bar leaves.
 //
 
 import SwiftUI
@@ -127,16 +132,33 @@ nonisolated enum TownBarRules {
     }
 
     /// Is the bar floating over the feed, rather than sitting at home on the paper?
-    /// Instagram's side buttons are bare marks at the top of the feed and sit in
-    /// frosted circles once the bar has come back over the feed (recorded
-    /// 2026-09-27, `references/soft-top-edge/instagram-top.mov`).
+    /// Floating, it comes and goes on the direction rule; out of home the feed carries it
+    /// (`TownBar.carried`).
     ///
-    /// Floating starts the moment the bar leaves mid-feed, so it comes BACK with its
-    /// circles and never grows them on screen; the first scroll down from home, before
-    /// the bar leaves, stays bare. Only home ends it.
+    /// Floating starts the moment the bar leaves mid-feed, so it comes BACK floating;
+    /// the first scroll down from home, before the bar leaves, is still home. Only home ends it.
     static func chromeFloating(wasFloating: Bool, hidden: Bool, offset: CGFloat) -> Bool {
         guard offset > 0 else { return false }
         return wasFloating || hidden
+    }
+
+    /// How far the feed scrolls from home before the frosted band is at full strength: the approved mock's 24 pt
+    /// (BP app you-tab 18). At home it shows nothing.
+    static let bandFadeIn: CGFloat = 24
+
+    /// The frosted band's strength: none at home, full once the feed is `bandFadeIn` down, wherever it is after.
+    static func bandShown(travel: CGFloat) -> Double {
+        Double(min(max(travel / bandFadeIn, 0), 1))
+    }
+
+    /// How far the band reaches below the status bar while the bar is there: to 9 pt under the buttons, the
+    /// approved mock's straight edge (BP app you-tab 18).
+    static let bandBelow: CGFloat = (contentHeight + YouButtonMetric.ring) / 2 + 9
+
+    /// How far up the band has gone as the feed carries the bar out of home: all of `bandBelow` once the bar's
+    /// whole height has gone, so its edge lands on the status bar's as the bar leaves.
+    static func bandLift(carried: CGFloat) -> CGFloat {
+        min(max(carried, 0), contentHeight) / contentHeight * bandBelow
     }
 
     /// The day the calendar button opens the Event calendar on: today, in the Town's own time zone (town-feed 97).
@@ -148,9 +170,6 @@ nonisolated enum TownBarRules {
 /// The bar's fixed geometry, in one place. `nonisolated` for the same reason as
 /// `TownBarRules`: these are constants, not state.
 private nonisolated enum TownBarMetric {
-    /// A side button's touch box, and the frosted circle drawn in it while the bar
-    /// floats: Instagram's circle, 44pt (MEASURED, as above).
-    static let glyphTap: CGFloat = 44
     /// The bell, at its measured reference size (20.69pt tall — see
     /// `refs/chrome/REFERENCE-SPEC.md`).
     static let bellGlyphSize: CGFloat = 21
@@ -158,53 +177,41 @@ private nonisolated enum TownBarMetric {
     /// 391 by 86.7 to 107.3pt on BP Build; the dot's centre landed at 388.9, 88.6, measured 2026-10-26).
     static let bellInkRight: CGFloat = 1.5
     static let bellInkTop: CGFloat = 0
-    /// The row's padding: Instagram's circles sit 16pt in from the screen's edges,
-    /// and its marks stay put inside them whether or not the circle shows (MEASURED,
-    /// as above). Was 4 until 2026-09-27, which put the bare ink itself on 16pt. The
-    /// round button's right edge sits there too, as the App Store's does (you-tab 17).
+    /// The row's padding: the Profile button 16pt from the left and the pill 16pt from the right, as Luma's
+    /// (MEASURED on Jesse's recording, BP app you-tab 18).
     static let rowInset: CGFloat = YouButtonMetric.side
-    /// Between the bell's touch box and the round button: 4pt (Jesse, 2026-09-27, for the
-    /// map disc that sat there until 2026-12-17; you-tab 17's mock keeps it).
-    static let controlGap: CGFloat = 4
+    /// One button's touch box in the pill, and the pill's ends past them: 4 + 46 + 46 + 4 = the mock's 100pt pill,
+    /// the ring's 45pt tall (BP app you-tab 18).
+    static let pillTap: CGFloat = 46
+    static let pillEnd: CGFloat = 4
+    /// The frosted band: white over Apple's thinnest material, its straight edge a 0.5pt hairline of ink at 10%
+    /// (the approved mock's, 78% white over a 20pt blur; the white here is tuned on the simulator so the two read
+    /// the same over a photo).
+    static let bandWhite: Double = 0.67
+    static let bandRim: CGFloat = 0.5
+    static let bandRimInk: Double = 0.1
     /// How white the frosted circle is over the blurred feed. Instagram's reads
     /// 68–83% of the way from what is behind it to white (MEASURED over wood, a
     /// keyboard, a grey room, a black video). At 0.6 ours read 68–74%; 0.68 lands
     /// on Instagram's middle. Tuned on the simulator.
     static let discWhite: Double = 0.68
-    /// The calendar button's glass tint: the approved mock's 62% white (BP app references/calendar-button).
-    static let calendarGlassWhite: CGFloat = 0.62
-    /// Its hairline edge: the mock's 0.5 pt of ink at 10%.
-    static let calendarRimInk: Double = 0.1
     /// The offline pill: 38pt tall, MEASURED from the Particle News Reference
     /// (38.7pt); 8pt under the bar's row and its shadow are PICKED.
     static let offlinePillHeight: CGFloat = 38
     static let offlinePillGap: CGFloat = 8
     static let offlinePillShadow: Double = 0.12
-    /// The centred wordmark's height. 31 runs the word 154pt wide — 18 → 24 → 31
-    /// over three passes on 2026-09-19, Jesse each time. It still clears the bell
-    /// beside it, with the bar's 58pt content height as the hard ceiling.
+    /// The wordmark's height. 31 runs the word 154pt wide — 18 → 24 → 31
+    /// over three passes on 2026-09-19, Jesse each time; kept at Luma's spot (you-tab 18).
+    /// Beside the 45pt button and the 100pt pill it leaves 30pt to spare on a 375pt phone.
     static let wordmarkHeight: CGFloat = 31
-    /// The lockup's width: the wordmark at its height. Its chevron and menu went with BP app backlog 102: a tap opens
-    /// the Town's page.
-    static let lockupWidth: CGFloat = BlockPartyWordmark.aspect * wordmarkHeight
-
-    /// Full size where the centred lockup clears the bell; smaller on a narrower phone. The
-    /// trailing side takes `rowInset + YouButtonMetric.ring + controlGap + glyphTap` = 109pt.
-    static func lockupScale(barWidth: CGFloat) -> CGFloat {
-        let trailing = rowInset + YouButtonMetric.ring + controlGap + glyphTap
-        return max(0.5, min(1, (barWidth / 2 - trailing) / (lockupWidth / 2)))
-    }
     /// A picture in Apple's menu (a Town card's collab menu), 30pt as the menu draws an icon.
     static let menuIcon: CGFloat = 30
     /// Instagram's top edge, MEASURED (2026-09-29, `references/soft-top-edge/SPEC.md`,
     /// from `instagram-top.mov`): the feed under it is blurred and mixed toward the
     /// page, both thinning in a straight line from the top of the screen to nothing
     /// at the bar's lower edge — about 7.5pt of blur (Gaussian sigma) and 45% haze at
-    /// the top. With the bar away the same edge has slid up with the bar, so only its
-    /// weaker lower part is left, ending just below the status bar. Built in two parts
-    /// so the bar's part can leave with the bar: the status edge (always there, over
-    /// the bar) and the bar edge (behind the bar while it floats), which together
-    /// make the measured whole.
+    /// the top. The Town bar wore it until 2026-12-22 (Luma's `TopBand` took its
+    /// place, BP app you-tab 18); the status edge stays for the Friends tab's page.
     ///
     /// How far below the status bar the status edge runs (Instagram's: ~5pt).
     static let statusEdgeTail: CGFloat = 4
@@ -214,16 +221,6 @@ private nonisolated enum TownBarMetric {
     /// The page colour laid over it at the top. Less than the measured 24%: the blur
     /// itself pales the photo, and the two together read 24% (tuned on the simulator).
     static let statusHaze: Double = 0.19
-    /// The bar edge's blur at the top of the screen: stacked on the status edge's, the
-    /// whole edge's 7.5pt.
-    static let barBlurTop: CGFloat = 6
-    /// The bar edge's page colour: level behind the status bar, thinning to nothing
-    /// across the bar row (`barHazeEnds` of the way down), less than the whole edge's
-    /// by what the status edge and the blur already give.
-    static let barHaze: Double = 0.08
-    /// Where the status bar ends on the bar edge, as a fraction of its height: 72 of
-    /// 126pt on a 68pt status bar, 66 of 120 on a 62. Only the haze's bend sits there.
-    static let barHazeEnds: CGFloat = 0.56
     /// The blur UIKit's `systemUltraThinMaterial` effect reaches at full strength, as
     /// a Gaussian sigma in points — what turns a wanted blur into how far in to stop
     /// the effect (`PartialBlurView`). MEASURED on the simulator: at 20 the edges
@@ -252,7 +249,7 @@ struct TownBar: View {
     /// `TownBarRules.chromeHidden` owns the rule.
     var chromeHidden: Bool = false
     /// True while the bar floats over the feed rather than sitting at home on the
-    /// paper: the bell sits in a frosted circle, as Instagram's buttons do.
+    /// paper: it moves on the direction rule, not with the feed.
     /// `TownBarRules.chromeFloating` owns the rule.
     var chromeFloating: Bool = false
     /// How far the feed has carried the bar off the top (`TownBarRules.barTravel`).
@@ -291,17 +288,6 @@ struct TownBar: View {
             if !chromeHidden {
                 controls
                     .frame(height: TownBarRules.contentHeight)
-                    // Behind the bar while it floats over the feed: the part of
-                    // Instagram's edge that belongs to the bar, so it leaves and comes
-                    // back with it. At home there is only the page behind the bar.
-                    .background(alignment: .top) {
-                        if chromeFloating {
-                            BarEdge()
-                                .ignoresSafeArea(edges: .top)
-                                .allowsHitTesting(false)
-                                .transition(.opacity)
-                        }
-                    }
                     // Under the bar, outside its fixed height, so the cards never move
                     // for it.
                     .overlay(alignment: .bottom) {
@@ -318,16 +304,28 @@ struct TownBar: View {
             }
         }
         .frame(height: TownBarRules.contentHeight)
+        // Carried out of home, the bar goes UNDER the status bar's edge, cut off there, so nothing of it drifts
+        // behind the clock (review 2026-12-22: the faded wordmark sat behind it). Floating, it leaves and comes
+        // back whole, on its spring.
+        .clipShape(FromTopDown(open: chromeFloating))
         .frame(maxWidth: .infinity)
+        // Luma's frosted band behind the bar, one piece from the top of the screen down to its straight edge 9pt
+        // under the buttons (BP app you-tab 18): two pieces meeting at the status bar drew a seam there (eyes pass
+        // 2026-12-22). It goes up with the bar as the feed carries it out, and when the bar leaves only the clock's
+        // strip is left, its edge on the status bar's. The bar slides up over it, as the mock's does. Nothing at
+        // home; full once the feed is 24pt down.
+        .background(alignment: .top) {
+            Color.clear
+                .frame(height: TownBarRules.bandBelow)
+                .background { TopBand().ignoresSafeArea(edges: .top) }
+                .offset(y: -(chromeHidden ? TownBarRules.bandBelow : TownBarRules.bandLift(carried: carried)))
+                .opacity(TownBarRules.bandShown(travel: travel.points))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         // NOT clipped at the bar's edge: Instagram's header slides up under the clock
         // and comes back down from behind it whole (recorded 2026-09-27). A clip
         // sliced the circles flat on top for a frame on the way in.
-        //
-        // The status edge sits OVER the bar, as Instagram's does: the header the feed
-        // carries out of home rides up under it and blurs and pales on the way, and
-        // a bar leaving mid-feed slides under it the same way. It stops a few points
-        // below the status bar, above the circles and the logo at rest.
-        .statusEdge()
         .animation(motion, value: chromeHidden)
         .animation(motion, value: chromeFloating)
     }
@@ -339,48 +337,18 @@ struct TownBar: View {
 
     // MARK: - Layers
 
-    /// The mark centred, controls beside it — the shape Instagram's feed header
-    /// has trained everyone to read. All of it belongs to the top of the feed and
-    /// all of it leaves together.
-    ///
-    /// The mark is CENTRED against the bar, not laid out between the other controls:
-    /// in an `HStack` it would sit wherever the trailing button's width left it, and
-    /// drift every time that button changed size. A centred overlay is fixed to the
-    /// screen's midline, which is where the eye looks for a logo.
-    ///
-    /// It is the real artwork (`BlockPartyWordmark` → the `Wordmark` raster), not the
-    /// Jost wordmark it replaced (Jesse, 2026-09-19).
-    /// The calendar button leading, the bell and the round button trailing, and the centred mark still has to clear them.
-    ///
-    /// The wordmark is 150.8pt wide (`lockupWidth`), so it claims 75.4pt
-    /// either side of the midline. The trailing side consumes `rowInset 16 + ring 45 +
-    /// controlGap 4 + glyphTap 44` = 109pt, which leaves `W/2 − 184.4`: **+12.1pt at 393,
-    /// +16.6 at 402, +35.6 at 440**; under 368.8pt the wordmark shrinks to fit
-    /// (`lockupScale`), never sliding aside (taste.md 2026-12-16). The leading side carries the calendar button, `rowInset 16 + ring 45` =
-    /// 61pt, under the trailing 109, so the lockup's room is still the trailing side's (BP app town-feed 97). Instagram's
-    /// + sat there from 2026-11-01 until the Post button took it (BP app backlog 45).
-    ///
-    /// The bell is a bare mark at home and only sits in a frosted circle
-    /// while the bar floats (`chromeFloating`), as Instagram's do. Your Profile's
-    /// round button (`YouButton`) is always an object, as the App Store's is.
+    /// Luma's row (BP app you-tab 18): your Profile's round button, the wordmark 12pt after it, and at the right
+    /// one glass pill with the Event calendar's mark and the bell. The real artwork (`BlockPartyWordmark`), never
+    /// text. All of it belongs to the top of the feed and all of it leaves together.
     private var controls: some View {
         HStack(spacing: 0) {
-            calendarButton
-            Spacer(minLength: 0)
-            bellButton
-            Spacer(minLength: 0).frame(width: TownBarMetric.controlGap)
             YouButton()
+            wordmarkButton
+                .padding(.leading, YouButtonMetric.wordmarkGap)
+            Spacer(minLength: 0)
+            sidePill
         }
         .padding(.horizontal, TownBarMetric.rowInset)
-        .overlay {
-            // Only the lockup takes a touch; the controls beside it keep theirs. On a phone too
-            // narrow for it beside the bell (under 386pt) it shrinks to fit rather than overlap.
-            GeometryReader { proxy in
-                wordmarkButton
-                    .scaleEffect(TownBarMetric.lockupScale(barWidth: proxy.size.width))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
         // Chrome that has left the screen must stop TAKING TAPS. The first version
         // of the fade did not, and an invisible map disc (here until 2026-12-17)
         // swallowed touches at the top of a scrolled feed. VoiceOver gets the same treatment: gone is gone.
@@ -388,11 +356,25 @@ struct TownBar: View {
         .accessibilityHidden(chromeHidden)
     }
 
-    /// A bar mark in a 44pt touch box: bare at home, in a frosted circle while
-    /// the bar floats. One body for every bare mark the bar carries (the friends
-    /// glyph shared it until 2026-11-01; the bell now), so marks can't drift apart.
-    @ViewBuilder
-    private func glyphButton<Glyph: View>(
+    /// The Event calendar's mark and the bell in one glass pill, Luma's + and bell (BP app you-tab 18): Apple's Liquid
+    /// Glass, always drawn, the ink marks at the bell's size inside it, each its own button.
+    private var sidePill: some View {
+        HStack(spacing: 0) {
+            pillButton(label: "Event calendar", action: onOpenCalendar) {
+                Image(systemName: "calendar")
+                    .font(.glyph(TownBarMetric.bellGlyphSize))
+            }
+            bellButton
+        }
+        .padding(.horizontal, TownBarMetric.pillEnd)
+        .frame(height: YouButtonMetric.ring)
+        .background { TownGlass() }
+        // The approved mock's hairline edge, so the pill shows on the white page at rest.
+        .overlay { Capsule().strokeBorder(Hue.ink.onLightCanvas.opacity(TownGlass.rimInk), lineWidth: YouButtonMetric.rim) }
+    }
+
+    /// One mark in the pill, in its 46pt touch box.
+    private func pillButton<Glyph: View>(
         label: String,
         hint: String = "",
         action: @escaping () -> Void,
@@ -400,15 +382,8 @@ struct TownBar: View {
     ) -> some View {
         Button(action: action) {
             glyph()
-                // The circle is always light, so the ink on it is the light-canvas
-                // ink; bare on the paper it stays the page's own ink.
-                .foregroundStyle(chromeFloating ? Hue.ink.onLightCanvas : Hue.ink)
-                .frame(width: TownBarMetric.glyphTap, height: TownBarMetric.glyphTap)
-                .background {
-                    if chromeFloating {
-                        Frosted(shape: Circle()).transition(.opacity)
-                    }
-                }
+                .foregroundStyle(Hue.ink.onLightCanvas)
+                .frame(width: TownBarMetric.pillTap, height: YouButtonMetric.ring)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press(.squish, haptic: true))
@@ -419,43 +394,21 @@ struct TownBar: View {
         .accessibilityShowsLargeContentViewer { Text(label) }
     }
 
-    /// The Event calendar's round button, the Profile button's mirror on the leading side (BP app town-feed 97,
-    /// references/calendar-button): Apple's Liquid Glass circle, always drawn, Apple's calendar mark in ink at the
-    /// bell's size inside it. Opens the Event calendar on today.
-    private var calendarButton: some View {
-        Button(action: onOpenCalendar) {
-            Image(systemName: "calendar")
-                .font(.glyph(TownBarMetric.bellGlyphSize))
-                .foregroundStyle(Hue.ink.onLightCanvas)
-                .frame(width: YouButtonMetric.ring, height: YouButtonMetric.ring)
-                .background { GlassDisc() }
-                // The approved mock's hairline edge, so the circle shows on the white page at rest.
-                .overlay { Circle().strokeBorder(Hue.ink.onLightCanvas.opacity(TownBarMetric.calendarRimInk), lineWidth: YouButtonMetric.rim) }
-                .contentShape(Circle())
-        }
-        .buttonStyle(.press(.squish, haptic: true))
-        .accessibilityLabel("Event calendar")
-        .accessibilityShowsLargeContentViewer { Text("Event calendar") }
-    }
-
     /// A canceled or moved Event you follow or are Going to puts the quiet dot (`UnreadDot`) on the
     /// bell (BP app docs/plans/school-activities, ticket 04), and so does something new the hello
     /// pill hasn't said yet (hello-drop 05): no number, gone once its page opens.
-
     private var bellButton: some View {
         let dot = notices?.dot == true || HelloInbox.shared.next != nil
-        return glyphButton(label: dot ? "Notifications, new" : "Notifications", hint: "What you have missed",
-                           action: onOpenNotifications) {
+        return pillButton(label: dot ? "Notifications, new" : "Notifications", hint: "What you have missed",
+                          action: onOpenNotifications) {
             BellGlyph(size: TownBarMetric.bellGlyphSize)
                 .overlay(alignment: .topTrailing) {
                     if dot {
-                        UnreadDot(ring: chromeFloating ? Hue.surface : Hue.paper,
-                                  inkRight: TownBarMetric.bellInkRight, inkTop: TownBarMetric.bellInkTop)
+                        UnreadDot(ring: Hue.surface.onLightCanvas, inkRight: TownBarMetric.bellInkRight, inkTop: TownBarMetric.bellInkTop)
                     }
                 }
         }
     }
-
 
     /// The wordmark opens the Town's own page, What's happening (BP app backlog 102; Jesse, 2026-12-21: "you can access
     /// it by pressing the block party up top").
@@ -493,16 +446,21 @@ struct TownBar: View {
     }
 }
 
-/// The calendar button's circle: Apple's Liquid Glass through UIKit (`UIGlassEffect`), not SwiftUI's `glassEffect`.
+/// The Town bar's glass, behind the Profile button and the pill (BP app you-tab 18; the calendar button's first,
+/// town-feed 97): Apple's Liquid Glass through UIKit (`UIGlassEffect`), not SwiftUI's `glassEffect`.
 /// SwiftUI's glass ignores the bar's fade as the feed carries it out of home and goes dark over a dark photo, even
 /// with the scheme pinned (eyes pass 2026-12-20); UIKit's fades 1:1 with the bar's opacity and stays light with
-/// its own style pinned, so the ink mark reads over any photo (BP app town-feed 97).
-private struct GlassDisc: UIViewRepresentable {
+/// its own style pinned, so the ink mark reads over any photo. A capsule: round on the button, a pill on the pill.
+struct TownGlass: UIViewRepresentable {
+    /// The approved mock's glass, 62% white over the blur: without it the glass darkens over a dark photo and the
+    /// ink mark is lost (eyes pass 2026-12-20; BP app references/calendar-button).
+    static let white: CGFloat = 0.62
+    /// Its hairline edge: the mock's 0.5 pt of ink at 10%.
+    static let rimInk: Double = 0.1
+
     func makeUIView(context: Context) -> UIVisualEffectView {
         let glass = UIGlassEffect(style: .regular)
-        // The approved mock's glass, 62% white over the blur: without it the glass darkens over a dark photo and the
-        // ink mark is lost (eyes pass 2026-12-20).
-        glass.tintColor = UIColor(Hue.surface.onLightCanvas).withAlphaComponent(TownBarMetric.calendarGlassWhite)
+        glass.tintColor = UIColor(Hue.surface.onLightCanvas).withAlphaComponent(Self.white)
         let view = UIVisualEffectView(effect: glass)
         view.cornerConfiguration = .capsule()
         view.overrideUserInterfaceStyle = .light
@@ -533,7 +491,7 @@ private struct StatusEdge: View {
 }
 
 extension View {
-    /// The status edge laid over the top of a screen: the Town bar, and Daily's page.
+    /// The status edge laid over the top of a screen: the Friends tab's page (the Town bar's until 2026-12-22).
     /// Daily fades it out at rest, over its yellow: the haze would make a near-yellow,
     /// and so does the blur, which pulls in a lighter band at the screen's top
     /// (measured 2026-10-01: #F7E61F over #FAE703). Faded, not masked: a SwiftUI mask
@@ -551,19 +509,29 @@ extension View {
     }
 }
 
-/// The rest of Instagram's edge while the bar floats over the feed: stronger behind
-/// the status bar, thinning to nothing at the bar's lower edge. On top of the status
-/// edge it makes the measured whole.
-private struct BarEdge: View {
+/// Luma's frosted top (BP app you-tab 18): the page's white over Apple's thinnest material, ending in a straight
+/// line with a hairline. The page's own colours, so the wordmark's ink reads on it in either appearance.
+private struct TopBand: View {
     var body: some View {
-        // One blur over the whole height: two stacked blurs meeting at the status
-        // bar's edge drew a seam there, each blurring only what was on its own side.
-        ProgressiveBlur(top: TownBarMetric.barBlurTop)
-            .overlay(LinearGradient(stops: [
-                .init(color: Hue.paper.opacity(TownBarMetric.barHaze), location: 0),
-                .init(color: Hue.paper.opacity(TownBarMetric.barHaze), location: TownBarMetric.barHazeEnds),
-                .init(color: Hue.paper.opacity(0), location: 1),
-            ], startPoint: .top, endPoint: .bottom))
+        Rectangle()
+            .fill(.ultraThinMaterial)
+            .overlay(Hue.paper.opacity(TownBarMetric.bandWhite))
+            .overlay(alignment: .bottom) {
+                Hue.ink.opacity(TownBarMetric.bandRimInk)
+                    .frame(height: TownBarMetric.bandRim)
+            }
+    }
+}
+
+/// The bar's clip: everything from its top down, far past its foot (the offline pill hangs under it), and to the
+/// sides. `open` lets it out above too.
+private struct FromTopDown: Shape {
+    var open: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let room = rect.height * 10
+        let top = open ? rect.minY - room : rect.minY
+        return Path(CGRect(x: rect.minX - room, y: top, width: rect.width + room * 2, height: rect.maxY + room - top))
     }
 }
 
