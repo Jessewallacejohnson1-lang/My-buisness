@@ -75,7 +75,7 @@ struct FeedEventCardActionRow: View {
 
             Spacer(minLength: 12)
 
-            control(action: { onShare?() }) {
+            control(alignment: .center, action: { onShare?() }) {
                 Image("Tabler/share-fat")
                     .resizable()
                     .frame(width: Metric.share, height: Metric.share)
@@ -132,10 +132,13 @@ struct FeedEventCardActionRow: View {
     }
 
     /// A plain icon, and its count when it has one; it squishes on touch-down, and 8 pt around its box still take a tap.
-    private func control<Label: View>(action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
+    /// The heart and the comment sit at their box's leading edge, so neither moves when its first count arrives.
+    private func control<Label: View>(
+        alignment: Alignment = .leading, action: @escaping () -> Void, @ViewBuilder label: () -> Label
+    ) -> some View {
         Button(action: action) {
             HStack(spacing: Metric.countGap) { label() }
-                .frame(minWidth: Metric.box, minHeight: Metric.box)
+                .frame(minWidth: Metric.box, minHeight: Metric.box, alignment: alignment)
                 .padding(Metric.touchOutset)
                 .contentShape(Rectangle())
                 .padding(-Metric.touchOutset)
