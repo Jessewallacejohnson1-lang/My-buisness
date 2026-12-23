@@ -394,7 +394,7 @@ struct OnboardingNextBar: View {
     let action: () -> Void
 
     private var tint: Color {
-        if blue { return allowed ? Hue.businessBlue : Hue.businessBlue.opacity(0.35) }
+        if blue { return Hue.businessBlue }
         return allowed ? Hue.brandDisc : Hue.nextButter
     }
 
@@ -415,9 +415,12 @@ struct OnboardingNextBar: View {
             }
         }
         // The blue's two shadows (mock v4 `.yes`: 0 1 2 and 0 8 20; SwiftUI's radius is half CSS's blur).
-        // Not ready, it has none (mock v3 `.pill.dis`, business-accounts 30).
+        // Not ready, it has none, and the whole button, glass halo and words too, is at 35% (mock v3 `.pill.dis`,
+        // business-accounts 30).
         .shadow(color: blue && allowed ? Hue.businessBlueShadowNear : .clear, radius: 1, y: 1)
         .shadow(color: blue && allowed ? Hue.businessBlueShadowFar : .clear, radius: 10, y: 8)
+        .opacity(blue && !allowed ? 0.35 : 1)
+        .animation(.easeOut(duration: 0.2), value: allowed)
         .noShake(shakes)
         .onChange(of: refused) { shakes += 1; Haptics.error() }
         .accessibilityIdentifier("onboarding-next")
