@@ -361,7 +361,7 @@
   "busy": false,
   "day": "tue",
   "hidden": true,
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "alderink-custom-landscaping",
@@ -389,7 +389,7 @@
   "busy": false,
   "day": "thu",
   "mirror": true,
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "tcc-materials",
@@ -446,7 +446,7 @@
   "url": "https://www.facebook.com/anfinsonthompson",
   "busy": false,
   "day": "tue",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "angels-touch-massage",
@@ -474,7 +474,7 @@
   "url": "https://www.facebook.com/ArmorAnimalHealth",
   "busy": false,
   "day": "wed",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "armor-animal-health",
@@ -551,7 +551,7 @@
   "busy": false,
   "day": "tue",
   "mirror": true,
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "baldwin-supply-st-cloud",
@@ -748,7 +748,7 @@
   "url": "https://www.facebook.com/cariboucoffee",
   "busy": false,
   "day": "sat",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "caribou-coffee",
@@ -757,7 +757,7 @@
   "url": "https://www.instagram.com/cariboucoffee",
   "busy": false,
   "day": "sat",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "central-minnesota-detailing",
@@ -830,7 +830,7 @@
   "busy": true,
   "day": "wed",
   "events": true,
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "coborns",
@@ -840,7 +840,7 @@
   "busy": false,
   "hidden": true,
   "day": "wed",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "collegeville-orchards",
@@ -995,7 +995,7 @@
   "busy": false,
   "day": "mon",
   "monthly": true,
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "edward-jones",
@@ -1060,7 +1060,7 @@
   "url": "https://www.facebook.com/fabral",
   "busy": false,
   "day": "thu",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "finken-companies",
@@ -1466,13 +1466,13 @@
   "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "kidstop",
-  "name": "Kidstop",
+  "entry_id": "boys-girls-clubs-of-central-minnesota",
+  "name": "Boys & Girls Clubs of Central Minnesota",
   "kind": "facebook",
   "url": "https://www.facebook.com/BGCMN",
   "busy": false,
   "day": "wed",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bank-kensington",
@@ -1491,7 +1491,7 @@
   "busy": false,
   "day": "mon",
   "monthly": true,
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "klein-builders",
@@ -1511,7 +1511,7 @@
   "busy": false,
   "day": "tue",
   "mirror": true,
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "knife-river",
@@ -1589,7 +1589,7 @@
   "busy": false,
   "hidden": true,
   "day": "tue",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "financial-magnifi",
@@ -1598,7 +1598,7 @@
   "url": "https://www.instagram.com/mymagnifi",
   "busy": false,
   "day": "tue",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "michelich-granite-sunburst-memorials",
@@ -1638,7 +1638,7 @@
   "day": "thu",
   "events": true,
   "mirror": true,
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "minnesota-public-radio",
@@ -1647,7 +1647,7 @@
   "url": "https://www.instagram.com/minnesotapublicradio",
   "busy": false,
   "day": "thu",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "minnwebb",
@@ -1751,7 +1751,7 @@
   "busy": false,
   "day": "thu",
   "mirror": true,
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "prairie-supply",
@@ -1761,7 +1761,7 @@
   "busy": false,
   "day": "thu",
   "monthly": true,
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "prairiescapes",
@@ -1856,7 +1856,8 @@
   "url": "https://www.instagram.com/athomeapts",
   "busy": false,
   "day": "sat",
-  "owner_checked": "waits"
+  "skip": "At Home Apartments' account for all its buildings, not this one's (owner check, 2026-12-23)",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "roadway-sport-n-trailer",
@@ -1944,12 +1945,12 @@
  },
  {
   "entry_id": "joseph-office-post-st",
-  "name": "Saint Joseph Post Office",
+  "name": "US Postal Service",
   "kind": "instagram",
   "url": "https://www.instagram.com/uspostalservice",
   "busy": false,
   "day": "wed",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "scenic-specialties-landscape-professiona",
@@ -2044,7 +2045,8 @@
   "url": "https://www.facebook.com/DacotahPaperCo",
   "busy": false,
   "day": "sat",
-  "owner_checked": "waits"
+  "skip": "Dacotah Paper's company page, another body's (owner check, 2026-12-23)",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "health-joseph-st-wellness",
@@ -2392,23 +2394,23 @@
   "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "country-manor-of-woodcrest",
-  "name": "Woodcrest of Country Manor",
+  "entry_id": "country-manor-campus",
+  "name": "Country Manor Campus",
   "kind": "facebook",
   "url": "https://www.facebook.com/countrymanorcampus",
   "busy": false,
   "day": "mon",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "country-manor-of-woodcrest",
-  "name": "Woodcrest of Country Manor",
+  "entry_id": "country-manor-campus",
+  "name": "Country Manor Campus",
   "kind": "instagram",
   "url": "https://www.instagram.com/countrymanorcampus",
   "busy": false,
   "day": "mon",
   "mirror": true,
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "home-r-w",
@@ -2503,22 +2505,22 @@
   "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "st-joseph-catholic-school",
-  "name": "St. Joseph Catholic School",
+  "entry_id": "catholic-community-schools",
+  "name": "Catholic Community Schools",
   "kind": "facebook",
   "url": "https://www.facebook.com/ccsstcloud",
   "busy": false,
   "day": "wed",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "st-joseph-catholic-school",
-  "name": "St. Joseph Catholic School",
+  "entry_id": "catholic-community-schools",
+  "name": "Catholic Community Schools",
   "kind": "instagram",
   "url": "https://www.instagram.com/catholicschools_mn",
   "busy": false,
   "day": "wed",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "cathedral-high-school",
@@ -2530,13 +2532,13 @@
   "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "sartell-high-school",
-  "name": "Sartell High School",
+  "entry_id": "sartell-st-stephen-schools",
+  "name": "Sartell-St. Stephen Schools",
   "kind": "instagram",
   "url": "https://www.instagram.com/isd748",
   "busy": true,
   "day": "tue",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "sartell-high-school",
@@ -2548,13 +2550,13 @@
   "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "rocori-high-school",
-  "name": "ROCORI High School",
+  "entry_id": "rocori-school-district",
+  "name": "ROCORI School District",
   "kind": "instagram",
   "url": "https://www.instagram.com/rocoridistrict",
   "busy": true,
   "day": "sat",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "rocori-high-school",
@@ -2566,13 +2568,13 @@
   "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "sauk-rapids-rice-high-school",
-  "name": "Sauk Rapids-Rice High School",
+  "entry_id": "sauk-rapids-rice-schools",
+  "name": "Sauk Rapids-Rice Schools",
   "kind": "instagram",
   "url": "https://www.instagram.com/srrschoolsisd47",
   "busy": false,
   "day": "thu",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "apollo-high-school",
@@ -2761,7 +2763,7 @@
   "url": "https://www.instagram.com/neighborseatery",
   "busy": false,
   "day": "mon",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "church-life-of-river",
@@ -2783,13 +2785,13 @@
   "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "kraemer-lake-wildwood-county-park",
-  "name": "Kraemer Lake-Wildwood County Park",
+  "entry_id": "stearns-county",
+  "name": "Stearns County",
   "kind": "facebook",
   "url": "https://www.facebook.com/StearnsCountyParks",
   "busy": false,
   "day": "fri",
-  "owner_checked": "waits"
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "st-wendel-tamarack-bog-scientific-natura",

@@ -603,7 +603,7 @@ Jesse said yes on 2026-10-14; the reader takes it fresh from the home page each 
 stores it. stearnscountymn.gov's robots.txt asks for `Crawl-delay: 20`; content.civicplus.com
 disallows nothing. The old `/rss.aspx` answers 404. Kept: news and notices from the last 7
 days, and events only in St. Joseph's ZIP code (most county meetings are in Waite Park and
-St. Cloud).
+St. Cloud). 2026-12-23 (BP app news 04): its parks department's Facebook, facebook.com/StearnsCountyParks, is filed here in the social watch's list, moved from `kraemer-lake-wildwood-county-park`; two separate checks agreed the county runs it.
 
 ## JoeTown
 ```yaml
@@ -862,7 +862,7 @@ venue_at:
   "Oak Ridge Early Learning Center": [45.65666, -94.22864]
   "oak ridge early learning center": [45.65666, -94.22864]
 ```
-Notes: Sartell, 8.0 miles from St. Joseph. "Sartell" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan").
+Notes: Sartell, 8.0 miles from St. Joseph. "Sartell" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan"). 2026-12-23 (BP app news 04): Instagram @isd748 is the district's own, not this place's, and is filed under `sartell-st-stephen-schools` in the social watch's list; its posts wear that name. @sartelltheatre stays here.
 
 ## ROCORI High School
 ```yaml
@@ -893,7 +893,7 @@ venue_at:
   "river lakes": [45.44993, -94.52822]
 at: [45.46426, -94.4285]
 ```
-Notes: Cold Spring, 8.7 miles from St. Joseph. "ROCORI" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan"). 2026-10-29: its hockey plays as the River Lakes co-op, at home in Richmond and at Koronis Civic Arena in Paynesville (Jesse); those rinks are its `venues` (BP app event-photos 10).
+Notes: Cold Spring, 8.7 miles from St. Joseph. "ROCORI" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan"). 2026-10-29: its hockey plays as the River Lakes co-op, at home in Richmond and at Koronis Civic Arena in Paynesville (Jesse); those rinks are its `venues` (BP app event-photos 10). 2026-12-23 (BP app news 04): Instagram @rocoridistrict is the district's own, not this place's, and is filed under `rocori-school-district` in the social watch's list; its posts wear that name. @rocorihighschoolmusical stays here.
 
 ## Sauk Rapids-Rice High School
 ```yaml
@@ -921,7 +921,7 @@ at: [45.60967, -94.12642]
 venue_at:
   "sauk rapids-rice high school": [45.60967, -94.12642]
 ```
-Notes: Sauk Rapids, 9.8 miles from St. Joseph. "Sauk Rapids-Rice" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan").
+Notes: Sauk Rapids, 9.8 miles from St. Joseph. "Sauk Rapids-Rice" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan"). 2026-12-23 (BP app news 04): Instagram @srrschoolsisd47 is the district's own, not this place's, and is filed under `sauk-rapids-rice-schools` in the social watch's list; its posts wear that name.
 
 ## Albany High School
 ```yaml
@@ -2368,14 +2368,14 @@ tier: watched
 category: amenity=post_office
 newsroom: yes
 added_by: agent:discover
-aka: ["United States Postal Service"]
+aka: ["United States Postal Service", "US Postal Service"]
 sources:
   - url: https://tools.usps.com/locations/details/1380378
     kind: website
     method: fetch
     trust: official
 ```
-Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56564, -94.32153. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56564, -94.32153. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): Instagram @uspostalservice is the national US Postal Service's account, so its row in the social watch's list is named `US Postal Service` and its posts wear that name. It stays under this entry: the Town's office is the Postal Service's own, and its page in the app already goes by that name.
 
 ## Sal's Bar and Grill
 ```yaml
@@ -3026,7 +3026,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com, www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com, www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-12-23 (BP app news 04): facebook.com/countrymanorcampus and Instagram @countrymanorcampus is Country Manor Campus's own, not this place's, and is filed under `country-manor-campus` in the social watch's list; its posts wear that name.
 
 ## W|R Home Company
 ```yaml
@@ -6956,7 +6956,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 10 PM). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-11-20 (BP app watch-every-place 34): Instagram @neighborseatery ("Neighbors Eatery & Saloon") is read weekly. It is the account of the Albertville and St. Joseph restaurants together: two separate checks agreed (its posts say "Albertville & St. Joseph", and neighborsbarandgrill.com names the same group), so a post about Albertville alone is the judge's wrong place, as on 2026-10-23.
+Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 10 PM). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-11-20 (BP app watch-every-place 34): Instagram @neighborseatery ("Neighbors Eatery & Saloon") is read weekly. It is the account of the Albertville and St. Joseph restaurants together: two separate checks agreed (its posts say "Albertville & St. Joseph", and neighborsbarandgrill.com names the same group), so a post about Albertville alone is the judge's wrong place, as on 2026-10-23. 2026-12-23 (BP app news 04): the account-owner sweep's two checks called it Albertville's; neighborsbarandgrill.com lists the group's three restaurants, St. Joseph's among them, and its specials say "Albertville & St. Joseph", so it stays here as the company's own account (`sources/README.md`, One account, one place).
 
 ## North Central Distributing
 ```yaml
@@ -9317,7 +9317,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.92). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). Inside `kennedy-community-school` since 2026-11-19: the Boys & Girls Clubs' before- and after-school care held at Kennedy Community School, 1300 Jade Rd (bgcmn.org/kidstop/); two separate checks agreed (BP app place-pages 09). Its club's Facebook page (facebook.com/BGCMN, the whole region's) read weekly since 2026-12-20: Jesse's yes.
+Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.92). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). Inside `kennedy-community-school` since 2026-11-19: the Boys & Girls Clubs' before- and after-school care held at Kennedy Community School, 1300 Jade Rd (bgcmn.org/kidstop/); two separate checks agreed (BP app place-pages 09). Its club's Facebook page (facebook.com/BGCMN, the whole region's) read weekly since 2026-12-20: Jesse's yes. 2026-12-23 (BP app news 04): facebook.com/BGCMN is the Boys & Girls Clubs of Central Minnesota's own, not this place's, and is filed under `boys-girls-clubs-of-central-minnesota` in the social watch's list; its posts wear that name. `run_by` still gives Kidstop the club's logo.
 
 ## Lillian Leonard Primary
 ```yaml
@@ -9386,7 +9386,7 @@ venue_at:
   "The Park Event Center": [45.55219, -94.22243]
   "park event center": [45.55219, -94.22243]
 ```
-Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.96). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-10-14: the old address, stjosephparish.org, now forwards to a parish in Seattle; the school's page is on Catholic Community Schools' site. Its events are at ccsprek12.org/events, shared by every Catholic Community School. 2026-11-09: /news answered 404 since Nov 6 (the site's news is now /newsletters, "News from Our Schools", with St. Joseph's own items among the other schools'; /press-and-news is the same list), so the watched page is /newsletters.
+Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.96). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-10-14: the old address, stjosephparish.org, now forwards to a parish in Seattle; the school's page is on Catholic Community Schools' site. Its events are at ccsprek12.org/events, shared by every Catholic Community School. 2026-11-09: /news answered 404 since Nov 6 (the site's news is now /newsletters, "News from Our Schools", with St. Joseph's own items among the other schools'; /press-and-news is the same list), so the watched page is /newsletters. 2026-12-23 (BP app news 04): facebook.com/ccsstcloud and Instagram @catholicschools_mn is Catholic Community Schools's own, not this place's, and is filed under `catholic-community-schools` in the social watch's list; its posts wear that name.
 
 ## City of St. Joseph Dog Park
 ```yaml
@@ -9555,7 +9555,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 11 PM). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 11 PM). Unreviewed — tier `listed`, so it publishes nothing until promoted. 2026-12-23 (BP app news 04): facebook.com/StearnsCountyParks (every county park's page) is Stearns County's own, not this place's, and is filed under `stearns-county` in the social watch's list; its posts wear that name.
 
 ## Lions Park
 ```yaml
@@ -9773,6 +9773,100 @@ venue_at:
   "north junior high school": [45.57383, -94.19159]
 ```
 Notes: Proposed on 2026-10-18 for BP app place-photos 04 (a picture for every event place). Kennedy Community School's school board meetings are held at its District Administration Office in Waite Park. Unreviewed — tier `listed`, so it publishes nothing until promoted. Not watched: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 1 and 2 of 10, both 5 or below: A Waite Park office; its board meetings already arrive through Kennedy's calendar. 2026-12-23 (BP app news 04; Jesse: "It should be District 742"): named District 742, and its own Facebook and Instagram are filed under it in `sources/social/st-joseph-mn.json`, moved from Kennedy Community School, whose name every district post had worn since 2026-10-22. The stories of its "742 News" board that Kennedy's news page shows are its News too (`boards:` on that source).
+
+## Sartell-St. Stephen Schools
+```yaml
+id: sartell-st-stephen-schools
+status: proposed
+tier: listed
+category: "gov"
+place_type: "School / college"
+added_by: agent:claude
+sources:
+  - url: https://www.isd748.org/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs Instagram @isd748, which the social watch had filed under `sartell-high-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
+
+## ROCORI School District
+```yaml
+id: rocori-school-district
+status: proposed
+tier: listed
+category: "gov"
+place_type: "School / college"
+added_by: agent:claude
+sources:
+  - url: https://www.rocori.k12.mn.us/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs Instagram @rocoridistrict, which the social watch had filed under `rocori-high-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
+
+## Sauk Rapids-Rice Schools
+```yaml
+id: sauk-rapids-rice-schools
+status: proposed
+tier: listed
+category: "gov"
+place_type: "School / college"
+added_by: agent:claude
+sources:
+  - url: https://www.isd47.org/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs Instagram @srrschoolsisd47, which the social watch had filed under `sauk-rapids-rice-high-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
+
+## Catholic Community Schools
+```yaml
+id: catholic-community-schools
+status: proposed
+tier: listed
+category: "place_of_learning"
+place_type: "School / college"
+added_by: agent:claude
+sources:
+  - url: https://ccsprek12.org/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs facebook.com/ccsstcloud and Instagram @catholicschools_mn (the six schools' system), which the social watch had filed under `st-joseph-catholic-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
+
+## Boys & Girls Clubs of Central Minnesota
+```yaml
+id: boys-girls-clubs-of-central-minnesota
+status: proposed
+tier: listed
+category: nonprofits-charities
+added_by: agent:claude
+sources:
+  - url: https://www.bgcmn.org/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs facebook.com/BGCMN (the whole region's page), which the social watch had filed under `kidstop`, the site it runs at Kennedy Community School, since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
+
+## Country Manor Campus
+```yaml
+id: country-manor-campus
+status: proposed
+tier: listed
+category: healthcare-medical
+added_by: agent:claude
+sources:
+  - url: https://www.countrymanorcampus.org/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs facebook.com/countrymanorcampus and Instagram @countrymanorcampus (its Sartell campus), which the social watch had filed under `country-manor-of-woodcrest` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
 
 ## Scheels Athletic Complex
 ```yaml

@@ -274,9 +274,10 @@ def match(entries, results, pages):
 OWNER_QUESTION = (
     "Is this Facebook or Instagram account run by the place it is filed under? Answer yes when it is that place's own "
     "account (its own page, under any name it goes by; a local branch's or agent's own page; a joint account with the "
-    "one partner it shares everything with). Answer no when a different body runs it: a school district filed under "
-    "one school, a parent company, chain or national brand filed under one branch, a statewide program filed under "
-    "one site, another business, or a person. First word yes or no, then who runs it.")
+    "one partner it shares everything with; its company's one account for every branch, when the place goes by the "
+    "company's name). Answer no when a body with another name runs it: a school district filed under one school, a "
+    "parent company or brand filed under a place that goes by a different name, a statewide program filed under one "
+    "site, another business, or a person. First word yes or no, then who runs it.")
 
 
 def owner(entry, url, calls_itself=None, checks=2, record=None):
