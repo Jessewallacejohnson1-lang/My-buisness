@@ -19,7 +19,8 @@ struct FeedCardURLPhoto: View {
     /// never animates into photo-mode over an undownloaded flat-ink frame.
     var onReady: (() -> Void)? = nil
     /// Fired once when the bitmap could not be loaded at all, so a caller can drop
-    /// the photo instead of holding a placeholder over it forever.
+    /// the photo instead of holding a placeholder over it forever. A screen with a "no picture" look uses `PhotoOr`
+    /// below, not its own flag here.
     var onFailure: (() -> Void)? = nil
     /// What shows while the photo loads. Ink suits a card whose white title already
     /// sits on top; Search's tiles keep their own lighter fill showing through instead.
