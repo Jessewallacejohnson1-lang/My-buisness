@@ -432,14 +432,17 @@ final class ChatBookTests: XCTestCase {
     }
 
     /// `get_chat_messages`' answer for the messages numbered so, a second apart, newest first as the server sends them.
-    private func said(_ numbers: ClosedRange<Int>) -> FakeServer.Answer {
-        let rows = numbers.reversed().map { n in
-            let at = DateHelpers.timestampString(now.addingTimeInterval(TimeInterval(n)))
-            return #"{"id":"s\#(n)","client_id":"m\#(n)","sender_id":"sam","kind":"text","body":"\#(n)","photo_path":null,"#
-                + #""photo_w":null,"photo_h":null,"card":null,"created_at":"\#(at)"}"#
-        }
-        return .init(body: "[\(rows.joined(separator: ","))]")
+    private func said(_ numbers: ClosedRange<Int>, then newer: [String] = []) -> FakeServer.Answer {
+        .init(body: "[\((newer + numbers.reversed().map { row($0) }).joined(separator: ","))]")
     }
+
+    /// The server's row for message `n`, said `n` seconds in; `client`: the phone's id for it, when it's yours.
+    private func row(_ n: Int, client: String? = nil) -> String {
+        #"{"id":"s\#(n)","client_id":"\#(client ?? "m\(n)")","sender_id":"\#(client == nil ? "sam" : "me")","kind":"text","#
+            + #""body":"\#(n)","photo_path":null,"photo_w":null,"photo_h":null,"card":null,"created_at":"\#(stamp(n))"}"#
+    }
+
+    private func stamp(_ n: Int) -> String { DateHelpers.timestampString(now.addingTimeInterval(TimeInterval(n))) }
 
     private func ids(_ numbers: ClosedRange<Int>) -> [String] { numbers.map { "m\($0)" } }
 
@@ -460,9 +463,23 @@ final class ChatBookTests: XCTestCase {
         server.answers["rpc/get_chat_messages"] = said(1...8)
         await thread.readOlder()
         let asked = try XCTUnwrap(server.lastBody as? [String: Any])
-        XCTAssertEqual(asked["p_before"] as? String, DateHelpers.timestampString(now.addingTimeInterval(9)))
+        XCTAssertEqual(asked["p_before"] as? String, stamp(10), "a second past the oldest: the server reads before whole seconds")
         XCTAssertEqual(thread.messages.filter { $0.state == .sent }.map(\.id), ids(1...48), "every one, in order")
         XCTAssertFalse(thread.hasOlder)
+    }
+
+    func testYourOwnMessageSentAsYouComeBackStillLeavesNoHole() async throws {
+        let thread = ChatThread(api: api, me: "me", chat: "c1")
+        server.answers["rpc/get_chat_messages"] = said(1...3)
+        await thread.read()
+        // Away, 44 more are said. Back, yours goes before the read returns: it's the newest on screen, and in the page.
+        server.answers["rpc/send_chat_message"] = .init(body: #"[{"chat_id":"c1","id":"s48","created_at":"\#(stamp(48))"}]"#)
+        await thread.send("on my way")
+        let mine = try XCTUnwrap(thread.messages.last?.id)
+        server.answers["rpc/get_chat_messages"] = said(9...47, then: [row(48, client: mine)])
+        await thread.read()
+        XCTAssertEqual(thread.messages.map(\.id), ids(9...47) + [mine], "1 to 3 would sit under a hole")
+        XCTAssertTrue(thread.hasOlder)
     }
 
     func testAFullPageThatReachesWhatsOnScreenKeepsIt() async throws {

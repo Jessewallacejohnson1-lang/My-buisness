@@ -301,7 +301,8 @@ final class ChatThread {
             let short = Self.stopsShort(rows, of: messages)
             hasOlder = loaded && !short ? hasOlder : rows.count == Self.page
             let before = messages.count
-            withAnimation(before == 0 ? nil : Motion.smooth) { messages = Self.merged(messages, rows, short: short) }
+            // A whole new page comes as the first read does, with no motion.
+            withAnimation(before == 0 || short ? nil : Motion.smooth) { messages = Self.merged(messages, rows, short: short) }
             loaded = true
             failed = false
             // Others' messages landing while the app is open: VoiceOver says so.
@@ -335,7 +336,9 @@ final class ChatThread {
 
     func readOlder() async {
         guard let chatID, hasOlder, let oldest = messages.first(where: { $0.state == .sent }) else { return }
-        guard let rows = try? await api.messages(chatID, before: oldest.at, limit: Self.page) else { return }
+        // The server takes whole seconds and reads before them: a second on, so nothing said earlier in the oldest's own
+        // second is skipped. What's here already comes again and merges by its id.
+        guard let rows = try? await api.messages(chatID, before: oldest.at.addingTimeInterval(1), limit: Self.page) else { return }
         // A read that came back meanwhile left only its page (`stopsShort`): these would sit under a hole.
         guard messages.first(where: { $0.state == .sent })?.id == oldest.id else { return }
         actions?.read(rows.compactMap(\.card))
@@ -360,13 +363,12 @@ final class ChatThread {
         return kept.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
     }
 
-    /// A full page of the newest whose oldest is newer than every sent message on screen: more was said while away
-    /// than it holds, so the messages between them aren't here and nothing would say so (break-it 07). One sent
-    /// while the read was out, newer than the page, doesn't count.
+    /// A full page of the newest whose oldest message isn't on screen: more was said while away than it holds, so
+    /// the messages between them aren't here and nothing would say so (break-it 07). By id, not by time: your own
+    /// message, sent as you came back, is on screen and in the page and reaches nothing.
     static func stopsShort(_ rows: [ChatMessage], of local: [ChatMessage]) -> Bool {
-        guard rows.count >= page, let from = rows.map(\.at).min(), let to = rows.map(\.at).max() else { return false }
-        let seen = local.filter { $0.state == .sent && $0.at <= to }
-        return !seen.isEmpty && seen.allSatisfy { $0.at < from }
+        guard rows.count >= page, let oldest = rows.min(by: { ($0.at, $0.id) < ($1.at, $1.id) }) else { return false }
+        return !local.contains { $0.id == oldest.id }
     }
 
     private func sign() async {
