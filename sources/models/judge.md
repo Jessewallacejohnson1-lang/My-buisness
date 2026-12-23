@@ -42,7 +42,9 @@ Read these first:
      mornings) ends at its last session: the page's end on the last day ("Mar 19 6-8 pm, Mar 20 9 am-3 pm":
      `"end": "2027-03-20T15:00:00-05:00"`), else that last day alone ("Dec 24 & 25, showtime 10am":
      `"end": "2026-12-25"`) (Jesse, 2026-12-22, BP app backlog 107). Flags for each date (a play's three
-     nights) stay an item each.
+     nights) stay an item each. Drop-in hours over several days are not sessions: a pop-up, open hours or
+     walk-ins you come to any time in each day's window ("Fri 10-6, Sat 10-4, Sun 12-4") are one item for each
+     day, with that day's hours (Jesse, 2026-12-22, BP app backlog 111).
    - `area`: `town` when it happens in St. Joseph; `campus` for any CSB or SJU event; `game`
      for a high school game within 20 miles; `announced` for anything else a St. Joseph place
      posts, wherever it is. `outside` for an event at a business's location in another town
