@@ -1158,8 +1158,14 @@ def games(listings, today):
             name = next((l["opponent"] for l in sorted(ls, key=lambda l: (not l["named"], l["lister"]))
                          if l["named"]), f"{short_team(first['team'])} {first['sport']} Tournament")
             if not re.search(rf"\b({re.escape(first['family'].split()[0])}|swim|dive|diving|ski|xc|cc)\b", name, re.I):
-                name = re.sub(r"\b(Meet|Invite|Invitational)\b", lambda m: f"{first['family']} {m[1]}", name, count=1) \
-                    if re.search(r"\b(Meet|Invite|Invitational)\b", name) else f"{name}: {first['sport']}"
+                if re.search(r"\b(Meet|Invite|Invitational)\b", name):
+                    name = re.sub(r"\b(Meet|Invite|Invitational)\b", lambda m: f"{first['family']} {m[1]}", name, count=1)
+                elif DUALS.fullmatch(name) or name.lower() in BOUND_GENERIC:
+                    # A name that is only the kind of meet reads as Bound's does, its sport in front: "Wrestling Dual",
+                    # not "Dual: Wrestling", which was renamed by hand on 2026-12-22 (BP app town data loop 515).
+                    name = f"{first['family']} {name}"
+                else:
+                    name = f"{name}: {first['sport']}"
             title, uid = name, f"mshsl:meet:{first['family'].lower()}:{first['day']}:{first['venue'].lower()}"
             game = about = None
             if host in school_team and not PLAYOFF.search(title):
@@ -2724,7 +2730,7 @@ def t_league_meet_is_its_hosts_followers():
                                              {"url": f"{LEAGUE}/group/284/full-schedule", **src}, date(2026, 11, 29)),
                              date(2026, 11, 29))[0]
     assert [(i["title"], *mark(i), i["activity_name"]) for i in read({"team": "Kimball Area"})] == [
-        ("Triangular: Wrestling", True, "kimball", "Wrestling")]
+        ("Wrestling Triangular", True, "kimball", "Wrestling")]
     assert [mark(i) for i in read({})] == [(None, None)], "no league team name: nobody could follow it"
     prep = [dict(tri[0], school_name="St. John's Prep", location="Guild Hall")]
     got = games(league_listings(prep, sports, {"_name": "St. John's Prep"}, {"url": "u", "team": "St. John's Prep"},
@@ -2744,7 +2750,9 @@ def t_league_dual_is_no_team():
     """The league lists a wrestling dual with "Dual" as the opponent, and a duals day by its name: the reader made
     "Royalton Wrestling vs Dual" and "Tech Wrestling vs Kiffmeyer Duels" (BP app town-feed 94). A dual beside the
     school's own row for it (Royalton and Kimball, Jan 12) is that game; alone (Royalton and Holdingford, Jan 5) it is
-    a meet; Kiffmeyer Duels is a meet."""
+    a meet; Kiffmeyer Duels is a meet. The meet alone read "Dual: Wrestling" in the Town feed and was renamed by hand on
+    2026-12-22: a name that is only the kind of meet has its sport in front, "Wrestling Dual"; a meet with a name of its own
+    keeps its sport after it."""
     sports = {154: ("Wrestling", "Wrestling", "2026-11-16", "2027-03-07")}
     day = date(2026, 12, 21)
 
@@ -2761,9 +2769,9 @@ def t_league_dual_is_no_team():
                  (roy, "Royalton/Upsala", "Kimball Area", "01/12/2027", roy)]) == [
         ("Royalton-Upsala Wrestling vs Kimball", True)], "Jan 12: the game alone"
     assert read([(hold, "Holdingford", "Dual", "01/05/2027", roy), (roy, "Royalton", "Dual", "01/05/2027", roy)]) == [
-        ("Dual: Wrestling", False)], "Jan 5: one meet, no team called Dual"
+        ("Wrestling Dual", False)], "Jan 5: one meet, no team called Dual, its sport in front (town data loop 515)"
     assert read([(roy, "Royalton", "Dual", "01/05/2027", roy), (roy, "Royalton", "Dual", "01/05/2027", roy),
-                 (roy, "Royalton", "Kimball JV", "01/05/2027", roy)]) == [("Dual: Wrestling", False)], \
+                 (roy, "Royalton", "Kimball JV", "01/05/2027", roy)]) == [("Wrestling Dual", False)], \
         "a double dual beside a JV row is still the meet"
     assert read([(s, t, "Kiffmeyer Duels", "01/09/2027", "St. Cloud Tech High School") for s, t in (
         ("Apollo High School", "St. Cloud Apollo"), ("Tech High School", "St. Cloud Tech"))]) == [
