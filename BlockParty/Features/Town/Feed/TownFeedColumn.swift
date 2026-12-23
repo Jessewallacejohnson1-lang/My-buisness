@@ -45,6 +45,9 @@ struct TownFeedColumn: View {
     var onCardOnScreen: ((String, Bool) -> Void)? = nil
     /// The clock the Event of the day poster reads ("Now"); the Town feed ticks it each minute.
     var now = Date()
+    /// The clock the small cards' time lines read: the Town feed's keeps ticking while `now` holds scrolled down
+    /// (`TownFeed.cardClock`, BP app break-it 12). Nil reads `now`.
+    var cardNow: Date? = nil
     /// One of the last cards came on screen: the Town feed asks for the mix's next round (town-feed 92).
     var onNearEnd: (() -> Void)? = nil
     /// A round on its way: a card's skeleton under the last card.
@@ -143,12 +146,12 @@ struct TownFeedColumn: View {
                     inset: TownFeedMetric.cardInset
                 )
             } else {
-                SmallEventCard(item: event, now: now, onShare: { ShareCenter.shared.present(.event(event)) })
+                SmallEventCard(item: event, now: cardNow ?? now, onShare: { ShareCenter.shared.present(.event(event)) })
             }
         case .going(let events):
-            GoingSection(events: events, now: now)
+            GoingSection(events: events, now: cardNow ?? now)
         case .today(let events):
-            TodaySection(events: events, now: now, onCardOnScreen: onCardOnScreen)
+            TodaySection(events: events, now: now, cardNow: cardNow ?? now, onCardOnScreen: onCardOnScreen)
         case .eventOfTheDay(let event):
             EventOfTheDayPoster(event: event, now: now)
                 .padding(.horizontal, TownFeedMetric.cardInset)

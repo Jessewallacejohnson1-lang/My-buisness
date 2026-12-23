@@ -20,7 +20,10 @@ struct TodaySection: View {
     static let reasons: Set<String> = ["friend", "follow", "interest", "learned"]
 
     let events: [FeedCardItem]
+    /// The clock its title's weekday goes by: the list's, which holds scrolled down.
     var now = Date()
+    /// The clock its rows' time lines go by: live, as the column's small cards (BP app break-it 12).
+    var cardNow = Date()
     /// Each row on screen or off, as the column's cards say it (`TownFeed.cardOnScreen`): seen as in the list below.
     var onCardOnScreen: ((String, Bool) -> Void)? = nil
 
@@ -33,7 +36,7 @@ struct TodaySection: View {
             .accessibilityLabel("Today, \(Self.weekday(now)), near \(Town.townPage), see all")
             .accessibilityAddTraits(.isHeader)
             ForEach(events) { item in
-                SmallEventCard(item: item, now: now, onShare: { ShareCenter.shared.present(.event(item)) }, timeOnly: true)
+                SmallEventCard(item: item, now: cardNow, onShare: { ShareCenter.shared.present(.event(item)) }, timeOnly: true)
                     .onScrollVisibilityChange(threshold: 0.5) { onCardOnScreen?(item.id, $0) }
             }
         }

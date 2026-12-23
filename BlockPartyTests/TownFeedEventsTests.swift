@@ -1012,6 +1012,25 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(town.posterClock(at: later), later)
     }
 
+    /// Scrolled down, a small card's time line moves on as a big card's does: the hold keeps cards in the list,
+    /// never their times (BP app break-it 12). The poster's clock still holds (event-card 03).
+    func testASmallCardsTimeMovesOnWhileScrolled() async {
+        let town = feed([row("a")])
+        await town.reload(at: now)
+        var music = FeedCardItem(id: "music", title: "Music in Millstream Park", dateChip: "", metaLine: "",
+                                 image: .eventPhoto(URL(string: "https://x/m.webp")!), recurrence: nil,
+                                 goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false,
+                                 eventDate: "2026-10-07", startTime: "1 PM")
+        music.liveKind = true
+        let before = now.addingTimeInterval(40 * 60), after = now.addingTimeInterval(65 * 60)
+        town.scrolled(to: 300, at: before)
+        XCTAssertEqual(music.cardWhen(at: town.posterClock(at: after))?.text, "In 20 min", "the held clock stops at 12:40")
+        XCTAssertEqual(town.cardClock(at: after), after, "the small cards' clock goes on")
+        XCTAssertEqual(music.cardWhen(at: town.cardClock(at: after)), music.cardWhen(at: after), "as a big card says it")
+        XCTAssertTrue(music.isNow(at: town.cardClock(at: after)), "past its start a small card says HAPPENING NOW")
+        XCTAssertFalse(music.isNow(at: town.posterClock(at: after)))
+    }
+
     /// The recipe's columns (ticket 18): the reason becomes the card's line, and the admin's score
     /// the server still sends costs nothing (Jesse, 2026-11-04: it stays in the backend).
     func testTheRecipesReasonReachesTheCard() throws {

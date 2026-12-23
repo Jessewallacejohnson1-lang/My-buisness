@@ -165,6 +165,7 @@ struct TownView: View {
                                             entrance: entrance,
                                             onCardOnScreen: { townFeed.cardOnScreen($0, $1) },
                                             now: townFeed.posterClock(at: context.date),
+                                            cardNow: townFeed.cardClock(at: context.date),
                                             onNearEnd: { Task { await townFeed.loadMore() } },
                                             loadingMore: townFeed.loadingMore,
                                             bigFrom: townFeed.bigFrom)
