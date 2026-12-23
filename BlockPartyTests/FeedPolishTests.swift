@@ -364,6 +364,14 @@ final class FeedShortCountTests: XCTestCase {
         }
     }
 
+    /// The row's icons are template images in the catalog; a name that misses one draws nothing and says nothing
+    /// (BP app post-card 07 added `Tabler/share-fat`).
+    func testTheRowsIconsAreInTheCatalog() {
+        for name in ["Tabler/heart", "Tabler/heart-filled", "Tabler/message-circle", "Tabler/share-fat"] {
+            XCTAssertNotNil(UIImage(named: name), name)
+        }
+    }
+
     /// Plain icons, no grey pill behind the heart, comment or share (BP app post-card 01, Jesse 2026-12-15:
     /// "remove the circles around the heart and share"). Drawn on nothing, the row's only opaque pixels are
     /// its ink; a pill would fill hundreds with `Hue.actionPill`.
