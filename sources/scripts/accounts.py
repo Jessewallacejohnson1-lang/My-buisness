@@ -226,6 +226,10 @@ def match(entries, results, pages):
     """What the page list is missing: {'new': [...], 'changed': [...], 'closed': [...], 'counts': {...}}."""
     by_search = {search_of(e): e for e in entries}
     have = {(p["entry_id"], p["kind"]): p["url"].rstrip("/").lower() for p in pages}
+    # One account, one place: the body that runs it. A school's site links its district's pages and a branch's its
+    # parent company's; filed under the member, every post of the parent's wore the member's name (District 742's as
+    # Kennedy Community School's, 2026-10-22 to 2026-12-23; BP app news 04).
+    owner = {p["url"].rstrip("/").lower(): p["entry_id"] for p in pages}
     matched, closed, hours, counts = [], [], [], Counter(results=len(results))
     for it in results:
         e = by_search.get(it.get("searchString"))
@@ -245,6 +249,9 @@ def match(entries, results, pages):
         for kind in ("facebook", "instagram"):
             url = pick(e["_name"], found.get(kind, []), freq)
             if not url:
+                continue
+            if owner.get(url.rstrip("/").lower(), e["id"]) != e["id"]:
+                counts["another_places"] += 1
                 continue
             row = {"entry_id": e["id"], "name": e["_name"], "kind": kind, "url": url}
             old = have.get((e["id"], kind))
@@ -444,6 +451,15 @@ def selftest():
     assert out["counts"]["matched"] == 1 and out["counts"]["no_match"] == 1, "only a result with the place's street, phone or site is it"
     assert out["new"] == [{"entry_id": "krewe", "name": "Krewe", "kind": "facebook", "url": "https://www.facebook.com/KreweStJoe"}], "a new page"
     assert not out["changed"], "a page the list already has is not news"
+    theirs = [{"entry_id": "district", "kind": "facebook", "url": "https://www.facebook.com/KreweStJoe/"}]
+    out = match([e], [hit], theirs)
+    assert [r["kind"] for r in out["new"]] == ["instagram"] and out["counts"]["another_places"] == 1, \
+        "an account the list files under another place is that place's, never offered to a second one"
+    filed = {}
+    for f in (find_root() / "sources" / "social").glob("*.json"):
+        for p in json.loads(f.read_text()):
+            filed.setdefault(p["url"].rstrip("/").lower(), set()).add(p["entry_id"])
+    assert not {u: ids for u, ids in filed.items() if len(ids) > 1}, "one account, one place, in every town's page list"
     assert social("https://www.facebook.com/WordPresscom/") is None, "a theme's default link is not the place"
     assert social("https://www.facebook.com/sharer/sharer.php?u=x") is None and social("https://wix.com/x") is None, "share links and site builders"
     assert pick("Krewe", ["https://www.facebook.com/a", "https://www.facebook.com/krewe"], Counter()) == "https://www.facebook.com/krewe"
