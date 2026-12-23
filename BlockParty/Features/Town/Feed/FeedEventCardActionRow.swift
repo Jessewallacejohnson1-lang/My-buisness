@@ -41,11 +41,13 @@ struct FeedEventCardActionRow: View {
     private var ink: Color { glass?.ink ?? Hue.ink }
 
     /// Instagram's row, plain icons with no pill (BP app post-card 01, Jesse 2026-12-15: "remove the circles",
-    /// "match the spacing … to Instagram's"; mock `references/post-opens-page/`). Heart and comment are Tabler's
-    /// on a 28 pt box (1.575 line on the 24 grid), share is Reddit's arrow traced 1:1; gaps measured off Instagram.
+    /// "match the spacing … to Instagram's"; mock `references/post-opens-page/`). Chunkier since BP app post-card 07
+    /// (Jesse 2026-12-22: "A with Cs share arrow", mock `references/chunky-icons/`): heart and comment are Tabler's
+    /// on a 28 pt box at a 2.0 line on the 24 grid (2.3 pt drawn), share is Phosphor Bold's fat arrow at 25 pt,
+    /// centred on the same box; gaps measured off Instagram.
     private enum Metric {
         static let box: CGFloat = 28
-        static let share = CGSize(width: 20.7, height: 18.4)
+        static let share: CGFloat = 25
         static let countGap: CGFloat = 2.4
         static let afterCount: CGFloat = 11.5
         static let rowHeight: CGFloat = 44
@@ -73,9 +75,9 @@ struct FeedEventCardActionRow: View {
             Spacer(minLength: 12)
 
             control(action: { onShare?() }) {
-                Image("Tabler/reddit-share")
+                Image("Tabler/share-fat")
                     .resizable()
-                    .frame(width: Metric.share.width, height: Metric.share.height)
+                    .frame(width: Metric.share, height: Metric.share)
                     .foregroundStyle(ink)
             }
             .accessibilityLabel("Share")

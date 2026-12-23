@@ -231,7 +231,7 @@ struct FriendsFacesRow: View {
             .background(Circle().fill(Hue.fill))
     }
 
-    /// The Town feed cards' share arrow (`Tabler/reddit-share`), white in a black circle ringed with the page; for a
+    /// Reddit's share arrow (`Tabler/reddit-share`, the post row's until BP app post-card 07), white in a black circle ringed with the page; for a
     /// contact on BlockParty, `symbol` in its place (Instagram's plus, then a check).
     private func badge(_ symbol: String?) -> some View {
         Group {
