@@ -276,6 +276,14 @@ his ticks (ADR-022). Discovery never re-tiers on its own.
 Moved from `MEMORY.md` on 2026-12-03 (BP app faster-ships 07). They outrank the rules above;
 rewrite a rule's line when Jesse changes it.
 
+- 2026-12-23 — **One account, one place: the body that runs it** (Jesse, on a District 742 post shown as Kennedy
+  Community School's: "That is wrong. It should be District 742"; BP app news 04). A Facebook or Instagram account is
+  filed in `sources/social/<town>.json` under the place whose own account it is, never under a member of the body
+  that runs it: a district's is the district's, a parent company's the company's. Every post wears the name it is
+  filed under. A page joins the list with `owner_checked`, the day Two-checks (`accounts.py owner`, rule `both`) said
+  it is that place's own; an account of a body the town doesn't need gets `skip` and its reason instead. `accounts.py`'s
+  selftest refuses a row without the mark and a list that files one account under two places, and its monthly report
+  never offers a place an account another place owns.
 - 2026-11-05 — **Every game between two teams draws the white card, at every level, and says its level**
   (Jesse: "create the teams profile and card whenever theres a new one that comes up. they should all be white
   cards"). A name a schedule writes makes its own team in the morning run (`write_judged.team_of`); a placeholder stays
