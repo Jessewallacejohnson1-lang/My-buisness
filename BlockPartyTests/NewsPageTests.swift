@@ -89,4 +89,37 @@ final class NewsPageTests: XCTestCase {
         XCTAssertEqual(news("3", post: "https://m.facebook.com/x/posts/1").via, "Facebook")
         XCTAssertNil(news("4", post: "https://stjosephmn.gov/news/1").via, "a website story has no post page")
     }
+
+    /// Two taps inside the wait for its words open one place: its News page when the words come, else its post, and
+    /// never both (BP app break-it 11). Once that wait is over a tap opens again.
+    func testASecondTapWhileTheFirstWaitsDoesNothing() async {
+        var words: [String: NewsCaption] = ["a": NewsCaption(text: "Open late Friday", placeID: nil)]
+        let store = NewsPostWords { _ in
+            try await Task.sleep(for: .milliseconds(100))
+            return words
+        }
+        store.gather = .milliseconds(1)
+        let tap = NewsTap()
+        var pages = 0, posts = 0
+        func tapped(_ id: String) -> Task<Void, Never>? {
+            tap.open(read: store.words[id] != nil, words: { await store.caption(id) != nil },
+                     page: { pages += 1 }, post: { posts += 1 })
+        }
+
+        let first = tapped("a")
+        XCTAssertNil(tapped("a"), "the second tap starts no wait of its own")
+        XCTAssertEqual([pages, posts], [0, 0], "nothing opens while the words are on their way")
+        await first?.value
+        XCTAssertEqual([pages, posts], [1, 0], "its News page once, and its post stays shut")
+
+        XCTAssertNil(tapped("a"), "its words are read: the page at once")
+        XCTAssertEqual([pages, posts], [2, 0])
+
+        // A post with no words of its own: its post, once.
+        words = [:]
+        let none = tapped("b")
+        XCTAssertNil(tapped("b"))
+        await none?.value
+        XCTAssertEqual([pages, posts], [2, 1], "no words: its post once, not twice")
+    }
 }

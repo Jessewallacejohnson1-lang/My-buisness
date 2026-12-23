@@ -52,8 +52,7 @@ struct TownNewsCard: View {
     @Environment(\.hostOpener) private var opener
     private var words: NewsPostWords { .shared }
     @State private var link: SafariLink?
-    /// A tap is waiting for its words: a second tap doesn't push the page twice.
-    @State private var opening = false
+    @State private var tap = NewsTap()
     @State private var commentsOpen = false
     /// The post card's photos, full screen (post-card 02), and the one on show.
     @State private var photosOpen = false
@@ -419,18 +418,9 @@ struct TownNewsCard: View {
     /// reel in the app" instead of the reel: "open the post in the Instagram or Facebook app when
     /// it's on the phone, else the in-app browser".
     private func open() {
-        // Its own post's words: its News page, waiting up to a second for a read still on its way (town-feed 65).
-        if let opener, news.via != nil, !opening {
-            if opensPage { return opener.push(NewsRoute(news: news)) }
-            opening = true
-            Task {
-                let page = await words.caption(news.id) != nil
-                opening = false
-                if page { opener.push(NewsRoute(news: news)) } else { openPost() }
-            }
-            return
-        }
-        openPost()
+        guard let opener, news.via != nil else { return openPost() }
+        tap.open(read: opensPage, words: { await words.caption(news.id) != nil },
+                 page: { opener.push(NewsRoute(news: news)) }, post: openPost)
     }
 
     private func openPost() {
@@ -457,6 +447,28 @@ struct TownNewsCard: View {
     static func story(_ news: TownNews) -> ShareStory {
         ShareStory(title: news.headline, line: "News · \(news.place)", photo: news.photo,
                    mark: .of(news.picture?.kind == .logo ? news.picture : nil, name: news.place))
+    }
+}
+
+/// A tap on a News whose post has a page of its own (town-feed 65): its News page when its words are read, waiting up
+/// to a second for a read still on its way, else its post. While one tap waits, another does nothing: it once went
+/// past the wait and opened the post outside the app, under the page the first tap then pushed (BP app break-it 11).
+@MainActor
+final class NewsTap {
+    private var waiting = false
+
+    /// `read`: its words are here; `words`: the wait for them. The answer is that wait, for tests.
+    @discardableResult
+    func open(read: Bool, words: @escaping () async -> Bool, page: @escaping () -> Void,
+              post: @escaping () -> Void) -> Task<Void, Never>? {
+        guard !waiting else { return nil }
+        if read { page(); return nil }
+        waiting = true
+        return Task {
+            let read = await words()
+            waiting = false
+            if read { page() } else { post() }
+        }
     }
 }
 
