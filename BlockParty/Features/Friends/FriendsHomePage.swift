@@ -324,7 +324,8 @@ struct FriendsHomePage: View {
         // Later in the visit the Friends page comes up with something new on it, or something new comes onto it
         // (the dot's read): read again, then seen. Nothing new: no read, and a line already shown stays.
         .onChange(of: onScreen && showsFriends && book.waiting) { _, unseen in
-            if unseen { Task { await book.visit { showsFriends } } }
+            // Asked again once the read is in: the tab may have been left meanwhile, and nothing then counts as shown.
+            if unseen { Task { await book.visit { onScreen && showsFriends } } }
         }
         .visitTask { await book.refreshSuggestions() }
         .visitTask { await townGroups.read() }
