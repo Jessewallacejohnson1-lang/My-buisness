@@ -304,19 +304,32 @@ private struct NamedRow: View {
 }
 
 /// A post on its own page, opened from the bell (town-feed 60): its card under a small "Post" bar, as Instagram opens
-/// a post from its notifications.
+/// a post from its notifications. Deleted, said Not interested to or reported here, it goes as it does on a #tag's
+/// page (`PostRows`; BP app break-it 13): the feed's Undo line, then nothing under the bar.
 struct PostPage: View {
     let post: TownPost
     /// Its comments open over it as it lands (a comment row on the bell, backlog 38).
     var comments = false
+    @Environment(TownFeed.self) private var feed: TownFeed?
+    /// The card has left once (hidden, or a page pushed over it): one Undo brings back opens no comments again.
+    @State private var landed = false
 
     var body: some View {
         ZStack(alignment: .top) {
             Hue.paper.ignoresSafeArea()
             ScrollView {
-                FeedPostCard(post: post, opensComments: comments)
-                    .padding(.top, PageMetric.bar + 8)
+                Group {
+                    if let feed, let hide = feed.hides.undo, hide.id == post.id {
+                        FeedUndoLine(hide: hide, feed: feed)
+                    } else if feed?.hides.isHidden(id: post.id, host: "") != true {
+                        FeedPostCard(post: post, opensComments: comments && !landed)
+                            .onDisappear { landed = true }
+                    }
+                }
+                .padding(.top, PageMetric.bar + 8)
             }
+            .animation(Motion.sheet, value: feed?.hides.undo)
+            .animation(Motion.sheet, value: feed?.hides.hiddenIDs)
             FriendsTitleBar(title: "Post", titleUnder: true).accessibilitySortPriority(1)
         }
         .toolbar(.hidden, for: .navigationBar)
