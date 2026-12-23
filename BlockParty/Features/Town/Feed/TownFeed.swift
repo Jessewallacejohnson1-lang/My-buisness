@@ -239,6 +239,13 @@ final class TownFeed {
         DailyClock.now(holding ? heldAt : now)
     }
 
+    /// The clock a small card's time line goes by ("In 20 min", HAPPENING NOW): `now` wherever the screen is
+    /// scrolled, as a big card's own minute clock. The hold keeps cards from leaving under the finger; it never
+    /// stops their times (BP app break-it 12).
+    func cardClock(at now: Date) -> Date {
+        DailyClock.now(now)
+    }
+
     /// The Town feed's column at `now`: your Event of the day on top, the first of `picks` still
     /// on or to come that hasn't had its one showing, unless you're Going (town-feed 41), never one you
     /// hid or whose host you muted (ticket 21); then the list, then past its line the mix (town-feed 92).

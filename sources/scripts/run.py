@@ -14,7 +14,7 @@ Usage:
   python3 run.py --write              # prod: needs SUPABASE_URL and a key (db.py)
   python3 run.py --selftest           # when a page goes through Firecrawl, with fake sites
 """
-import argparse, contextlib, hashlib, html, json, os, re, shutil, socket, ssl, sys, threading, time, zlib
+import argparse, contextlib, hashlib, html, json, os, random, re, shutil, socket, ssl, sys, threading, time, zlib
 import urllib.request, urllib.error, urllib.parse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -375,6 +375,7 @@ def fetch(url, data=None, headers=None, timeout=TIMEOUT, owner_allows=False):
 FIRECRAWL = "https://api.firecrawl.dev/v2/scrape"  # v1 answers 410 Gone since Dec 11, 2026
 FIRECRAWL_CREDITS = "https://api.firecrawl.dev/v2/team/credit-usage"
 FIRECRAWL_CAP = 30    # ponytail: credits per run (1 a page); the plan has 1,000 a month
+FIRECRAWL_TRIES = 5   # asks of one page while Firecrawl answers its own 429: at most about 30 seconds of waiting
 JS_TEXT = 200         # fewer characters than this from a plain fetch = built by JavaScript
 JS_HOSTS = ("churchcenter.com",)  # built by JavaScript though its empty calendar grid reads over JS_TEXT (Church of Saint Joseph, 2026-11-15)
 FEED_KINDS = {"ical", "rss"}             # read raw through Firecrawl, so the feed parser still sees items
@@ -436,8 +437,7 @@ def _scrape(url, fmt):
     if key:
         req = urllib.request.Request(FIRECRAWL, data=json.dumps(body).encode(), headers={
             "Authorization": f"Bearer {key}", "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=90) as r:
-            d = json.load(r)
+        d = _ask_firecrawl(req)
     elif shutil.which("composio"):
         d = composio.execute("FIRECRAWL_SCRAPE", body) or {}
     else:
@@ -448,6 +448,22 @@ def _scrape(url, fmt):
     if code >= 400 or not text.strip():
         raise RuntimeError(f"Firecrawl read nothing (HTTP {code})")
     return re.sub(r"(\]\([^)\s?]*)\?[^)\s]*", r"\1", text)
+
+
+def _ask_firecrawl(req):
+    """Firecrawl's answer to one scrape. Its own HTTP 429 is its plan's limit (pages a minute, pages at once), not
+    the page's: wait as its Retry-After says, else 2, 4, 8 and 16 seconds, and ask again, as its docs tell a client
+    to. On 2026-12-22 a morning of 30 pages lost Cold Spring Springers and W|R Home to it (BP app town data loop,
+    ledger row 195). A page asked again is still one page of the run's cap: a 429 spends no credit."""
+    for tried in range(1, FIRECRAWL_TRIES + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as ex:
+            if ex.code != 429 or tried == FIRECRAWL_TRIES:
+                raise
+            after = str((ex.headers or {}).get("Retry-After") or "")
+            time.sleep(min(int(after), 60) if after.isdigit() else 2 ** tried + random.random())
 
 
 def firecrawl_credits():
@@ -576,6 +592,50 @@ def firecrawl_v2():
         os.environ.update(saved[3])
 
 
+def firecrawl_waits_out_its_limit():
+    """Firecrawl answers its own HTTP 429 when a morning asks faster than the plan reads (Cold Spring Springers and
+    W|R Home, 2026-12-22: "Firecrawl: HTTP Error 429: Too Many Requests"). The page is asked again after the wait
+    Firecrawl names, else a growing one, and is one page of the run's cap; a limit that never lifts is the same
+    error after FIRECRAWL_TRIES asks."""
+    import io
+    global _credits, _firecrawl_used
+    saved = (urllib.request.urlopen, _credits, _firecrawl_used, dict(os.environ), time.sleep)
+    asks, waits = [], []
+
+    def limited(n, headers=({"Retry-After": "7"}, {})):
+        def answer(req, timeout=None):
+            asks.append(json.loads(req.data)["url"])
+            if len(asks) <= n:
+                raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", headers[min(len(asks), 2) - 1], None)
+            return io.BytesIO(json.dumps({"data": {"markdown": "2027 schedule", "metadata": {"statusCode": 200}}}).encode())
+        return answer
+    page = "https://www.coldspringspringers.com/teams/default.asp?u=CSSPRINGERS&s=baseball"
+    try:
+        _credits, _firecrawl_used, time.sleep = False, 0, waits.append
+        os.environ.pop("PAGE_CACHE", None)
+        os.environ["FIRECRAWL_API_KEY"] = "k"
+        urllib.request.urlopen = limited(2)
+        try:
+            read = firecrawl(page)
+        except Exception:
+            return False
+        back = (read == "2027 schedule" and asks == [page] * 3 and _firecrawl_used == 1
+                and waits[0] == 7 and 4 <= waits[1] < 5 and len(waits) == 2)
+        asks[:], waits[:] = [], []
+        urllib.request.urlopen = limited(99)
+        try:
+            firecrawl(page)
+            gave_up = False
+        except urllib.error.HTTPError as ex:
+            gave_up = ex.code == 429 and len(asks) == FIRECRAWL_TRIES and len(waits) == FIRECRAWL_TRIES - 1
+        return back and gave_up
+    finally:
+        urllib.request.urlopen, _credits, _firecrawl_used = saved[:3]
+        time.sleep = saved[4]
+        os.environ.clear()
+        os.environ.update(saved[3])
+
+
 def page_read_once():
     """In the morning job a page the watch read is the feed readers' and the time-slots step's copy: one fetch."""
     import tempfile
@@ -662,6 +722,7 @@ def selftest():
         (page_read_once(), "a page read once in the morning is not fetched again by a later step"),
         (retires_gone_pages(), "a page that left the registry is retired by the sync, the others left as they are"),
         (firecrawl_v2(), "a page read through Firecrawl asks its v2 scrape: v1 answers 410 Gone"),
+        (firecrawl_waits_out_its_limit(), "Firecrawl's own 429 is waited out and the page asked again, five asks at most"),
         (firecrawl_once(), "a page read twice in a morning is one Firecrawl credit, and the Bound feeds keep the last ones"),
     ]
     failed = [why for ok, why in checks if not ok]
