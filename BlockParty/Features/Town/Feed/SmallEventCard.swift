@@ -121,10 +121,8 @@ struct SmallCardPicture: View {
     let name: String
 
     var body: some View {
-        Group {
-            if let photo {
-                FeedCardURLPhoto(url: photo, loadingFill: Hue.fill, centered: true, anchor: flyer ? .top : nil)
-            } else if let logo {
+        PhotoOr(photo, loadingFill: Hue.fill, centered: true, anchor: flyer ? .top : nil) {
+            if let logo {
                 Hue.surface.overlay {
                     LogoDisc(logo: logo, initial: name.initial, logoSide: SmallCardMetric.picture * 0.75,
                              letter: .displaySemi(32), fits: true, disc: false)

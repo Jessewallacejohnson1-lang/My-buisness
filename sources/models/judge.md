@@ -130,6 +130,8 @@ the show-from day: 2, 4 or 8 weeks before.
   monthly.
 - **notable:** a one-off community event worth a spot on the calendar: a fundraiser or benefit,
   a food drive, a church or school dinner, play or concert, a community sale, an open house.
+  An open house stays notable however many days it runs: a school's Open House Week, tours every
+  day for a week, is notable, not big (Jesse, 2026-12-23, BP app backlog 123).
 - **big:** an event people plan around: a town festival, a parade or a fair, a multi-day event,
   an annual signature event that brings people from other towns, anything with tickets,
   registration or volunteer sign-ups that sell out. Tickets alone make an event notable, not
