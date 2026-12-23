@@ -383,6 +383,20 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertTrue(b.waiting)
     }
 
+    /// The tab opens on Friends from what is known as it comes on screen, so the dot never shows before the page is read.
+    func testTheDotComingOnBringsThePageWithIt() async {
+        let server = Server()
+        server.dot = true
+        server.rows = [("request", Self.person("Sam", .received))]
+        let b = book(server)
+        await b.refreshDot()
+        XCTAssertTrue(b.waiting, "known before the Friends tab is tapped")
+        XCTAssertEqual(server.reads, 1)
+        // Still on at the next visit to Town: no second read.
+        await b.refreshDot()
+        XCTAssertEqual(server.reads, 1)
+    }
+
     /// A Group invite lights the dot too and shows on Groups: with no new request the visit clears it, as before.
     func testAVisitWithNothingNewForFriendsClearsTheDotOnAnyPage() async {
         let server = Server()

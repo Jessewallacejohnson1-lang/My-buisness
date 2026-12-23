@@ -329,16 +329,19 @@ final class FriendsBook {
     /// tab's pages showed none of what waits there, so it stays unseen and the dot stays on (break-it 19).
     func visit(showsFriends: Bool) async {
         await refresh()
-        await refreshDot()
+        await refreshDot(readsPage: false)
         // The tab was left meanwhile: a read called off says nothing about what waits.
         guard !Task.isCancelled else { return }
         if showsFriends || !waiting { await seen() }
     }
 
-    /// The dot, read on launch, on coming back to the app and on each visit to Town.
-    func refreshDot() async {
+    /// The dot, read on launch, on coming back to the app and on each visit to Town. Coming on, it reads the page
+    /// first, so the tap it asks for opens the Friends tab on what the dot is for (`waiting`, break-it 19).
+    func refreshDot(readsPage: Bool = true) async {
         guard hasAccount() else { dot = false; return }
-        if let fresh = try? await readDot() { withAnimation(.snappy) { dot = fresh } }
+        guard let fresh = try? await readDot() else { return }
+        if readsPage, fresh, !dot { await refresh() }
+        withAnimation(.snappy) { dot = fresh }
     }
 
     /// Another account: nothing of the last one stays.

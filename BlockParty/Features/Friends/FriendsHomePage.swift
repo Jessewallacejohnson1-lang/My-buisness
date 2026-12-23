@@ -92,11 +92,11 @@ struct FriendsHomePage: View {
     @State private var search = NeighborSearch()
     /// The pill tapped, or the one the tab opened on once your chats were read; nil until then (`shownPill`).
     @State private var pill: FriendsPill?
-    /// This visit's tab can still turn to Friends for something new there (BP app break-it 19): until the visit's
-    /// read is in, a tab is tapped or asked for, or a finger is on the list. Leaving the tab opens it again.
-    @State private var mayTurn = true
-    /// This visit turned to Friends. `pill` keeps the tab it turned from, so the next visit opens as before.
+    /// This visit opened on Friends for something new there (BP app break-it 19). `pill` keeps the tab it turned
+    /// from, so the next visit opens as before.
     @State private var turned = false
+    /// A link asked for this visit's tab (`askFriendsTab`): it opens there, whatever waits on Friends.
+    @State private var asked = false
     @Environment(\.tabOnScreen) private var tabOnScreen
     /// Whether the last read of your chats found one (`shownPill`).
     @AppStorage("friends.hadChats") private var hadChats = false
@@ -147,13 +147,11 @@ struct FriendsHomePage: View {
 
     /// The Friends page is on screen, with its friend requests and accepted lines: always on the pushed page.
     private var showsFriends: Bool { !tab || shownPill == .friends }
-    /// Something new waits on the Friends page and nobody chose this visit's tab: the tab turns to it (break-it 19).
-    private var turnsToFriends: Bool { tab && mayTurn && !showsFriends && book.waiting }
 
     /// A picture tab tapped or asked for: this visit stays on it.
     private func choose(_ chosen: FriendsPill) {
         pill = chosen
-        (mayTurn, turned) = (false, false)
+        turned = false
     }
 
     private var typing: Bool { !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -221,8 +219,6 @@ struct FriendsHomePage: View {
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), FriendsMetric.edgeFade)
             } action: { _, offset in scrolled = offset }
-            // A finger on the list: the neighbour is reading this page, so a slow read no longer turns it (break-it 19).
-            .onScrollPhaseChange { _, phase in if phase == .interacting { mayTurn = false } }
             // The Town tab's rule for its top (`TownBarRules`): it rides the scroll out of the top, leaves as you scroll
             // down and comes back the moment you scroll up, wherever you are (friends 16).
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
@@ -297,6 +293,7 @@ struct FriendsHomePage: View {
         .onChange(of: shell.askFriendsTab, initial: true) { _, asked in
             guard let asked else { return }
             choose(asked)
+            self.asked = true
             shell.askFriendsTab = nil
         }
         .onChange(of: chats.chats == nil, initial: true) { _, reading in
@@ -306,29 +303,22 @@ struct FriendsHomePage: View {
         // Another account asks again, as itself.
         .onChange(of: auth.accountKey) {
             pill = nil
-            (mayTurn, turned) = (true, false)
+            (turned, asked) = (false, false)
             search.search(words)
             Task { await starred.read(signedIn: book.hasAccount()) }
             Task { await book.refresh() }
             Task { await book.refreshSuggestions() }
         }
-        // Read on every visit, and again when the Friends page comes up or goes; once it has drawn them, the dot clears
-        // and accepted lines count as seen. Another of the tab's pages leaves both unseen, and a visit that finds them
-        // waiting turns to Friends (break-it 19). The tab stays built (TabPages.swift): a visit is the tab coming on screen.
-        .visitTask(id: showsFriends) {
-            // Known before the read (the dot from launch, the page from Town's hello): no stop on Chats first.
-            if turnsToFriends { turned = true; return }
-            await book.visit(showsFriends: showsFriends)
-            // The tab was left meanwhile: its next visit decides.
-            guard !Task.isCancelled else { return }
-            if turnsToFriends {
-                // Already looking at another page: it moves as a tapped tab does, and VoiceOver starts the page again.
-                withAnimation(reduceMotion ? nil : Motion.snappy) { turned = true }
-                AccessibilityNotification.ScreenChanged().post()
-            }
-            mayTurn = false
+        // The tab comes on screen: it opens on Friends while something new waits there (the dot's read brings the page
+        // with it, `refreshDot`), unless a link asked for a tab. Decided here once, so no page moves by itself after;
+        // undone on the way back in, not while the page slides away (break-it 19).
+        .onChange(of: tabOnScreen, initial: true) { _, shown in
+            if shown { turned = tab && !asked && book.waiting } else { asked = false }
         }
-        .onChange(of: tabOnScreen) { _, shown in if !shown { (mayTurn, turned) = (true, false) } }
+        // Read on every visit, and again when the Friends page comes up or goes; once it has drawn them, the dot clears
+        // and accepted lines count as seen. Another of the tab's pages leaves both unseen, with the dot on (break-it 19).
+        // The tab stays built (TabPages.swift): a visit is the tab coming on screen.
+        .visitTask(id: showsFriends) { await book.visit(showsFriends: showsFriends) }
         .visitTask { await book.refreshSuggestions() }
         .visitTask { await townGroups.read() }
         .visitTask { if tab { await chats.refresh() } }
