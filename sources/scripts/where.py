@@ -142,7 +142,8 @@ New_Jersey NJ|New_Mexico NM|New_York NY|North_Carolina NC|North_Dakota ND|Ohio O
 Pennsylvania PA Penn|Rhode_Island RI|South_Carolina SC|South_Dakota SD|Tennessee TN Tenn|Texas TX Tex|Utah UT|
 Vermont VT|Virginia VA|Washington WA Wash Was|West_Virginia WV W.Va|Wisconsin WI Wis Wisc|Wyoming WY Wyo""".split("|")]
 STATE_CODES = {s[1] for s in STATES}  # as written, capitals: "Gym, ms" in small letters is no state
-STATE_WORDS = {re.sub(r"[^a-z]", "", w.lower()) for s in STATES for w in [s[0], *s[2:]]}
+STATE_NAMES = {re.sub(r"[^a-z]", "", s[0].lower()) for s in STATES}
+STATE_SHORT = {re.sub(r"[^a-z]", "", w.lower()) for s in STATES for w in s[2:]}  # with its dot: "Lot B, Mass" is no state
 MINNESOTA = {"mn", "minn", "minnesota"}
 COMPASS = {"northern", "southern", "eastern", "western", "central", "upstate"}
 # Words that end a place's name (find_spots' rule 2 cuts at them), and a few more that make a line a venue's: "Pierz
@@ -153,9 +154,10 @@ VENUE_WORDS = HEADS | {"gym", "gymnasium", "field", "dome", "pool"}
 
 
 def other_state(part):
-    """A comma part that names a state other than Minnesota: "Fla.", "S.C.", "IA", "Iowa", "North Dakota"."""
+    """A comma part that names a state other than Minnesota: "Fla.", "S.C.", "IA", "Iowa", "North Dakota". A short
+    form needs its dot, since Mass, Miss, Wash and Ore are words too."""
     bare = re.sub(r"[.\s]", "", part or "")
-    return bare in STATE_CODES or bare.lower() in STATE_WORDS
+    return bare in STATE_CODES or bare.lower() in STATE_NAMES or (part or "").rstrip().endswith(".") and bare.lower() in STATE_SHORT
 
 
 def mn_cities(_keys=[]):
@@ -176,8 +178,11 @@ def region(part):
 def nowhere_why(line):
     """Why a place line names no one place, in the report's words, else None. Works without the maps, on the whole
     line: a town inside a longer line ("Northfield High School", "Naples, Fla., Community School of Naples") is a
-    venue's. A note in brackets at its end is not read ("Northfield, Minn. (STO)")."""
-    parts = [p.strip() for p in re.sub(r"\([^)]*\)\s*$", "", line or "").split(",") if words(p)]
+    venue's. A note in brackets at its end is not read ("Northfield, Minn. (STO)"), unless it names a venue
+    ("Collegeville (Saint John's University)")."""
+    note = re.search(r"\(([^)]*)\)\s*$", line or "")
+    cut = note and not set(words(note.group(1))) & VENUE_WORDS
+    parts = [p.strip() for p in (line or "")[:note.start() if cut else None].split(",") if words(p)]
     if not parts:
         return None
     if is_online(line):
@@ -524,6 +529,8 @@ def selftest():
                        ("Husky Dome, St. Cloud", False), ("Mora Civic Center", False), ("Blake School", False),
                        ("Fargodome, Ndsu", False), ("Northfield High School", False), ("Buena Vista Ski Resort", False),
                        ("Minnesota State Capitol, St. Paul", False), ("Diocese event", False),
+                       ("Lot B, Mass", False), ("Tucson, Ariz. (Kino Sports Complex)", False),
+                       ("Collegeville (Saint John's University)", False),
                        ("Pierz High School MAC GYM, Wis.", False), ("Gym, ms", False), ("Central", False),
                        # The Census's unincorporated places are not on the list: this one is our own Place's name.
                        ("St. John's University", False)):

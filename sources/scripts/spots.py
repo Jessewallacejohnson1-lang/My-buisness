@@ -78,7 +78,7 @@ def fill(db, today, write, entries=None, maps=None, hand=None, geocode=None):
         if spot[0] is not None and r.get("lat") is None:
             new.setdefault((r["location"] or "(no place line)", why), []).append(r)
         if want["no_place"] and not r.get("no_place"):  # it loses its Map button this morning (no-one-place 01)
-            case = ("a hand line" if line_key(r["location"]) in places.hand else "its reader gave no venue"
+            case = ("a hand line" if line_key(r["location"]) in places.hand else "its reader gave no place"
                     if no_venue(r["location"], r.get("source_uid")) else nowhere_why(r["location"]) or "a town, by the maps")
             new_nowhere.setdefault((r["location"] or "(no place line)", case + ", had a spot" * (r.get("lat") is not None)), []).append(r)
         if write:
