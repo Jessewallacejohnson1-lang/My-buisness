@@ -363,12 +363,15 @@ final class ChatThread {
         return kept.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
     }
 
-    /// A full page of the newest whose oldest message isn't on screen: more was said while away than it holds, so
-    /// the messages between them aren't here and nothing would say so (break-it 07). By id, not by time: your own
-    /// message, sent as you came back, is on screen and in the page and reaches nothing.
+    /// A full page of the newest whose oldest message isn't on screen while something older is, or nothing is yet:
+    /// more was said while away than it holds, so the messages between them aren't here and nothing would say so
+    /// (break-it 07). By id, not by time: your own message, sent as you came back, is on screen and in the page and
+    /// reaches nothing. With nothing older on screen the page only reaches a message further back, one in it gone.
     static func stopsShort(_ rows: [ChatMessage], of local: [ChatMessage]) -> Bool {
-        guard rows.count >= page, let oldest = rows.min(by: { ($0.at, $0.id) < ($1.at, $1.id) }) else { return false }
-        return !local.contains { $0.id == oldest.id }
+        guard rows.count >= page, let oldest = rows.min(by: { ($0.at, $0.id) < ($1.at, $1.id) }),
+              !local.contains(where: { $0.id == oldest.id }) else { return false }
+        let seen = local.filter { $0.state == .sent }
+        return seen.isEmpty || seen.contains { $0.at < oldest.at }
     }
 
     private func sign() async {

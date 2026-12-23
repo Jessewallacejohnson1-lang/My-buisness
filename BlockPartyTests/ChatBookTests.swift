@@ -482,6 +482,27 @@ final class ChatBookTests: XCTestCase {
         XCTAssertTrue(thread.hasOlder)
     }
 
+    func testAnEmptyChatThatFillsWhileAwayReadsOnUp() async throws {
+        let thread = ChatThread(api: api, me: "me", chat: "c1")
+        await thread.read()
+        XCTAssertTrue(thread.loaded)
+        XCTAssertFalse(thread.hasOlder, "nothing said yet")
+        server.answers["rpc/get_chat_messages"] = said(6...45)
+        await thread.read()
+        XCTAssertTrue(thread.hasOlder, "5 more wait above the page")
+    }
+
+    func testAMessageGoneFromThePageIsNoHole() async throws {
+        // The newest 40 of a long chat, never scrolled up. One is hidden: the page reaches a message further back.
+        let thread = ChatThread(api: api, me: "me", chat: "c1")
+        server.answers["rpc/get_chat_messages"] = said(61...100)
+        await thread.read()
+        let page = try ChatAPI.messages(from: Data(said(60...79, then: (81...100).reversed().map { row($0) }).body.utf8))
+        XCTAssertEqual(page.count, ChatThread.page)
+        XCTAssertFalse(ChatThread.stopsShort(page, of: thread.messages), "nothing older is on screen to sit under a hole")
+        XCTAssertEqual(ChatThread.merged(thread.messages, page).map(\.id), ids(60...79) + ids(81...100))
+    }
+
     func testAFullPageThatReachesWhatsOnScreenKeepsIt() async throws {
         let thread = ChatThread(api: api, me: "me", chat: "c1")
         server.answers["rpc/get_chat_messages"] = said(1...40)
