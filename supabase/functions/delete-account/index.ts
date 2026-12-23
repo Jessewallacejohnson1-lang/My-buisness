@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}')['default'])
 
-  // Only a code Apple turns down asks the app to try again (it asks Apple's sheet afresh); with no key, Apple down, or
+  // Only a code Apple turns down asks the app to try again (it goes once more without the code); with no key, Apple down, or
   // another Apple ID on the phone than the account's own, the account still goes and Apple isn't told.
   const body = await req.json().catch(() => ({}))
   const appleKey: Key | null = Deno.env.get('APPLE_KEY_ID') && Deno.env.get('APPLE_P8')

@@ -1536,12 +1536,17 @@ struct OnboardingFlow: View {
         var asks = AuthStore.shared.hasAccount
         #if DEBUG
         // `-town-offline` (with `-onboarding`, which makes no account): Close asks anyway, and gets no answer.
-        if case .offline = Supabase.app.mode { asks = true }
+        let shot = if case .offline = Supabase.app.mode { true } else { false }
+        if shot { asks = true }
         #endif
         guard asks else { return go { [store] in store.reset() }() }
         closing = true
         defer { closing = false }
         closeFailed = false
+        #if DEBUG
+        // A second of the wait, as `-sign-in-refused` gives the pills, so Close's spinner can be shot.
+        if shot { try? await Task.sleep(for: .seconds(1)) }
+        #endif
         if await deleteAccount(gone: go { [store] in store.reset() }) { return }
         closeFailed = store.tooYoung
         closeFailures += 1   // the pill's shake buzzes
@@ -1550,7 +1555,7 @@ struct OnboardingFlow: View {
 
     /// The account this launch signed in goes, by the one delete (`ProfileModel`), with Apple's code from the sign-in
     /// when it was Apple's, so the phone's Sign in with Apple list drops BlockParty. The code is kept until the account
-    /// is gone: a try with no signal never used it.
+    /// is gone, so a try that never reached the server sends it again.
     private func deleteAccount(gone: () -> Void = {}) async -> Bool {
         let code = appleCode.flatMap { String(data: $0, encoding: .utf8) }
         guard await profile.deleteAccount(appleCode: code, gone: gone) else { return false }

@@ -650,8 +650,8 @@ nonisolated enum LaunchFlags {
         /// You's Liked and every Profile's counts. Like `-town-samples`, it makes no account, offers Join and the heart
         /// with no account, and Your code shows the sample owner. It beats `-town-samples` on every screen when both
         /// are passed. Add `-town-offline-for` or `-town-server-fault` to change how it fails. With `-onboarding`, under
-        /// 13's Close asks its delete though there is no account, and gets no answer, so its shake and "Couldn't finish
-        /// deleting your account" can be shot (BP app codebase-health-5 01).
+        /// 13's Close asks its delete though there is no account, and after a second gets no answer, so its spinner, its
+        /// shake and "Couldn't finish deleting your account" can be shot (BP app codebase-health-5 01).
         case townOffline = "-town-offline"
         /// `-town-offline-for <s>` (with `-town-offline`) is a first launch offline with no kept list: the Town feed's
         /// "Try again" shows, and every screen's reads succeed with the samples once that many seconds have passed, so
