@@ -381,7 +381,6 @@ final class ChatThread {
         // The database's own limit, kept here so a long message isn't refused whole.
         let words = String(words.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ChatThread.longest))
         guard !words.isEmpty else { return }
-        lastRefusal = nil
         // A host's update shows their face at once, from their last one when there is one.
         await deliver(ChatMessage(id: id, senderID: me, content: .text(words), at: .now,
                                   state: .sending, sender: isHost ? messages.last { $0.senderID == me }?.sender : nil,
@@ -410,6 +409,8 @@ final class ChatThread {
     }
 
     private func deliver(_ message: ChatMessage, placed: Bool = false) async {
+        // Every send starts clean, words or not: the page raises what's here as an alert once a send is back (break-it 06).
+        lastRefusal = nil
         if !placed {
             withAnimation(ChatMotion.rise) { messages.append(message) }
             Haptics.light()
@@ -423,6 +424,8 @@ final class ChatThread {
                                           reply: message.reply?.answers, draft)
             let first = chatID == nil
             chatID = sent.chatId
+            // It went: a refusal another send met while this one was out is not this one's.
+            lastRefusal = nil
             if let i = messages.firstIndex(where: { $0.id == message.id }) {
                 messages[i].state = .sent
                 messages[i].serverID = sent.id

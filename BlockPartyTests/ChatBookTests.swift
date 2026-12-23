@@ -493,6 +493,22 @@ final class ChatBookTests: XCTestCase {
         XCTAssertEqual(thread.messages[0].state, .refused, "no retry: it would only be refused again")
     }
 
+    /// break-it 06: the page raises `lastRefusal` as an alert after an Event sends, so an old one must be gone by then.
+    func testAGoodEventSendForgetsAnOlderRefusal() async {
+        let card = FeedCardItem(UpcomingEvent(id: "e1", title: "Trivia", eventDate: "2026-11-05", startTime: "6 PM",
+                                              location: nil, goingCount: 0, createdAt: ""))
+        let thread = ChatThread(api: api, me: "me", chat: "c1")
+        for refusal in ["chat_slow_down", "chat_event_gone"] {
+            server.answers["rpc/send_chat_message"] = .init(status: 400, body: #"{"message":"\#(refusal)"}"#)
+            if refusal == "chat_slow_down" { await thread.send("hi") } else { await thread.send(card: card) }
+            XCTAssertNotNil(thread.lastRefusal, refusal)
+            server.answers["rpc/send_chat_message"] = sent()
+            await thread.send(card: card)
+            XCTAssertEqual(thread.messages.last?.state, .sent)
+            XCTAssertNil(thread.lastRefusal, "after \(refusal), a good Event send raises no alert")
+        }
+    }
+
     func testALongMessageIsCutToWhatTheDatabaseTakes() async throws {
         server.answers["rpc/send_chat_message"] = sent()
         let thread = ChatThread(api: api, me: "me", chat: "c1")
