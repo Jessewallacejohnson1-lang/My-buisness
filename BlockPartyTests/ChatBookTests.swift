@@ -431,6 +431,80 @@ final class ChatBookTests: XCTestCase {
         XCTAssertEqual(raced.map(\.id), ["a", "just-sent"], "sent while the read was out")
     }
 
+    /// `get_chat_messages`' answer for the messages numbered so, a second apart, newest first as the server sends them.
+    private func said(_ numbers: ClosedRange<Int>) -> FakeServer.Answer {
+        let rows = numbers.reversed().map { n in
+            let at = DateHelpers.timestampString(now.addingTimeInterval(TimeInterval(n)))
+            return #"{"id":"s\#(n)","client_id":"m\#(n)","sender_id":"sam","kind":"text","body":"\#(n)","photo_path":null,"#
+                + #""photo_w":null,"photo_h":null,"card":null,"created_at":"\#(at)"}"#
+        }
+        return .init(body: "[\(rows.joined(separator: ","))]")
+    }
+
+    private func ids(_ numbers: ClosedRange<Int>) -> [String] { numbers.map { "m\($0)" } }
+
+    func testMoreSaidWhileAwayThanAPageHoldsLeavesNoHole() async throws {
+        let thread = ChatThread(api: api, me: "me", chat: "c1")
+        server.answers["rpc/get_chat_messages"] = said(1...3)
+        await thread.read()
+        XCTAssertEqual(thread.messages.map(\.id), ids(1...3))
+        XCTAssertFalse(thread.hasOlder)
+        await thread.send("didn't go")  // the fake server gives no row back: it stays, failed
+        // Away, 45 more are said. Back, the read brings the newest 40, which stop short of what was on screen.
+        server.answers["rpc/get_chat_messages"] = said(9...48)
+        await thread.read()
+        XCTAssertEqual(thread.messages.filter { $0.state == .sent }.map(\.id), ids(9...48), "nothing sits under a hole")
+        XCTAssertEqual(thread.messages.last?.state, .failed, "what hasn't gone stays")
+        XCTAssertTrue(thread.hasOlder, "the rest reads on the way up")
+        // Scrolling up reads on from the oldest on screen.
+        server.answers["rpc/get_chat_messages"] = said(1...8)
+        await thread.readOlder()
+        let asked = try XCTUnwrap(server.lastBody as? [String: Any])
+        XCTAssertEqual(asked["p_before"] as? String, DateHelpers.timestampString(now.addingTimeInterval(9)))
+        XCTAssertEqual(thread.messages.filter { $0.state == .sent }.map(\.id), ids(1...48), "every one, in order")
+        XCTAssertFalse(thread.hasOlder)
+    }
+
+    func testAFullPageThatReachesWhatsOnScreenKeepsIt() async throws {
+        let thread = ChatThread(api: api, me: "me", chat: "c1")
+        server.answers["rpc/get_chat_messages"] = said(1...40)
+        await thread.read()
+        XCTAssertTrue(thread.hasOlder)
+        // Ten more while away: the newest 40 reach back into what's on screen, so nothing is missing.
+        server.answers["rpc/get_chat_messages"] = said(11...50)
+        await thread.read()
+        XCTAssertEqual(thread.messages.map(\.id), ids(1...50))
+        // Exactly a page more: its oldest follows the newest on screen, but the phone can't know, so it reads on.
+        server.answers["rpc/get_chat_messages"] = said(51...90)
+        await thread.read()
+        XCTAssertEqual(thread.messages.map(\.id), ids(51...90))
+        XCTAssertTrue(thread.hasOlder)
+    }
+
+    func testOlderMessagesAskedForBeforeThePageWasLeftAloneArentPutUnderIt() async throws {
+        // An older page waits at the server with the answer it had when asked.
+        let slow = Supabase(auth: FakeTokenProvider(userId: "me"), send: Supabase.Send { @MainActor [self] request in
+            let answer = try await server.send.run(request)
+            let older = request.httpBody.map { String(decoding: $0, as: UTF8.self).contains("p_before") } ?? false
+            if older { await withCheckedContinuation { held = $0 } }
+            return answer
+        })
+        let thread = ChatThread(api: ChatAPI(slow), me: "me", chat: "c1")
+        server.answers["rpc/get_chat_messages"] = said(41...80)
+        await thread.read()
+        server.answers["rpc/get_chat_messages"] = said(1...40)
+        let older = Task { await thread.readOlder() }
+        for _ in 0..<1_000 where held == nil { await Task.yield() }
+        XCTAssertNotNil(held, "the older page is out, waiting at the server")
+        // Meanwhile 90 more are said, and a read leaves only its page.
+        server.answers["rpc/get_chat_messages"] = said(131...170)
+        await thread.read()
+        held?.resume()
+        await older.value
+        XCTAssertEqual(thread.messages.map(\.id), ids(131...170), "1 to 40 would sit under a hole")
+        XCTAssertTrue(thread.hasOlder, "the way up still reads on, from 131")
+    }
+
     // MARK: Sending
 
     private func sent(_ chat: String = "c1") -> FakeServer.Answer {

@@ -297,13 +297,15 @@ final class ChatThread {
             let rows = try await api.messages(chatID, limit: Self.page)
             guard thisRead == latestRead else { return }
             actions?.read(rows.compactMap(\.card))
-            hasOlder = loaded ? hasOlder : rows.count == Self.page
+            // More said while away than a page holds: only the page stays, and the way up reads the rest in order.
+            let short = Self.stopsShort(rows, of: messages)
+            hasOlder = loaded && !short ? hasOlder : rows.count == Self.page
             let before = messages.count
-            withAnimation(before == 0 ? nil : Motion.smooth) { messages = Self.merged(messages, rows) }
+            withAnimation(before == 0 ? nil : Motion.smooth) { messages = Self.merged(messages, rows, short: short) }
             loaded = true
             failed = false
             // Others' messages landing while the app is open: VoiceOver says so.
-            if before > 0, messages.count > before, let last = messages.last, last.senderID != me {
+            if before > 0, short || messages.count > before, let last = messages.last, last.senderID != me {
                 AccessibilityNotification.Announcement("New message").post()
             }
             await sign()
@@ -334,6 +336,8 @@ final class ChatThread {
     func readOlder() async {
         guard let chatID, hasOlder, let oldest = messages.first(where: { $0.state == .sent }) else { return }
         guard let rows = try? await api.messages(chatID, before: oldest.at, limit: Self.page) else { return }
+        // A read that came back meanwhile left only its page (`stopsShort`): these would sit under a hole.
+        guard messages.first(where: { $0.state == .sent })?.id == oldest.id else { return }
         actions?.read(rows.compactMap(\.card))
         hasOlder = rows.count == Self.page
         messages = Self.merged(messages, rows)
@@ -343,16 +347,26 @@ final class ChatThread {
     /// What's on screen and what the server sent, oldest first: the server's copy of each message wins,
     /// anything on its way or failed stays until it has one, and a page's messages join what's already
     /// here. A sent message the server no longer gives inside the page's range (hidden, or from someone
-    /// just blocked) goes; one newer than the page was sent while the read was out, so it stays.
-    static func merged(_ local: [ChatMessage], _ rows: [ChatMessage]) -> [ChatMessage] {
+    /// just blocked) goes; one newer than the page was sent while the read was out, so it stays. `short`: the
+    /// page stops short of what's here (`stopsShort`), so the sent messages older than it go too.
+    static func merged(_ local: [ChatMessage], _ rows: [ChatMessage], short: Bool = false) -> [ChatMessage] {
         let byID = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let from = rows.map(\.at).min() ?? .distantFuture, to = rows.map(\.at).max() ?? .distantPast
         var kept = local.filter { message in
             guard byID[message.id] == nil else { return false }
-            return message.state != .sent || message.at < from || message.at > to
+            return message.state != .sent || (message.at < from && !short) || message.at > to
         }
         kept.append(contentsOf: rows)
         return kept.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
+    }
+
+    /// A full page of the newest whose oldest is newer than every sent message on screen: more was said while away
+    /// than it holds, so the messages between them aren't here and nothing would say so (break-it 07). One sent
+    /// while the read was out, newer than the page, doesn't count.
+    static func stopsShort(_ rows: [ChatMessage], of local: [ChatMessage]) -> Bool {
+        guard rows.count >= page, let from = rows.map(\.at).min(), let to = rows.map(\.at).max() else { return false }
+        let seen = local.filter { $0.state == .sent && $0.at <= to }
+        return !seen.isEmpty && seen.allSatisfy { $0.at < from }
     }
 
     private func sign() async {
