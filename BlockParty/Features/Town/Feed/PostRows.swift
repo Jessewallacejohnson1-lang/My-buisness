@@ -1,8 +1,8 @@
 //
 //  PostRows.swift
 //  Block Party — a list of posts as the Town feed draws them, with their read (BP app backlog 71): a #tag's page
-//  (`TagPage`), your Profile's Posts tab and the Posts on a neighbour's Profile (`ProfilePage`). What you hide, delete
-//  or edit here changes as it does in Town (`TownFeed.hides`).
+//  (`TagPage`), your Profile's Posts tab, the Posts on a neighbour's Profile (`ProfilePage`) and a post alone on its
+//  own page (`PostPage`). What you hide, delete or edit here changes as it does in Town (`TownFeed.hides`).
 //
 
 import SwiftUI
@@ -47,6 +47,8 @@ extension EnvironmentValues {
 struct PostRows: View {
     let posts: [TownPost]
     var spacing: CGFloat = 0
+    /// A post alone on its page opens its comments as it lands (`PostPage`).
+    var opensComments = false
     @Environment(TownFeed.self) private var feed: TownFeed?
 
     var body: some View {
@@ -55,7 +57,7 @@ struct PostRows: View {
                 if let feed, let hide = feed.hides.undo, hide.id == post.id {
                     FeedUndoLine(hide: hide, feed: feed)
                 } else {
-                    FeedPostCard(post: post)
+                    FeedPostCard(post: post, opensComments: opensComments)
                 }
             }
         }

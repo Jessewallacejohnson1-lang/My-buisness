@@ -311,28 +311,22 @@ struct PostPage: View {
     /// Its comments open over it as it lands (a comment row on the bell, backlog 38).
     var comments = false
     @Environment(TownFeed.self) private var feed: TownFeed?
-    /// The card has left once (hidden, or a page pushed over it): one Undo brings back opens no comments again.
-    @State private var landed = false
+    /// The card has left once: an Undo, or a Delete the server didn't take, brings it back with no comments opening.
+    @State private var left = false
 
     var body: some View {
+        let folded = feed?.hides.undo?.id == post.id
+        let gone = feed?.hides.isHidden(id: post.id, host: "") == true
         ZStack(alignment: .top) {
             Hue.paper.ignoresSafeArea()
             ScrollView {
-                Group {
-                    if let feed, let hide = feed.hides.undo, hide.id == post.id {
-                        FeedUndoLine(hide: hide, feed: feed)
-                    } else if feed?.hides.isHidden(id: post.id, host: "") != true {
-                        FeedPostCard(post: post, opensComments: comments && !landed)
-                            .onDisappear { landed = true }
-                    }
-                }
-                .padding(.top, PageMetric.bar + 8)
+                PostRows(posts: gone ? [] : [post], opensComments: comments && !left)
+                    .padding(.top, PageMetric.bar + 8)
             }
-            .animation(Motion.sheet, value: feed?.hides.undo)
-            .animation(Motion.sheet, value: feed?.hides.hiddenIDs)
             FriendsTitleBar(title: "Post", titleUnder: true).accessibilitySortPriority(1)
         }
         .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: folded || gone) { left = true }
     }
 }
 
