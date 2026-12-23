@@ -19,7 +19,8 @@ struct FeedCardURLPhoto: View {
     /// never animates into photo-mode over an undownloaded flat-ink frame.
     var onReady: (() -> Void)? = nil
     /// Fired once when the bitmap could not be loaded at all, so a caller can drop
-    /// the photo instead of holding a placeholder over it forever.
+    /// the photo instead of holding a placeholder over it forever. A screen with a "no picture" look uses `PhotoOr`
+    /// below, not its own flag here.
     var onFailure: (() -> Void)? = nil
     /// What shows while the photo loads. Ink suits a card whose white title already
     /// sits on top; Search's tiles keep their own lighter fill showing through instead.
@@ -103,6 +104,48 @@ struct FeedCardURLPhoto: View {
         }
         return CGSize(width: shift(image.width * scale, box.width, focus.x),
                       height: shift(image.height * scale, box.height, focus.y))
+    }
+}
+
+/// A link's photo, else `fallback`: what the screen shows with no picture, for no link and for a link that can't load
+/// alike, so a dead link never leaves a grey block where the letter or logo would be (BP app codebase-health-5 04).
+/// A page with several photos keeps its own next-photo rule on `FeedCardURLPhoto.onFailure`.
+struct PhotoOr<Photo: View, Fallback: View>: View {
+    private let url: URL?
+    private let photo: (URL, @escaping () -> Void) -> Photo
+    private let fallback: Fallback
+    /// The link that couldn't load: a new link gets its own try.
+    @State private var failed: URL?
+
+    /// A photo the screen dresses itself (a logo's margin on its disc, its credit over it): `photo` draws it and
+    /// hands `failed` to its `FeedCardURLPhoto` as `onFailure`. The dress goes with the photo; `fallback` is bare.
+    init(_ url: URL?, @ViewBuilder photo: @escaping (_ url: URL, _ failed: @escaping () -> Void) -> Photo,
+         @ViewBuilder fallback: () -> Fallback) {
+        self.url = url
+        self.photo = photo
+        self.fallback = fallback()
+    }
+
+    var body: some View {
+        if let url, failed != url {
+            // The photo's own fade, for what takes its place.
+            photo(url) { withAnimation(.easeOut(duration: 0.2)) { failed = url } }
+        } else {
+            // Off screen it forgets the failure, so a link that was only out of signal is read again on the way
+            // back, as the photo itself is.
+            fallback.onDisappear { failed = nil }
+        }
+    }
+}
+
+extension PhotoOr where Photo == FeedCardURLPhoto {
+    /// The photo as `FeedCardURLPhoto` draws it.
+    init(_ url: URL?, loadingFill: Color = Hue.ink, whole: CGFloat? = nil, centered: Bool = false,
+         anchor: UnitPoint? = nil, @ViewBuilder fallback: () -> Fallback) {
+        self.init(url, photo: { url, failed in
+            FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: loadingFill, whole: whole, centered: centered,
+                             anchor: anchor)
+        }, fallback: fallback)
     }
 }
 
@@ -377,6 +420,10 @@ final class FeedCardImageLoader {
     }
 
     private func load(_ request: FeedCardImageRequest) async -> CGImage? {
+        #if DEBUG
+        // `-dead-photos`: every link dead, for a still of what shows in a picture's place.
+        if LaunchFlags.has(.deadPhotos) { return nil }
+        #endif
         guard let thumbnail = await Self.decode(request) else { return nil }
         // Before it shows, so it never jumps. A small square one (a face in its circle) has nothing to cut. Not in
         // a UI test: Vision on the simulator's CPU held XCUITest's every look for up to 25 s (`LaunchFlags.uiTests`).

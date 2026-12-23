@@ -414,10 +414,8 @@ private struct PageCover: View {
             .aspectRatio(BusinessPage.heroAspect, contentMode: .fit)
             .overlay(alignment: .top) {
                 GeometryReader { proxy in
-                    Group {
-                        if let url = page?.picture.flatMap(URL.init(string:)) {
-                            FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
-                        } else if let page {
+                    PhotoOr(page?.picture.flatMap(URL.init(string:)), loadingFill: Hue.fill) {
+                        if let page {
                             SearchBackdrop(colors: SearchLogo.backdrop(hue: page.logo?.hue ?? 0,
                                                                        chroma: page.logo?.hue != nil))
                         } else {

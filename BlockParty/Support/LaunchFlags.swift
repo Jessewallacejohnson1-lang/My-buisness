@@ -108,6 +108,10 @@ nonisolated enum LaunchFlags {
         /// `-feed-scrolled-y 900000` lands at the list's end, where the Town feed asks for what comes after it,
         /// the mix (town-feed 92).
         case feedScrolledY = "-feed-scrolled-y"
+        /// `-dead-photos` makes every photo link dead (the app's card photo view reads none, bundled ones too), so a
+        /// still shows what each screen draws where its picture can't load (codebase-health-5 04). Logos have their
+        /// own reads and still load.
+        case deadPhotos = "-dead-photos"
         /// `-forget-photos` empties the kept photos and logos (the feed's photo cache and the logo cache) at launch, so
         /// a `-read-ahead-log` count of `READY` and `BLANK` lines starts cold on a phone that can't be wiped (tab-lag
         /// 03).
