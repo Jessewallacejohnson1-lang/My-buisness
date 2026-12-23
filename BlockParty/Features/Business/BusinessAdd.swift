@@ -91,7 +91,7 @@ struct AddQuestion: View {
                 .accessibilityLabel("Step \(at + 1) of \(steps.count)")
             }
             OnboardingNextBar(title: question == .intro ? "Get started" : question == .links ? "Send" : "Next",
-                              allowed: flow.addReady(question), busy: flow.busy, account: true) {
+                              allowed: flow.addReady(question), busy: flow.busy, glass: true, blue: true) {
                 Task { await flow.addNext() }
             }
         }
@@ -214,7 +214,7 @@ struct AddQuestion: View {
         return VStack(spacing: 0) {
             ArtSpace(width: nil, height: art).padding(.top, 6)
             // Board A's lines: the title on 42 pt, the line on 23.
-            AddTitle(words: "Add its links", size: 34).multilineTextAlignment(.center).frame(minHeight: 42).padding(.top, 38)
+            AddTitle(words: "Add its links").multilineTextAlignment(.center).frame(minHeight: 42).padding(.top, 38)
             Text("Optional. Neighbors tap them on its page.")
                 .font(.apple(17))
                 .foregroundStyle(Hue.ink)
@@ -569,14 +569,12 @@ private final class StreetHints: NSObject, MKLocalSearchCompleterDelegate {
     }
 }
 
-/// A question's title, Airbnb's big display words.
+/// A question's title, the business question's Apple bold 30 (business-accounts 30).
 private struct AddTitle: View {
     let words: String
-    /// 28 on every question; 34 on the links, as board A draws it (business-accounts 22).
-    var size: CGFloat = 28
     var body: some View {
         Text(words)
-            .font(.display(size))
+            .businessTitle()
             .foregroundStyle(Hue.ink)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 8)
