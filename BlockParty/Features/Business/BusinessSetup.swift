@@ -471,7 +471,10 @@ struct BusinessSetup: View {
                         .padding(.top, 22)
                 }
                 .padding(.top, 12)
+                .padding(.horizontal, 20)
             }
+            // Full width, so "Add it"'s blue shadow isn't cut at the screen's 20 pt margins (business-accounts 30).
+            .padding(.horizontal, -20)
             .scrollDismissesKeyboard(.interactively)
         }
         .padding(.horizontal, 20)
