@@ -103,7 +103,11 @@ test('an open poll you haven\'t voted on keeps its turn until 20 neighbours have
   const readers = Array.from({ length: 20 }, (_, i) => `00000000-0000-0000-0000-0000001140${String(i).padStart(2, '0')}`);
   await people(db, ...readers);
   for (const r of readers.slice(0, 10)) await view(r, plain);
-  for (const r of readers.slice(0, 6)) await view(r, lifted);
+  for (const r of readers.slice(0, 4)) await view(r, lifted);
+  await db.query(`insert into public.poll_votes (post_id, user_id, choice) values ($1, $2, 0)`, [lifted, ME]);
+  assert.deepEqual(await order(ME), [lifted, plain], 'ME voted, 4 have seen it: a plain post still in its turn');
+  await db.query(`delete from public.poll_votes`);
+  for (const r of readers.slice(4, 6)) await view(r, lifted);
   assert.deepEqual(await order(ME), [lifted, plain], '6 neighbours have seen the open poll: it keeps its turn');
 
   await db.query(`insert into public.poll_votes (post_id, user_id, choice) values ($1, $2, 0)`, [lifted, ME]);
