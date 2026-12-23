@@ -185,7 +185,10 @@ def row_of(entry, spot, links, about, town):
     family, primary, types = category_of(entry)
     (lat, lng), _ = spot
     street = str(entry["address"]).split(",")[0].strip()
-    where = spot_town(spot, town)
+    # An address that names its own town, state and ZIP is another town's and keeps them (a district's office in
+    # Sartell; BP app news 05): the map's town for this Town is for a bare street.
+    own = re.search(r",\s*[^,]+,\s*[A-Z]{2}\s+\d{5}\s*$", str(entry["address"]))
+    where = str(entry["address"])[own.start():].lstrip(", ").strip() if own else spot_town(spot, town)
     return {"entry_id": entry["id"], "name": entry["_name"], "address": f"{street}, {where}" if where else street,
             "lat": round(float(lat), 6), "lon": round(float(lng), 6), "family": family, "primary_type": primary,
             "types": types, "source": SOURCE, "about": about or None, "links": links}
@@ -543,6 +546,9 @@ def selftest():
     assert [a["entry_id"] for a in adds] == ["krewe", "church"] and [e["id"] for e, _ in unplaced] == ["far"], \
         f"open places with an address and a spot become rows; retired and bare ones don't: {adds}, {unplaced}"
     k = adds[0]
+    away = {"id": "district", "_name": "District", "address": "212 3rd Ave N, Sartell, MN 56377", "category": "school_district"}
+    assert row_of(away, ([45.6, -94.2], {"source": "registry at"}), [], None, town)["address"] == "212 3rd Ave N, Sartell, MN 56377", \
+        "an address with its own town and ZIP keeps them"
     assert spot_town(([0, 0], {"source": "Overture, by address", "place": {"locality": "Stub-ville", "postcode": "56999-1234"}}), town) \
         == "Stubville, MN 56999" and spot_town(([0, 0], {"source": "Overture, by address", "place": {"locality": "Elsewhere"}}), town) \
         == "Elsewhere, MN", "the town's own spelling of itself; another town's name stays"

@@ -9779,8 +9779,11 @@ Notes: Proposed on 2026-10-18 for BP app place-photos 04 (a picture for every ev
 id: sartell-st-stephen-schools
 status: proposed
 tier: listed
-category: "gov"
+category: school_district
 place_type: "School / college"
+address: "212 3rd Ave N, Sartell, MN 56377"
+phone: "+13206563701"
+at: [45.622515, -94.207933]  # Overture's point; the Census geocoder's is 79 m off (two checks, BP app news 05)
 added_by: agent:claude
 sources:
   - url: https://www.isd748.org/
@@ -9788,15 +9791,18 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs Instagram @isd748, which the social watch had filed under `sartell-high-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs Instagram @isd748, which the social watch had filed under `sartell-high-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. Unreviewed — tier `listed`, so its website publishes nothing until promoted. 2026-12-23 (BP app news 05; Jesse: "Yes make sure there's a page fix", and "Yes" to Place pages like District 742's): a Place in the app at its District Service Center, so its posts show its logo and its name opens its page. Address, phone and links: two separate checks agreed.
 
 ## ROCORI School District
 ```yaml
 id: rocori-school-district
 status: proposed
 tier: listed
-category: "gov"
+category: school_district
 place_type: "School / college"
+address: "534 5th Ave N, Cold Spring, MN 56320"
+phone: "+13206854901"
+at: [45.464079, -94.428239]  # Overture's point; the Census geocoder's is 143 m off (two checks, BP app news 05)
 added_by: agent:claude
 sources:
   - url: https://www.rocori.k12.mn.us/
@@ -9804,15 +9810,18 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs Instagram @rocoridistrict, which the social watch had filed under `rocori-high-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs Instagram @rocoridistrict, which the social watch had filed under `rocori-high-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. Unreviewed — tier `listed`, so its website publishes nothing until promoted. 2026-12-23 (BP app news 05; Jesse: "Yes make sure there's a page fix", and "Yes" to Place pages like District 742's): a Place in the app at its District Office, in the high school's building, so its posts show its logo and its name opens its page. Address, phone and links: two separate checks agreed.
 
 ## Sauk Rapids-Rice Schools
 ```yaml
 id: sauk-rapids-rice-schools
 status: proposed
 tier: listed
-category: "gov"
+category: school_district
 place_type: "School / college"
+address: "1833 Osauka Rd NE, Sauk Rapids, MN 56379"
+phone: "+13202534703"
+at: [45.609714, -94.125878]  # Overture's point; the Census geocoder's is 397 m off (two checks, BP app news 05)
 added_by: agent:claude
 sources:
   - url: https://www.isd47.org/
@@ -9820,7 +9829,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs Instagram @srrschoolsisd47, which the social watch had filed under `sauk-rapids-rice-high-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs Instagram @srrschoolsisd47, which the social watch had filed under `sauk-rapids-rice-high-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. Unreviewed — tier `listed`, so its website publishes nothing until promoted. 2026-12-23 (BP app news 05; Jesse: "Yes make sure there's a page fix", and "Yes" to Place pages like District 742's): a Place in the app at its district office, in the high school's building, so its posts show its logo and its name opens its page. Address, phone and links: two separate checks agreed.
 
 ## Catholic Community Schools
 ```yaml
@@ -9829,6 +9838,9 @@ status: proposed
 tier: listed
 category: "place_of_learning"
 place_type: "School / college"
+address: "207 7th Ave N, St. Cloud, MN 56303"
+phone: "+13202587653"
+at: [45.562112, -94.162561]  # Overture's point; the Census geocoder's is 32 m off (two checks, BP app news 05)
 added_by: agent:claude
 sources:
   - url: https://ccsprek12.org/
@@ -9836,7 +9848,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs facebook.com/ccsstcloud and Instagram @catholicschools_mn (the six schools' system), which the social watch had filed under `st-joseph-catholic-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs facebook.com/ccsstcloud and Instagram @catholicschools_mn (the six schools' system), which the social watch had filed under `st-joseph-catholic-school` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. Unreviewed — tier `listed`, so its website publishes nothing until promoted. 2026-12-23 (BP app news 05; Jesse: "Yes make sure there's a page fix", and "Yes" to Place pages like District 742's): a Place in the app at its Main Office, so its posts show its logo and its name opens its page. Address, phone and links: two separate checks agreed.
 
 ## Boys & Girls Clubs of Central Minnesota
 ```yaml
@@ -9844,6 +9856,10 @@ id: boys-girls-clubs-of-central-minnesota
 status: proposed
 tier: listed
 category: nonprofits-charities
+place_type: "Community group"
+address: "345 30th Ave N, St. Cloud, MN 56303"
+phone: "+13202527616"
+at: [45.560074, -94.195063]  # Overture's point; the Census geocoder's is 89 m off (two checks, BP app news 05)
 added_by: agent:claude
 sources:
   - url: https://www.bgcmn.org/
@@ -9851,7 +9867,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs facebook.com/BGCMN (the whole region's page), which the social watch had filed under `kidstop`, the site it runs at Kennedy Community School, since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs facebook.com/BGCMN (the whole region's page), which the social watch had filed under `kidstop`, the site it runs at Kennedy Community School, since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. Unreviewed — tier `listed`, so its website publishes nothing until promoted. 2026-12-23 (BP app news 05; Jesse: "Yes make sure there's a page fix", and "Yes" to Place pages like District 742's): a Place in the app at its office, in the Roosevelt Club's building, so its posts show its logo and its name opens its page. Address, phone and links: two separate checks agreed.
 
 ## Country Manor Campus
 ```yaml
@@ -9859,6 +9875,10 @@ id: country-manor-campus
 status: proposed
 tier: listed
 category: healthcare-medical
+place_type: "Business"
+address: "520 1st St NE, Sartell, MN 56377"
+phone: "+13202531920"
+at: [45.617064, -94.190041]  # Overture's point; the Census geocoder's is 8 m off (two checks, BP app news 05)
 added_by: agent:claude
 sources:
   - url: https://www.countrymanorcampus.org/
@@ -9866,7 +9886,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs facebook.com/countrymanorcampus and Instagram @countrymanorcampus (its Sartell campus), which the social watch had filed under `country-manor-of-woodcrest` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. No address in the Town, so no page in the app yet. Unreviewed — tier `listed`, so its website publishes nothing until promoted.
+Notes: Added 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): the body that runs facebook.com/countrymanorcampus and Instagram @countrymanorcampus (its Sartell campus), which the social watch had filed under `country-manor-of-woodcrest` since it joined the list; two separate checks agreed it is this body's own (`sources/README.md`, One account, one place). Its posts wear this name. Unreviewed — tier `listed`, so its website publishes nothing until promoted. 2026-12-23 (BP app news 05; Jesse: "Yes make sure there's a page fix", and "Yes" to Place pages like District 742's): a Place in the app at its Sartell Administrative Office, so its posts show its logo and its name opens its page. Address, phone and links: two separate checks agreed.
 
 ## Scheels Athletic Complex
 ```yaml
