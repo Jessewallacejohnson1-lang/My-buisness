@@ -216,10 +216,9 @@ struct TownNewsCard: View {
                     .appleFont(12)
                     .foregroundStyle(Hue.inkSecondary)
                     .lineLimit(1)
-                    // The same 44 pt reach as "In Community" on this line: down and sideways, clear of the words above.
-                    .padding(PostCardMetric.communityReach)
+                    .padding(PostCardMetric.whenReach)
                     .contentShape(Rectangle())
-                    .padding(-PostCardMetric.communityReach)
+                    .padding(-PostCardMetric.whenReach)
             }
             .buttonStyle(.press(.dim))
             .padding(.top, PostCardMetric.whenTop)
@@ -627,6 +626,9 @@ enum PostCardMetric {
     static let communityGap: CGFloat = 4
     /// Its tap reaches 44 pt tall: 6 up (the words end 7 above), 24 down, 14 to each side.
     static let communityReach = EdgeInsets(top: 6, leading: 14, bottom: 24, trailing: 14)
+    /// A News post's day line reaches 44 pt in the feed: 8 up (1 into the words' foot), its 14 of text, then the 22 down to
+    /// the next card, which takes the last 2 of the 24 (measured by taps, post-card 11).
+    static let whenReach = EdgeInsets(top: 8, leading: 14, bottom: 24, trailing: 14)
 }
 
 /// Nextdoor's local news card, measured off its screens as the approved round 3 mock draws it (BP app news 02,
