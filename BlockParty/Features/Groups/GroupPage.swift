@@ -498,7 +498,7 @@ struct GroupPage: View {
             calendar = read
             calendarRead = true
         }
-        if inside, !locked, let next = GroupCards.next(calendarRead ? calendar.meetings : group.meetings, now: .now) {
+        if inside, !locked, let next = GroupCards.next(meetings, now: .now) {
             GroupAgenda.shared.shown(group, next)
         }
     }
@@ -938,8 +938,12 @@ struct GroupPage: View {
     // MARK: Coming up
 
     private var upcoming: [DailyEvent] {
-        locked ? [] : Self.comingUp(GroupCalendar.plans(group, meetings: calendarRead ? calendar.meetings : group.meetings,
-                                                         events: events), now: .now)
+        locked ? [] : Self.comingUp(GroupCalendar.plans(group, meetings: meetings, events: events), now: .now)
+    }
+
+    /// The get-togethers Coming up and the Calendar page list, one rule for both (`GroupCalendar.meetings`).
+    private var meetings: [TownGroup.Meeting] {
+        GroupCalendar.meetings(group, read: calendar, answered: calendarRead)
     }
 
     /// With something coming up, or for whoever may add to it once the read says nothing is, as the Calendar card was.
@@ -1192,7 +1196,7 @@ struct GroupPage: View {
 
     /// The Calendar's page: the month, its days' lists, the + and Add when you meet (start-a-group 05).
     private var calendarPage: some View {
-        let plans = GroupCalendar.plans(group, meetings: calendar.meetings, events: events)
+        let plans = GroupCalendar.plans(group, meetings: meetings, events: events)
         return ScrollView(showsIndicators: false) {
             GroupCalendarView(plans: plans, adds: calendar.adds, admin: group.isAdmin,
                               meets: group.schedule != nil || calendar.rule != nil, takesOff: calendar.takesOff,
