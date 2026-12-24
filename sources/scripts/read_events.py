@@ -197,6 +197,9 @@ LEVEL_SHORT = {"Middle school": "MS"}  # "C-squad" stays whole: the merge rule t
 TITLE_NAMES = {"Heritage Christian Maple Grove": "Heritage Christian",
                "Heritage Christian Academy Maple Grove": "Heritage Christian"}
 
+# A hyphen inside one school's own name, not between a co-op's towns: "Totino-Grace" is no "Totino", "UW-Stout" no "UW".
+ONE_NAME = re.compile(r"^(?:Totino|UW|MSU|Minnesota|Concordia|University\b.*)-")
+
 
 def game_title(teams, sport, level=""):
     """A game's title by the title-and-place rules, "<home> <sport> vs <away>", then " · <level>"
@@ -211,7 +214,7 @@ def game_title(teams, sport, level=""):
     if len(title()) > TITLE_MAX:
         names = [SCHOOL_KIND.sub("", n) for n in names]
     if len(title()) > TITLE_MAX:
-        names = [n.split("-")[0] for n in names]
+        names = [n if ONE_NAME.match(n) else short_team(n.split("-")[0]) for n in names]
     if len(title()) > TITLE_MAX:
         lv = LEVEL_SHORT.get(lv) or re.sub(r"^(\d+th) grade\b", r"\1", lv, flags=re.I)
     return title()
@@ -2826,6 +2829,8 @@ def t_a_games_title_names_both_teams():
              "Detroit Lakes Boys Basketball vs Sauk Rapids · C2-squad"),
             (["Sauk Rapids-Rice MS", "Willmar MS"], "Girls Basketball", "8th Grade", "Sauk Rapids Girls Basketball vs Willmar · 8th"),
             (["Heritage Christian Maple Grove", "Cass Lake"], "Boys Basketball", "", "Heritage Christian Boys Basketball vs Cass Lake"),
+            (["Totino-Grace", "St. Cloud"], "Boys Hockey", "JV", "Totino-Grace Boys Hockey vs St. Cloud · JV"),
+            (["Paynesville Area-EVW", "Albany"], "Gymnastics", "JV", "Paynesville Gymnastics vs Albany · JV"),
             # One that fits keeps its co-op whole.
             (["Eden Valley-Watkins", "Foley"], "Volleyball", "", "Eden Valley-Watkins Volleyball vs Foley")]:
         got = game_title(teams, sport, level)
