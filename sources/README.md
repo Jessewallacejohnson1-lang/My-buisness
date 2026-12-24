@@ -239,9 +239,11 @@ his ticks (ADR-022). Discovery never re-tiers on its own.
   `scripts/spots.py` puts each upcoming Event at a spot, in this order: `spots/<town>-mn.yaml`
   (a place line matched whole with its town, chosen by hand: a downtown, an away place the maps
   miss, or `null` for a line naming no one place); an entry's `venue_at` and `at`; else where
-  Overture and OpenStreetMap agree (`scripts/find_spots.py`, rules in its docstring). Online and
-  a bare town name no one place too: `club_events.no_place` is set and the Event page shows no
-  Map button. Apple's spots are never used, since Apple's terms forbid storing them or drawing
+  Overture and OpenStreetMap agree (`scripts/find_spots.py`, rules in its docstring). Online, a bare town
+  (the near towns, and any Minnesota city on `spots/minnesota-cities.txt`), a town and another state ("Naples, Fla.")
+  and a state or region alone ("Southern California") name no one place too (`where.is_nowhere`, BP app no-one-place
+  01): `club_events.no_place` is set and the Event page shows no Map button. The morning report lists each line newly
+  marked, with its case, under "New at no one place". Apple's spots are never used, since Apple's terms forbid storing them or drawing
   them on our Mapbox map (Jesse, 2026-11-06). A place line the maps can't agree on stays without
   a spot and opens Apple Maps, until someone adds it here, or until two searches agree on its street address:
   `spots/found-by-address.yaml` holds the 81 found by hand on 2026-11-09, and `scripts/venue_spots.py` does the same
@@ -275,6 +277,14 @@ his ticks (ADR-022). Discovery never re-tiers on its own.
 
 Moved from `MEMORY.md` on 2026-12-03 (BP app faster-ships 07). They outrank the rules above;
 rewrite a rule's line when Jesse changes it.
+
+- 2026-12-24 — **Community Events lead the morning's standouts** (Jesse, 2026-12-23: "things for the community are
+  more events of the day. So DJ Henry, I feel like should be above that because it's fun"; BP app event-of-the-day
+  02). What is open to everyone and fun or useful ranks above every game and meet that is not a Big game
+  (Importance 4 or 5); the Town's top pick is never a plain game while a community Event is worth going to. The
+  model's rules say it (`sources/models/standouts.md`), and the step that saves its list holds it whatever the
+  model answered (`plan_standouts` in `morning.py`: a `sports` line under Importance 4 goes after every other
+  line). A part of the day with only games keeps its best game and is not filled.
 
 - 2026-12-23 — **One account, one place: the body that runs it** (Jesse, on a District 742 post shown as Kennedy
   Community School's: "That is wrong. It should be District 742"; BP app news 04). A Facebook or Instagram account is

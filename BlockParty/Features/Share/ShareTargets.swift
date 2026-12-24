@@ -45,12 +45,24 @@ enum MessagesComposer {
 /// Photos add-only save. iOS prompts for add permission on first write; the
 /// usage string is NSPhotoLibraryAddUsageDescription (Task 4, Step 4).
 enum PhotoSaver {
-    static func save(_ image: UIImage) {
-        PHPhotoLibrary.shared().performChanges {
-            PHAssetChangeRequest.creationRequestForAsset(from: image)
-        } completionHandler: { success, _ in
-            // Only confirm on a real save; a denied/failed write gets an error tick, not a false success.
-            DispatchQueue.main.async { success ? Haptics.success() : Haptics.error() }
+    /// "Save image": true only once Photos has the picture, so the sheet says "Saved" for one that is there (BP app
+    /// break-it 09). No picture yet (the card's photo is still loading) or a write Photos turned down (its access set
+    /// to None) is false, with the error buzz.
+    static func save(_ image: UIImage?, write: (UIImage) async -> Bool = PhotoSaver.write) async -> Bool {
+        guard let image else {
+            Haptics.error()
+            return false
         }
+        Haptics.light()
+        let saved = await write(image)
+        saved ? Haptics.success() : Haptics.error()
+        return saved
+    }
+
+    /// The write itself; false when Photos turns it down.
+    static func write(_ image: UIImage) async -> Bool {
+        (try? await PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest.creationRequestForAsset(from: image)
+        }) != nil
     }
 }
