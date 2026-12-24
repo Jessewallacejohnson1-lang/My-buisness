@@ -3,7 +3,8 @@
 //  Block Party — the Town's Groups, once (BP app codebase-health-3 08). One model held by the session: every screen
 //  that shows a Group (You, Friends, Search, a chat, the hello pill, the Group page) reads it, so a join, an Admin's
 //  edit or close, or an ask shows everywhere at once. Being in a Group stays `RealLifeActions`' (its member write);
-//  this tells it each read.
+//  this tells it each read, and asks it who's in what to split the list into your Groups and Groups to join, once
+//  for Friends, your Profile, You and Send to (BP app codebase-health-5 05).
 //
 
 import Foundation
@@ -18,6 +19,15 @@ final class GroupsModel {
     private(set) var askFailures: [String: Int] = [:]
     /// An Admin's change to a Group the list doesn't hold (not read yet, or a DEBUG sample), kept until a read has it.
     private var kept: [String: TownGroup] = [:]
+
+    /// Groups just joined from a Join row, still under Groups to join showing Joined until `joinedHold` is up.
+    private(set) var holding: Set<String> = []
+    /// Whether you're in a Group, this session's joins and leaves laid over the read (`RealLifeActions.member`; the
+    /// session sets it). The read's own word until then.
+    @ObservationIgnored var isMember: (TownGroup) -> Bool = { $0.joined }
+    /// A Group just joined holds its Joined this long before it moves up into yours: Attend's hold (BP app taste
+    /// buttons-and-pills 2026-10-19).
+    @ObservationIgnored private let joinedHold: Duration
 
     /// Told each fresh read, so `RealLifeActions` knows who's in what (the session sets it).
     @ObservationIgnored var onRead: (([TownGroup]) -> Void)?
@@ -36,11 +46,52 @@ final class GroupsModel {
 
     /// Every read and write through `supabase`, the session's one client. Under DEBUG `-town-offline` each fails;
     /// `-town-samples` reads the Town's real Groups, as Search always has, and its writes go nowhere.
-    init(supabase: Supabase) {
+    init(supabase: Supabase, joinedHold: Duration = .milliseconds(750)) {
         api = CommunityAPI(supabase)
+        self.joinedHold = joinedHold
     }
 
     func group(_ id: String) -> TownGroup? { all?.first { $0.id == id } ?? kept[id] }
+
+    // MARK: Yours, and the rest to join
+
+    /// The Groups you're in, in the read's order (Search's).
+    var yours: [TownGroup] { (all ?? []).filter(isMember) }
+
+    /// Your Groups, and Groups to join in their order; one just joined stays with the rest while it shows Joined.
+    func split(now: Date) -> (mine: [TownGroup], open: [TownGroup]) {
+        Self.split(all ?? [], member: { isMember($0) && !holding.contains($0.id) }, now: now)
+    }
+
+    /// Every Group in Groups to join's order, yours among them (See all, each row with Join or Joined).
+    func everyGroup(now: Date) -> [TownGroup] { Self.split(all ?? [], member: { _ in false }, now: now).open }
+
+    /// Yours stay in the read's order; the rest go invited first, then soonest get-together.
+    static func split(_ all: [TownGroup], member: (TownGroup) -> Bool, now: Date) -> (mine: [TownGroup], open: [TownGroup]) {
+        // "2026-11-03 18:00"; "~" sorts after every digit, so a group with no get-together still
+        // to come (or no time) comes after those that have one; ties keep Search's order.
+        func next(_ group: TownGroup) -> String {
+            GroupJoinRow.next(group, now: now).map { $0.day + " " + ($0.time ?? "~") } ?? "~"
+        }
+        // Each group's next get-together worked out once, not on every comparison of the sort.
+        let keyed: [(at: Int, next: String, group: TownGroup)] =
+            all.filter { !member($0) }.enumerated().map { (at: $0.offset, next: next($0.element), group: $0.element) }
+        // A Group you were invited to comes first (start-a-group 02).
+        let open = keyed.sorted { a, b in
+            let (ai, bi) = (a.group.invitedBy != nil, b.group.invitedBy != nil)
+            return ai != bi ? ai : a.next != b.next ? a.next < b.next : a.at < b.at
+        }.map(\.group)
+        return (all.filter(member), open)
+    }
+
+    /// A Join row's Join took: Joined shows on its row, then the Group moves up into yours.
+    func joined(_ group: TownGroup) {
+        holding.insert(group.id)
+        Task {
+            try? await Task.sleep(for: joinedHold)
+            holding.remove(group.id)
+        }
+    }
 
     // MARK: Reads
 
@@ -84,6 +135,7 @@ final class GroupsModel {
         kept = [:]
         asked = []
         askFailures = [:]
+        holding = []
     }
 
     // MARK: Writes

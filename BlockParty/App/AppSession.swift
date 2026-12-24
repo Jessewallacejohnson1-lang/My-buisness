@@ -79,6 +79,7 @@ final class AppSession {
             if !member { Task { await groups.read(fresh: true) } }
         }
         groups.onRead = { [weak actions] in actions?.read($0) }
+        groups.isMember = { [weak actions] in actions?.member($0).isMember ?? $0.joined }
         groups.onChange = { [weak searchModel] in searchModel?.show($0) }
         searchModel.readGroups = { [weak groups] in await groups?.read() }
         // A hide leaves the calendar at once; once it reaches the server, which leaves it out too, the calendar reads again
