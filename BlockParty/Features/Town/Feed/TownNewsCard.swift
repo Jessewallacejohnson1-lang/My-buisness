@@ -210,11 +210,20 @@ struct TownNewsCard: View {
                 .padding(.top, PostCardMetric.rowTop)
             postWords()
                 .padding(.top, PostCardMetric.wordsTop)
-            Text(news.postedLine())
-                .appleFont(12)
-                .foregroundStyle(Hue.inkSecondary)
-                .lineLimit(1)
-                .padding(.top, PostCardMetric.whenTop)
+            // The day and where it was posted opens that post (post-card 11); the look stays the plain grey line.
+            Button(action: openPost) {
+                Text(news.postedLine())
+                    .appleFont(12)
+                    .foregroundStyle(Hue.inkSecondary)
+                    .lineLimit(1)
+                    .padding(PostCardMetric.whenReach)
+                    .contentShape(Rectangle())
+                    .padding(-PostCardMetric.whenReach)
+            }
+            .buttonStyle(.press(.dim))
+            .padding(.top, PostCardMetric.whenTop)
+            .accessibilityLabel(news.postedSpoken())
+            .accessibilityHint("Opens the post")
         }
         .padding(.horizontal, PostCardMetric.side)
         .padding(.bottom, PostCardMetric.bottom)
@@ -617,6 +626,9 @@ enum PostCardMetric {
     static let communityGap: CGFloat = 4
     /// Its tap reaches 44 pt tall: 6 up (the words end 7 above), 24 down, 14 to each side.
     static let communityReach = EdgeInsets(top: 6, leading: 14, bottom: 24, trailing: 14)
+    /// A News post's day line reaches 44 pt in the feed: 8 up (1 into the words' foot), its 14 of text, then the 22 down to
+    /// the next card, which takes the last 2 of the 24 (measured by taps, post-card 11).
+    static let whenReach = EdgeInsets(top: 8, leading: 14, bottom: 24, trailing: 14)
 }
 
 /// Nextdoor's local news card, measured off its screens as the approved round 3 mock draws it (BP app news 02,
@@ -787,6 +799,12 @@ extension TownNews {
     /// a site's name without its ending, as a photo's credit says it (taste/town.md 2026-10-19).
     func postedLine() -> String {
         [published?.formatted(.dateTime.month(.wide).day()), Self.postedOn(post)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// The posted line read aloud (post-card 11): "Posted November 11 on Instagram".
+    func postedSpoken() -> String {
+        (["Posted", published?.formatted(.dateTime.month(.wide).day())] + [Self.postedOn(post).map { "on \($0)" }])
+            .compactMap { $0 }.joined(separator: " ")
     }
 
     nonisolated static func postedOn(_ url: URL) -> String? {

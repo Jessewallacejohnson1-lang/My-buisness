@@ -1,6 +1,6 @@
 //
 //  BrowseByCategory.swift
-//  Block Party — "Browse by category" on Search's All page, under Popular this weekend (BP app backlog 76): onboarding's
+//  Block Party — "Browse by category" on Search's All page, last, under For you (BP app backlog 76, 130): onboarding's
 //  Interest circles as chips, Apple's symbol in Luma's colour and the word, two rows that scroll sideways together. A
 //  circle shows only while the Event calendar holds an Event not over that fits it, the busiest first, and none that a
 //  tile at the top already opens (backlog 109). A tap pushes its own page: its Events by day, the Place page's list.

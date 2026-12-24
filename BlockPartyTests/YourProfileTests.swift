@@ -433,6 +433,39 @@ final class YourProfileTests: XCTestCase {
         XCTAssertNil(row?["interests"], "the Interests never read stay")
     }
 
+    /// Break-it 37: a saved name past Edit profile's old 24 letters opens whole, and a save that changes only the
+    /// bio sends no name, so the name stays as it was.
+    func testALongSavedNameOpensWholeAndABioOnlySaveKeepsIt() async {
+        let long = "Mary Elizabeth Schwartzberg"
+        server.answers["town_profiles"] = FakeServer.Answer(body: """
+            [{"user_id":"a","display_name":"\(long)","avatar_url":"photo-a","interests":["coffee"],
+              "onboarded_at":"2026-10-01T12:00:00Z","created_at":"2026-09-01T12:00:00Z"}]
+            """)
+        let profile = model()
+        await profile.read()
+        let shown = ProfileModel.typedName(profile.displayName, saved: profile.displayName)
+        XCTAssertEqual(shown, long, "Edit profile's box opens on the whole name")
+
+        let problem = await profile.save(name: shown, image: nil, interests: ["coffee"], bio: "Coffee and lakes.")
+
+        XCTAssertNil(problem)
+        XCTAssertEqual(savedRow?["bio"] as? String, "Coffee and lakes.")
+        XCTAssertNil(savedRow?["display_name"], "the name was not changed, so it is not sent")
+        XCTAssertEqual(profile.displayName, long)
+    }
+
+    /// A new name stops at 80 letters, onboarding's limit; a saved name is never cut, however long, and a letter
+    /// fixed in it keeps the rest.
+    func testATypedNameStopsAt80Letters() {
+        XCTAssertEqual(ProfileModel.typedName(String(repeating: "a", count: 81), saved: "Avery"),
+                       String(repeating: "a", count: 80))
+        XCTAssertEqual(ProfileModel.typedName("Mary Elizabeth Schwartzberg"), "Mary Elizabeth Schwartzberg")
+        let old = String(repeating: "b", count: 100)
+        XCTAssertEqual(ProfileModel.typedName(old, saved: old), old)
+        XCTAssertEqual(ProfileModel.typedName("c" + old.dropFirst(), saved: old), "c" + old.dropFirst())
+        XCTAssertEqual(ProfileModel.typedName(old + "c", saved: old), old, "it can't grow past its own length")
+    }
+
     /// A bio cleared on purpose, once read, is still cleared; the photo stays.
     func testABioClearedAfterTheReadIsCleared() async {
         server.answers["town_profiles"] = FakeServer.Answer(body: """

@@ -413,6 +413,16 @@ final class ProfileModel {
         return nil
     }
 
+    /// The name shown stops at onboarding's 80 letters for the first and last name.
+    nonisolated static let nameLimit = 80
+
+    /// A name as typed, stopped at `nameLimit` letters. The `saved` name is never cut: one already longer keeps its
+    /// own length as the limit. Edit profile once cut it to 24 as it opened, and a save of only the bio sent the cut
+    /// name (BP app break-it 37).
+    nonisolated static func typedName(_ text: String, saved: String? = nil) -> String {
+        String(text.prefix(max(nameLimit, saved?.count ?? 0)))
+    }
+
     /// Nextdoor's 150 letters; the database holds the same line.
     nonisolated static let bioLimit = 150
 
