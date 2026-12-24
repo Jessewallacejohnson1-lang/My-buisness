@@ -194,7 +194,8 @@ LEVEL_SHORT = {"Middle school": "MS"}  # "C-squad" stays whole: the merge rule t
 
 # A school whose league name is longer than what neighbours, and its team's short_name in the app, call it. In a title
 # only: short_team's name is also a team's id and what live scores match on.
-TITLE_NAMES = {"Heritage Christian Maple Grove": "Heritage Christian"}
+TITLE_NAMES = {"Heritage Christian Maple Grove": "Heritage Christian",
+               "Heritage Christian Academy Maple Grove": "Heritage Christian"}
 
 
 def game_title(teams, sport, level=""):

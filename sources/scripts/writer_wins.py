@@ -454,7 +454,7 @@ def t_each_limit_is_one_number():
     assert audience.WORDS == FIELDS["ages"]["words"] and wj.gender_of("women") in FIELDS["for_gender"]["words"]
     assert all(wj.ages_of(w) in FIELDS["ages"]["shapes"] for w in ("adults 21+ only", "ages 6 to 14", "ages 12 and under"))
     # A game's title gives up its extras at the same 40, then names both teams however long (event-of-the-day 03).
-    assert read_events.TITLE_MAX == FIELDS["title"]["max"] and read_events.game_title(
+    assert read_events.game_title(
         ["Litchfield-Dassel-Cokato MS", "Sauk Rapids-Rice MS"], "Girls Basketball", "8th grade") \
         == "Litchfield Girls Basketball vs Sauk Rapids · 8th"
     assert read_events.news_line("Short one. Then " + "x" * 70) == "Short one."

@@ -853,8 +853,8 @@ def game_of(it, title):
 GAME_TITLE = re.compile(r"^\S.*? vs\.? (?P<them>.+?)(?: · .+?)?(?:: .+)?$")
 
 
-# A bar's showing of a game is no game: "Vikings vs Colts Game Day at Neighbors Route 75", "Watch Party: Vikings vs Bears".
-SHOWN_AT = re.compile(r"\b(?:game day|(?:watch|viewing) party)\b", re.I)
+# A bar's showing of a game is no game: "Vikings vs Colts on the Big Screen at Bad Habit", "Watch Party: Vikings vs Bears".
+SHOWN_AT = re.compile(r"\b(?:game day|(?:watch|viewing) party)\b| vs\.? .+ at ", re.I)
 
 
 def town_sees(r):
@@ -1005,7 +1005,7 @@ def listed_facts(row, home=HOME):
     poster = row.get("source_name") or ""
     place = meets_at(tidy_place(row.get("location"), home), poster, tidy_title(row["title"], poster), home)
     return {"day": day, "last": event_days(row)[1], "at": t and datetime.combine(day, t), "place": words(place, PLACE_STOP),
-            "entry": where(place, poster, home=home), "title": words(tidy_title(row["title"], poster)), **place_facts(place, poster),
+            "entry": where(place, poster, home=home), "title": words(tidy_title(row["title"], poster, event=not is_game(row))), **place_facts(place, poster),
             "own_id": real_uid(row.get("source_uid")), "game": is_game(row), "poster": poster.strip(),
             "followers": row.get("followers_only") is True, "activity": (row.get("activity_name") or "").strip(),
             "league_meet": str(row.get("source_uid") or "").startswith("mshsl:meet:")}
@@ -2427,7 +2427,7 @@ def t_long_titles_shortened_and_kept():
     chapel = item(title="Anniversary of the Dedication of Sacred Heart Chapel", source_uid="sisters:1")
     hockey = item(title="Sartell-Sauk Rapids Girls Hockey vs Fergus Falls", source_uid="mshsl:9",
                   game={"sport": "Girls Hockey", "teams": ["Sartell-Sauk Rapids", "Fergus Falls"]})
-    party = item(title="Vikings vs Colts Game Day at Neighbors Route 75", source_uid="bar:1", interest="watch_sports")
+    party = item(title="Vikings vs Colts on the Big Screen at Neighbors", source_uid="bar:1", interest="watch_sports")
     assert long_titles([chapel, hockey, party, item()]) == [chapel["title"], party["title"]], \
         "every title over 40 is listed but a game's, which names both teams (event-of-the-day 03); a bar's showing is no game"
     night = item(title="Cathedral Boys Hockey vs Holy Family Catholic: Senior Night", source_uid="x:1", interest="watch_sports")
@@ -3009,6 +3009,9 @@ def t_posted_twice():
     twin = dict(old, mentions=[{"source_name": "SJU Athletics", "source_url": game["source_url"], "source_uid": "4852614"}])
     moved = run([item(source_uid="4852614", **dict(game, start="2026-10-29T19:00:00-05:00"))], [twin])["events"][0]
     assert moved["id"] == old["id"] and moved["row"]["start_time"] == "7 PM" and moved["row"]["source_uid"] == "4168764", moved
+    night = dict(game, title="SJU Basketball vs Concordia-Moorhead: Senior Night")  # past 40, and still one game
+    again = run([item(source_uid="campus:2", **night)], [dict(old, title=night["title"], category="watch_sports")])["events"]
+    assert [e["id"] for e in again] == [old["id"]], "a long named game posted again lands on its row"
     at = dict(game, title="", place="Sartell High School Gym, Auxiliary", source_name="Sartell High School")
     levels = [item(source_uid="bound:c", **dict(at, title="Apollo Boys Basketball vs Sartell · C-squad")),
               item(source_uid="bound:c2", **dict(at, title="Apollo Boys Basketball vs Sartell · C2-squad"))]
