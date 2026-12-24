@@ -206,10 +206,8 @@ struct FeedCommentSheet: View {
 
     /// Anonymous accounts read but don't write (Jesse's decision 2).
     private var canComment: Bool {
-        #if DEBUG
         // `-town-posts-place`: the box shows on the samples, to shoot its words (break-it 26).
         if LaunchFlags.has(.townPostsPlace) { return true }
-        #endif
         return actions?.hasAccount == true && AuthStore.shared.userId != nil
     }
 
