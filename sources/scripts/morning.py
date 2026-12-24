@@ -457,7 +457,7 @@ def summary_lines(prep, result, written):
     lines += [f"- Folded: {detail}" for what, detail in result["outcomes"] if what == "folded"]
     lines += repeat_check_lines(result)
     lines += [f"- Still over {write_judged.TITLE_MAX} characters: {g['row']['title']}" for g in result["events"]
-              if g["row"] and len(g["row"]["title"]) > write_judged.TITLE_MAX]
+              if g["row"] and len(g["row"]["title"]) > write_judged.TITLE_MAX and not write_judged.is_game(g["row"])]
     lines += [f"- Still past its 2 lines: {n['title']}" for n in news if not write_judged.headline_fits(n["title"])]
     lines += [f"- Cancelled: {str(o['event_date'])[:10]} {o['title']}, gone from its schedule" for o in result.get("cancelled", [])]
     lines += [f"- Back on: {str(o['event_date'])[:10]} {o['title']}" for o in result.get("restored", [])]
@@ -2910,9 +2910,8 @@ def tied_to_their_posts():
 
 def games_aside():
     """The titles step, the save's [long title] check and the describe layout agree, offline: Oct 28's
-    long game titles as Bound's calendars give them now (each read by its reader, so short), a
-    campus game and a judge's game still over 40 (both go to the titles step, review of 06d3b8e0),
-    and Events that aren't games. No game is ever laid out to describe (write_judged.is_game)."""
+    long game titles as Bound's calendars give them now, a campus game and a judge's game over 40 (a game
+    names both teams, so none goes to the titles step: event-of-the-day 03), and Events that aren't games. No game is ever laid out to describe (write_judged.is_game)."""
     import ast, io
     from read_events import bound_items, pathify_items
 
@@ -2954,13 +2953,12 @@ def games_aside():
     rows = [dict(g["row"], id=g["row"]["source_uid"]) for g in result["events"]]
     laid = [e["title"] for e in to_research(rows)]
     return [(len(games) == 7 and all("game" in i or "Athletics" in i["source_name"] for i in games) and len(rows) == len(items)
-             and titles == flagged == ["SJU Basketball vs University of Wisconsin-Eau Claire",
-                                       "Cathedral Boys Hockey vs Academy of Holy Angels",
-                                       "Anniversary of the Dedication of Sacred Heart Chapel",
+             and [g["row"]["title"] for g in result["events"]].count(judge["title"]) == 1
+             and titles == flagged == ["Anniversary of the Dedication of Sacred Heart Chapel",
                                        "Vikings vs Colts Game Day at Neighbors Route 75 Bar and Grill"]
              and laid == [write_judged.tidy_title(i["title"]) for i in others],
-             "the titles step, the save's long-title check and the describe layout agree: Oct 28's games come short from "
-             "their readers, every title over 40 (a game's too) is in both, no game is laid out to describe")]
+             "the titles step, the save's long-title check and the describe layout agree: every title over 40 but a "
+             "game's is in both, a judge's game keeps its teams and its night, no game is laid out to describe")]
 
 
 def missed_mornings_described():
