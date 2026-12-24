@@ -57,9 +57,10 @@ struct ProfileFace {
 
     /// A neighbour's followers with your own Follow or Unfollow laid over `get_profile`'s number, so it moves the
     /// moment you tap, as a Place's does (break-it 23). `countsYou`: you followed them at that read, so the number
-    /// already has you.
-    static func followers(read: Int?, countsYou: Bool, following: Bool) -> Int? {
-        read.map { max(0, $0 + (following ? 1 : 0) - (countsYou ? 1 : 0)) }
+    /// already has you; nil when that isn't known, and the number shows as it was sent.
+    static func followers(read: Int?, countsYou: Bool?, following: Bool) -> Int? {
+        guard let read, let countsYou else { return read }
+        return max(0, read + (following ? 1 : 0) - (countsYou ? 1 : 0))
     }
 
     /// The next plans of a list in the Calendar's order (`YouCalendar.going`): those not over

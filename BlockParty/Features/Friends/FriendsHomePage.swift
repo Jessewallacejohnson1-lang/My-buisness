@@ -1035,8 +1035,9 @@ struct NeighborPage: View {
     @State private var extras: ProfileExtras?
     /// `get_profile` has answered, or failed: the counts' skeleton goes either way.
     @State private var extrasAnswered = false
-    /// You followed them when `extras` was read, so its followers number already has you (break-it 23).
-    @State private var extrasCountYou = false
+    /// You followed them when `extras` was read, so its followers number already has you (break-it 23). Nil until
+    /// the follow read beside it answers, and when it failed.
+    @State private var extrasCountYou: Bool?
     /// A plan or a Group opens on the shell's stack (codebase-health-3 06).
     @Environment(Opener.self) private var opener
     /// Their posts you may see (backlog 71), read with the rest and again when where you stand changes.
@@ -1132,14 +1133,15 @@ struct NeighborPage: View {
         if you.going == nil { await you.refresh() }
         async let posted: Void = posts.load()
         // Whether you follow them is read beside their followers, so the two agree: the count then moves with your
-        // own Follow or Unfollow (break-it 23). A read that failed: what the sheet's row shows.
+        // own Follow or Unfollow (break-it 23). The page never waits for it.
         async let followed = actions.refreshFollow(follow)
         let read = try? await ProfileAPI(.app).getProfile(neighbor.userId)
-        let countsYou = await followed ?? following
         if let read {
             extras = read
-            extrasCountYou = countsYou
+            extrasCountYou = nil
         }
+        let countsYou = await followed
+        if read != nil { extrasCountYou = countsYou }
         await posted
         // A read cut off by a change of where you stand is read again by the next one.
         if !Task.isCancelled { extrasAnswered = true }

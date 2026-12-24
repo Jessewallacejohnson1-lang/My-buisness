@@ -1111,7 +1111,7 @@ final class RealLifeActionsTests: XCTestCase {
         let countsYou = await actions.refreshFollow(Self.sam)
         XCTAssertEqual(countsYou, false, "the read says whether the server's number counts you")
         let shown = {
-            ProfileFace.followers(read: 4, countsYou: countsYou ?? true,
+            ProfileFace.followers(read: 4, countsYou: countsYou,
                                   following: actions.follow(Self.sam, unread: true).isFollowing)
         }
         XCTAssertEqual(shown(), 4, "get_profile's number until you tap")
@@ -1133,8 +1133,11 @@ final class RealLifeActionsTests: XCTestCase {
     }
 
     /// The number `get_profile` sent counts you when you followed them at that read: Unfollow takes one off, Follow
-    /// adds none. Never under zero, and unknown stays unknown.
+    /// adds none. Never under zero, and unknown stays unknown. A follow read that failed leaves the number as sent,
+    /// whatever the sheet's row guesses, so a later read can't move it with no tap.
     func testAPersonsFollowersCountYouOnce() {
+        XCTAssertEqual(ProfileFace.followers(read: 4, countsYou: nil, following: true), 4)
+        XCTAssertEqual(ProfileFace.followers(read: 4, countsYou: nil, following: false), 4)
         XCTAssertEqual(ProfileFace.followers(read: 4, countsYou: true, following: true), 4)
         XCTAssertEqual(ProfileFace.followers(read: 4, countsYou: true, following: false), 3)
         XCTAssertEqual(ProfileFace.followers(read: 4, countsYou: false, following: true), 5)
