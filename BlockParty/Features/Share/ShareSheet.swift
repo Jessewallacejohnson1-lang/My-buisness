@@ -323,8 +323,7 @@ struct ShareSheet: View {
                         .foregroundStyle(Hue.ink)
                         .contentTransition(.symbolEffect(.replace))
                 } action: {
-                    center.saveImage()
-                    saved = true
+                    Task { if await center.saveImage() { saved = true } }
                 }
                 ShareRound(word: "More", fill: Hue.fill) {
                     Image(systemName: "ellipsis").font(.glyph(ShareMetric.glyph, weight: .semibold)).foregroundStyle(Hue.ink)

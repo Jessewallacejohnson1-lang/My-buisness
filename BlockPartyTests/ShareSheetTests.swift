@@ -372,4 +372,30 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertEqual(parts.queryItems?.first { $0.name == "subject" }?.value, "Wrong detail on Flour & Flower")
         XCTAssertEqual(parts.queryItems?.count, 2)
     }
+
+    // MARK: Save image (BP app break-it 09)
+
+    /// "Saved" is only for a picture Photos took.
+    func testSaveImageIsSavedOnceTheWriteWorks() async throws {
+        let card = UIImage(cgImage: try XCTUnwrap(Self.solid(width: 4, height: 4)))
+        var wrote: [UIImage] = []
+        let saved = await PhotoSaver.save(card) { wrote.append($0); return true }
+        XCTAssertTrue(saved)
+        XCTAssertEqual(wrote, [card], "the card itself went to Photos, once")
+    }
+
+    /// Photos turned the write down (its access set to None): no "Saved".
+    func testSaveImageIsNotSavedWhenPhotosTurnsItDown() async throws {
+        let card = UIImage(cgImage: try XCTUnwrap(Self.solid(width: 4, height: 4)))
+        let saved = await PhotoSaver.save(card) { _ in false }
+        XCTAssertFalse(saved)
+    }
+
+    /// The card's photo is still on its way, so there is no picture yet: nothing is written and nothing says "Saved".
+    func testSaveImageIsNotSavedWhileTheCardStillLoads() async {
+        var wrote = 0
+        let saved = await PhotoSaver.save(nil) { _ in wrote += 1; return true }
+        XCTAssertFalse(saved)
+        XCTAssertEqual(wrote, 0)
+    }
 }

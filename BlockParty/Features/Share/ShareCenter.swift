@@ -294,12 +294,8 @@ final class ShareCenter: ObservableObject {
         Haptics.light()
     }
 
-    /// "Save image": the card's picture, to Photos (add-only).
-    func saveImage() {
-        guard let img = renderedImage() else { return }
-        Haptics.light()
-        PhotoSaver.save(img)
-    }
+    /// "Save image": the card's picture, to Photos (add-only). True only once Photos has it (`PhotoSaver.save`).
+    func saveImage() async -> Bool { await PhotoSaver.save(renderedImage()) }
 
     /// WhatsApp and Messenger, each only where it's on the phone (`LSApplicationQueriesSchemes`).
     enum OtherApp {
