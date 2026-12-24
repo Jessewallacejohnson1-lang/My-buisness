@@ -82,9 +82,10 @@ final class CommentThread {
 
     private var shown: Int { comments.filter { !$0.posting }.count }
 
-    /// A read's posts, wherever it was made (a Town refresh, a Profile's posts, the bell): each one whose comments
-    /// were opened says the read's count from then on, with no sheet opening (BP app break-it 29). Yours still on its
-    /// way counts on top as it lands.
+    /// A fresh read's posts (a Town refresh, a Profile's posts, the bell): each one whose comments were opened says
+    /// the read's count from then on, with no sheet opening (BP app break-it 29). Yours still on its way counts on top
+    /// as it lands. Only from a read whose function sends the count: `get_post`, `get_tag_posts`, `get_my_likes` and
+    /// `get_following_news` send none, which reads as 0 and would wipe a right number.
     static func read(posts: [TownPost]) {
         for post in posts { kept[post.id]?.read(post.comments) }
     }

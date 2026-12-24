@@ -546,6 +546,10 @@ final class TownFeed {
                 self.cameBackAt = nil
             }
             readActions(new)
+            // A fresh read's comment counts, for each post and News whose comments were opened (BP app break-it 29);
+            // never a kept list's, which is older than what the sheet left.
+            CommentThread.read(posts: new.compactMap(\.post))
+            CommentThread.read(news: new.compactMap(\.news))
             let rolled = rollDue && !fingerDown
             if entries == nil || freshOrder || rolled || (freshDue && atTop && !fingerDown) {
                 if rollDue {

@@ -24,7 +24,8 @@ final class PostsRead {
     func load() async {
         do {
             let fresh = try await read()
-            CommentThread.read(posts: fresh)
+            // A Profile's read sends each post's comment count; a #tag's sends none, which reads as 0 (BP app break-it 29).
+            if person != nil { CommentThread.read(posts: fresh) }
             posts = fresh
             failed = false
         } catch {

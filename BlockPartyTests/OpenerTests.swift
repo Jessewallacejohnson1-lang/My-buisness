@@ -707,17 +707,14 @@ final class OpenerTests: XCTestCase {
     func testAPostsLinkWaitsThenOpensThePostOrTown() async {
         let (opener, _, _, _, _) = await made(tab: .search)
         let id = "5b2c3d4e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
-        var post = TownPost(id: id, poster: .init(id: "sam-1", name: "Sam Rivera"), words: "Snow day", posted: now,
+        let post = TownPost(id: id, poster: .init(id: "sam-1", name: "Sam Rivera"), words: "Snow day", posted: now,
                             leavesAt: now.addingTimeInterval(86_400))
-        let thread = CommentThread.of(post, api: CommunityAPI(Supabase(auth: FakeTokenProvider(), send: FakeServer().send)))
-        post.comments = 3
-        opener.readPost = { [post] in $0 == id ? post : nil }
+        opener.readPost = { $0 == id ? post : nil }
         var waiting = Opener.Waiting()
         XCTAssertTrue(waiting.opened(PostLink.link(for: id.uppercased())!, signedOut: false))
         XCTAssertTrue(opener.openWaiting(&waiting, ready: false).isEmpty)
         for read in opener.openWaiting(&waiting, ready: true) { await read.value }
         XCTAssertEqual(opener.last, .push(PostRoute(post: post)))
-        XCTAssertEqual(thread.count, 3, "its page's pill says the read's count (BP app break-it 29)")
         await opener.open(.postLink("9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f"))?.value
         XCTAssertEqual(opener.last, .tab(.town), "not shown to you: Town")
     }

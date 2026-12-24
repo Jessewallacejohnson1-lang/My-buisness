@@ -425,18 +425,15 @@ final class RealLifeActions {
         settle(Self.eventKinds)
     }
 
-    /// A Town feed read's posts (town-feed 29): each one's hearts, settled as an Event's, and its comment count for
-    /// its pill (BP app break-it 29).
+    /// A Town feed read's posts (town-feed 29): each one's hearts, settled as an Event's.
     func read(posts: [TownPost]) {
-        CommentThread.read(posts: posts)
         for post in posts { base[Key(kind: .heart, id: post.id)] = Tally(on: post.hearted, count: post.heartCount) }
         settle([.heart])
     }
 
     /// A read's stories (the Town feed, Following, Liked; inside-cards 22): each one's hearts, settled as an
-    /// Event's, and its comment count for its pill (BP app break-it 29). One still being sent shows in Liked too.
+    /// Event's. One still being sent shows in Liked too.
     func read(news: [TownNews]) {
-        CommentThread.read(news: news)
         for story in news {
             let key = Key(kind: .newsHeart, id: story.id)
             base[key] = Tally(on: story.hearted, count: story.heartCount)
