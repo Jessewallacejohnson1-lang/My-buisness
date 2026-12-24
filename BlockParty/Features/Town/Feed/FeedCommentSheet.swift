@@ -152,8 +152,8 @@ struct FeedCommentSheet: View {
                     .tint(Hue.link)
                     .fixedSize(horizontal: false, vertical: true)
                     .environment(\.openURL, OpenURLAction { url in
-                        guard case .name(let name)? = PostWords.target(url, names: comment.atNames) else { return .discarded }
-                        open(name)
+                        guard let target = PostWords.target(url, names: comment.atNames) else { return .discarded }
+                        open(target)
                         return .handled
                     })
                 if !comment.posting && canComment {
@@ -365,14 +365,10 @@ struct FeedCommentSheet: View {
         }
     }
 
-    /// A name in a comment opens its page once the sheet is down.
-    private func open(_ name: AtName) {
-        guard let opener else { return }
-        let row = FollowRow(targetType: name.kind == .place ? .place : .profile, targetId: name.id, name: name.name,
-                            kind: nil, picture: nil, pictureKind: nil)
-        guard opener.opens(row) else { return }
+    /// A name or a #tag in a comment opens its page, as in a post's words, and the sheet goes down over it.
+    private func open(_ target: PostWords.Target) {
+        guard let opener, opener.openWords(target) else { return }
         dismiss()
-        opener.open(row)
     }
 }
 

@@ -522,17 +522,8 @@ struct FeedPostCard: View {
     /// A friend's page, a place's page, or the tag's own page.
     /// No haptic: opening a page isn't a commit (taste.md, haptics).
     private func open(_ target: PostWords.Target) {
-        guard let opener else { return }
-        switch target {
-        case .name(let name):
-            let row = FollowRow(targetType: name.kind == .place ? .place : .profile, targetId: name.id, name: name.name,
-                                kind: nil, picture: nil, pictureKind: nil)
-            guard opener.opens(row) else { return }
-            if name.kind == .place { taps?.tapped(post.id, .place) }
-            opener.open(row)
-        case .tag(let word):
-            opener.push(TagRoute(tag: word))
-        }
+        guard let opener, opener.openWords(target) else { return }
+        if case .name(let name) = target, name.kind == .place { taps?.tapped(post.id, .place) }
     }
 
     /// Edge to edge in its own shape (4:5 to 1.91:1), known before it loads.
