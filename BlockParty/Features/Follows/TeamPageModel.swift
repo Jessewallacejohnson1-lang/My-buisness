@@ -37,7 +37,7 @@ final class TeamPageModel {
     func load(_ actions: RealLifeActions) async {
         guard let id = team.id else { return }
         // Awaited below: a child task not awaited is cancelled when load returns, and the follow read with it.
-        async let follow: Void = actions.refreshFollow(FollowTarget(type: .team, id: id))
+        async let follow = actions.refreshFollow(FollowTarget(type: .team, id: id))
         async let page = try? api.teamPage(id)
         async let events = try? api.schoolFeed(id, cards: Self.firstCards)
         if let read = await page {
@@ -52,7 +52,7 @@ final class TeamPageModel {
         failed = profile == nil || feed == nil
         // Rows a failed read left loading, still on screen, ask again.
         await readWaiting()
-        await follow
+        _ = await follow
     }
 
     /// A row without its card came on screen (`order`: the ids the page shows, a picked chip's alone): reads the cards

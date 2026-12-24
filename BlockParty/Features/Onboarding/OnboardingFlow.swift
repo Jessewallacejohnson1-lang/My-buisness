@@ -388,8 +388,9 @@ final class OnboardingStore {
         return dashedSteps.filter { $0.rawValue <= step.rawValue }.count + (passedBusiness ? 1 : 0)
     }
 
-    /// The name shown, as typed on "What do friends call you?", trimmed; nil while it holds nothing but spaces.
-    var displayName: String? { Self.trimmed(name) }
+    /// The name shown, as typed on "What do friends call you?", trimmed and at most 80 letters; nil while it holds
+    /// nothing but spaces.
+    var displayName: String? { Self.trimmed(name).map { ProfileModel.typedName($0) } }
     /// The first and last name as typed, trimmed, and at most the 80 characters the server keeps (a longer one would
     /// refuse the whole save, photo and all).
     var first: String? { Self.trimmed(firstName).map { String($0.prefix(80)) } }

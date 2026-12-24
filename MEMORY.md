@@ -50,9 +50,9 @@ or its `docs/rules/` file and leaves here.
 - It is NOT a wellness or health app. Diet scores, fitness metrics, health content and progress
   rings are dead code from the Hygge/Korina era: delete them, never extend them, flag them.
   Hygge, Hygge Health, Korina and Grove are retired names.
-- 2026-12-17 — **Tabs: Town, Friends, Search** (Jesse, BP app
+- 2026-12-24 — **Tabs: Town, Search, Friends** (Jesse: "flip flop the friends and search tab"; BP app
   `docs/plans/five-tabs/SPEC.md`; the Block Party tab left 2026-12-10, five-tabs 17, You left 2026-12-17
-  for a round button at the top right, you-tab 17, and an Owner's bar puts **Insights** second). **Town**: everything coming up in the Town, today included, the
+  for a round button at the top right, you-tab 17, and an Owner's bar puts **Insights** last, in Friends' place). **Town**: everything coming up in the Town, today included, the
   Event of the day on top. **Friends** (its top: the wordmark, Joetown's logo and the Week; the
   leftover `Daily` code names stay): neighbours, Groups and People you may know, whose only
   other home is a Profile. **Search**: places, businesses and the Town feed's Events; typing still

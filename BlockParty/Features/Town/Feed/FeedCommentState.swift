@@ -22,6 +22,10 @@ final class CommentThread {
     /// Who posted it, for the box's "Add a comment for …" and a reply's `@`; a News has nobody (news 03).
     let poster: TownPost.Person?
     let posterPhoto: URL?
+    /// Posted as a Place or an Organizer's page (`TownPost.host`): `poster` is the page, and the box says its whole name.
+    let place: Bool
+    /// You run that Place (`TownPost.runs`): the post is your own.
+    let runs: Bool
     /// On a News: its comments go up by its `news_id`.
     let news: Bool
     /// The count the newest read sent, until the sheet reads.
@@ -41,6 +45,8 @@ final class CommentThread {
         id = post.id
         poster = post.poster
         posterPhoto = post.posterPhoto
+        place = post.host != nil
+        runs = post.runs
         news = false
         given = post.comments
         self.api = api
@@ -50,6 +56,8 @@ final class CommentThread {
         id = item.id
         poster = nil
         posterPhoto = nil
+        place = false
+        runs = false
         news = true
         given = item.comments
         self.api = api
@@ -164,6 +172,11 @@ final class CommentThread {
         }
     }
 
+    /// The box's words for `me`: "Add a comment…" on a News, your own post and a post of a Place you run.
+    func placeholder(me: String?) -> String {
+        CommentCopy.placeholder(poster: runs || poster?.id == me ? nil : poster?.name, place: place)
+    }
+
     /// Who a reply's `@` offers before your friends: the poster (a post's) and everyone who wrote here, newest writer
     /// first, never you.
     func people(me: String?) -> [AtCandidate] {
@@ -194,10 +207,12 @@ enum CommentCopy {
     static let reported = "Reported. Thanks for telling us."
     static let reportFailed = "Couldn't send that report. Try again."
 
-    /// "Add a comment for Marlene", or "Add a comment…" on your own post (the mock's two).
-    static func placeholder(poster: String?) -> String {
-        guard let first = poster?.split(separator: " ").first else { return "Add a comment…" }
-        return "Add a comment for \(first)"
+    /// "Add a comment for Marlene", or "Add a comment…" on your own post (the mock's two). A Place's whole name:
+    /// "Add a comment for Bad Habit Brewing", never its first word (BP app break-it 26).
+    static func placeholder(poster: String?, place: Bool = false) -> String {
+        guard let poster, let name = place ? poster : poster.split(separator: " ").first.map(String.init),
+              !name.isEmpty else { return "Add a comment…" }
+        return "Add a comment for \(name)"
     }
 
     /// The check's one reason, after "Not posted." (the mock's "Not posted. Keep it kind: …").

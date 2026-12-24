@@ -1988,8 +1988,8 @@ final class TownFeedEventsTests: XCTestCase {
         return keep
     }
 
-    /// An hour or more away rolls a new top, and its read lands though the screen was left partway down: the
-    /// screen goes to the top for it (`rolls`). Under an hour, the roll and the screen stay.
+    /// The app opened after an hour or more away rolls a new top, and the open's read lands though the screen was
+    /// left partway down: the screen goes to the top for it (`rolls`). Under an hour, the roll and the screen stay.
     func testAnHourAwayRollsANewTopAndItsReadLandsFromTheTop() async {
         let top = TownTop(keep: topKeep())
         var answers = [entries(["a", "b"]), entries(["c", "a"]), entries(["new", "b", "a"])]
@@ -2009,14 +2009,48 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(town.cards.map(\.id), ["a", "b"], "scrolled down, nothing moves")
 
         town.left(at: now.addingTimeInterval(59 * 60))
-        town.cameBack(at: now.addingTimeInterval(119 * 60))
+        town.cameBack(at: now.addingTimeInterval(119 * 60), opened: true)
         XCTAssertEqual(town.rolls, 1, "the screen goes up only with the new top, never before it lands")
         await town.refresh(at: now.addingTimeInterval(119 * 60))
         XCTAssertEqual(town.rolls, 2)
         XCTAssertEqual(town.cards.map(\.id), ["new", "b", "a"], "the roll's read lands from partway down")
     }
 
-    /// A finger on the list holds the roll's read, as any fresh order; a failed read keeps it due for the next.
+    /// Back on the Town tab after an hour on another one, partway down (break-it 36): the new top waits. A scroll
+    /// that comes to rest reads nothing, the leave timer's read moves nothing, and the screen stays (`rolls`). Back
+    /// at the top, or on a pull, it lands.
+    func testBackOnTheTabTheNewTopWaitsForTheTop() async {
+        var answers = [entries(["a", "b"]), entries(["new", "b", "a"]), entries(["new", "b", "a"]), entries(["c"])]
+        let town = TownFeed(read: { answers.removeFirst() }, top: TownTop(keep: topKeep()))
+        town.cameBack(at: now)
+        await town.refresh(at: now)
+        XCTAssertEqual(town.rolls, 1)
+
+        town.scrolled(to: 900)
+        town.left(at: now, viewGone: true)
+        let back = now.addingTimeInterval(2 * 3600)
+        town.cameBack(at: back)
+        await town.fingerLifted(at: back.addingTimeInterval(5))
+        XCTAssertEqual(answers.count, 3, "partway down, a scroll that comes to rest reads nothing")
+        await town.refresh(at: back.addingTimeInterval(30))
+        XCTAssertEqual(town.rolls, 1, "the leave timer's read lands no roll partway down: the screen stays")
+        XCTAssertEqual(town.cards.map(\.id), ["a", "b"], "and the list keeps its order")
+
+        town.scrolled(to: 0)
+        await town.fingerLifted(at: back.addingTimeInterval(60))
+        XCTAssertEqual(town.rolls, 2, "back at the top, the new top lands")
+        XCTAssertEqual(town.cards.map(\.id), ["new", "b", "a"])
+
+        town.scrolled(to: 900)
+        town.left(at: back.addingTimeInterval(60), viewGone: true)
+        town.cameBack(at: back.addingTimeInterval(2 * 3600))
+        await town.reload(at: back.addingTimeInterval(2 * 3600))
+        XCTAssertEqual(town.rolls, 3, "a pull brings a waiting top from wherever the screen is")
+        XCTAssertEqual(town.cards.map(\.id), ["c"])
+    }
+
+    /// A finger on the list holds the open's roll, as any fresh order, and from then on it waits for the top: the
+    /// open's read alone lands partway down. A failed read keeps it due.
     func testARollWaitsForTheFingerAndOutlastsAFailedRead() async {
         let top = TownTop(keep: topKeep())
         var answers: [[TownFeedEntry]?] = [entries(["a"]), nil, entries(["b"]), entries(["c"])]
@@ -2027,7 +2061,7 @@ final class TownFeedEventsTests: XCTestCase {
         town.cameBack(at: now)
         await town.refresh(at: now)
         town.left(at: now)
-        town.cameBack(at: now.addingTimeInterval(2 * 3600))
+        town.cameBack(at: now.addingTimeInterval(2 * 3600), opened: true)
         await town.refresh(at: now.addingTimeInterval(2 * 3600))
         XCTAssertEqual(town.cards.map(\.id), ["a"])
         XCTAssertEqual(town.rolls, 1)
@@ -2038,7 +2072,11 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(town.rolls, 1)
         town.fingerDown = false
         await town.fingerLifted(at: now.addingTimeInterval(2 * 3600 + 21))
-        XCTAssertEqual(town.rolls, 2, "the finger off, the new top lands and the screen goes up with it")
+        XCTAssertEqual(town.rolls, 1, "the finger off partway down, the new top still waits")
+        XCTAssertEqual(answers.count, 1, "and nothing is read for it")
+        town.scrolled(to: 0)
+        await town.fingerLifted(at: now.addingTimeInterval(2 * 3600 + 40))
+        XCTAssertEqual(town.rolls, 2, "at the top, the new top lands")
         XCTAssertEqual(town.cards.map(\.id), ["c"])
     }
 

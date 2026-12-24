@@ -72,6 +72,13 @@ final class NewsPostCardTests: XCTestCase {
         XCTAssertTrue(try line(poster: nil).postedLine().hasPrefix("November 1"), "the post's day, in the phone's zone")
     }
 
+    /// VoiceOver reads the line as a sentence: "Posted November 11 on Instagram" (post-card 11).
+    func testTheStripsLineIsReadAloudAsASentence() throws {
+        let spoken = try line(poster: nil).postedSpoken()
+        XCTAssertTrue(spoken.hasPrefix("Posted November 1"), spoken)
+        XCTAssertTrue(spoken.hasSuffix(" on Instagram"), spoken)
+    }
+
     /// The viewer swipes every photo of the post, else its one.
     func testTheViewerHasThePostsPhotos() throws {
         XCTAssertEqual(try line(poster: nil).viewerPhotos.map(\.url.absoluteString), ["https://x/p.webp"])

@@ -463,8 +463,9 @@ nonisolated enum LaunchFlags {
         /// no reads (its only real entry is an admin's profile, which a clean simulator can't reach), over fixed items:
         /// a neighbour's Event the check didn't answer, an everyday post, a post with three bundled photos, found
         /// Events copied from the City's, three reported Events (a made-up scam, the first real report and a post
-        /// edited after its report) and a reported message; the other items' pictures come from the live places bucket.
-        /// A decision takes about 400 ms and writes nowhere; an item's Event page opens with the preview's own actions.
+        /// edited after its report), a reported message and a neighbour's new Group; the other items' pictures come from
+        /// the live places bucket. A decision takes about 400 ms and writes nowhere; an item's Event page, and the
+        /// Group's page, open with the preview's own actions.
         /// Add `-review-queue-fail` to make every decision fail.
         case reviewQueuePreview = "-review-queue-preview"
         /// `-scroll-log` prints `SCROLLLOG offset=<pt> hidden=<true|false>` for every offset the Town feed's scroll
@@ -650,6 +651,10 @@ nonisolated enum LaunchFlags {
         /// Take out of Community in it (friends 24). With `-town-posts` alone her post is a picked Community story: it
         /// shows "In Community" and sits among the Community tab's stories.
         case townPostsYours = "-town-posts-yours"
+        /// `-town-posts-place <name>` (with `-town-posts`) has Marlene's post posted as a Place of that name (Bad Habit
+        /// Brewing's real id), and its Comments show the box though the sample run has no account, so the box's
+        /// words for a Place's post can be shot: "Add a comment for Bad Habit Brewing" (BP app break-it 26).
+        case townPostsPlace = "-town-posts-place"
         /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
         /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending
         /// nothing, so its "Couldn't save your profile" shows; every Join, heart and save gets no answer, so it stays
