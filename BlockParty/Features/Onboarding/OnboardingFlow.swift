@@ -888,9 +888,8 @@ struct OnboardingFlow: View {
         AppearanceStore.shared.choice.colorScheme ?? AppearanceStore.shared.phoneScheme
     }
 
-    /// Out-quint over 0.34 s, the mock's question slide; Reduce Motion fades over 0.2 s.
+    /// Out-quint over 0.34 s, the mock's question slide.
     private static let slideTime = 0.34
-    private static let calmSlideTime = 0.2
     private static let slide: Animation = Motion.outQuint(slideTime)
 
     var body: some View {
@@ -1307,7 +1306,7 @@ struct OnboardingFlow: View {
         case .birthday:
             // Empty until picked; a tap brings the wheel up as a keyboard comes (BP app backlog 65).
             Button {
-                withAnimation(reduceMotion ? .easeOut(duration: Self.calmSlideTime) : Self.slide) { wheelAsked = true }
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Self.slide) { wheelAsked = true }
             } label: {
                 OnboardingBirthdayField(date: store.birthday, now: .now, bigArt: true)
             }
@@ -1649,8 +1648,9 @@ struct OnboardingFlow: View {
     private func go(_ move: @escaping () -> Void) -> () -> Void {
         {
             naming = nil
-            sliding.shut(for: reduceMotion ? Self.calmSlideTime : Self.slideTime)
-            withAnimation(reduceMotion ? .easeOut(duration: Self.calmSlideTime) : Self.slide) { move() }
+            // The slide's length with Reduce Motion too: its 0.2 s fade is shorter than a double tap.
+            sliding.shut(for: Self.slideTime)
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Self.slide) { move() }
         }
     }
 

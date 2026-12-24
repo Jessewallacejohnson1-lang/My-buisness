@@ -37,7 +37,7 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertTrue(lock.open(at: tap), "shut before any step moved")
         lock.shut(for: 0.34, from: tap)
         XCTAssertFalse(lock.open(at: tap), "the same tap's twin got through")
-        XCTAssertFalse(lock.open(at: tap.addingTimeInterval(0.2)), "a double tap's second tap got through")
+        XCTAssertFalse(lock.open(at: tap.addingTimeInterval(0.3)), "a double tap's second tap got through")
         XCTAssertTrue(lock.open(at: tap.addingTimeInterval(0.34)), "still shut once the slide has ended")
         // A later move shuts it again from its own start.
         lock.shut(for: 0.2, from: tap.addingTimeInterval(1))
