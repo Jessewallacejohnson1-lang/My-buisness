@@ -1,8 +1,8 @@
 //
 //  FeedCommentState.swift
 //  Block Party — a post's comments as its card and sheet hold them (BP app backlog 38), and a News's (BP app news 03):
-//  the list, oldest first; the pill's count, which always agrees with it; a comment of yours on its way ("Posting…")
-//  until the check answers.
+//  the list, oldest first; the pill's count, which agrees with it until a newer read counts otherwise (BP app break-it
+//  29); a comment of yours on its way ("Posting…") until the check answers.
 //
 
 import Foundation
@@ -24,8 +24,11 @@ final class CommentThread {
     let posterPhoto: URL?
     /// On a News: its comments go up by its `news_id`.
     let news: Bool
-    /// The count the read sent, until the sheet reads.
-    private let given: Int
+    /// The count the newest read sent, until the sheet reads.
+    private var given: Int
+    /// Once the sheet has read: how many more shown comments a read since then counted than the list holds (fewer:
+    /// below zero), until the sheet reads again.
+    private var unread = 0
     private(set) var comments: [PostComment] = []
     private(set) var loading = false
     /// The last read failed with nothing read before it.
@@ -73,8 +76,26 @@ final class CommentThread {
         return thread
     }
 
-    /// The pill's number: the shown ones, the feed's count until the sheet has read them.
-    var count: Int { loaded ? comments.filter { !$0.posting }.count : given }
+    /// The pill's number: the shown ones, the feed's count until the sheet has read them, and after it whatever a
+    /// newer read counted.
+    var count: Int { loaded ? max(0, shown + unread) : given }
+
+    private var shown: Int { comments.filter { !$0.posting }.count }
+
+    /// A read's posts, wherever it was made (a Town refresh, a Profile's posts, the bell): each one whose comments
+    /// were opened says the read's count from then on, with no sheet opening (BP app break-it 29). Yours still on its
+    /// way counts on top as it lands.
+    static func read(posts: [TownPost]) {
+        for post in posts { kept[post.id]?.read(post.comments) }
+    }
+
+    static func read(news: [TownNews]) {
+        for story in news { kept[story.id]?.read(story.comments) }
+    }
+
+    private func read(_ count: Int) {
+        if loaded { unread = count - shown } else { given = count }
+    }
 
     func load() async {
         loading = true
@@ -83,6 +104,7 @@ final class CommentThread {
             // Yours still on their way stay at the bottom.
             comments = read + comments.filter { $0.posting && !read.map(\.id).contains($0.id) }
             loaded = true
+            unread = 0
             failed = false
         } catch {
             failed = comments.isEmpty

@@ -23,7 +23,9 @@ final class PostsRead {
 
     func load() async {
         do {
-            posts = try await read()
+            let fresh = try await read()
+            CommentThread.read(posts: fresh)
+            posts = fresh
             failed = false
         } catch {
             // A page left mid-read cancels it: nothing failed.

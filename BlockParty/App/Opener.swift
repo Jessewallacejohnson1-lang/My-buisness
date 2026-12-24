@@ -353,7 +353,12 @@ final class Opener {
             return nil
         }
         return Task {
-            if let post = await readPost(id) { push(PostRoute(post: post)) } else { open(.tab(.town)) }
+            guard let post = await readPost(id) else {
+                open(.tab(.town))
+                return
+            }
+            CommentThread.read(posts: [post])
+            push(PostRoute(post: post))
         }
     }
 

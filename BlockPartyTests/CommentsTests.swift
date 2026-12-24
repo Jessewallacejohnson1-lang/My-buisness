@@ -137,6 +137,86 @@ final class CommentsTests: XCTestCase {
         XCTAssertTrue(CommentThread.existing(post().id) === first)
     }
 
+    // MARK: A fresh read's count (BP app break-it 29)
+
+    private let actions = RealLifeActions(signedIn: true, needsAccount: true, hold: .zero, flip: .zero,
+                                          setGoing: { _, _ in }, setHeart: { _, _ in })
+
+    private func post(_ id: String, comments: Int) -> TownPost {
+        TownPost(id: id, poster: .init(id: "marlene", name: "Marlene Ostendorf"), words: "Sledding after school?",
+                 posted: Date(), leavesAt: Date().addingTimeInterval(86_400), comments: comments)
+    }
+
+    private func story(_ id: String, comments: Int) -> TownNews {
+        TownNews(id: id, place: "Minnesota Street Market", words: "Donate at the register.",
+                 post: URL(string: "https://www.facebook.com/msm/posts/1")!, leavesAt: Date().addingTimeInterval(86_400),
+                 title: "Annual Food Drive", comments: comments)
+    }
+
+    private let twoComments = """
+    [{"id":"c1","body":"Yes!","created_at":"2026-11-21T15:00:00+00:00","author":{"id":"ana","name":"Ana Nguyen"}},
+     {"id":"c2","body":"In","created_at":"2026-11-21T15:00:00+00:00","author":{"id":"dale","name":"Dale Brunner"}}]
+    """
+
+    /// Its comments opened at 2 and closed, three more written since: a Town refresh's 5 is what the card's pill says,
+    /// with no sheet opening. Your comment counts on top as it lands, and the sheet's next read is the list again.
+    func testATownRefreshsCountReachesTheKeptThread() async {
+        let server = FakeServer()
+        server.answers["rpc/get_post_comments"] = .init(body: twoComments)
+        server.answers["moderate-post"] = .init(body: #"{"ok":true}"#)
+        let thread = CommentThread.of(post("p29", comments: 2), api: api(server))
+        await thread.load()
+        XCTAssertEqual(thread.count, 2)
+        actions.read(posts: [post("p29", comments: 5), post("p29-unopened", comments: 7)])
+        XCTAssertEqual(CommentThread.existing("p29")?.count, 5, "the refresh's count, not the list the sheet left")
+        XCTAssertNil(CommentThread.existing("p29-unopened"), "a post never opened keeps no thread: its card says the read's 7")
+        let refused = await thread.send("Count me in", names: [], me: .init(id: "me", name: "Jesse"), photo: nil)
+        XCTAssertNil(refused)
+        XCTAssertEqual(thread.count, 6, "yours lands on top of the read's count")
+        actions.read(posts: [post("p29", comments: 1)])
+        XCTAssertEqual(thread.count, 1, "a read that counts fewer (some deleted) is said too")
+        await thread.load()
+        XCTAssertEqual(thread.count, 2, "the sheet read again: its list")
+    }
+
+    /// A sheet that opened and never read (no signal) still takes the next read's count.
+    func testAFreshReadReachesAThreadTheSheetNeverRead() {
+        let thread = CommentThread.of(post("p29-unread", comments: 2), api: api(FakeServer()))
+        actions.read(posts: [post("p29-unread", comments: 5)])
+        XCTAssertEqual(thread.count, 5)
+    }
+
+    /// A News's pill follows a read the same way.
+    func testAFreshReadsCountReachesANewsThread() async {
+        let server = FakeServer()
+        server.answers["rpc/get_post_comments"] = .init(body: twoComments)
+        let thread = CommentThread.of(story("n29", comments: 2), api: api(server))
+        await thread.load()
+        actions.read(news: [story("n29", comments: 5)])
+        XCTAssertEqual(thread.count, 5)
+    }
+
+    /// The reads that go round the Town feed's: a Profile's or a #tag's posts, and the bell's rows.
+    func testAProfilesReadAndTheBellsReachTheKeptThread() async {
+        let server = FakeServer()
+        server.answers["rpc/get_post_comments"] = .init(body: twoComments)
+        let thread = CommentThread.of(post("p29-profile", comments: 2), api: api(server))
+        let story = CommentThread.of(story("n29-bell", comments: 2), api: api(server))
+        await thread.load()
+        await story.load()
+        let posts = PostsRead { [self] in [post("p29-profile", comments: 4)] }
+        await posts.load()
+        XCTAssertEqual(thread.count, 4, "a Profile's posts read")
+        let news = self.story("n29-bell", comments: 3)
+        let bell = Notices(read: { [] }, named: { [self] in
+            [NamedNotice(post: post("p29-profile", comments: 6), how: .commented, at: Date()),
+             NamedNotice(post: nil, news: news, how: .replied, at: Date())]
+        }, keep: UserDefaults(suiteName: "CommentsTests.bell")!)
+        await bell.refresh()
+        XCTAssertEqual(thread.count, 6, "the bell says people commented: so does the post")
+        XCTAssertEqual(story.count, 3)
+    }
+
     func testATurnedDownCommentLeavesTheListAndTheCount() async {
         let server = FakeServer()
         server.answers["moderate-post"] = .init(body: #"{"ok":false,"reason":"Please keep it kind."}"#)
