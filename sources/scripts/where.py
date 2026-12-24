@@ -27,6 +27,7 @@ place rule is one edit with one test.
     The maps' own rung (Overture and OpenStreetMap agreeing on the line) is spots.fill's, after this one.
   Never the host's own grounds as a guess, since most unknown places are away games.
 """
+import functools
 import json
 import math
 import re
@@ -135,12 +136,12 @@ def is_online(line):
 # The other 49 states: name, postal code, and the short forms a schedule prints ("Naples, Fla.", "Fargo, N.D.").
 # "Was." is one schedule's own Wash. (no-one-place 01).
 STATES = [s.split() for s in """Alabama AL Ala|Alaska AK|Arizona AZ Ariz|Arkansas AR Ark|California CA Calif Cal|
-Colorado CO Colo|Connecticut CT Conn|Delaware DE Del|Florida FL Fla|Georgia GA|Hawaii HI|Idaho ID|Illinois IL Ill|
-Indiana IN Ind|Iowa IA|Kansas KS Kan Kans|Kentucky KY|Louisiana LA|Maine ME|Maryland MD|Massachusetts MA Mass|
-Michigan MI Mich|Mississippi MS Miss|Missouri MO|Montana MT Mont|Nebraska NE Neb Nebr|Nevada NV Nev|New_Hampshire NH|
+Colorado CO Colo|Connecticut CT Conn|Delaware DE Del|Florida FL Fla|Georgia GA Ga|Hawaii HI|Idaho ID|Illinois IL Ill|
+Indiana IN Ind|Iowa IA|Kansas KS Kan Kans|Kentucky KY Ky|Louisiana LA La|Maine ME|Maryland MD Md|Massachusetts MA Mass|
+Michigan MI Mich|Mississippi MS Miss|Missouri MO Mo|Montana MT Mont|Nebraska NE Neb Nebr|Nevada NV Nev|New_Hampshire NH|
 New_Jersey NJ|New_Mexico NM|New_York NY|North_Carolina NC|North_Dakota ND|Ohio OH|Oklahoma OK Okla|Oregon OR Ore|
-Pennsylvania PA Penn|Rhode_Island RI|South_Carolina SC|South_Dakota SD|Tennessee TN Tenn|Texas TX Tex|Utah UT|
-Vermont VT|Virginia VA|Washington WA Wash Was|West_Virginia WV W.Va|Wisconsin WI Wis Wisc|Wyoming WY Wyo""".split("|")]
+Pennsylvania PA Penn Pa|Rhode_Island RI|South_Carolina SC|South_Dakota SD|Tennessee TN Tenn|Texas TX Tex|Utah UT|
+Vermont VT Vt|Virginia VA Va|Washington WA Wash Was|West_Virginia WV W.Va|Wisconsin WI Wis Wisc|Wyoming WY Wyo""".split("|")]
 STATE_CODES = {s[1] for s in STATES}  # as written, capitals: "Gym, ms" in small letters is no state
 STATE_NAMES = {re.sub(r"[^a-z]", "", s[0].lower()) for s in STATES}
 STATE_SHORT = {re.sub(r"[^a-z]", "", w.lower()) for s in STATES for w in s[2:]}  # with its dot: "Lot B, Mass" is no state
@@ -160,12 +161,11 @@ def other_state(part):
     return bare in STATE_CODES or bare.lower() in STATE_NAMES or (part or "").rstrip().endswith(".") and bare.lower() in STATE_SHORT
 
 
-def mn_cities(_keys=[]):
+@functools.cache
+def mn_cities():
     """The key of each of Minnesota's cities (sources/spots/minnesota-cities.txt), read once, when first asked."""
-    if not _keys:
-        lines = (Path(__file__).resolve().parent.parent / "spots" / "minnesota-cities.txt").read_text(encoding="utf-8")
-        _keys.append({place_key(t) for t in lines.splitlines() if t and not t.startswith("#")})
-    return _keys[0]
+    lines = (Path(__file__).resolve().parent.parent / "spots" / "minnesota-cities.txt").read_text(encoding="utf-8")
+    return {place_key(t) for t in lines.splitlines() if t and not t.startswith("#")}
 
 
 def region(part):
@@ -183,10 +183,10 @@ def nowhere_why(line):
     note = re.search(r"\(([^)]*)\)\s*$", line or "")
     cut = note and not set(words(note.group(1))) & VENUE_WORDS
     parts = [p.strip() for p in (line or "")[:note.start() if cut else None].split(",") if words(p)]
-    if not parts:
-        return None
     if is_online(line):
         return "online"
+    if not parts:
+        return None
     if all(place_key(p) in TOWN_KEYS for p in parts):
         return "a near town"
     if len(parts) == 2 and other_state(parts[1]) and not set(words(parts[0])) & VENUE_WORDS:
@@ -523,13 +523,14 @@ def selftest():
                        ("Southern California", True), ("Florida", True), ("Central Minnesota", True),
                        ("Naples, Fla.", True), ("Shawnee, Kan.", True), ("Spokane, Was.", True), ("Fargo, N.D.", True),
                        ("Myrtle Beach, S.C.", True), ("Indianola, Iowa", True), ("Northfield", True),
+                       ("St. Louis, Mo.", True), ("Atlanta, Ga.", True), ("Erie, Pa.", True), ("(Online)", True),
                        ("Northfield, Minn. (STO)", True), ("Minneapolis", True), ("St. Paul", True), ("Arden Hills", True),
                        # A venue, whatever town or state its line holds.
                        ("Eau Claire, Wis., Sonnentag Fieldhouse", False), ("Naples, Fla., Community School of Naples", False),
                        ("Husky Dome, St. Cloud", False), ("Mora Civic Center", False), ("Blake School", False),
                        ("Fargodome, Ndsu", False), ("Northfield High School", False), ("Buena Vista Ski Resort", False),
                        ("Minnesota State Capitol, St. Paul", False), ("Diocese event", False),
-                       ("Lot B, Mass", False), ("Tucson, Ariz. (Kino Sports Complex)", False),
+                       ("Lot B, Mass", False), ("Lot B, La", False), ("Tucson, Ariz. (Kino Sports Complex)", False),
                        ("Collegeville (Saint John's University)", False),
                        ("Pierz High School MAC GYM, Wis.", False), ("Gym, ms", False), ("Central", False),
                        # The Census's unincorporated places are not on the list: this one is our own Place's name.
