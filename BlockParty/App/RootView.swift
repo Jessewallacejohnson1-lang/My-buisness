@@ -8,21 +8,22 @@ import SwiftUI
 /// The destinations, in bar order (2026-09-18; Search took Business's slot on
 /// 2026-09-29, Jesse; Friends came into the middle on 2026-11-01, BP app docs/plans/five-tabs;
 /// the Block Party tab left on 2026-12-10, five-tabs 17, and You on 2026-12-17 for the round button at the top right,
-/// you-tab 17: a neighbour's bar is three tabs, an Owner's keeps Insights in Friends' place, `bar(business:)`).
+/// you-tab 17: a neighbour's bar is three tabs, an Owner's keeps Insights in Friends' place, `bar(business:)`;
+/// Friends and Search traded places on 2026-12-24, Jesse: "flip flop the friends and search tab").
 /// `Int`-backed because the page
 /// slide derives its direction from the order: moving right through the bar slides
 /// the content the way a thumb expects.
 enum Tab: Int, CaseIterable, Identifiable {
     /// The town feed — everything happening on the block, for everyone.
     case town
-    /// An Owner's Insights (Jesse, 2026-12-06, BP app business-accounts 11), in the slot the Block Party tab
-    /// had (five-tabs 17: "it turns into an Insights tab"). A neighbour's bar has no such tab.
+    /// Search, in the middle (2026-12-24): the magnifier that sat at the Town bar's leading edge until 2026-09-29.
+    case search
+    /// An Owner's Insights (Jesse, 2026-12-06, BP app business-accounts 11), in Friends' place at the bar's
+    /// end. A neighbour's bar has no such tab.
     case insights
-    /// Friends, in the middle: neighbours, requests, what friends are going to, and Groups.
+    /// Friends, at the bar's end (2026-12-24): neighbours, requests, what friends are going to, and Groups.
     /// It was a page pushed from the Town bar's friends mark until 2026-11-01.
     case friends
-    /// Search: the magnifier that sat at the Town bar's leading edge until 2026-09-29.
-    case search
 
     var id: Int { rawValue }
 
@@ -39,13 +40,13 @@ enum Tab: Int, CaseIterable, Identifiable {
     /// `selectedSymbol` in the same ink, as Instagram's bar does. Search draws BP's own
     /// traced magnifier instead (`MagnifierGlyph`), and Town BP's own rounder house
     /// (`HouseGlyph`, 2026-10-30); their names are only large-content stand-ins.
-    /// Insights is Apple's bar chart (five-tabs 17). Friends is Apple's two people, the mark that
-    /// led the Town bar, as Facebook's Friends tab draws them.
+    /// Insights is Apple's bar chart (five-tabs 17). Friends is Apple's three people (Jesse, 2026-12-24:
+    /// "add another person to friends tab so theres 3"; two until then).
     var symbol: String {
         switch self {
         case .town:     return "house"
         case .insights: return "chart.bar"
-        case .friends:  return "person.2"
+        case .friends:  return "person.3"
         case .search:   return "magnifyingglass"
         }
     }
@@ -53,8 +54,8 @@ enum Tab: Int, CaseIterable, Identifiable {
     /// A magnifier has no fill: selected, it thickens instead (`MagnifierGlyph.bold`).
     var selectedSymbol: String { self == .search ? symbol : symbol + ".fill" }
 
-    /// The tabs a bar shows, in order: an Owner's is Town, Insights and Search (the Create tab in Friends' slot
-    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Friends and Search (five-tabs 17).
+    /// The tabs a bar shows, in order: an Owner's is Town, Search and Insights (the Create tab in Friends' slot
+    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Search and Friends (2026-12-24).
     /// Your Profile is the round button at the top right of Town and Search (you-tab 17).
     static func bar(business: Bool) -> [Tab] {
         allCases.filter { $0 != (business ? .friends : .insights) }
