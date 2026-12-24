@@ -225,7 +225,6 @@ struct TownNewsCard: View {
             .padding(.top, PostCardMetric.whenTop)
             .accessibilityLabel(news.postedSpoken())
             .accessibilityHint("Opens the post")
-            .accessibilityIdentifier("news-post-when")
         }
         .padding(.horizontal, PostCardMetric.side)
         .padding(.bottom, PostCardMetric.bottom)
