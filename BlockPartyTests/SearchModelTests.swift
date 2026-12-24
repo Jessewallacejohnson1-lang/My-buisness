@@ -974,11 +974,27 @@ final class SearchModelTests: XCTestCase {
         let row = model.row(.event)
         XCTAssertEqual(row.map(\.name), ["Bingo", "Week", "Later"])
         XCTAssertEqual(row.map(\.group), ["Today", "This week", "Later"])
-        XCTAssertEqual(row.map(\.sub), ["6:30 PM", "Thu · 7 PM", "Fri · 7 PM"])
+        XCTAssertEqual(row.map(\.sub), ["6:30 PM", "Thu · 7 PM", "Nov 20 · 7 PM"])
         XCTAssertEqual(row[0].card?.id, "Bingo", "it opens the Event page")
         XCTAssertEqual(row[0].photo, .card(.eventPhoto(URL(string: "https://x/Bingo.webp")!)))
         XCTAssertEqual(model.results(for: "bingo", in: .events).first?.items.first?.id, "e:Bingo")
         XCTAssertFalse(model.items.contains { $0.id == "e:Rocktoberfest" })
+    }
+
+    /// A Search card says a far-off Event's date, as the results rows do: the weekday inside a week, the date from
+    /// 7 days out, so "Thu" is never read as this Thursday (BP app break-it 30). A day with no clock is the same word.
+    func testFarOffEventsSayTheirDate() {
+        let now = at(3, 10)   // Tue Nov 3
+        func line(_ day: String, time: String? = nil) -> String? {
+            YouCalendar.event(from: card("E", day: day, time: time, allDay: time == nil)).map(SearchModel.eventLine(now: now))
+        }
+        XCTAssertEqual(line("2026-11-04", time: "7 PM"), "Wed · 7 PM", "tomorrow keeps its weekday")
+        XCTAssertEqual(line("2026-11-06", time: "4 PM"), "Fri · 4 PM", "3 days out")
+        XCTAssertEqual(line("2026-11-09", time: "4 PM"), "Mon · 4 PM", "6 days out, the last weekday")
+        XCTAssertEqual(line("2026-11-10", time: "4 PM"), "Nov 10 · 4 PM", "next Tuesday is not this Tuesday")
+        XCTAssertEqual(line("2026-12-01", time: "4 PM"), "Dec 1 · 4 PM", "4 weeks out")
+        XCTAssertEqual(line("2026-11-06"), "Fri", "no clock: the same short day as the timed card beside it")
+        XCTAssertEqual(line("2026-12-01"), "Dec 1")
     }
 
     // MARK: Search everything (BP app search-helpful 07)
