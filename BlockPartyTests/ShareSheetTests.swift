@@ -378,8 +378,8 @@ final class ShareSheetTests: XCTestCase {
     private static let placePhoto = URL(string: "https://example.com/hall.jpg")!
     private static let placePhoto2 = URL(string: "https://example.com/hall-2.jpg")!
 
-    /// An Event's card goes on to its place's photos when its own doesn't load, as its page does; a place's cover
-    /// isn't a photo of the Event, so there is none to go on to.
+    /// An Event's card goes on to an exhibit's other pieces, then its place's photos, when its own doesn't load, as
+    /// its page does; a place's cover isn't a photo of the Event, so there is none to go on to.
     func testAnEventsNextPhotosAreItsPlaces() {
         var card = item(imageUrl: Self.photo.absoluteString)
         XCTAssertEqual(SharePayload.event(card).story.nextPhotos, [], "no place photo")
@@ -391,6 +391,11 @@ final class ShareSheetTests: XCTestCase {
 
         card.placeCover = true
         XCTAssertEqual(SharePayload.event(card).story.nextPhotos, [], "the place's cover")
+
+        card.pieces = [.eventPhoto(Self.logo), .eventPhoto(Self.photo)]
+        card.placeCover = false
+        XCTAssertEqual(SharePayload.event(card).story.nextPhotos, [Self.logo, Self.placePhoto, Self.placePhoto2],
+                       "an exhibit's other pieces first, each photo once")
     }
 
     /// A dead photo link: the card leaves the shimmer for the next photo that loads, under our title.

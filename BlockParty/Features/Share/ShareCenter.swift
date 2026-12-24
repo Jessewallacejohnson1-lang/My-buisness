@@ -396,11 +396,12 @@ extension SharePayload {
         return payload
     }
 
-    /// The photos an Event's card goes on to when its own doesn't load, in its page's order (`FeedCardItem.pagePhotos`).
+    /// The photos an Event's card goes on to when its own doesn't load, in its page's order: an exhibit's other pieces
+    /// (`EventPage.heroPages`), then its place's (`FeedCardItem.pagePhotos`).
     static func nextPhotos(_ item: FeedCardItem) -> [URL] {
         guard let first = photo(item.image) else { return [] }
         var failed: Set<URL> = [first]
-        var next: [URL] = []
+        var next = (item.whole ? [] : item.pieces).compactMap(photo).filter { failed.insert($0).inserted }
         while let url = item.pagePhotos(failed: failed).first.flatMap(photo), failed.insert(url).inserted { next.append(url) }
         return next
     }
