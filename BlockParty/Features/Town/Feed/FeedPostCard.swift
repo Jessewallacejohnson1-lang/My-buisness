@@ -502,10 +502,7 @@ struct FeedPostCard: View {
     }
 
     /// The words' links, each target once.
-    private var links: [PostWords.Target] {
-        var seen = Set<PostWords.Target>()
-        return PostWords.links(post.words, names: post.atNames).map(\.target).filter { seen.insert($0).inserted }
-    }
+    private var links: [PostWords.Target] { PostWords.targets(post.words, names: post.atNames) }
 
     private var wordsText: some View {
         Text(PostWords.attributed(post.words, names: post.atNames))

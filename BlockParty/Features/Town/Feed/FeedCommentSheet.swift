@@ -183,6 +183,10 @@ struct FeedCommentSheet: View {
         .accessibilityElement(children: .combine)
         .accessibilityActions {
             if !comment.posting { menu(comment) }
+            // Each link, for VoiceOver: the row reads as one, so a double tap can't reach them (as a post's words).
+            ForEach(PostWords.targets(comment.body, names: comment.atNames), id: \.self) { target in
+                Button(PostWords.label(target)) { open(target) }
+            }
         }
     }
 
