@@ -16,7 +16,8 @@ struct ShareCard: View {
     /// The look around the picture. nil draws the picture that's sent: no look around it and square edges (Jesse,
     /// 2026-12-02, BP app framed-card 05).
     let look: ShareLook?
-    /// The picture, decoded. Nil with a photo to come shimmers until it lands; nil with none, the mark's face.
+    /// The picture, decoded. Nil with a photo to come shimmers until it lands or fails (`firstPicture`); nil with none,
+    /// the mark's face.
     let photo: CGImage?
     /// With no photo, the mark's logo or profile picture, decoded; nil while it loads (its colour alone).
     var markPicture: CGImage? = nil
@@ -215,6 +216,23 @@ struct ShareCard: View {
         return image.cropping(to: box) ?? image
     }
 
+    /// The story's picture: its photo, else the first of its next ones that loads. The story it comes back with is the
+    /// card to show: with no photo when none loaded, so the card shows its mark's face and its shimmer ends (BP app
+    /// break-it 10).
+    static func firstPicture(_ story: ShareStory,
+                             load: (URL) async -> CGImage? = ShareCard.picture) async -> (story: ShareStory, photo: CGImage?) {
+        var story = story
+        #if DEBUG
+        // `-dead-photos`: every photo link dead, for a still of the card with none; its mark's logo still loads.
+        if LaunchFlags.has(.deadPhotos) { while story.photo != nil { story = story.photoFailed } }
+        #endif
+        while let url = story.photo {
+            if let image = await load(url) { return (story, image) }
+            story = story.photoFailed
+        }
+        return (story, nil)
+    }
+
     /// The picture, from the cache a card or page already filled, else fetched and decoded here.
     static func picture(_ url: URL) async -> CGImage? {
         if let shown = FeedCardImageLoader.shared.largest(for: url) { return shown }
@@ -238,21 +256,30 @@ struct HoldShareCard: View {
     let story: ShareStory
     let cancelled: Bool
     @State private var loaded: CGImage?
+    /// The card once a photo of its didn't load: on its next, or its mark's face (`ShareCard.firstPicture`).
+    @State private var fell: ShareStory?
     @State private var mark: CGImage?
     /// The mark's picture didn't load: its first letter.
     @State private var markFailed = false
 
     var body: some View {
+        let story = fell ?? self.story
         let photo = loaded ?? story.photo.flatMap { FeedCardImageLoader.shared.largest(for: $0) }
         let markPicture = mark ?? (story.photo == nil ? ShareCard.cachedMark(story.mark) : nil)
         // No photo: a logo's own colour; anything else, charcoal.
         let colour = story.photo == nil ? story.mark.colour : photo.map { ShareCard.colour(of: $0, cancelled: cancelled) }
         ShareCard(story: markFailed ? story.lettered : story, look: .colour(colour), photo: photo, markPicture: markPicture)
             .task {
-                if let url = story.photo {
-                    if photo == nil { loaded = await ShareCard.picture(url) }
-                } else if markPicture == nil, story.mark.url != nil {
-                    mark = await ShareCard.markPicture(story.mark)
+                var shown = story
+                if shown.photo != nil, photo == nil {
+                    let found = await ShareCard.firstPicture(shown)
+                    guard !Task.isCancelled else { return }
+                    shown = found.story
+                    fell = found.story
+                    loaded = found.photo
+                }
+                if shown.photo == nil, markPicture == nil, shown.mark.url != nil {
+                    mark = await ShareCard.markPicture(shown.mark)
                     markFailed = mark == nil
                 }
             }

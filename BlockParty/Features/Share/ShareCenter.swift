@@ -22,11 +22,24 @@ struct ShareStory: Equatable {
     var title: String
     var line: String
     var photo: URL?
+    /// The photos to try, in order, when `photo` doesn't load: an Event's place's, as its page goes on to them
+    /// (BP app break-it 10).
+    var nextPhotos: [URL] = []
     /// The picture is a flyer that says its own name: the card is the flyer itself, with no look around it and no
     /// title of ours (Jesse, 2026-12-01, BP app framed-card 05).
     var bare = false
     /// What stands where the photo would be when there is none. No default, so no share forgets its own.
     var mark: ShareMark
+
+    /// The same card once its photo didn't load: on its next photo, under our title (a flyer said its own), and with
+    /// none left, its mark's face, so no card shimmers without end (BP app break-it 10).
+    var photoFailed: ShareStory {
+        var story = self
+        story.photo = nextPhotos.first
+        story.nextPhotos = Array(nextPhotos.dropFirst())
+        story.bare = false
+        return story
+    }
 
     /// The same card with its mark's first letter: its logo or picture didn't load.
     var lettered: ShareStory {
@@ -194,6 +207,10 @@ final class ShareCenter: ObservableObject {
         // The window is up with nothing in it; the sheet rises on the next turn, as Apple's does.
         DispatchQueue.main.async { self.showing = true }
     }
+
+    /// The card's photo didn't load: the share goes on as the card the sheet now shows, its next photo or its mark's
+    /// face (`ShareCard.firstPicture`), so what's saved and sent is that card.
+    func show(_ story: ShareStory) { payload?.story = story }
 
     /// The sheet has gone: so do its window and its share.
     func sheetGone() {
@@ -372,11 +389,20 @@ extension SharePayload {
         let when = FeedWhenLine(eventDate: item.eventDate, startTime: item.shareTime, fallbackDate: item.dateChip,
                                 relative: false)
         let picture = photo(item.image)
-        payload.story = ShareStory(title: item.title, line: when?.text ?? "", photo: picture,
+        payload.story = ShareStory(title: item.title, line: when?.text ?? "", photo: picture, nextPhotos: nextPhotos(item),
                                    bare: picture != nil && item.flyerSaysIt, mark: mark(item))
         payload.eventID = item.id
         payload.card = item
         return payload
+    }
+
+    /// The photos an Event's card goes on to when its own doesn't load, in its page's order (`FeedCardItem.pagePhotos`).
+    static func nextPhotos(_ item: FeedCardItem) -> [URL] {
+        guard let first = photo(item.image) else { return [] }
+        var failed: Set<URL> = [first]
+        var next: [URL] = []
+        while let url = item.pagePhotos(failed: failed).first.flatMap(photo), failed.insert(url).inserted { next.append(url) }
+        return next
     }
 
     /// An Event's mark with no photo: the place logo its card shows, else its host's, as its Event page's circle.
