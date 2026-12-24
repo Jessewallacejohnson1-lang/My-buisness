@@ -41,6 +41,8 @@ enum SampleAnswers {
         case "community_stories":
             LaunchFlags.has(.townPosts) ? [["post_id": "sample-post-1"]] : [[String: Any]]()
         case "rpc/get_post": TownFixtures.postRows(now: now).filter { $0["id"] as? String == args["p_id"] as? String }
+        // The three comments Marlene's sample post counts, one tagging #JoeTownNights (break-it 27).
+        case "rpc/get_post_comments" where args["p_post"] as? String == "sample-post-1": TownFixtures.commentRows(now: now)
         case "club_events" where query.contains("no_place"): spotRows(request)
         // Search's Event calendar is the sample plans, none of them yours; a place's page shows its first six.
         case "rpc/get_town_calendar": calendarRows(now: now)

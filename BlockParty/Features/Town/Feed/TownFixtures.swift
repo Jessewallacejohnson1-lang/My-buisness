@@ -177,6 +177,18 @@ enum TownFixtures {
         ]
     }
 
+    /// The three comments Marlene's sample post counts, as `get_post_comments` sends them (BP app break-it 27): Sam's
+    /// tags #JoeTownNights, so a tag's tap in a comment can be seen to open its page.
+    static func commentRows(now: Date) -> [[String: Any]] {
+        [("Sam Rivera", "What a night. See you at the next one #JoeTownNights", 95.0),
+         ("Ana Nguyen", "The band was so good", 60.0),
+         ("Dale Brunner", "Saved us a table by the window, thanks Marlene", 20.0)].enumerated().map { n, comment in
+            ["id": "sample-comment-\(n + 1)", "body": comment.1,
+             "created_at": stamp(now.addingTimeInterval(-comment.2 * 60)),
+             "author": ["id": "sample:\(comment.0)", "name": comment.0]] as [String: Any]
+        }
+    }
+
     /// The places' saved logos in Storage, read from the network.
     private static let logos = "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/"
 
