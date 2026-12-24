@@ -28,7 +28,8 @@ nonisolated enum TabBarMetric {
     static let bubbleHeight: CGFloat = 50
     /// Icon point size, centred up and down: Instagram's glyph boxes are 22pt and
     /// its strokes ~1.6pt (MEASURED). At 23 the house drew 26.7pt wide on the eyes
-    /// sim; 19.5 brings the widest glyph to ~22.5pt.
+    /// sim; 19.5 brought the widest glyph of that day to ~22.5pt. Friends' three people draw 36.3pt wide at it
+    /// (2026-12-24).
     static let iconSize: CGFloat = 19.5
     /// Search's traced magnifier fills its own box: Instagram's search mark, 22pt
     /// (66px @3x, MEASURED on Mobbin's Instagram tab bar, 2026-09-29).

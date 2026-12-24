@@ -651,8 +651,8 @@ struct MainTabsView: View {
             TownView(onCreate: create, townFeed: townFeed, tappedAgain: townTappedAgain)
         // An Owner's Insights (Jesse, 2026-12-06; BP app business-accounts 11). Only an Owner's bar has the tab.
         case .insights:
-            // A neighbour put back on tab 1 (the Block Party tab's, before 2026-12-10): nothing until the Claim read
-            // sends them to Town.
+            // A neighbour put back on this tab's number (LeftOff keeps the number, and the numbers moved on
+            // 2026-12-24): nothing until the Claim read sends them to Town.
             if session.owner.business { InsightsTab(places: searchModel.items) }
         // Neighbours and Groups (five-tabs 02): the Friends page as a tab; on top the Block Party tab's old top, the
         // wordmark, Joetown's logo and the Week (five-tabs 17).
