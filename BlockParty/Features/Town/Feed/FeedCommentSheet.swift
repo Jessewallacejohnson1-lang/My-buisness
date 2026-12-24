@@ -205,7 +205,13 @@ struct FeedCommentSheet: View {
     // MARK: - Composer
 
     /// Anonymous accounts read but don't write (Jesse's decision 2).
-    private var canComment: Bool { actions?.hasAccount == true && AuthStore.shared.userId != nil }
+    private var canComment: Bool {
+        #if DEBUG
+        // `-town-posts-place`: the box shows on the samples, to shoot its words (break-it 26).
+        if LaunchFlags.has(.townPostsPlace) { return true }
+        #endif
+        return actions?.hasAccount == true && AuthStore.shared.userId != nil
+    }
 
     @ViewBuilder private var composer: some View {
         if canComment {
@@ -239,8 +245,7 @@ struct FeedCommentSheet: View {
 
     private var field: some View {
         HStack(alignment: .bottom, spacing: 4) {
-            TextField(CommentCopy.placeholder(poster: mine ? nil : thread.poster?.name), text: $draft,
-                      selection: $selection, axis: .vertical)
+            TextField(thread.placeholder(me: AuthStore.shared.userId), text: $draft, selection: $selection, axis: .vertical)
                 .font(.sans(15))
                 .foregroundStyle(Hue.ink)
                 .lineLimit(1...5)
@@ -273,8 +278,6 @@ struct FeedCommentSheet: View {
         .overlay { RoundedRectangle(cornerRadius: Metric.field / 2, style: .continuous).strokeBorder(Hue.hairline) }
         .animation(reduceMotion ? nil : Motion.snappy, value: canSend)
     }
-
-    private var mine: Bool { thread.poster?.id == AuthStore.shared.userId }
 
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 

@@ -651,6 +651,10 @@ nonisolated enum LaunchFlags {
         /// Take out of Community in it (friends 24). With `-town-posts` alone her post is a picked Community story: it
         /// shows "In Community" and sits among the Community tab's stories.
         case townPostsYours = "-town-posts-yours"
+        /// `-town-posts-place <name>` (with `-town-posts`) has Marlene's post posted as a Place of that name (Bad Habit
+        /// Brewing's real id), and its Comments show the box though the sample run has no account, so the box's
+        /// words for a Place's post can be shot: "Add a comment for Bad Habit Brewing" (BP app break-it 26).
+        case townPostsPlace = "-town-posts-place"
         /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
         /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending
         /// nothing, so its "Couldn't save your profile" shows; every Join, heart and save gets no answer, so it stays
