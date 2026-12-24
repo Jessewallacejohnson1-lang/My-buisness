@@ -268,6 +268,21 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.last, .push(sewing))
     }
 
+    /// A link in a post's words or a comment's (break-it 27): a #tag opens its own page, a name its page, and a Place
+    /// Search can't open says nothing opened, so a comment's sheet stays up.
+    func testAWordsLinkOpensItsPage() async throws {
+        let (opener, _, search, _, _) = await made()
+        let door: HostOpener = opener.hostDoor
+        XCTAssertTrue(door.openWords(.tag("JoeTownNights")))
+        XCTAssertEqual(opener.last, .push(TagRoute(tag: "JoeTownNights")))
+        XCTAssertTrue(door.openWords(.name(AtName(kind: .place, id: "place-plain", name: "Plain Shop"))))
+        let item = try XCTUnwrap(search.items.first { $0.placeID == "place-plain" })
+        XCTAssertEqual(opener.last, .push(PlaceRoute(item: item)))
+        let before = opener.path.count
+        XCTAssertFalse(door.openWords(.name(AtName(kind: .place, id: "place-unknown", name: "Gone"))))
+        XCTAssertEqual(opener.path.count, before, "nothing pushed")
+    }
+
     // MARK: Tabs, the map, News and links
 
     /// A tab target switches only when another tab is up.

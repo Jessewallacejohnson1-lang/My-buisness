@@ -84,6 +84,8 @@ final class AtNamesTests: XCTestCase {
         XCTAssertEqual(links.map(\.target), [.name(samR), .name(sam), .name(habit), .tag("JoeTownNights"), .tag("über_cool")],
                        "the longer name wins, @Samantha is no one, #1 has no letter, a#b is mid-word")
         XCTAssertEqual(PostWords.links("No names here", names: [sam]), [])
+        XCTAssertEqual(PostWords.targets("#sledding with @Sam, more #sledding", names: [sam]), [.tag("sledding"), .name(sam)],
+                       "each target once, for VoiceOver's actions")
     }
 
     /// A tag's own page reads tags up to 100 long (town-feed 63, `get_tag_posts`): a longer one is plain words.
