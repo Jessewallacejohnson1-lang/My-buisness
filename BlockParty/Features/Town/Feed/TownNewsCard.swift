@@ -210,11 +210,22 @@ struct TownNewsCard: View {
                 .padding(.top, PostCardMetric.rowTop)
             postWords()
                 .padding(.top, PostCardMetric.wordsTop)
-            Text(news.postedLine())
-                .appleFont(12)
-                .foregroundStyle(Hue.inkSecondary)
-                .lineLimit(1)
-                .padding(.top, PostCardMetric.whenTop)
+            // The day and where it was posted opens that post (post-card 11); the look stays the plain grey line.
+            Button(action: openPost) {
+                Text(news.postedLine())
+                    .appleFont(12)
+                    .foregroundStyle(Hue.inkSecondary)
+                    .lineLimit(1)
+                    // The same 44 pt reach as "In Community" on this line: down and sideways, clear of the words above.
+                    .padding(PostCardMetric.communityReach)
+                    .contentShape(Rectangle())
+                    .padding(-PostCardMetric.communityReach)
+            }
+            .buttonStyle(.press(.dim))
+            .padding(.top, PostCardMetric.whenTop)
+            .accessibilityLabel(news.postedSpoken())
+            .accessibilityHint("Opens the post")
+            .accessibilityIdentifier("news-post-when")
         }
         .padding(.horizontal, PostCardMetric.side)
         .padding(.bottom, PostCardMetric.bottom)
@@ -787,6 +798,12 @@ extension TownNews {
     /// a site's name without its ending, as a photo's credit says it (taste/town.md 2026-10-19).
     func postedLine() -> String {
         [published?.formatted(.dateTime.month(.wide).day()), Self.postedOn(post)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// The posted line read aloud (post-card 11): "Posted November 11 on Instagram".
+    func postedSpoken() -> String {
+        (["Posted", published?.formatted(.dateTime.month(.wide).day())] + [Self.postedOn(post).map { "on \($0)" }])
+            .compactMap { $0 }.joined(separator: " ")
     }
 
     nonisolated static func postedOn(_ url: URL) -> String? {
