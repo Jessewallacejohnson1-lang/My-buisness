@@ -97,6 +97,12 @@ final class FriendsTabTests: XCTestCase {
         XCTAssertEqual(FriendsFacesPick.faces([contact("Anna", phone: "2")]).map(\.neighbor), [nil], "nothing kept: invite")
     }
 
+    /// The invite badge's arrow is a template image in the catalog; a name that misses it draws an empty badge
+    /// (BP app post-card 10).
+    func testFacesRowsArrowIsInTheCatalog() {
+        XCTAssertNotNil(UIImage(named: "Tabler/share-fat"))
+    }
+
     /// Friends 22: today's kept match spends no check however often the row shows; with none kept the first visit
     /// spends one and the next nine none; a failed check leaves yesterday's match standing.
     func testFacesRowSpendsAtMostOneCheckADay() async {

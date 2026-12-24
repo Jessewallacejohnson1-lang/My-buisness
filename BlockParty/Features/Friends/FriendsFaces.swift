@@ -2,7 +2,7 @@
 //  FriendsFaces.swift
 //  Block Party — the faces row at the Friends tab's top, in the Week's place (BP app docs/plans/friends, ticket 21;
 //  mock https://claude.ai/artifact/RYBBKXewjfBoww1f1e7TNL, Jesse picked A on 2026-12-19). Instagram's story row:
-//  with friends, Add then your friends; with none, your own contacts, each with the feed cards' share arrow, one tap
+//  with friends, Add then your friends; with none, your own contacts, each with a fat share arrow, one tap
 //  from Messages with the invite typed; contacts never allowed, a Contacts face and grey faces.
 //
 //  Contacts already on BlockParty come first with Instagram's black plus: one press sends the friend request and the
@@ -25,7 +25,7 @@ nonisolated enum FriendsFacesMetric {
     static let badge: CGFloat = 24
     static let badgeRing: CGFloat = 2
     static let badgeOut: CGFloat = 2
-    static let arrow = CGSize(width: 13, height: 11.5)
+    static let arrow: CGFloat = 15.5
     /// The plus and the check in the badge: the mock's 9 pt strokes, 2.2 wide.
     static let mark: CGFloat = 10
     /// Grey faces beside Contacts when contacts are off.
@@ -231,7 +231,8 @@ struct FriendsFacesRow: View {
             .background(Circle().fill(Hue.fill))
     }
 
-    /// Reddit's share arrow (`Tabler/reddit-share`, the post row's until BP app post-card 07), white in a black circle ringed with the page; for a
+    /// Phosphor Bold's fat share arrow (`Tabler/share-fat`; BP app post-card 10, Jesse 2026-12-23: "Yes, change it",
+    /// mock `references/faces-arrow/`), white in a black circle ringed with the page; for a
     /// contact on BlockParty, `symbol` in its place (Instagram's plus, then a check).
     private func badge(_ symbol: String?) -> some View {
         Group {
@@ -240,9 +241,9 @@ struct FriendsFacesRow: View {
                     .font(.glyph(FriendsFacesMetric.mark, weight: .heavy))
                     .contentTransition(.symbolEffect(.replace))
             } else {
-                Image("Tabler/reddit-share")
+                Image("Tabler/share-fat")
                     .resizable()
-                    .frame(width: FriendsFacesMetric.arrow.width, height: FriendsFacesMetric.arrow.height)
+                    .frame(width: FriendsFacesMetric.arrow, height: FriendsFacesMetric.arrow)
             }
         }
         .foregroundStyle(Hue.surface)
