@@ -3103,7 +3103,7 @@ async function gameNight(title = 'Cathedral Volleyball vs Sartell', more = {}) {
 // The picks of someone who follows this and picked these Interests; `null` is a signed-out phone.
 async function picksOf(who, { interests = [], follows = [] } = {}) {
   await db.exec('reset role; delete from public.town_follows');
-  if (who === null) { await db.exec('set role anon'); return picks(NOON); }
+  if (who === null) { await db.exec('reset request.jwt.claim.sub; set role anon'); return picks(NOON); }
   for (const f of follows) await follow(who, ...f);
   await signIn(who, interests);
   return picks(NOON);
@@ -3124,11 +3124,13 @@ test("Event of the day: a plain game is for its teams' followers and a Watch spo
   assert.deepEqual(await titles(NOON), FAIR, "and the Town feed keeps its own rule: a Watch sports pick's feed has no plain game");
 });
 
-test('Event of the day: a Big game is everyone\'s', async () => {
-  await gameNight('Sartell Volleyball vs Cathedral: Section Final', { importance: 4 });
-  const GAME = ['Sartell Volleyball vs Cathedral: Section Final'];
-  assert.deepEqual(await picksOf(null), GAME, 'signed out');
-  assert.deepEqual(await picksOf(ME), GAME, 'following nothing');
+test('Event of the day: a Big game is everyone\'s, a followers-only one too', async () => {
+  for (const followersOnly of [false, true]) {
+    await gameNight('Sartell Volleyball vs Cathedral: Section Final', { importance: 4, followersOnly });
+    const GAME = ['Sartell Volleyball vs Cathedral: Section Final'];
+    assert.deepEqual(await picksOf(null), GAME, `signed out (followers only ${followersOnly})`);
+    assert.deepEqual(await picksOf(ME), GAME, `following nothing (followers only ${followersOnly})`);
+  }
 });
 
 test('Event of the day: a followers-only away game is for its follower and a Watch sports pick, nobody else', async () => {
@@ -3179,10 +3181,11 @@ test("Event of the day: below varsity is nobody's, a game or a meet, followed or
   await db.exec(`delete from public.daily_standouts`);
   await standouts(FRIDAY, [meet]);
   assert.deepEqual(await picksOf(ME, fan), [], 'a JV meet, the only standout');
-  // At Importance 4 it is a Big one, and everyone's.
+  // Big or not.
   await db.exec('reset role');
   await db.query(`update public.club_events set importance = 4 where id = $1`, [meet]);
-  assert.deepEqual(await picksOf(null), ['Central Lakes JV Conference Swim Meet'], 'a Big one');
+  assert.deepEqual(await picksOf(ME, fan), [], 'a Big JV meet');
+  assert.deepEqual(await picksOf(null), [], 'a Big JV meet, signed out');
 });
 
 test('Event of the day: with only games on the list for the evening, whoever follows nothing has no evening pick', async () => {

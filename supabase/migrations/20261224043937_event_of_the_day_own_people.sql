@@ -6,7 +6,7 @@
 -- The rule sits in private.town_feed's p_only read, which only get_event_of_the_day makes, because the exact "follows
 -- it" answer is worked out there. A sports Event (a game: two teams and a sport; or an Event tagged Watch sports that
 -- names a school's activity or a meet's teams) below Importance 4 passes only for whoever follows it or picked Watch
--- sports, followers-only or not, and never below varsity. A Big game stays everyone's. Any other followers-only Event
+-- sports, followers-only or not. A Big game is everyone's. Below varsity never passes. Any other followers-only Event
 -- still never passes. The Town feed's own answer (p_only null) does not change. No column or row is added or removed.
 
 -- 20261204043946_drop_saves.sql, word for word but: its own followers-only line goes (the feed's p_only read decides
@@ -117,8 +117,8 @@ as $$
 $$;
 grant execute on function public.get_event_of_the_day(timestamptz) to anon, authenticated;
 
--- supabase/town_feed.sql, word for word. Changed from 20261223051729_poll_keeps_its_turn.sql's copy: `window_ids` lets a
--- Watch sports pick's Events through for p_only, and `real_events` gains the Event of the day's rule (and its comments).
+-- supabase/town_feed.sql, word for word. Changed from 20261223051729_poll_keeps_its_turn.sql's copy: `window_ids` lets the
+-- asked Events that are Big or a Watch sports pick's through for p_only, and `real_events` gains the Event of the day's rule (and its comments).
 -- The same creator never twice in a row (BP app town-feed 66, Jesse 2026-11-13). Takes the Town feed's cards in their
 -- order, each as its creator (a number per creator) and its lane (0 live and the top five on top, 1 Events and posts, 2 News; 3 was a must-know's, news 02), and gives
 -- back the order to show them in, as places in that list. Every spot keeps its lane, so live stays on top and News keeps
@@ -480,8 +480,10 @@ as $$
                               then coalesce(e.importance, 0) >= 4
                               else not e.followers_only end)
                         or (array_append(coalesce(e.team_ids, '{}'), e.activity_team) || coalesce(e.meet_teams, '{}')) && (select mt.ids from my_teams mt)
-                        -- The Event of the day's Watch sports pick (event-of-the-day 01): `real_events` decides.
-                        or (p_only is not null and 'watch_sports' = any((select m.interests from me m)::text[])))
+                        -- The Event of the day's own (p_only, event-of-the-day 01), the asked Events alone: a Big one and
+                        -- a Watch sports pick's, followers-only too. `real_events` decides.
+                        or (e.id = any(p_only) and (coalesce(e.importance, 0) >= 4
+                                                    or 'watch_sports' = any((select m.interests from me m)::text[]))))
                    and not coalesce(cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null
                                     and coalesce(e.importance, 0) < 4
                                     and ('middle_school' = any(e.interests)
@@ -600,18 +602,18 @@ as $$
       -- only really show to people who are following or are interested in that type of sports"). A sports Event (a
       -- game, or one tagged Watch sports that names a school's activity or a meet's teams) is everyone's when it is
       -- Big, Importance 4 or 5; below that it is for whoever follows it (the school follow above) or picked Watch
-      -- sports, followers-only or not, and never below varsity (the test above; a meet's title says "JV" with no
-      -- " · "). Any other followers-only Event is nobody's, its followers included (school-activities 03).
+      -- sports. Followers-only or not; never below varsity, Big or not (the test above; a meet's title says "JV" with
+      -- no " · "). Any other followers-only Event is nobody's, its followers included (school-activities 03).
       and (p_only is null
            or case when coalesce(cardinality(e.team_ids) = 2 and e.sport is not null
                                  or 'watch_sports' = any(case when e.interests_tagged_at is not null then e.interests
                                                               else array[e.category] end)
                                     and (e.activity_team is not null or cardinality(e.meet_teams) > 0), false)
-                   then coalesce(e.importance, 0) >= 4
-                        or ((fl.followed is not null or 'watch_sports' = any((select m.interests from me m)::text[]))
-                            and not coalesce('middle_school' = any(e.interests)
-                                             or e.title ~* ' · (JV|[A-C][0-9]?-squad|[0-9]+th|MS|Middle school)\M'
-                                             or e.title ~* '\mJV\M', false))
+                   then (coalesce(e.importance, 0) >= 4 or fl.followed is not null
+                         or 'watch_sports' = any((select m.interests from me m)::text[]))
+                        and not coalesce('middle_school' = any(e.interests)
+                                         or e.title ~* ' · (JV|[A-C][0-9]?-squad|[0-9]+th|MS|Middle school)\M'
+                                         or e.title ~* '\mJV\M', false)
                    else not e.followers_only end)
   ),
   timed as (
