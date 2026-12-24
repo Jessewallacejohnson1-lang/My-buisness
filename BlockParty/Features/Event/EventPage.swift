@@ -1680,9 +1680,10 @@ struct EventPage: View {
                         .padding(.leading, Metric.rowGlyph + Metric.rowGap)
                 }
                 if let place {
-                    // The same search Your Day's "Directions" opens.
-                    FactRow(glyph: "mappin.and.ellipse", lines: Self.placeLines(place), end: .opens,
-                            hint: "Opens in Maps") {
+                    // The same search Your Day's "Directions" opens; at no one place ("Northfield", a town alone)
+                    // the row opens nothing, as the page has no Map button (`EventMapRoute`, no-one-place 01).
+                    FactRow(glyph: "mappin.and.ellipse", lines: Self.placeLines(place),
+                            end: EventMapRoute.route(item) == nil ? nil : .opens, hint: "Opens in Maps") {
                         tapped(.map)
                         Directions.url(forPlace: place).map { openURL($0) }
                     }

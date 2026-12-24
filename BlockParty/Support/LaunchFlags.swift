@@ -543,6 +543,9 @@ nonisolated enum LaunchFlags {
         /// Honey Ciders (town-feed 58): both places' real ids and saved logos, read from the network, so the card's two
         /// stacked marks, the menu a tap on them opens and the Event page's two host rows show.
         case townCollab = "-town-collab"
+        /// `-town-game-no-place` (with `-town-games`) puts the first sample game at no one place, its place line a town
+        /// alone, "St. Peter", so its page's place row shows plain, with no arrow and no press (BP app no-one-place 01).
+        case townGameNoPlace = "-town-game-no-place"
         /// `-town-games` (with `-town-samples`) puts four game cards first (game-card 02): SJU vs Gustavus to come, and
         /// the finals SJU 33-23 Concordia, Sartell 6-0 Sauk Rapids-Rice and Sartell's 2-2 tie with Anoka, the schools'
         /// saved logos read from the network. The sport flags (`-town-volleyball`, `-town-soccer`,

@@ -280,8 +280,11 @@ enum TownFixtures {
             if let photo = LaunchFlags.value(.townGamePhoto) {
                 game["photo"] = ["url": photo, "kind": "photo", "credit": "Saint John's Athletics"] as [String: Any]
             }
+            // `-town-game-no-place`: the first game is away at a town alone (no-one-place 01).
+            let nowhere = i == 0 && LaunchFlags.has(.townGameNoPlace)
             let card: [String: Any] = [
-                "id": g["id"] ?? "", "title": g["title"] ?? "", "club_name": g["host"] ?? "", "location": g["place"] ?? "",
+                "id": g["id"] ?? "", "title": g["title"] ?? "", "club_name": g["host"] ?? "",
+                "location": nowhere ? "St. Peter" : g["place"] ?? "", "no_place": nowhere,
                 "event_date": started ? townClock("yyyy-MM-dd", now) : g["day"] as? String ?? "",
                 "start_time": (started ? townClock("h:mm a", startedAnHourAgo(now: now)) : g["time"] as? String) ?? NSNull(),
                 "going_count": g["went"] ?? 0, "created_at": "", "live_kind": true, "game": game,
