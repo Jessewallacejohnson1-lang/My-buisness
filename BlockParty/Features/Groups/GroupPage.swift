@@ -22,11 +22,15 @@ struct GroupPage: View {
     private let groupChat: Bool
     /// Pushed from its chat's bar: its Group chat tab goes back to that chat, so only one thread is ever alive.
     private let fromChat: Bool
+    /// Opened from the Review queue (BP app break-it 16): a waiting Group the Groups never list for its reviewer, so
+    /// the page stays open when they are read.
+    private let reviewing: Bool
 
-    init(group: TownGroup, groupChat: Bool = true, fromChat: Bool = false) {
+    init(group: TownGroup, groupChat: Bool = true, fromChat: Bool = false, reviewing: Bool = false) {
         _opened = State(initialValue: group)
         self.groupChat = groupChat
         self.fromChat = fromChat
+        self.reviewing = reviewing
     }
 
     enum Tab { case details, chat }
@@ -287,7 +291,7 @@ struct GroupPage: View {
         .modifier(LeaveGroupQuestion(group: group, asking: $leaving, edit: { editing = true }, leave: flip))
         // Left while still waiting on its checks, and the Groups were read again without it.
         .onChange(of: groups.all?.contains { $0.id == opened.id }) { _, listed in
-            if listed == false, shut { dismiss() }
+            if listed == false, shut, !reviewing { dismiss() }
         }
         #if DEBUG
         // `-group-admin edit|hand|close`: Edit group open at launch.

@@ -203,10 +203,7 @@ final class ModerationModel: ObservableObject {
             async let cl = ClaimAPI(db: api.db).review()
             // A row mid-decision stays gone even if this fetch raced its write.
             posts = try await p.filter { !acting.contains($0.id) }
-            let waiting = try await c.filter { !acting.contains($0.id) }
-            // Before its rows show, so a starter's name never swaps in.
-            await readStarters(api, of: waiting)
-            clubs = waiting
+            let waiting = try await c
             // Reports never blank the rest of the queue.
             reports = ((try? await r) ?? []).filter { !acting.contains($0.id) }
             messages = ((try? await m) ?? []).filter { !acting.contains($0.id) }
@@ -219,9 +216,12 @@ final class ModerationModel: ObservableObject {
                 failed = false
             } catch {
                 // Never "All caught up" while Claims may wait unread.
-                failed = claims.isEmpty && posts.isEmpty && clubs.isEmpty && reports.isEmpty && people.isEmpty
+                failed = claims.isEmpty && posts.isEmpty && waiting.isEmpty && reports.isEmpty && people.isEmpty
                 Log.network("Moderation.claims: \(error)")
             }
+            // Last, as its section is: nothing above waits on the starters, and a name never swaps in.
+            await readStarters(api, of: waiting)
+            clubs = waiting.filter { !acting.contains($0.id) }
         } catch {
             if posts.isEmpty && clubs.isEmpty && reports.isEmpty && people.isEmpty { failed = true }
             Log.network("Moderation.load: \(error)")
@@ -674,7 +674,7 @@ struct ModerationView: View {
             .navigationDestination(item: $opened) { EventPage(item: $0, reviewing: true) }
             .navigationDestination(item: $person) { NeighborPage(neighbor: $0) }
             // As inside Start a group's sheet: this stack can't open the chat.
-            .navigationDestination(item: $group) { GroupPage(group: $0, groupChat: false) }
+            .navigationDestination(item: $group) { GroupPage(group: $0, groupChat: false, reviewing: true) }
             .navigationDestination(isPresented: $showLinked) { LinkedClaimsPage(model: model, api: api) }
             .sheet(item: $link) { SafariView(url: $0.url).ignoresSafeArea() }
             .task { await model.load(api) }
@@ -697,13 +697,12 @@ struct ModerationView: View {
                      name: poster?.name.flatMap { $0.isEmpty ? nil : $0 } ?? "A neighbour", age: age.isEmpty ? nil : age)
     }
 
-    /// A waiting Group's starter and how long ago they started it, as a post's poster; one from the town's list, with
-    /// no starter, keeps its host.
+    /// A waiting Group's starter and how long ago they started it, as a post's poster: "A neighbour" when their
+    /// account is gone or can't be found, never the Group's name. One from the town's list, with no starter, keeps
+    /// its host.
     private func who(_ club: ClubRow) -> ReviewQueueRow.Who {
-        guard let starter = club.submittedBy else {
-            return .init(face: .host(club.host ?? club.name), name: club.host ?? club.name)
-        }
-        return who(ReviewCard(createdAt: club.createdAt), model.starters[starter])
+        if club.submittedBy == nil, let host = club.host, !host.isEmpty { return .init(face: .host(host), name: host) }
+        return who(ReviewCard(createdAt: club.createdAt), club.submittedBy.flatMap { model.starters[$0] })
     }
 
     private func when(_ card: ReviewCard) -> String {
