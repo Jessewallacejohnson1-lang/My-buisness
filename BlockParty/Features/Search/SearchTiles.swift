@@ -1,7 +1,7 @@
 //
 //  SearchTiles.swift
 //  Block Party — Search's photo tiles (BP app backlog 89): with nothing typed, the pills' five pages as photo tiles
-//  under the field, as Nextdoor's Search has them, the Event calendar standing two rows tall at the left. A tile's
+//  under the map (BP app backlog 130), as Nextdoor's Search has them, the Event calendar standing two rows tall at the left. A tile's
 //  photo fills it and fades from its foot into its own dark, its word at the foot's left; each tile wears one of its
 //  photos a day, all five changing at the town's midnight. A tap pushes that pill's page (`SearchTilePage`), the
 //  app's back-arrow page with no field and no pills.
