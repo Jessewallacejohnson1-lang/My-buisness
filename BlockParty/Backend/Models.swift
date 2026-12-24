@@ -28,6 +28,27 @@ struct ClubRow: Codable, Identifiable, Hashable {
     let description: String?
     let expectations: String?
     let createdAt: String
+    /// The photo its starter picked, its Kind and whether it is Private: what the Review queue shows of a waiting
+    /// Group (BP app break-it 16).
+    var imageUrl: String? = nil
+    var kind: String? = nil
+    var kind2: String? = nil
+    var `private`: Bool? = nil
+
+    /// Its page as the Review queue opens it: what the row holds, still waiting, with nobody in it as far as the
+    /// reviewer is told, so the page shows its picture, Kinds and About and nothing to join.
+    var group: TownGroup {
+        var group = TownGroup(id: id, name: name, kind: kind)
+        group.kind2 = kind2
+        group.schedule = schedule
+        group.location = location
+        group.about = description
+        group.status = status
+        group.imageUrl = imageUrl.flatMap(URL.init(string:))
+        group.isPrivate = `private` ?? false
+        if submittedBy != nil { group.created = createdAt }
+        return group
+    }
 }
 
 /// One group as `get_groups` sends it (supabase/migrations/*_groups.sql, BP app

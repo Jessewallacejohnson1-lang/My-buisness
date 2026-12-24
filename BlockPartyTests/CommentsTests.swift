@@ -176,6 +176,28 @@ final class CommentsTests: XCTestCase {
         XCTAssertEqual(CommentCopy.placeholder(poster: nil), "Add a comment…")
     }
 
+    /// A Place's post (`TownPost.host`) says the Place's whole name, never its first word ("Add a comment for Bad",
+    /// BP app break-it 26); a neighbour's keeps the first name, and a post of a Place you run is your own.
+    func testTheBoxNamesAPlaceWhole() {
+        func box(_ name: String, place: Bool, runs: Bool = false, me: String? = "me") -> String {
+            var post = TownPost(id: "p-\(name)", poster: .init(id: "who", name: name), words: "Open late tonight.",
+                                posted: Date(), leavesAt: Date().addingTimeInterval(86_400))
+            if place { post.host = FollowRow(targetType: .place, targetId: "who", name: name, kind: nil, picture: nil,
+                                             pictureKind: nil) }
+            post.runs = runs
+            return CommentThread(post: post, api: api(FakeServer())).placeholder(me: me)
+        }
+        XCTAssertEqual(box("Bad Habit Brewing", place: true), "Add a comment for Bad Habit Brewing")
+        XCTAssertEqual(box("The Local Blend", place: true), "Add a comment for The Local Blend")
+        XCTAssertEqual(box("St. Joseph Meat Market", place: true), "Add a comment for St. Joseph Meat Market")
+        XCTAssertEqual(box("Marlene Ostendorf", place: false), "Add a comment for Marlene")
+        XCTAssertEqual(box("Bad Habit Brewing", place: true, runs: true), "Add a comment…", "your own Place's post")
+        XCTAssertEqual(box("Marlene Ostendorf", place: false, me: "who"), "Add a comment…", "your own post")
+        XCTAssertEqual(box("Marlene Ostendorf", place: false, me: nil), "Add a comment for Marlene")
+        let news = CommentThread(news: news(), api: api(FakeServer()))
+        XCTAssertEqual(news.placeholder(me: "me"), "Add a comment…", "a News has nobody who posted it")
+    }
+
     func testTheFeedCarriesEachPostsCount() throws {
         let json = """
         [{"id":"p1","title":"Sledding?","created_at":"\(posted)","leaves_at":"2099-10-14T15:00:00+00:00",
