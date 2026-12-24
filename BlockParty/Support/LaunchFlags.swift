@@ -463,8 +463,9 @@ nonisolated enum LaunchFlags {
         /// no reads (its only real entry is an admin's profile, which a clean simulator can't reach), over fixed items:
         /// a neighbour's Event the check didn't answer, an everyday post, a post with three bundled photos, found
         /// Events copied from the City's, three reported Events (a made-up scam, the first real report and a post
-        /// edited after its report) and a reported message; the other items' pictures come from the live places bucket.
-        /// A decision takes about 400 ms and writes nowhere; an item's Event page opens with the preview's own actions.
+        /// edited after its report), a reported message and a neighbour's new Group; the other items' pictures come from
+        /// the live places bucket. A decision takes about 400 ms and writes nowhere; an item's Event page, and the
+        /// Group's page, open with the preview's own actions.
         /// Add `-review-queue-fail` to make every decision fail.
         case reviewQueuePreview = "-review-queue-preview"
         /// `-scroll-log` prints `SCROLLLOG offset=<pt> hidden=<true|false>` for every offset the Town feed's scroll

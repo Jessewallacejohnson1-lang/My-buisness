@@ -7,7 +7,9 @@
 //
 //  Each item reads like Reddit's mod queue (BP app launch-ready 07, references/review-queue-details/):
 //  who posted it and when, the title, its day and place, two lines of its words, its card's picture on
-//  the right, and a grey tag saying why it waits. A tap opens its Event page, where nothing acts.
+//  the right, and a grey tag saying why it waits. A tap opens its Event page, where nothing acts. A waiting Group
+//  copies them (BP app break-it 16): its starter, its name, photo and About, "New group" with its Kind, and a tap
+//  opens its page.
 //  Approve (or Keep) and × follow Yubo's requests list (references/review-queue/): × on an event asks
 //  what was wrong, because the misread share of found events decides when they may publish on their
 //  own. Decisions answer at once and a write that fails puts the item back with a shake, like Join on
@@ -39,6 +41,12 @@ enum ReviewRow {
     /// ran: the day's 10 were used, or the post holds something the check doesn't read.
     static func heldTag(found: Bool, checkedAt: String?) -> String? {
         found ? nil : checkedAt == nil ? "Held: not checked" : "Held: the check didn't answer"
+    }
+
+    /// A waiting Group's tag: "New group · Book club", with its first Kind when it has one.
+    static func groupTag(kind: String?) -> String {
+        guard let kind, !kind.isEmpty else { return "New group" }
+        return "New group · \(kind)"
     }
 
     /// "Reported Oct 26: Wrong info", or with several "3 reports: Scam, fraud or spam, Wrong info".
@@ -149,6 +157,8 @@ struct ReportedEvent: Identifiable, Equatable, Decodable {
 final class ModerationModel: ObservableObject {
     @Published var posts: [PendingPost] = []
     @Published var clubs: [ClubRow] = []
+    /// Who started each waiting Group, by their id: first name and photo, as a post's poster (break-it 16).
+    @Published var starters: [String: ReviewPoster] = [:]
     @Published var reports: [ReportedEvent] = []
     /// Reported chat messages, as their reports kept them (BP app five-tabs 05). Nobody else's chats show here.
     @Published var messages: [ReportedMessage] = []
@@ -172,6 +182,7 @@ final class ModerationModel: ObservableObject {
         #if DEBUG
         if preview {
             posts = Self.fixtures; reports = Self.reportFixtures; messages = Self.messageFixtures
+            clubs = Self.clubFixtures; starters = Self.starterFixtures
             people = Self.peopleFixtures
             let claims = Self.claimFixtures(now: Date())
             self.claims = claims.filter { $0.state == "waiting" }; linked = claims.filter { $0.state == "linked" }
@@ -192,7 +203,10 @@ final class ModerationModel: ObservableObject {
             async let cl = ClaimAPI(db: api.db).review()
             // A row mid-decision stays gone even if this fetch raced its write.
             posts = try await p.filter { !acting.contains($0.id) }
-            clubs = try await c.filter { !acting.contains($0.id) }
+            let waiting = try await c.filter { !acting.contains($0.id) }
+            // Before its rows show, so a starter's name never swaps in.
+            await readStarters(api, of: waiting)
+            clubs = waiting
             // Reports never blank the rest of the queue.
             reports = ((try? await r) ?? []).filter { !acting.contains($0.id) }
             messages = ((try? await m) ?? []).filter { !acting.contains($0.id) }
@@ -213,6 +227,21 @@ final class ModerationModel: ObservableObject {
             Log.network("Moderation.load: \(error)")
         }
         loading = false
+    }
+
+    /// Each waiting Group's starter, read once: a neighbour as their page names them, and you from your own profile
+    /// (`get_neighbor` never answers for the caller). One who can't be found stays "A neighbour".
+    private func readStarters(_ api: CommunityAPI, of clubs: [ClubRow]) async {
+        let me = api.db.auth.userId?.lowercased()
+        for id in Set(clubs.compactMap(\.submittedBy)) where starters[id] == nil {
+            if id.lowercased() == me {
+                guard let mine = try? await ProfileAPI(api.db).getMyProfile() else { continue }
+                let first = mine.displayName?.split(separator: " ").first.map(String.init)
+                starters[id] = ReviewPoster(name: first, photo: mine.avatarUrl)
+            } else if let neighbor = try? await api.getNeighbor(id) {
+                starters[id] = ReviewPoster(name: neighbor.firstName, photo: neighbor.avatarUrl)
+            }
+        }
     }
 
     /// `reason` nil approves. The row leaves at once; a failed write brings it back.
@@ -382,6 +411,19 @@ final class ModerationModel: ObservableObject {
         ]
     }
 
+    /// A neighbour's new Group waiting (`-review-queue-preview`, break-it 16), on a bundled photo, started by the
+    /// first sample neighbour.
+    static let clubFixtures = [
+        ClubRow(id: "fixture-group", submittedBy: "sample:Sam Rivera", status: .pending, name: "Thursday Book Club",
+                host: nil, schedule: "Thursdays · 7 PM", location: "The Local Blend", vibe: nil,
+                description: "One book a month, then coffee and a good talk about it. New readers are welcome any week.",
+                expectations: nil, createdAt: "2026-11-07T16:00:00Z", imageUrl: bundled("group-books"), kind: "Book club"),
+    ]
+
+    static let starterFixtures = Dictionary(uniqueKeysWithValues: Neighbor.samples.prefix(1).map {
+        ($0.userId, ReviewPoster(name: $0.firstName, photo: $0.avatarUrl))
+    })
+
     static let peopleFixtures = [
         ReportedPerson(personId: "fixture-person", name: "Avery Test", avatarUrl: nil, bio: "Sample reported bio",
                        reasons: ["bullying"], reports: 1, firstAt: "2026-12-15T16:00:00Z"),
@@ -437,6 +479,8 @@ struct ModerationView: View {
     @State private var showLinked = false
     /// A reported person's page, a row's tap, pushed inside the queue's own stack.
     @State private var person: Neighbor?
+    /// A waiting Group's page, a row's tap, pushed inside the queue's own stack.
+    @State private var group: TownGroup?
     @Environment(\.openURL) private var openURL
 
     init(preview: Bool = false) {
@@ -595,18 +639,20 @@ struct ModerationView: View {
                             }
                         }
                         if !model.clubs.isEmpty {
-                            ModerationSectionLabel(text: "Clubs")
+                            ModerationSectionLabel(text: "Groups")
                             ForEach(Array(model.clubs.enumerated()), id: \.element.id) { i, club in
                                 ReviewQueueRow(
-                                    who: .init(face: .host(club.host ?? club.name), name: club.host ?? club.name),
+                                    who: who(club),
                                     title: club.name,
                                     when: [club.schedule, club.location].compactMap { $0 }
                                         .filter { !$0.isEmpty }.joined(separator: " · "),
                                     words: club.description,
-                                    tag: .init(symbol: "person.3", text: "New group"),
+                                    picture: club.imageUrl.flatMap(URL.init(string:)),
+                                    tag: .init(symbol: "person.3", text: ReviewRow.groupTag(kind: club.kind)),
                                     line: i > 0,
                                     shakes: model.rollbacks[club.id, default: 0],
-                                    onOpen: nil,
+                                    onOpen: { group = club.group },
+                                    openHint: "Opens the Group's page",
                                     onApprove: { Task { await model.decideClub(api, club, approve: true) } },
                                     asksWhy: false,
                                     onDecline: { _ in Task { await model.decideClub(api, club, approve: false) } })
@@ -627,6 +673,8 @@ struct ModerationView: View {
             }
             .navigationDestination(item: $opened) { EventPage(item: $0, reviewing: true) }
             .navigationDestination(item: $person) { NeighborPage(neighbor: $0) }
+            // As inside Start a group's sheet: this stack can't open the chat.
+            .navigationDestination(item: $group) { GroupPage(group: $0, groupChat: false) }
             .navigationDestination(isPresented: $showLinked) { LinkedClaimsPage(model: model, api: api) }
             .sheet(item: $link) { SafariView(url: $0.url).ignoresSafeArea() }
             .task { await model.load(api) }
@@ -647,6 +695,15 @@ struct ModerationView: View {
         }
         return .init(face: .person(poster?.photo.flatMap(URL.init(string:))),
                      name: poster?.name.flatMap { $0.isEmpty ? nil : $0 } ?? "A neighbour", age: age.isEmpty ? nil : age)
+    }
+
+    /// A waiting Group's starter and how long ago they started it, as a post's poster; one from the town's list, with
+    /// no starter, keeps its host.
+    private func who(_ club: ClubRow) -> ReviewQueueRow.Who {
+        guard let starter = club.submittedBy else {
+            return .init(face: .host(club.host ?? club.name), name: club.host ?? club.name)
+        }
+        return who(ReviewCard(createdAt: club.createdAt), model.starters[starter])
     }
 
     private func when(_ card: ReviewCard) -> String {
