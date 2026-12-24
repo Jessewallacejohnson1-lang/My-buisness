@@ -513,19 +513,24 @@ final class OpenerTests: XCTestCase {
 
     // MARK: A notification's tap, from its hello pill and from its bell row (BP app codebase-health-5 02)
 
-    /// The kind's name, for the table below. A new kind doesn't build until it is named here, and then needs its row.
-    private func kind(_ what: HelloItem.What) -> String {
+    /// Every kind, for the table below: a new one doesn't build until `kind` names it here, and the table fails
+    /// until it has a row.
+    private enum Kind: CaseIterable {
+        case joined, accepted, final, added, posted, post, claim, request, crowd, attended
+    }
+
+    private func kind(_ what: HelloItem.What) -> Kind {
         switch what {
-        case .joined: "joined"
-        case .accepted: "accepted"
-        case .final: "final"
-        case .added: "added"
-        case .posted: "posted"
-        case .post: "post"
-        case .claim: "claim"
-        case .request: "request"
-        case .crowd: "crowd"
-        case .attended: "attended"
+        case .joined: .joined
+        case .accepted: .accepted
+        case .final: .final
+        case .added: .added
+        case .posted: .posted
+        case .post: .post
+        case .claim: .claim
+        case .request: .request
+        case .crowd: .crowd
+        case .attended: .attended
         }
     }
 
@@ -566,6 +571,8 @@ final class OpenerTests: XCTestCase {
             ("a friend request accepted", .accepted(sam), .person(sam), .hello(.person(sam))),
             ("a final, its school has a page", .final(final), .eventID(final.eventId, page: school), .team(school)),
             ("a final, no page", .final(noPage), .eventID("g9", page: nil), nil),
+            // Which page or Event the bell's "added" row opens is the Opener's rule, held by the two tests above
+            // (`testTheBellsAddedRowOpensWhatItNames`, `…OpensItsKeptPageOnceItsEventsHaveGone`).
             ("what you follow added an Event", .added(added), .event(e1), .added(added)),
             ("your Event, live", .posted(posted(live: true)), .event(posted(live: true).card), .event(posted(live: true).card)),
             ("your Event, waiting for Review", .posted(posted(live: false)), .town, nil),
@@ -587,7 +594,7 @@ final class OpenerTests: XCTestCase {
             XCTAssertEqual(item.bell, bell, "the bell row: \(name)")
             XCTAssertEqual(opener.bellRow(item) == nil, bell == nil, "a row that opens nothing stays still: \(name)")
         }
-        XCTAssertEqual(Set(table.map { kind($0.1) }).count, 10, "every kind has a row")
+        XCTAssertEqual(Set(table.map { kind($0.1) }), Set(Kind.allCases), "every kind has a row")
     }
 
     /// Each thing a bell row opens lands where it did when the bell's page decided it: the pill's target the pill's
