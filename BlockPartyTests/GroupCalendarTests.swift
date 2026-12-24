@@ -154,6 +154,24 @@ final class GroupCalendarTests: XCTestCase {
         XCTAssertEqual(member.takesOff, [], "only the Admin takes Events off")
     }
 
+    /// Coming up and the Calendar page list the same get-togethers: the ones the Group came with until the Calendar
+    /// read answers, and still when it fails, so a Coming up row never opens an empty Calendar (BP app break-it 14).
+    func testTheCalendarKeepsTheGroupsGetTogethersWhenItsReadFails() {
+        var group = sewing
+        group.meetings = Array(tuesdays.prefix(1))
+        // A failed read, or one still on its way: the page holds the blank read it started with.
+        let kept = GroupCalendar.meetings(group, read: GroupCalendar.Read(), answered: false)
+        let offline = GroupCalendar.plans(group, meetings: kept, events: [])
+        XCTAssertEqual(Set(YouCalendar.byDay(offline).keys), [day("2026-11-24")], "the Calendar lists the weekly get-together")
+        XCTAssertEqual(offline.map(\.item.title), ["Get-together"])
+
+        var read = GroupCalendar.Read()
+        read.meetings = tuesdays
+        XCTAssertEqual(GroupCalendar.meetings(group, read: read, answered: true), tuesdays, "the read's 4 months once it answers")
+        XCTAssertEqual(GroupCalendar.meetings(group, read: GroupCalendar.Read(), answered: true), [],
+                       "a read that answers with none wins: the Group no longer meets")
+    }
+
     /// A Group page inside Start a group's sheet opens an Event on the sheet's own stack, and no host's page.
     func testAGroupPageInASheetOpensOnTheSheetsOwnStack() {
         var path = NavigationPath()
