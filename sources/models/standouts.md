@@ -12,7 +12,7 @@ who follow one of its teams or picked Watch sports; nobody else gets it, whateve
 organizer's words), place, host, interests (from the shared list), importance (1 to 5: how
 much of the Town it draws out; null for one not rated yet), Going and hearts so far, a few words about
 it, and `"sports": true` when it is a game or a meet. A sports Event with importance 4 or 5 is a Big
-game; any other is a plain one.
+game; any other is a plain one, and so is a game or meet whose line lacks the mark.
 
 ## What stands out
 
@@ -47,9 +47,8 @@ game; any other is a plain one.
 ## Answer
 
 One JSON line per standout, best first, nothing else. Your first line is the Town's top pick: where
-someone who told us nothing should go today, so never a plain game while a community Event is worth
-going to. `why` is one plain sentence a neighbour would say, under 120 characters, with no hype. A
-game's `why` says what makes this game the one (a rival, first place on the line, senior night), not
-that it is played.
+someone who told us nothing should go today. `why` is one plain sentence a neighbour would say, under
+120 characters, with no hype. A game's `why` says what makes this game the one (a rival, first place on
+the line, senior night), not that it is played.
 
 {"id": "<the Event's id from today.txt>", "why": "<why it stands out>"}
