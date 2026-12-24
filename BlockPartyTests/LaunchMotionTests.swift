@@ -50,7 +50,8 @@ final class LaunchMotionTests: XCTestCase {
     func testTheLaunchScreenIsTheSameStill() throws {
         let board = try String(contentsOf: Self.root.appendingPathComponent("BlockParty/LaunchScreen.storyboard"), encoding: .utf8)
         XCTAssertTrue(board.contains(#"image="LaunchHouse""#))
-        XCTAssertTrue(board.contains(#"<color key="backgroundColor" red="0.0" green="0.0" blue="0.0" alpha="1""#), "black, as the app's ground")
+        // #1B190C, the app icon's black (Jesse, 2026-12-24): 27, 25 and 12 over 255, the same as `Hue.launchGround`.
+        XCTAssertTrue(board.contains(#"<color key="backgroundColor" red="0.10588235294117647" green="0.09803921568627451" blue="0.047058823529411764" alpha="1""#), "the icon's black, as the app's ground")
         let centre = try XCTUnwrap(board.components(separatedBy: "\n").first { $0.contains(#"id="launch-still-y""#) })
         let digits = try XCTUnwrap(centre.range(of: #"(?<=multiplier=")[0-9.]+"#, options: .regularExpression))
         let multiplier = try XCTUnwrap(Double(centre[digits]))
