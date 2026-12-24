@@ -985,8 +985,9 @@ final class SearchModelTests: XCTestCase {
     /// 7 days out, so "Thu" is never read as this Thursday (BP app break-it 30). A day with no clock is the same word.
     func testFarOffEventsSayTheirDate() {
         let now = at(3, 10)   // Tue Nov 3
-        func line(_ day: String, time: String? = nil) -> String? {
-            YouCalendar.event(from: card("E", day: day, time: time, allDay: time == nil)).map(SearchModel.eventLine(now: now))
+        func line(_ day: String, time: String? = nil, dates: Bool = true) -> String? {
+            YouCalendar.event(from: card("E", day: day, time: time, allDay: time == nil))
+                .map(SearchModel.eventLine(now: now, dates: dates))
         }
         XCTAssertEqual(line("2026-11-04", time: "7 PM"), "Wed · 7 PM", "tomorrow keeps its weekday")
         XCTAssertEqual(line("2026-11-06", time: "4 PM"), "Fri · 4 PM", "3 days out")
@@ -995,6 +996,13 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(line("2026-12-01", time: "4 PM"), "Dec 1 · 4 PM", "4 weeks out")
         XCTAssertEqual(line("2026-11-06"), "Fri", "no clock: the same short day as the timed card beside it")
         XCTAssertEqual(line("2026-12-01"), "Dec 1")
+        // One rule with the results rows: the card's day word is theirs on both sides of the week's edge.
+        for day in ["2026-11-09", "2026-11-10"] {
+            let when = EventWhen(date: day, time: nil, endAt: nil)!
+            XCTAssertEqual(line(day), SearchItem.day(when, now: now))
+        }
+        XCTAssertEqual(line("2026-12-01", time: "4 PM", dates: false), "Tue · 4 PM",
+                       "the Plan bubble is too narrow for the date: it keeps the weekday (BP app break-it 57)")
     }
 
     // MARK: Search everything (BP app search-helpful 07)
