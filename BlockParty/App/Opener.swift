@@ -118,6 +118,9 @@ final class Opener {
     @ObservationIgnored var hasWords: (TownNews) async -> Bool = { await NewsPostWords.shared.caption($0.id) != nil }
     @ObservationIgnored var userId: () -> String? = { AuthStore.shared.userId?.lowercased() }
     @ObservationIgnored var hasAccount: () -> Bool = { AuthStore.shared.hasAccount }
+    /// What you follow, as the Following list read it (`HelloInbox.follows`): the bell's "added" row opens your own
+    /// follow's page first.
+    @ObservationIgnored var follows: () -> [FollowRow]? = { HelloInbox.shared.follows }
     /// Your chats, read fresh (the session's `ChatBook`), for an alert's chat.
     @ObservationIgnored var readChats: () async -> [Chat]? = { nil }
     /// One post by its id (`get_post`), for one past the Town feed's loaded cards (BP app backlog 20).
@@ -276,6 +279,36 @@ final class Opener {
         case .addBusiness: addBusiness()
         case .insights(let crowd): openInsights(crowd)
         }
+    }
+
+    /// What a tap on `item`'s row on the bell's page does (BP app codebase-health-5 02): the item says what the row
+    /// opens (`HelloItem.bell`), and the page asks here and draws. nil: nothing, and the row stays still.
+    func bellRow(_ item: HelloItem) -> (() -> Void)? {
+        switch item.bell {
+        case .hello(let target)?: return { [self] in open(hello: target) }
+        case .team(let team)?: return { [self] in open(.team(team)) }
+        // Your own Event: the feed's card, else the one read for it (inside-cards 29), as its pill opens it.
+        case .event(let card)?:
+            return { [self] in push(NoticeEventRoute(item: HelloInbox.shared.card(card.id, feed: feed.cards, or: card))) }
+        case .added(let added)?: return bellRow(added)
+        case nil: return nil
+        }
+    }
+
+    /// Where the bell's "added" row goes (BP app added-pill 04; Jesse, 2026-12-01), never nowhere while anything is
+    /// known (added-pill review): "ROCORI added 6 events." opens the page of what you follow (`HostOpener.followed`:
+    /// your own follow of it, else the page kept on the item), whose Events card lists them, else its newest Event
+    /// while the Town feed has it; "added an event: …" opens that Event, else the page. nil: neither is known, and the
+    /// row stays still.
+    /// It counts as the row's words do, the item's Events still on the Town feed (added-pill 07): one left opens that
+    /// one.
+    private func bellRow(_ added: HelloItem.Added) -> (() -> Void)? {
+        let shown = added.shown(in: feed.events)
+        let page = hostDoor.followed(added.name, in: shown.map(\.item), page: added.page, follows: follows())
+        let newest: (() -> Void)? = (shown.first { $0.item.id == added.eventId } ?? shown.first).map { event in
+            { [self] in push(NoticeEventRoute(item: event.item)) }
+        }
+        return shown.count > 1 ? page ?? newest : newest ?? page
     }
 
     /// Your Event's crowd (business-accounts 28): its Event insights once read, else the page's Insights; a read still
