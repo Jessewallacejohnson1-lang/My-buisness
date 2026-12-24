@@ -514,9 +514,7 @@ private struct NoticeFace: View {
         Circle()
             .fill(Hue.glassInk.opacity(GlassMetric.tile))
             .overlay {
-                if let url {
-                    FeedCardURLPhoto(url: url, loadingFill: .clear)
-                } else {
+                PhotoOr(url, loadingFill: .clear) {
                     Image(systemName: "calendar")
                         .font(.glyph(NoticeMetric.face * 0.42))
                         .foregroundStyle(look.subInk)

@@ -108,17 +108,17 @@ struct MapEventCard: View {
     @ViewBuilder
     private func photo(_ event: FeedCardItem) -> some View {
         let source = event.photos().first
-        if let url = source?.url {
-            // A flyer whole over its blur (BP app event-photos 18); heart and close sit on it as on any photo.
-            FeedCardURLPhoto(url: url, loadingFill: Hue.fill, whole: event.whole ? 0 : nil)
-        } else if let logo = source?.logo {
-            FeedCardPlaceLogo(logo: logo)
-        } else {
-            ZStack {
-                Hue.fill
-                Image(systemName: (event.category ?? .other).glyph)
-                    .font(.glyph(30, weight: .medium))
-                    .foregroundStyle(Hue.inkSecondary)
+        // A flyer whole over its blur (BP app event-photos 18); heart and close sit on it as on any photo.
+        PhotoOr(source?.url, loadingFill: Hue.fill, whole: event.whole ? 0 : nil) {
+            if let logo = source?.logo {
+                FeedCardPlaceLogo(logo: logo)
+            } else {
+                ZStack {
+                    Hue.fill
+                    Image(systemName: (event.category ?? .other).glyph)
+                        .font(.glyph(30, weight: .medium))
+                        .foregroundStyle(Hue.inkSecondary)
+                }
             }
         }
     }

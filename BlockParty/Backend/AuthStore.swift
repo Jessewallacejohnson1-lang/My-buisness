@@ -325,17 +325,6 @@ final class AuthStore: ObservableObject, TokenProviding {
         try setSession(from: data)
     }
 
-    /// Deletes this account and everything tied to it on the server, then signs out: "Come back
-    /// when you're 13"'s Close, so "We didn't save anything you entered" stays true (BP app onboarding
-    /// 19, 27). ponytail: signs out even when the delete didn't go through (offline); the account
-    /// then stays on the server with no way back in. Retry it if that ever matters.
-    func deleteAccount() async {
-        do { try await Supabase(auth: self, send: send ?? .live, mode: LaunchFlags.mode).rpc("delete_my_account") } catch {
-            Log.network("AuthStore: account not deleted: \(error)")
-        }
-        await signOut()
-    }
-
     /// What the Log in and Create account screens say when the server says no, matched on
     /// GoTrue's code or the status, never its English (BP app backlog 08, onboarding 27). Only `codeJustSent` reads
     /// its words, for want of any other sign; if they change, the line falls back to tooMany.

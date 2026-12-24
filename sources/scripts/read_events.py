@@ -20,7 +20,8 @@ exact dates, no model. A source is read when its entry is active and it names a 
   csbsju-music        the CSB/SJU music department's season page, a page made by hand: each concert on
                       campus, on its ensemble's row
   finalsite-news      a Finalsite news page: titles only, dated the day first seen; the story
-                      pages are robots-disallowed (Kennedy)
+                      pages are robots-disallowed (Kennedy); `boards` names who posts a board's stories
+                      when it is another body's (the district's "742 News" on Kennedy's page)
   civicplus-hcms      CivicPlus's content service: news, notices and events, read with the
                       read-only token the county's own page gives every visitor, taken fresh
                       each run and never stored (Stearns County; Jesse, 2026-10-14)
@@ -884,9 +885,13 @@ def finalsite_news_items(page, url, entry, src):
             continue
         link = re.search(r'href="([^"]+)"', head.group(1))
         summary = re.search(r'class="fsSummary"[^>]*>(.*?)</div>', body, re.S)
+        story = html.unescape(link.group(1)) if link else url
         out.append(judged(entry, src, kind="news", category="school", title=plain(head.group(1)),
-                          blurb=plain(summary.group(1)) if summary else None,
-                          source_url=html.unescape(link.group(1)) if link else url, source_uid=post_id))
+                          blurb=plain(summary.group(1)) if summary else None, source_url=story, source_uid=post_id))
+        # A board another body runs (the district's on a school's page) names its own stories (BP app news 04).
+        for board, owner in (src.get("boards") or {}).items():
+            if f"/~board/{board}/" in story:
+                out[-1]["source_name"] = owner
     return out
 
 
@@ -2489,6 +2494,10 @@ def t_kennedy_news():
     assert got[0]["title"] == "Watch Recorded School Board Candidate Forum" and got[0]["blurb"] == "Watch the forum!"
     assert all(i["kind"] == "news" and i["category"] == "school" and "start" not in i for i in got)
     assert got[0]["source_url"].startswith("https://kennedy.isd742.org/kennedy-news/kennedy-news-stories/~board/")
+    assert {i["source_name"] for i in got} == {"Kennedy Community School"}, "with no boards named, the page's place posts them"
+    district = finalsite_news_items(sample("kennedy-news.html"), "u", {"_name": "Kennedy Community School"},
+                                    {"boards": {"742-news-st-cloud-area-school-district-742-516": "District 742"}})
+    assert {i["source_name"] for i in district} == {"District 742"}, "the district's board on Kennedy's page is the district's News"
 
 
 def t_county():

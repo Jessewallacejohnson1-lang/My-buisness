@@ -442,12 +442,9 @@ struct MeetupCard<Picture: View, Corner: View>: View {
 /// backdrop, then Search's group icon (`YouGroupPicture`).
 private struct GroupsTabCardPicture: View {
     let group: TownGroup
-    @State private var failed = false
 
     var body: some View {
-        if let url = group.imageUrl ?? group.photos.first?.url, !failed {
-            FeedCardURLPhoto(url: url, onFailure: { failed = true }, loadingFill: Hue.fill)
-        } else {
+        PhotoOr(group.imageUrl ?? group.photos.first?.url, loadingFill: Hue.fill) {
             YouGroupPicture(group: group, logoSide: GroupsTabCardMetric.photo * 0.5)
         }
     }

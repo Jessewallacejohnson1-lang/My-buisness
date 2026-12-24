@@ -5,7 +5,8 @@ import { type Key, revoke, trade } from "./apple.ts"
 // Deploy: supabase functions deploy delete-account
 //
 // Rows, then files, then the account, so a failure leaves a person who can still sign in and try again, and the retry
-// finishes the job. `public.delete_my_account` stays for "Come back when you're 13", which has no posts or files yet.
+// finishes the job. Settings, "No account found" and "Come back when you're 13" all ask here (BP app codebase-health-5
+// 01); `public.delete_my_account` stays on the server for app versions from before that.
 // An account made with Apple sends `apple_code`, a fresh code from Apple's sheet: Apple is told last, just before the
 // account goes, so a failed try leaves Apple's sign-in working for the next one (apple.ts; BP app onboarding 59).
 
@@ -34,7 +35,7 @@ Deno.serve(async (req) => {
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}')['default'])
 
-  // Only a code Apple turns down asks the app to try again (it asks Apple's sheet afresh); with no key, Apple down, or
+  // Only a code Apple turns down asks the app to try again (it goes once more without the code); with no key, Apple down, or
   // another Apple ID on the phone than the account's own, the account still goes and Apple isn't told.
   const body = await req.json().catch(() => ({}))
   const appleKey: Key | null = Deno.env.get('APPLE_KEY_ID') && Deno.env.get('APPLE_P8')

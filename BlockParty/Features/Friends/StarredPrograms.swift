@@ -187,12 +187,9 @@ struct StarredProgramCard: View {
 /// The card's photo, else the school's logo on its colour.
 private struct StarredProgramPicture: View {
     let program: StarredProgram
-    @State private var failed = false
 
     var body: some View {
-        if let url = program.photo, !failed {
-            FeedCardURLPhoto(url: url, onFailure: { failed = true }, loadingFill: Hue.fill)
-        } else {
+        PhotoOr(program.photo, loadingFill: Hue.fill) {
             TeamPage.colors(program.team.colors).top
                 .overlay {
                     LogoDisc(logo: program.logo, initial: program.initial, logoSide: GroupsTabCardMetric.photo * 0.5,

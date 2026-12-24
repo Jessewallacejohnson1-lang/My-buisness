@@ -80,10 +80,8 @@ struct ChatEventSheet: View {
             Hue.chatFill
                 .frame(width: ChatMetric.sheetPhoto, height: ChatMetric.sheetPhoto)
                 .overlay {
-                    if let url = card.image.url {
-                        FeedCardURLPhoto(url: url, loadingFill: Hue.chatFill)
-                    } else if let logo = card.image.logo {
-                        CastLogo(logo: logo, side: ChatMetric.sheetPhoto)
+                    PhotoOr(card.image.url, loadingFill: Hue.chatFill) {
+                        if let logo = card.image.logo { CastLogo(logo: logo, side: ChatMetric.sheetPhoto) }
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: ChatMetric.sheetPhotoCorner, style: .continuous))
