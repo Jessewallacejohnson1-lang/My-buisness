@@ -454,14 +454,16 @@ final class YourProfileTests: XCTestCase {
         XCTAssertEqual(profile.displayName, long)
     }
 
-    /// A new name stops at 80 letters, onboarding's limit; a saved name is never cut, however long.
+    /// A new name stops at 80 letters, onboarding's limit; a saved name is never cut, however long, and a letter
+    /// fixed in it keeps the rest.
     func testATypedNameStopsAt80Letters() {
         XCTAssertEqual(ProfileModel.typedName(String(repeating: "a", count: 81), saved: "Avery"),
                        String(repeating: "a", count: 80))
         XCTAssertEqual(ProfileModel.typedName("Mary Elizabeth Schwartzberg"), "Mary Elizabeth Schwartzberg")
         let old = String(repeating: "b", count: 100)
         XCTAssertEqual(ProfileModel.typedName(old, saved: old), old)
-        XCTAssertEqual(ProfileModel.typedName(old + "c", saved: old).count, 80, "once changed, it is a new name")
+        XCTAssertEqual(ProfileModel.typedName("c" + old.dropFirst(), saved: old), "c" + old.dropFirst())
+        XCTAssertEqual(ProfileModel.typedName(old + "c", saved: old), old, "it can't grow past its own length")
     }
 
     /// A bio cleared on purpose, once read, is still cleared; the photo stays.
