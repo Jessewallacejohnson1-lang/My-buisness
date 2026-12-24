@@ -401,8 +401,8 @@ extension SharePayload {
     static func nextPhotos(_ item: FeedCardItem) -> [URL] {
         guard let first = photo(item.image) else { return [] }
         var failed: Set<URL> = [first]
-        var next = (item.whole ? [] : item.pieces).compactMap(photo).filter { failed.insert($0).inserted }
-        while let url = item.pagePhotos(failed: failed).first.flatMap(photo), failed.insert(url).inserted { next.append(url) }
+        var next = (item.whole ? [] : item.pieces).compactMap { photo($0) }.filter { failed.insert($0).inserted }
+        while let url = item.pagePhotos(failed: failed).first.flatMap { photo($0) }, failed.insert(url).inserted { next.append(url) }
         return next
     }
 
