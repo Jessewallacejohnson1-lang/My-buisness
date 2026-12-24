@@ -278,6 +278,14 @@ his ticks (ADR-022). Discovery never re-tiers on its own.
 Moved from `MEMORY.md` on 2026-12-03 (BP app faster-ships 07). They outrank the rules above;
 rewrite a rule's line when Jesse changes it.
 
+- 2026-12-24 — **Community Events lead the morning's standouts** (Jesse, 2026-12-23: "things for the community are
+  more events of the day. So DJ Henry, I feel like should be above that because it's fun"; BP app event-of-the-day
+  02). What is open to everyone and fun or useful ranks above every game and meet that is not a Big game
+  (Importance 4 or 5); the Town's top pick is never a plain game while a community Event is worth going to. The
+  model's rules say it (`sources/models/standouts.md`), and the step that saves its list holds it whatever the
+  model answered (`plan_standouts` in `morning.py`: a `sports` line under Importance 4 goes after every other
+  line). A part of the day with only games keeps its best game and is not filled.
+
 - 2026-12-23 — **One account, one place: the body that runs it** (Jesse, on a District 742 post shown as Kennedy
   Community School's: "That is wrong. It should be District 742"; BP app news 04). A Facebook or Instagram account is
   filed in `sources/social/<town>.json` under the place whose own account it is, never under a member of the body
