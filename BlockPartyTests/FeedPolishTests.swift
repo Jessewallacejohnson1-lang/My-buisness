@@ -365,9 +365,9 @@ final class FeedShortCountTests: XCTestCase {
     }
 
     /// The row's icons are template images in the catalog; a name that misses one draws nothing and says nothing
-    /// (BP app post-card 07 added `Tabler/share-fat`).
+    /// (BP app post-card 09 added `Tabler/reddit-share-bold`).
     func testTheRowsIconsAreInTheCatalog() {
-        for name in ["Tabler/heart", "Tabler/heart-filled", "Tabler/message-circle", "Tabler/share-fat"] {
+        for name in ["Tabler/heart", "Tabler/heart-filled", "Tabler/message-circle", "Tabler/reddit-share-bold"] {
             XCTAssertNotNil(UIImage(named: name), name)
         }
     }
