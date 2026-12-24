@@ -1035,6 +1035,8 @@ struct NeighborPage: View {
     @State private var extras: ProfileExtras?
     /// `get_profile` has answered, or failed: the counts' skeleton goes either way.
     @State private var extrasAnswered = false
+    /// You followed them when `extras` was read, so its followers number already has you (break-it 23).
+    @State private var extrasCountYou = false
     /// A plan or a Group opens on the shell's stack (codebase-health-3 06).
     @Environment(Opener.self) private var opener
     /// Their posts you may see (backlog 71), read with the rest and again when where you stand changes.
@@ -1086,11 +1088,12 @@ struct NeighborPage: View {
         }
         .onAppear { book.screenOpened() }
         .onDisappear { book.screenClosed() }
-        .task { await actions.refreshFollow(follow) }
         .task(id: book.relation(neighbor)) { await read() }
     }
 
     private var follow: FollowTarget { FollowTarget(type: .profile, id: neighbor.id) }
+    /// Whether you follow them, as their ••• sheet's row says it (`FriendMenu`).
+    private var following: Bool { actions.follow(follow, unread: true).isFollowing }
 
     /// A friend's shared plans come from your own three weeks of Going, so the rows are yours.
     private func face(now: Date) -> ProfileFace {
@@ -1107,7 +1110,7 @@ struct NeighborPage: View {
             bio: extras?.bio,
             friends: extras?.friends,
             following: extras?.following,
-            followers: extras?.followers,
+            followers: ProfileFace.followers(read: extras?.followers, countsYou: extrasCountYou, following: following),
             countsLoading: countsLoading,
             groups: (extras?.groupIds ?? []).compactMap { byId[$0] },
             going: shared.map { ProfileFace.nextPlans($0, now: now) },
@@ -1124,12 +1127,18 @@ struct NeighborPage: View {
     /// Their extras, again when where you stand changes (a new friend sees your shared plans).
     /// An anonymous account can't ask; a failure keeps what's on screen.
     private func read() async {
-        guard book.hasAccount() else { return }
+        guard book.hasAccount() else { await actions.refreshFollow(follow); return }
         if townGroups.all == nil { await townGroups.read() }
         if you.going == nil { await you.refresh() }
         async let posted: Void = posts.load()
-        if let read = try? await ProfileAPI(.app).getProfile(neighbor.userId) {
+        // Whether you follow them is read beside their followers, so the two agree: the count then moves with your
+        // own Follow or Unfollow (break-it 23). A read that failed: what the sheet's row shows.
+        async let followed = actions.refreshFollow(follow)
+        let read = try? await ProfileAPI(.app).getProfile(neighbor.userId)
+        let countsYou = await followed ?? following
+        if let read {
             extras = read
+            extrasCountYou = countsYou
         }
         await posted
         // A read cut off by a change of where you stand is read again by the next one.
