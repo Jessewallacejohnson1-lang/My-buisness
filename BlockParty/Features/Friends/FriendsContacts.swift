@@ -72,8 +72,8 @@ nonisolated enum ContactCodes {
 }
 
 /// The last `match_contacts` answer, kept on the phone per account with its day (friends 22), whoever asked:
-/// the Contacts page, onboarding, the hello pill's check or the faces row. The faces row reads it, so it spends
-/// at most one of the day's 5 checks however often it shows.
+/// the Contacts page, onboarding, the hello pill's check or the faces row. The faces row and the hello pill read
+/// today's and spend no check; the Contacts page shows it at once and keeps it at the day's limit (break-it 22).
 enum ContactsKept {
     struct Found: Codable, Equatable {
         let code: String
@@ -178,7 +178,9 @@ final class ContactsMatch {
         }
         // The kept answer shows at once and the check's answer takes its place; at the day's limit, or with no
         // connection, it stays (break-it 22).
-        let last = kept()?.found.map { (code: $0.code, neighbor: $0.neighbor) }
+        // Less anyone whose contact has gone from the phone since, as the faces row leaves them out.
+        let codes = sorted.reduce(into: Set<String>()) { $0.formUnion($1.codes) }
+        let last = kept()?.found.filter { codes.contains($0.code) }.map { (code: $0.code, neighbor: $0.neighbor) }
         if let last { state = ready(last) }
         do {
             // Its own task, so Back mid-check doesn't drop an answer the server has counted: it's kept.
@@ -367,7 +369,7 @@ struct ContactFace: View {
     }
 }
 
-/// Off, failed, limit or nothing to show: a line, and a button when there's something to do.
+/// Off, failed or nothing to show: a line, and a button when there's something to do.
 /// A note in place of a list: a glyph and a title when something is off, a line, and a button.
 /// The scanner's camera notes use it too (friends 07).
 struct ContactsNote: View {

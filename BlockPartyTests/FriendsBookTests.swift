@@ -895,6 +895,14 @@ final class ContactsMatchTests: XCTestCase {
         XCTAssertEqual(lists(never)?.invite, ["Ana", "Ben"], "Invite needs no check")
     }
 
+    func testAKeptMatchWhoseContactHasGoneFromThePhoneIsLeftOut() async {
+        let model = ContactsMatch(match: { _, _ in throw SupabaseError(message: "contacts_limit", status: 400) },
+                                  kept: { Self.kept })
+        await model.show([Self.ben])
+        XCTAssertEqual(lists(model)?.onApp, [], "Ana's contact was deleted since the answer was kept")
+        XCTAssertEqual(lists(model)?.invite, ["Ben"])
+    }
+
     func testOfflineKeepsTheKeptListsAndWithNoneKeptSaysTryAgain() async {
         let offline: ([String], [String]) async throws -> [(code: String, neighbor: Neighbor)] = { _, _ in
             throw URLError(.notConnectedToInternet)
