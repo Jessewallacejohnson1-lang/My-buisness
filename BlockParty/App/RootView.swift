@@ -103,7 +103,7 @@ struct RootView: View {
         // (see the note further down this file) and must not come back.
         //
         // While the launch's still holds, System asks for nothing, so iOS inks the clock white over its black (BP app
-        // backlog 131: Robinhood's opening, and the Splash screen signed out); it turns back as the close sets off.
+        // backlog 131: Robinhood's opening, and the Splash screen signed out); it follows Town in as the circle closes.
         // Not `.dark`: the whole app turned over under the black, and Town's bar buttons came in grey glass for
         // 0.15 s as the close showed them (recorded 2026-12-25).
         .preferredColorScheme(Self.scheme(launchHolds: LaunchStage.shared.holding, choice: appearance.choice.colorScheme,
