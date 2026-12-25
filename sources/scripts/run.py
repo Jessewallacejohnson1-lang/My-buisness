@@ -374,7 +374,7 @@ def fetch(url, data=None, headers=None, timeout=TIMEOUT, owner_allows=False):
 # feed limits: a page our own fetch must stay out of by robots.txt goes through Firecrawl too.
 FIRECRAWL = "https://api.firecrawl.dev/v2/scrape"  # v1 answers 410 Gone since Dec 11, 2026
 FIRECRAWL_CREDITS = "https://api.firecrawl.dev/v2/team/credit-usage"
-FIRECRAWL_CAP = 30    # ponytail: credits per run (1 a page); the plan has 1,000 a month
+FIRECRAWL_CAP = 40    # ponytail: credits per run (1 a page); the plan has 1,000 a month
 FIRECRAWL_TRIES = 5   # asks of one page while Firecrawl answers its own 429: at most about 30 seconds of waiting
 JS_TEXT = 200         # fewer characters than this from a plain fetch = built by JavaScript
 JS_HOSTS = ("churchcenter.com",)  # built by JavaScript though its empty calendar grid reads over JS_TEXT (Church of Saint Joseph, 2026-11-15)
@@ -409,22 +409,23 @@ def held_back(url, now=None):
     return left - _firecrawl_used <= mornings * FIRST_CLAIM_A_MORNING
 
 
-def firecrawl(url, fmt="markdown"):
+def firecrawl(url, fmt="markdown", plain=False):
     """One Firecrawl scrape, through FIRECRAWL_API_KEY (the cloud routine) or Composio (the Mac).
     Link query strings are cut: GoDaddy's banner link carries a fresh timestamp on every read.
     With PAGE_CACHE (the morning job's folder for the day) a page read once is not paid for again
-    that morning: the watch and the feed reader both read each Bound feed (BP app data-audit 07)."""
+    that morning: the watch and the feed reader both read each Bound feed (BP app data-audit 07).
+    `plain` keeps Firecrawl to its basic proxy: a page that refuses that is left unread."""
     kept = _kept(f"firecrawl {fmt} {url}", "txt")
     if kept and kept.exists():
         return kept.read_text(encoding="utf-8")
-    text = _scrape(url, fmt)
+    text = _scrape(url, fmt, plain)
     if kept:
         kept.parent.mkdir(parents=True, exist_ok=True)
         kept.write_text(text, encoding="utf-8")
     return text
 
 
-def _scrape(url, fmt):
+def _scrape(url, fmt, plain=False):
     global _firecrawl_used
     if held_back(url):
         raise RuntimeError("Firecrawl credits kept for the Bound feeds until the reset")
@@ -435,6 +436,8 @@ def _scrape(url, fmt):
     body = {"url": url, "formats": [fmt], "onlyMainContent": True}
     key = os.environ.get("FIRECRAWL_API_KEY")
     if key:
+        if plain:  # Composio takes no proxy setting
+            body["proxy"] = "basic"
         req = urllib.request.Request(FIRECRAWL, data=json.dumps(body).encode(), headers={
             "Authorization": f"Bearer {key}", "Content-Type": "application/json"})
         d = _ask_firecrawl(req)
