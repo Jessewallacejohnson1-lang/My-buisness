@@ -10,6 +10,14 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-25 · `EventCalendarPageTests.testTheCalendarsButtonsAnswer` · red, then green on its second try in
+  `xc.sh test` on the Mac (BP app break-it 22's Ship after merging main 05b5371; the change is the Friends Contacts
+  page, no Calendar code; load over 30, other chats building beside it) · cause not found
+- 2026-12-25 · `AtNamesUITests.testTypingAtShowsTheRowAndAPickWritesTheName`,
+  `CodeBoxPasteUITests.testTapOnTheOpenBoxPastesTheCode` and
+  `EventCardPhotoTapTests.testAHeldCardOpensItsMenuAndItsButtonsKeepTheirTaps` · each red, then green on its second try
+  in one `xc.sh test` on the Mac (BP app break-it 22's run, which changed only the Friends Contacts page; load 150 to
+  230 from other chats' builds) · cause not found
 - 2026-12-25 · `PostPageHidesUITests.testNotInterestedFoldsThePostToItsUndoLineAndUndoBringsItBack` · red, then green on
   its second try in `xc.sh test` on the Mac (BP app friends 30's Ship after merging main 3072313c; the change is the
   Friends tab's picture tabs, no post page code; load over 30, another chat building beside it) · cause not found

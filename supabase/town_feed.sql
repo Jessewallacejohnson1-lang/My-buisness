@@ -446,7 +446,7 @@ as $$
                    else coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') end
               = any((select h.hosts from only_hosts h)::text[]))
       and e.event_date is not null
-      and (e.submitted_by is not null or e.source_name is not null)
+      and (e.submitted_by is not null or e.source_name is not null or e.as_place is not null or e.as_page is not null)
       -- What can still be on the feed, as `window_ids`, Later Events `laterDays` ahead. A series' wording reads its 60
       -- days from `labels`.
       and (e.event_date >= town.today - 2 or e.end_at > p_now - interval '1 day')
