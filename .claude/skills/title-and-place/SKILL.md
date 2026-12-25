@@ -37,7 +37,7 @@ skill covers the calls the code can't make.
   Princeton", never "Boys Hockey vs Princeton". Over 40 it gives up only a school's kind ("Willmar MS" is
   "Willmar"), a co-op's later towns ("Sartell-Sauk Rapids" is "Sartell") and the level's long form ("8th",
   "MS"; "C-squad" stays whole, and a school's second C team is "C2-squad"). The boys or girls, the level and
-  the game's own name stay. No game is on the morning's list of titles over 40.
+  the game's own name stay. A listed short title gives way to it. No game is on the morning's list of titles over 40.
 - **The colleges are CSB and SJU.** Both together are "CSB SJU", written with a space only
   (Jesse, 2026-10-14). When the host line already names both, leave them out of the title.
   Host names follow the same rule: "CSB SJU Campus Events".

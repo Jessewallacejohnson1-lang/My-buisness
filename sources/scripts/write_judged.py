@@ -2168,7 +2168,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                     # A post that gives a listed game its time leaves it a game (watch-every-place 56).
                     row.update({k: old[k] for k in ("sport", "team_ids", "team_names", "team_shorts", "occasion") if old.get(k)})
                 # Which writer wins on each fact: writer_wins.TABLE (codebase-health-3 04). apply_judged writes the change.
-                decided = writer_wins.decide(old, "source", dict(row, status=g["status"]))
+                decided = writer_wins.decide(old, "source", dict(row, status=g["status"], game=is_game(row)))
                 row.update(decided)
                 if (old["status"] == "rejected" and old.get("review_reason") not in (None, "not_event")
                         and any(row.get(k) != old.get(k) for k in ("title", "event_date", "start_time", "all_day", "location"))):
@@ -2447,8 +2447,13 @@ def t_long_titles_shortened_and_kept():
                  location="Milk & Honey Ciders", source_name="Milk & Honey Ciders", source_uid="sisters:1")
     assert long_titles([chapel], [old]) == []
     assert run([chapel], [old])["events"][0]["row"]["title"] == "Sacred Heart Chapel Anniversary"
-    long_old = dict(old, title="Sartell-Sauk Rapids Girls Hockey vs Fergus Falls", source_uid="mshsl:9")
-    assert run([hockey], [long_old])["events"][0]["row"]["title"] == hockey["title"]
+    # A game listed before it named both teams takes its long title, on its own row, and once: the next read of the same
+    # schedule changes nothing and adds nothing (BP app event-of-the-day 04).
+    was = dict(old, title="Girls Hockey vs Fergus Falls", source_uid="mshsl:9", category="watch_sports")
+    got = run([hockey], [was])["events"]
+    assert [(g["id"], g["row"]["title"]) for g in got] == [(was["id"], hockey["title"])], got
+    again = run([hockey], [dict(was, title=hockey["title"])])["events"]
+    assert [(g["id"], g["row"]["title"], "title" in (g["change"] or {})) for g in again] == [(was["id"], hockey["title"], False)], again
 
 
 def t_news_titles_fit_their_two_lines():

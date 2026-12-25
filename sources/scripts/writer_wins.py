@@ -22,7 +22,7 @@ from pathlib import Path
 
 TABLE = {
     "title": "The source's re-read, but a long one (over TITLE_MAX) keeps a short one already listed: the morning or "
-             "Jesse shortened it. The judge's fix stands while the source says what it replaced.",
+             "Jesse shortened it. Not a game's, which names both teams however long (event-of-the-day 04). The judge's fix stands while the source says what it replaced.",
     "time": "The source's re-read (start, all day, end). The plan never hands a time-less Mention over (Jesse, "
             "2026-11-06). The judge's fix stands while the source says what it replaced.",
     "date": "The source's re-read; a show open for days (`run:` id) keeps its first day (town-feed 62). The judge's "
@@ -136,7 +136,8 @@ def by_source(row, f):
     out = {"source_url": f["source_url"], "sport": f.get("sport"), "team_ids": f.get("team_ids"), "occasion": f.get("occasion") or row.get("occasion"),
            "status": f["status"]}
     title, old_title = f["title"], row.get("title") or ""
-    out["title"] = old_title if (len(title) > TITLE_MAX >= len(old_title)) or kept("title") else title
+    shortened = len(title) > TITLE_MAX >= len(old_title) and not f.get("game")
+    out["title"] = old_title if shortened or kept("title") else title
     day = f["event_date"]
     out["event_date"] = row["event_date"] if kept("event_date") else min(str(row["event_date"])[:10], day) if run else day
     start = kept("start_time")
