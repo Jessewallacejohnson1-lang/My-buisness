@@ -365,6 +365,11 @@ rewrite a rule's line when Jesse changes it.
   when the page or post it came from, read again by both helpers, no longer gives it; a read that lacks it keeps it.
   **Supersedes**, for times only, "go closest to main source" of 2026-12-09: the listing still settles two checks
   that disagree.
+- 2026-12-25 — **A tournament's own page wins over the schools' calendars for its games' starts and places** (Jesse: "yes to
+  both"; BP app watch-every-place 68; Apollo vs Champlin Park, 8 PM at St. Cloud State on every school's page, 5:30 PM at
+  Apollo on the organizer's). The town file's `tournaments` names each page; `scripts/tournaments.py` reads it every morning,
+  fixes through the one time rule above, and names a game of a team with a page in the app that the app lacks as a
+  "Missing date" line. A host's own post still wins over the page.
 - 2026-12-21 — **Two separate checks agree through one module**, `scripts/two_checks.py` (BP app agent-architecture
   C), by one of three rules: `both` (each says yes or agree; anything else is no), `lower` (each gives a level, the
   lowest counts) and `same` (each gives a value; only one they all give counts). A check down means no verdict, the
