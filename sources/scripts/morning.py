@@ -20,7 +20,8 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             past their card's 2 lines, in .runs/morning/titles.txt, for the routine's model to shorten into
             titles.json (.claude/skills/title-and-place; Jesse, 2026-10-21; BP app inside-cards 13); and lay out
             the News the word rules leave beside what their places have, in repeats/batch-N.txt, for the routine's
-            helpers (sources/models/repeat.md), whose answers save reads from repeats.jsonl (smooth-mornings 16)
+            helpers (sources/models/repeat.md), whose answers save reads from repeats.jsonl and, for News, the second
+            helper's repeats-2.jsonl: held back only when both call it a repeat (smooth-mornings 16, area-news 07)
   save      once the judge is done: merge the feed items with the judge's items, give long titles their
             short ones (titles.json), write them (public.apply_judged over the service role key), put a post's
             new lasting week on its place (save_hours: the judge's `hours` items, social.md), then save
@@ -91,6 +92,7 @@ from registry import find_root, load, town_entries, validate, is_watched
 from read_events import LOCAL, CAMPUS_HOSTS
 from batch import layout, page_id
 import write_judged
+import two_checks
 import writer_wins
 import accounts
 import social
@@ -408,13 +410,18 @@ def read_items(path):
     return items
 
 
-def repeat_check_lines(result):
+def repeat_check_lines(result, today=None):
     """What the repeat check did (smooth-mornings 16): how many it read, each News it held back, and
     any it wasn't asked about because its answer never came, which went up."""
     asked, answered = result.get("repeat_check") or (0, 0)
     held = [(i, d) for i, (what, d) in enumerate(result["outcomes"]) if what == "repeat" and "(the model says)" in d]
-    lines = [f"- Repeat check: {answered} of {asked} News read by the model, {len(held)} held back"] if asked else []
-    lines += [f"- Held back as a repeat: {d}" for _, d in held]
+    lines = [f"- Repeat check: {answered} of {asked} News read by two helpers, {len(held)} held back"] if asked else []
+    for i, d in held:
+        lines.append(f"- Held back as a repeat: {d}")
+        if today and i in (result.get("held") or {}):  # the question as both helpers saw it (BP app area-news 07)
+            n, row = result["held"][i]
+            lines += [f"  asked: {n['source_name']}: {n['title']}. {write_judged._short(n.get('blurb'), 300)}".rstrip(". ") + ".",
+                      f"  beside: {write_judged.story_line(row, today, n)}"]
     if result.get("ask"):
         lines.append(f"- Repeat check not answered for {len(result['ask'])} News: "
                      + "; ".join(n["title"] for n, _ in result["ask"]) + " (they went up)")
@@ -455,7 +462,7 @@ def summary_lines(prep, result, written):
     lines += [f"- {a}" for a in prep.get("aside", [])]
     lines += not_recorded_lines(prep)
     lines += [f"- Folded: {detail}" for what, detail in result["outcomes"] if what == "folded"]
-    lines += repeat_check_lines(result)
+    lines += repeat_check_lines(result, date.fromisoformat(prep["today"]))
     lines += [f"- Still over {write_judged.TITLE_MAX} characters: {g['row']['title']}" for g in result["events"]
               if g["row"] and len(g["row"]["title"]) > write_judged.TITLE_MAX and not write_judged.is_game(g["row"])]
     lines += [f"- Still past its 2 lines: {n['title']}" for n in news if not write_judged.headline_fits(n["title"])]
@@ -787,7 +794,8 @@ def repeat_questions(run):
         (folder / f"batch-{i}.txt").write_text(text)
     (out / "repeats-asked.json").write_text(json.dumps(news, default=str))
     (out / "events-asked.json").write_text(json.dumps(events))
-    (out / "repeats.jsonl").unlink(missing_ok=True)  # an answer is only ever to these questions
+    for name in REPEAT_READINGS:
+        (out / name).unlink(missing_ok=True)  # an answer is only ever to these questions
     print(f"[morning] {len(news)} News for the repeat check, {len(events)} new Events for the same-event check"
           + (f" in {len(batches)} batches ({folder})" if batches else ""))
 
@@ -861,17 +869,19 @@ def told_before(items, today, db):
         return None
 
 
-def repeat_answers(out):
-    """{repeat_key or page_key: the row it repeats, or None} from the helper's repeats.jsonl, for the questions in
-    repeats-asked.json, how many were asked and how many answered. No answer file: nothing is answered, and every News goes up."""
+REPEAT_READINGS = ("repeats.jsonl", "repeats-2.jsonl")  # the two helpers' answers; the Events' are read from the first alone
+
+
+def repeat_answers(out, record=None):
+    """{repeat_key or page_key: the first helper's row when both call it a repeat, or None} from repeats.jsonl and repeats-2.jsonl
+    (Two-checks, rule `both`: BP app area-news 07), for the questions in repeats-asked.json, how many were asked and how
+    many both answered. An answer file missing: nothing is answered, and every News goes up. `record` gets the split rows."""
     try:
         asked = json.loads((out / "repeats-asked.json").read_text())
     except (OSError, ValueError):
         return {}, 0, 0
-    path = out / "repeats.jsonl"
-    if not path.exists():
-        return {}, len(asked), 0
-    got, answered = write_judged.news_answers(asked, path.read_text())
+    first, second = ((out / n).read_text() if (out / n).exists() else "" for n in REPEAT_READINGS)
+    got, answered = write_judged.news_answers(asked, first, second, record)
     return got, len(asked), answered
 
 
@@ -933,7 +943,8 @@ def write(run, dry_run):
                   and (stray(it, pages) or "").startswith(NOT_A_WORD)]
         items = [it for it in items if not any(it is s for s in strays)]
     existing = write_judged.listed_in_db(db)
-    asked, questions, answered = repeat_answers(out)
+    splits = []
+    asked, questions, answered = repeat_answers(out, splits.append)
     asked_events, event_questions = event_answers(out)
     result = write_judged.plan(items, existing, today, write_judged.interest_ids(), TOWNS[run.town], titles=short_titles(out),
                                teams=write_judged.known_teams(db), recent_news=write_judged.news_in_db(db=db),
@@ -946,6 +957,8 @@ def write(run, dry_run):
     write_judged.report(items, result)
     try:
         written = None if dry_run else write_judged.apply(result, db)
+        if not dry_run:
+            two_checks.record_rest(db, splits)
         marks = write_judged.mark_signups(result, db, dry_run) + write_judged.hide_news(result, db, dry_run)
         # Saved before the summary, so a slip in printing it never re-reads these pages tomorrow; not when a sign-ups mark
         # failed, since only the same page read again would make it.
@@ -2119,6 +2132,11 @@ def selftest():
         (folder / "repeats-asked.json").write_text(json.dumps([[["The North Table\nclosing", "The North Table\npage:instagram-1"], [soon]], [["A\nb"], [soon]]]))
         unanswered = repeat_answers(folder)
         (folder / "repeats.jsonl").write_text('{"news": 1, "same_as": 1, "title": "Closing for the Season Soon"}\n')
+        one_helper = repeat_answers(folder)
+        (folder / "repeats-2.jsonl").write_text('{"news": 1, "same_as": null}\n')
+        split_rows = []
+        split = repeat_answers(folder, split_rows.append)
+        (folder / "repeats-2.jsonl").write_text('{"news": 1, "same_as": 1, "title": "Closing for the Season Soon"}\n')
         answered = repeat_answers(folder)
         # watch-every-place 42: a new Event's answer names the listed Event's id, or this read's copy's key
         no_events = event_answers(folder)
@@ -2151,14 +2169,24 @@ def selftest():
         events_asked = json.loads((folder / "events-asked.json").read_text())
     held = {"outcomes": [("repeat", "'Closing', the same story as 'Closing for the Season Soon' (the model says)"),
                          ("repeat", "of 'x' (already in the app)"), ("news", "")],
-            "ask": [({"title": "Bingo"}, [soon])], "repeat_check": (3, 2)}
+            "ask": [({"title": "Bingo"}, [soon])], "repeat_check": (3, 2),
+            "held": {0: ({"title": "Closing", "source_name": "The North Table", "blurb": "Last week."},
+                         dict(soon, created_at="2026-11-06T08:00:00-06:00"))}}
     checks += [
         (none_yet == ({}, 0, 0) and unanswered == ({}, 2, 0), "no questions, or no answers: nothing held back"),
-        (answered == ({"The North Table\nclosing": soon, "The North Table\npage:instagram-1": soon}, 2, 1), "an answer names the row; an unanswered question is left out"),
-        (repeat_check_lines(held) == ["- Repeat check: 2 of 3 News read by the model, 1 held back",
-                                      "- Held back as a repeat: 'Closing', the same story as 'Closing for the Season Soon' (the model says)",
-                                      "- Repeat check not answered for 1 News: Bingo (they went up)"],
-         "the report says what the repeat check did"),
+        (answered == ({"The North Table\nclosing": soon, "The North Table\npage:instagram-1": soon}, 2, 1), "both helpers name the row; an unanswered question is left out"),
+        (one_helper == ({}, 2, 0), "one helper's file alone: nothing is answered, nothing held back (BP app area-news 07)"),
+        (split == ({"The North Table\nclosing": None, "The North Table\npage:instagram-1": None}, 2, 1)
+         and [(r["agent"], r["item"], r["split"]) for r in split_rows] == [("repeat check", "The North Table\nclosing", True),
+                                                                           ("repeat check", "A\nb", False)],
+         f"one helper says a repeat, the other null: it goes up, and the split is kept: {split_rows}"),
+        (repeat_check_lines(held, date(2026, 11, 9)) == [
+            "- Repeat check: 2 of 3 News read by two helpers, 1 held back",
+            "- Held back as a repeat: 'Closing', the same story as 'Closing for the Season Soon' (the model says)",
+            "  asked: The North Table: Closing. Last week.",
+            "  beside: News written Nov 6: Closing for the Season Soon.",
+            "- Repeat check not answered for 1 News: Bingo (they went up)"],
+         "the report says what the repeat check did, with the question under each News held back"),
         (repeat_check_lines({"outcomes": [], "ask": []}) == [], "no questions, no line"),
         (no_events == ({}, 0) and events_said == ({"WR Home & Clothing Co.\nfb:1652320912939132": "238ea1de",
                                                     "CSB + SJU Music Department\nfb:29330783379850695": None}, 3),

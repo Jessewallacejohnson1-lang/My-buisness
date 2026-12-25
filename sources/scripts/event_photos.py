@@ -333,14 +333,28 @@ def campus_banners(groups, get=fetch):
             if str(r.get("id")) in ids and r.get("effective_banner_picture_url")}
 
 
+story_words = {}  # a page -> (its own title, its own description), kept by share_picture from its one read of the
+                  # page, as run.final_url keeps where a page landed (BP app area-news 08)
+
+
 def share_picture(url, get=fetch):
-    """A page's share picture (og:image), read politely; None when it has none or won't answer."""
+    """A page's share picture (og:image), read politely; None when it has none or won't answer. The same read keeps
+    the page's own title and description (og:title, og:description) in story_words."""
     import place_photos
     try:
         _, raw = get(url)
     except Exception:
         return None
-    return next((v for k, v in place_photos.metas(raw) if k in place_photos.SHARE_KEYS), None)
+    tags = list(place_photos.metas(raw))
+    first = lambda key: " ".join(next((v for k, v in tags if k == key), "").split())
+    story_words[url] = (first("og:title")[:120], first("og:description")[:240])
+    return next((v for k, v in tags if k in place_photos.SHARE_KEYS), None)
+
+
+def file_name(url):
+    """A picture's file name as its site named it, the query string cut off: often what the picture shows (WJON's
+    attachment-2026-vs-concordia-8-2.jpg, attachment-water-tower.jpg); "" when the address ends in a folder."""
+    return urlparse(url).path.rsplit("/", 1)[-1][:80]
 
 
 def groups_of(events, by=lambda e: e.get("source_url") or ""):
@@ -390,6 +404,9 @@ def candidates(groups, rows, banners, share=share_picture, read=None):
             g["cands"] = ([{"url": u, "about": "", "from": "page", "page": src}
                            for u in dict.fromkeys((place_photos.full_size(pic), pic))] if pic
                           else own_page_photos(g, read, pages))
+            if g.get("news"):  # the story page's own words, for the picker; its <title> when it sets no og:title (KVSC)
+                title, says = story_words.get(src, ("", ""))
+                g["page_title"], g["page_says"] = title or pages.get(src, ([], ""))[1], says
         else:
             g["cands"] = []
         had = {post_key(src)}
@@ -459,15 +476,18 @@ def sheets(groups, folder):
             y, e = row * (TILE + 80) + 10, g.get("news") or g["events"][0]
             if g.get("news"):
                 head = f"{g['key']}  News: {g['title']} · {e.get('source_name') or ''}"
-                about = {"news": True, "host": e.get("source_name") or "", "about": " ".join((e.get("blurb") or "").split())[:240]}
+                about = {"news": True, "host": e.get("source_name") or "", "about": " ".join((e.get("blurb") or "").split())[:240],
+                         **{k: g[k] for k in ("page_title", "page_says") if g.get(k)}}
             else:
                 head = f"{g['key']}  {g['title']} · {e['event_date']} · {e.get('location') or e.get('source_name') or ''}"
                 about = {"host": e.get("source_name") or "", "place": e.get("location") or "", "date": e["event_date"],
                          "about": " ".join((e.get("description") or "").split())[:240],
                          **({"exhibit": True} if is_exhibit(e) else {})}
             place_photos.label(d, (10, y), head, big, cols * TILE)
+            story = bool(g.get("news")) and not POST.search(g["source_url"])  # a Newsroom's own story page
             lines.append(json.dumps({"event": g["key"], "title": g["title"], **about,
                                      "pictures": [{"pick": f"c{c['n']}", "from": c["from"], "meta_says": c["about"][:160],
+                                                   **({"file_name": file_name(c["url"])} if story and file_name(c["url"]) else {}),
                                                    **({"page": c["page"], "page_title": c["title"], "finder_says": c["why"]}
                                                       if "title" in c else {}),
                                                    **({"posted": c["posted"]} if c.get("posted") else {}),
@@ -1430,6 +1450,8 @@ def selftest():
         batch = (folder / "batch-1.txt").read_text()
         check('"pick": "c2", "from": "other post"' in batch and '"event": "e3"' not in batch, "the batch names each picture and its source; a block with none isn't shown")
         check('"words": "Our cast at last spring\'s musical"' in batch, "a post's picture comes with its post's words, the picker's caption")
+        check(not any(k in batch for k in ('"file_name"', '"page_title"', '"page_says"')),
+              "area-news 08: an Event's line is as before: no page words, no file name")
 
         picks = plan([{"event": "e1", "pick": "c2", "shows": "The cast on stage"}, {"event": "e1", "pick": "c1"},
                       {"event": "e2", "pick": "c9"}, {"event": "e9", "pick": "c1"}, "unreadable line: x"], gs)
@@ -1661,6 +1683,34 @@ def selftest():
     candidates(kg, [], {}, share=lambda u: None, read=lambda u: ([("https://www.kvsc.org/fire.jpg", "")], "Cause of St. Joseph house fire under investigation"))
     check([c["url"] for c in kg[0]["cands"]] == ["https://www.kvsc.org/fire.jpg"],
           "a story page with no share picture offers its own photos, whatever our short title says (KVSC)")
+    check((kg[0]["page_title"], kg[0]["page_says"]) == ("Cause of St. Joseph house fire under investigation", ""),
+          "area-news 08: a story page that sets no og:title gives its <title> (KVSC)")
+    check(file_name("https://townsquare.media/site/70/files/2026/12/attachment-2026-vs-concordia-8-2.jpg?w=1200&q=75&format=natural")
+          == "attachment-2026-vs-concordia-8-2.jpg"
+          and file_name("https://cdn.forumcomm.com/dims4/default/04e1def/resize/1599x1066!/quality/90/?url=https%3A%2F%2Fx%2Fa.jpg") == "",
+          "area-news 08: a picture's file name, its query string cut off; none when the address ends in a folder")
+    story = "https://wjon.example/st-johns-football-all-americans/"
+    game = "https://townsquare.media/site/70/files/2026/12/attachment-2026-vs-concordia-8-2.jpg?w=1200&q=75&format=natural"
+    words = ("St. Johns Football Lands 5 All Americans", "Five St. Johns football players earned All-American honors.")
+    reads = []
+    get = lambda u: reads.append(u) or (200, f'<meta property="og:title" content="{words[0]}"/><meta property="og:description" '
+                                             f'content="Five St. Johns  football players earned All-American honors."/>'
+                                             f'<meta property="og:image" content="{game.replace("&", "&amp;")}"/>')
+    check(share_picture(story, get) == game and story_words[story] == words and reads == [story],
+          "area-news 08: one read of a story page gives its share picture and keeps its own title and description")
+    jg = news_groups([{"id": "j1", "title": "Five Johnnies earn All-American", "source_name": "WJON", "source_url": story}])
+    je = [{"source_url": story, "title": "x", "events": [{}], "key": "e1"}]
+    candidates(jg + je, [], {}, share=lambda u: share_picture(u, get))
+    check((jg[0]["page_title"], jg[0]["page_says"]) == words and "page_title" not in je[0] and "page_says" not in je[0],
+          "area-news 08: a News's block carries its story page's words; an Event's block doesn't")
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        download(jg, out / "photos", lambda c, dest: Image.effect_noise((1200, 800), 60).convert("RGB").save(dest) or (1200, 800))
+        sheets(jg, out / "photos")
+        said = json.loads((out / "photos" / "batch-1.txt").read_text().splitlines()[2])
+        check((said["page_title"], said["page_says"], said["about"]) == (*words, "")
+              and said["pictures"] == [{"pick": "c1", "from": "page", "meta_says": "", "file_name": "attachment-2026-vs-concordia-8-2.jpg"}],
+              "area-news 08: an outlet News's line carries its story page's title and description, and its picture's file name")
     merch = {"id": "news1", "title": "New Joetown merch", "blurb": "Fresh Joetown tees", "source_name": "JoeTown",
              "source_url": "https://www.instagram.com/p/MERCH/", "place_entry_id": "joetown"}
     ig = lambda code, pics: {"_task": "bp-busy-instagram", "url": f"https://www.instagram.com/p/{code}/", "shortCode": code,
@@ -1686,6 +1736,9 @@ def selftest():
         said = json.loads((out / "photos" / "batch-1.txt").read_text().splitlines()[2])
         check(said["event"] == "n1" and said["news"] is True and said["host"] == "JoeTown" and "date" not in said,
               "the batch marks a News as one, with its words and no date")
+        check(set(said) == {"event", "title", "news", "host", "about", "pictures"}
+              and all(set(p) == {"pick", "from", "meta_says"} for p in said["pictures"]),
+              "area-news 08: a post's News line is as before: no page words, no file name")
         check(plan([{"event": "n1", "pick": "c1", "flyer": True}], ng)["n1"][2] is True
               and list(plan([{"event": "n1", "pick": "c1", "shows": "Four friends in the new tees"}], ng)) == ["n1"],
               "a News takes a real photo, else its own flyer (Jesse, 2026-11-08: \"never a flyer\" allow)")
