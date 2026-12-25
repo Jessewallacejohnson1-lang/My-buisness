@@ -169,9 +169,10 @@ def settle(row, ask=None, read=fetch, feeds=(), moved_to=None):
 
 
 # Who found a new day or start, the one set of names time_rule and write_time take: the host's newest words naming the
-# Event and its day (event_parts), its host's own listing (settle), the two feed judges (feed_judge).
-BY = BY_POST, BY_LISTING, BY_JUDGES = "post", "listing", "judges"
-READ_AS = {BY_POST: "host post", BY_LISTING: "host listing", BY_JUDGES: "feed judges"}  # the read_as its stamp leaves
+# Event and its day (event_parts), its host's own listing (settle), the two feed judges (feed_judge), a tournament's own
+# page for its games (tournaments).
+BY = BY_POST, BY_LISTING, BY_JUDGES, BY_TOURNAMENT = "post", "listing", "judges", "tournament"
+READ_AS = {BY_POST: "host post", BY_LISTING: "host listing", BY_JUDGES: "feed judges", BY_TOURNAMENT: "tournament page"}  # the read_as its stamp leaves
 POST = READ_AS[BY_POST]
 
 
@@ -237,7 +238,8 @@ def time_rule(db, card, fix, by, shows=(), made=None):
 def write_time(db, card, fix, by, why):
     """Writes a fix the rule let through, by public.feed_judge: its feed_judgments row keeps what the fix replaced (the
     backlog-55 stamp), so the next re-read keeps the fix while its source still says the old value (writer_wins). Its
-    outcome: "fixed", or "left" for an Event the agents never change (a neighbour's, a Group's, a game)."""
+    outcome: "fixed", or "left" for an Event the agents never change (a neighbour's, a Group's, a game but by its
+    tournament's page)."""
     return db.rest("POST", "rpc/feed_judge", {"p_row": {"event_id": card["id"], "title": card["title"], "read_as": READ_AS[by],
                                                        "outcome": "fixed", "why": why[:600], "fix": fix}})
 
