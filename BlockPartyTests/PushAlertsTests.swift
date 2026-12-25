@@ -29,6 +29,23 @@ final class PushAlertsTests: XCTestCase {
         XCTAssertNil(Push.Tap(["kind": "a kind from a later build"]))
     }
 
+    /// BP app break-it 51: your Event turned down in Review opens the bell, whose row says it and opens New event
+    /// filled in; Town doesn't have it. The payloads are `send-push`'s for `private.alert_post_review`'s four alerts.
+    func testAnEventTurnedDownInReviewOpensTheBell() {
+        let event = "https://blockpartymn.com/e/11111111-2222-3333-4444-555555555555"
+        let post = "99999999-8888-7777-6666-555555555555"
+        func alert(_ words: String, _ more: [String: String] = [:]) -> [AnyHashable: Any] {
+            var payload: [AnyHashable: Any] = ["aps": ["alert": ["body": words], "sound": "default"], "kind": "post_review"]
+            for (key, value) in more { payload[key] = value }
+            return payload
+        }
+        XCTAssertEqual(Push.Tap(alert("Your event wasn't approved.")), .bell)
+        XCTAssertEqual(Push.Tap(alert("Your event is live.", ["link": event])), .link(URL(string: event)!))
+        XCTAssertEqual(Push.Tap(alert("Your post is live.", ["post": post])), .town)
+        XCTAssertEqual(Push.Tap(alert("Your post wasn't approved.", ["post": post])), .town,
+                       "the bell has no row for a post Review turned down (BP app break-it 55)")
+    }
+
     func testWhileOpenOnlyAMessageOutsideItsChatDropsABanner() {
         XCTAssertTrue(Push.banner(kind: "message", chat: "C1", openChat: nil))
         XCTAssertTrue(Push.banner(kind: "going_chat", chat: "c1", openChat: "c2"))
