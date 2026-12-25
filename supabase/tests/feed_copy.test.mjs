@@ -103,3 +103,18 @@ test('every reader, signed out too, takes a found Event\'s card from the copy un
   await refresh();
   for (const who of [null, YOU]) assert.equal((await copied(who))[art].title, 'Art walk downtown', String(who));
 });
+
+// The copy is built with no one signed in, so it names the neighbour who posted an Event even to a reader they are
+// blocked with (BP app break-it 32). That reader's card is built for them, as it was before the copy.
+test("a blocked neighbour's Event names them to no reader they are blocked with", async () => {
+  const sale = await add('Bake sale', 3, { by: PAL });
+  await refresh();
+  assert.equal((await copied(YOU))[sale].host.name, 'Pal Lee', 'from the copy, as a build names them');
+  await as(PAL, 'select public.block_neighbor($1)', [YOU]);
+  for (const who of [YOU, PAL, null]) assert.deepEqual(await copied(who), await built(who), String(who));
+  assert.equal((await copied(YOU))[sale].host ?? null, null, 'blocked: no name, no photo');
+  const inFeed = (await feed(YOU)).find((r) => r.id === sale);
+  assert.ok(inFeed, 'the Event still shows');
+  assert.equal(inFeed.card.host ?? null, null, 'in the Town feed too');
+  assert.equal((await copied(null))[sale].host.name, 'Pal Lee', 'signed out: as before');
+});
