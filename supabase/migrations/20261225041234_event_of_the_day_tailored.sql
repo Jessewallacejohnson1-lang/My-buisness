@@ -49,6 +49,7 @@ as $$
            case when e.interests_tagged_at is not null then e.interests else array[e.category] end as tags,
            coalesce(e.importance, 3) as importance,
            coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as host,
+           lower(btrim(e.title)) as name,
            -- The hour it starts, read as the feed reads "7 PM", "7:30 pm", "noon", "19:00": the
            -- same patterns as private.town_feed's start_minutes; change both together.
            case
@@ -83,9 +84,17 @@ as $$
   -- Group you're in, as the feed's reason says) and a friend Going (event-of-the-day 05; Jesse, 2026-12-24).
   fits as (
     select p.*, w.rank, cardinality(t.both) + l.n as fit,
-           -- Watch sports and the school's own Interest are one thing, or every school game would have two in common.
-           (select count(*) from unnest(t.both) x
-            where not (t.both @> '{watch_sports}' and x in ('high_school', 'middle_school', 'college', 'campus'))) + l.n as in_common
+           -- Interests one tap picks are one thing in common (the Interests step's circles, `Interests.rows` in the app), or
+           -- one pick would count twice; so are Watch sports and the schools, or every school game would have two.
+           (select count(distinct case
+                     when x in ('watch_sports', 'high_school', 'middle_school', 'college', 'campus') then 'school'
+                     when x in ('live_music', 'art_theater', 'crafts', 'books', 'talks') then 'arts'
+                     when x in ('coffee', 'dining') then 'food'
+                     when x in ('games', 'festivals', 'bars') then 'fun'
+                     when x in ('outdoors', 'lakes_biking') then 'outdoors'
+                     when x in ('health', 'play_sports') then 'health'
+                     when x in ('town_meetings', 'volunteering') then 'city'
+                     else x end) from unnest(t.both) x) + l.n as in_common
     from parts p
     cross join me
     cross join lateral (select array(select unnest(p.tags) intersect select unnest(me.interests)) as both) t
@@ -94,12 +103,18 @@ as $$
     left join written w on w.event_id = p.id
   ),
   -- Each part's Event that fits you best. One the morning didn't pick needs two things in common, or one you follow, and
-  -- is never routine business or from a host you said Not interested to. A tie goes to the
-  -- morning's picks by rank, then to importance and the earlier start. Going doesn't move it.
+  -- a photo of its own, which the poster needs (`todaysPicks` in the app passes over a place's cover). It is never routine
+  -- business, a show that also ran in the 3 days before (the morning job's `first_day_only`), or from a host you said Not
+  -- interested to. A tie goes to the morning's picks by rank, then to importance and the earlier start. Going doesn't move it.
   mine as (
     select distinct on (s.part) s.* from fits s
     where s.rank is not null
        or (exists (select 1 from written) and s.importance > 1 and (s.in_common >= 2 or s.reason = 'follow')
+           and (nullif(s.card->>'image_url', '') is not null
+                or s.card->'place_picture'->>'kind' = 'photo' and s.card->'place_picture'->'cover' is null)
+           and not exists (select 1 from public.club_events d cross join town
+                           where d.event_date between town.today - 3 and town.today - 1
+                             and d.kind = 'event' and d.status = 'approved' and lower(btrim(d.title)) = s.name)
            and not exists (select 1 from private.my_not_interested() n
                            join public.club_events h on h.id = n.item_id
                            where n.lowers and s.host <> ''

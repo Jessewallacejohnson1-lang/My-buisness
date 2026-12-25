@@ -2349,6 +2349,8 @@ async function offTheList() {
   }
   e.game = await game('Cathedral Volleyball vs Sartell', '2026-10-09', 'Volleyball', ['cathedral', 'sartell'], { importance: 3 });
   await tagged(e.game, ['watch_sports', 'high_school']);
+  // The poster needs a photo of the Event.
+  await db.query(`update public.club_events set image_url = 'https://x/' || id || '.jpg'`);
   return e;
 }
 const TOWN_PICKS = ['Pancake breakfast', 'Fix-It Clinic', 'Watch party'];
@@ -2389,6 +2391,26 @@ test("Event of the day: one shared Interest off the list doesn't beat the Town's
   assert.deepEqual(await picks(at), TOWN_PICKS, "Watch sports and High school are one thing in common, not two: the town's Watch party");
 });
 
+test('Event of the day: Interests one tap picks are one thing in common; no photo of its own, or a show on its second day, never wins (event-of-the-day 05)', async () => {
+  const e = await offTheList();
+  const at = '2026-10-09 07:00';
+  const jazz = ['Pancake breakfast', 'Fix-It Clinic', 'Jazz at the winery'];
+  await tagged(e['Open mic'], ['live_music', 'art_theater']);
+  await signIn(ME, ['live_music', 'art_theater', 'crafts', 'books', 'talks']);
+  assert.deepEqual((await picks(at))[2], 'Watch party', 'the Arts & music circle picks five at once');
+  await signIn(ME, ['live_music', 'bars']);
+  assert.deepEqual(await picks(at), jazz);
+  await db.exec('reset role');
+  await db.query('update public.club_events set image_url = null where id = $1', [e['Jazz at the winery']]);
+  await signIn(ME, ['live_music', 'bars']);
+  assert.deepEqual(await picks(at), TOWN_PICKS, 'the app would pass over it and leave the evening empty');
+  await db.exec('reset role');
+  await db.query(`update public.club_events set image_url = 'https://x/jazz.jpg' where id = $1`, [e['Jazz at the winery']]);
+  await add('Jazz at the Winery', '2026-10-08', { start_time: '6 PM', source_name: 'Another host' });
+  await signIn(ME, ['live_music', 'bars']);
+  assert.deepEqual(await picks(at), TOWN_PICKS, 'it ran the day before');
+});
+
 test('Event of the day: a friend Going counts as one, and Going yourself moves nothing (event-of-the-day 05)', async () => {
   await reset();
   // Tomorrow, as friends Going are read against the real clock.
@@ -2398,6 +2420,7 @@ test('Event of the day: a friend Going counts as one, and Going yourself moves n
   await tagged(jam, ['live_music']);
   const fair = await add('Fall fair', day(1), { start_time: '7 PM', source_name: 'Fair board' });
   await tagged(fair, ['festivals']);
+  await db.query(`update public.club_events set image_url = 'https://x/a.jpg'`);
   await standouts(day(1), [fair]);
   const at = `${day(1)} 07:00`;
   await neighbour(ANNA, 'Anna Lee');
@@ -3101,8 +3124,7 @@ test("Event of the day: a followers-only game is its follower's; a followers-onl
   await standouts('2026-10-09', [banquet]);
   await signIn(ME);
   assert.ok((await titles('2026-10-09 12:00')).includes('Volleyball banquet'), 'the banquet is in its follower\'s Town feed');
-  assert.deepEqual(await picks('2026-10-09 12:00'), ['Cathedral Volleyball at Sartell'],
-                   'the banquet is the only standout: never it, the followed game off the list (event-of-the-day 05)');
+  assert.deepEqual(await picks('2026-10-09 12:00'), [], 'the banquet is the only standout: no Event of the day');
 });
 
 // Games leave the Town feed (BP app game-card 38, Jesse 2026-11-30: "leaves town feed but people can find games in bp
@@ -3281,12 +3303,11 @@ test("Event of the day: below varsity is nobody's, a game or a meet, followed or
                   activity_name = 'Swimming and Diving, Boys' where id = $1`, [meet]);
   await db.exec(`delete from public.daily_standouts`);
   await standouts(FRIDAY, [meet]);
-  // The varsity game that night is the fan's own, off the list (event-of-the-day 05); the meet is never.
-  assert.deepEqual(await picksOf(ME, fan), ['Cathedral Volleyball vs Sartell'], 'a JV meet, the only standout');
+  assert.deepEqual(await picksOf(ME, fan), [], 'a JV meet, the only standout');
   // Big or not.
   await db.exec('reset role');
   await db.query(`update public.club_events set importance = 4 where id = $1`, [meet]);
-  assert.deepEqual(await picksOf(ME, fan), ['Cathedral Volleyball vs Sartell'], 'a Big JV meet');
+  assert.deepEqual(await picksOf(ME, fan), [], 'a Big JV meet');
   assert.deepEqual(await picksOf(null), [], 'a Big JV meet, signed out');
 });
 
