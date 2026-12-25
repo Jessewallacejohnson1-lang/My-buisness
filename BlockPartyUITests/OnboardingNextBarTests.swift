@@ -57,7 +57,7 @@ final class OnboardingNextBarTests: XCTestCase {
         app.launchArguments = ["-ui-tests", "-onboarding",
                                "-onboarding.step", "name", "-onboarding.finished", "NO",
                                "-onboarding.name", "", "-onboarding.firstName", "", "-onboarding.lastName", "",
-                               "-onboarding.bio", "", "-onboarding.birthday", "2001-10-24",
+                               "-onboarding.bio", "", "-onboarding.birthday", "2001-10-24", "-onboarding.kids", "",
                                "-bp.interests", "()", "-onboarding.interests", "()", "-onboarding.follows", "<5b5d>"]
         app.launch()
 
@@ -90,9 +90,19 @@ final class OnboardingNextBarTests: XCTestCase {
         XCTAssertEqual(wheel.width, riding.width, accuracy: 0.5, "Birthday's pill isn't the typed pages'")
         XCTAssertEqual(app.frame.maxY - wheel.maxY, 272 + 12, accuracy: 0.5, "not 12 pt over the wheel's 272 pt panel")
         next.tap()
-        // An adult's one question after Birthday (business-accounts 03): No thanks goes on as a neighbour.
+        // The kids page (BP app onboarding 75): the typed pages' pill says Skip till Yes or No; Yes picks Families &
+        // kids on Interests, so it asks for 2 more there.
+        let yes = app.buttons["Yes"]
+        XCTAssertTrue(yes.waitForExistence(timeout: 3), "never reached the kids page")
+        XCTAssertFalse(bar(app, 1).exists, "dashes on the kids page")
+        XCTAssertTrue(next.wait(for: \.label, toEqual: "Skip", timeout: 3), "the kids page's pill says \(next.label)")
+        XCTAssertEqual(resting(next).width, riding.width, accuracy: 0.5, "the kids page's pill isn't the typed pages'")
+        yes.tap()
+        XCTAssertTrue(next.wait(for: \.label, toEqual: "Next", timeout: 3), "the kids page's pill says \(next.label)")
+        next.tap()
+        // An adult's one question after the kids page (business-accounts 03): No thanks goes on as a neighbour.
         let no = app.buttons["No thanks"]
-        XCTAssertTrue(no.waitForExistence(timeout: 3), "no business pop-up after an adult's Birthday")
+        XCTAssertTrue(no.waitForExistence(timeout: 3), "no business pop-up after an adult's kids page")
         no.tap()
         // Photo (onboarding 57, 73): every tap step's pill in every tap step's spot, faded until a photo is in; Skip
         // goes on without one.
@@ -112,10 +122,12 @@ final class OnboardingNextBarTests: XCTestCase {
         for step in 1...4 {
             switch step {
             case 1:
-                // Interests asks for 3 before it lets you on (ticket 20).
+                // Interests asks for 3 before it lets you on (ticket 20); the kids page's Yes made one already (75).
                 // The title rolls its number (onboarding 26): read it once the roll has landed.
-                XCTAssertTrue(next.wait(for: \.label, toEqual: "Pick 3 more", timeout: 3), "Next bar says \(next.label)")
-                for picked in 1...3 {
+                XCTAssertTrue(next.wait(for: \.label, toEqual: "Pick 2 more", timeout: 3), "Next bar says \(next.label)")
+                XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Families & kids' AND isSelected == YES"))
+                    .element(boundBy: 0).waitForExistence(timeout: 3), "Families & kids isn't picked")
+                for picked in 1...2 {
                     // The first row not yet picked (onboarding 28).
                     let chip = app.buttons.matching(NSPredicate(format: "identifier == 'interest-chip' AND isSelected == NO"))
                         .element(boundBy: 0)

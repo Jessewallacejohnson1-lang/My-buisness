@@ -481,19 +481,22 @@ struct TypedColorGrid: View {
     }
 }
 
-/// Gender: four equal pills, two to a row, and who sees it. Optional: a tap on the picked one clears it.
+/// Gender: four equal pills, two to a row, and who sees it. Optional: a tap on the picked one clears it. The kids page
+/// wears the same pills with its two answers, one row (onboarding 75).
 struct TypedGenderPills: View {
+    var options = Self.genders
     @Binding var pick: String?
 
-    static let options = [(value: "female", label: "Female"), (value: "male", label: "Male"),
+    static let genders = [(value: "female", label: "Female"), (value: "male", label: "Male"),
                           (value: "nonbinary", label: "Nonbinary"), (value: "other", label: "Not listed")]
+    static let yesNo = [(value: "yes", label: "Yes"), (value: "no", label: "No")]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Grid(horizontalSpacing: TypedMetric.pillGap, verticalSpacing: TypedMetric.pillGap) {
-                ForEach(0..<2, id: \.self) { row in
+                ForEach(0..<options.count / 2, id: \.self) { row in
                     GridRow {
-                        ForEach(Self.options[(row * 2)..<(row * 2 + 2)], id: \.value) { option in
+                        ForEach(options[(row * 2)..<(row * 2 + 2)], id: \.value) { option in
                             pill(option.label, on: pick == option.value) {
                                 pick = pick == option.value ? nil : option.value
                             }

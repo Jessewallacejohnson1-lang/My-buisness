@@ -16,12 +16,13 @@ import SwiftUI
 /// The flow's steps in order. Phone and its texted code (SPEC steps 2 and 3) are not among them: they make the
 /// account, as Log in does, on a screen over the Welcome that a relaunch never reopens (onboarding 17). The typed
 /// pages come first (BP app onboarding 73): `greeting`, the typed welcome, which asks nothing; `name`, the one name
-/// shown; `color`; `event`; `gender`; `birthday`. Then the tap steps, the photo first.
+/// shown; `color`; `event`; `gender`; `birthday`; `kids`, which under 18 never meets (onboarding 75). Then the tap
+/// steps, the photo first.
 enum OnboardingStep: Int, CaseIterable {
     /// `facebook`: after an Apple, Google or email sign-up, the offer to link Facebook, which fills the steps after it;
     /// `facebookFriends`: the Facebook friends already here. Either is skipped when it has nothing to do (BP app friends
     /// 09, `OnboardingStore.skips`).
-    case welcome, greeting, facebook, name, color, event, gender, birthday, photo, interests, follow, schools,
+    case welcome, greeting, facebook, name, color, event, gender, birthday, kids, photo, interests, follow, schools,
          facebookFriends, friends, contacts
     /// The ask before Apple's alerts question, the last step on every way to Done (BP app notifications 05).
     case alerts
@@ -38,7 +39,7 @@ enum OnboardingStep: Int, CaseIterable {
     /// A typed page: black, white letters typed out, Next 16 pt in and 58 pt up (onboarding 73).
     var typed: Bool {
         switch self {
-        case .greeting, .name, .color, .event, .gender, .birthday: true
+        case .greeting, .name, .color, .event, .gender, .birthday, .kids: true
         default: false
         }
     }
@@ -57,6 +58,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .gender:    "What’s your gender?"
         case .photo:     "Add a profile picture"
         case .birthday:  "When’s your birthday?"
+        case .kids:      "Do you have kids?"
         case .interests: "What do you love doing?"
         case .follow:    "Follow 3 or more places\nyou like."
         case .schools:   "Follow any schools?"
@@ -70,7 +72,8 @@ enum OnboardingStep: Int, CaseIterable {
     /// Welcome draws no circle, nor do the typed pages, the Photo step or Follow 3.
     var symbol: String {
         switch self {
-        case .welcome, .greeting, .facebook, .name, .color, .event, .gender, .birthday, .photo, .facebookFriends: "person"
+        case .welcome, .greeting, .facebook, .name, .color, .event, .gender, .birthday, .kids, .photo, .facebookFriends:
+            "person"
         case .interests: "heart"
         case .follow:    "mappin.and.ellipse"
         case .schools:   "graduationcap"
@@ -101,14 +104,15 @@ enum OnboardingStep: Int, CaseIterable {
 }
 
 /// Which onboarding screen is up, as one value (BP app codebase-health-3 15): a step, Log in or Create account
-/// (and Forgot password's steps) over the Welcome, or "Come back when you're 13" or the business page over Birthday.
+/// (and Forgot password's steps) over the Welcome, "Come back when you're 13" over Birthday, or the business page over
+/// the kids page (onboarding 75).
 /// Phone and its code are the flow view's own cover over the Welcome or Log in, not one of these.
 enum OnboardingScreen: Hashable {
     case step(OnboardingStep)
     case account(OnboardingAccount)
     case tooYoung
-    /// "Would you like to sign up for a business or organization account?", a page of its own after Birthday for 18
-    /// and up, built like Instagram's Switch to professional (BP app launch-ready 27). Birthday's dash stays filled.
+    /// "Would you like to sign up for a business or organization account?", a page of its own after the kids page for
+    /// 18 and up, built like Instagram's Switch to professional (BP app launch-ready 27; after Birthday until onboarding 75).
     case business
 
     /// The step, with nothing over it.
@@ -194,8 +198,23 @@ final class OnboardingStore {
         didSet {
             defaults.set(birthday.map { OnboardingAge.day.format($0) }, forKey: Self.birthdayKey)
             FriendsInvite.onboardingBirthday = birthday
+            // Under 18 never meets the kids page, so an answer from before the birthday changed goes, its pick too.
+            if under18, kids != nil { kids = nil }
         }
     }
+    /// "Do you have kids?"'s answer, nil for none (BP app onboarding 75). Kept on the phone only, until `reset`: the
+    /// tap does its work on Interests, where Yes picks Families & kids and leaving Yes takes it off. Taken off on
+    /// Interests, it stays off till Yes is tapped again.
+    var kids: Bool? {
+        didSet {
+            defaults.set(kids, forKey: Self.kidsKey)
+            guard kids != oldValue else { return }
+            if kids == true, !interests.contains(Self.kidsInterest) { interests.append(Self.kidsInterest) }
+            if oldValue == true { interests.removeAll { $0 == Self.kidsInterest } }
+        }
+    }
+    /// The Interest a Yes on the kids page picks: the Families & kids circle.
+    static let kidsInterest = "families_kids"
     /// The gender page's pick, "female", "male", "nonbinary" or "other" (Not listed), nil for none (onboarding 31,
     /// 73). Optional, kept and saved as the birthday is: on the device, then to the account with the onboarded stamp.
     var gender: String? {
@@ -249,7 +268,7 @@ final class OnboardingStore {
     /// Contacts' Add friend picks (ticket 23), people's ids in the order made. Kept on the phone: the
     /// server refuses a request from an account with no name, and the name waits here until the flow
     /// is done, so they go up after it (`sendRequests`).
-    /// The business page after Birthday is up: "Would you like to sign up for a business or organization
+    /// The business page after the kids page is up: "Would you like to sign up for a business or organization
     /// account?" (Jesse, 2026-12-06, business-accounts 03; a page since BP app launch-ready 27).
     private(set) var askingBusiness = false
     /// It was answered this time through, so Back then Next doesn't ask again.
@@ -287,6 +306,7 @@ final class OnboardingStore {
     private static let pendingKey = "onboarding.answersPending"
     private static let birthdayKey = "onboarding.birthday"
     private static let genderKey = "onboarding.gender"
+    private static let kidsKey = "onboarding.kids"
     private static let colorKey = "onboarding.color"
     static let eventKey = "onboarding.eventAnswer"
     private static let followsKey = "onboarding.follows"
@@ -303,7 +323,7 @@ final class OnboardingStore {
         // Birthday then, and resuming past it would skip the under-13 check (onboarding 73).
         let birthday = defaults.string(forKey: Self.birthdayKey).flatMap { try? OnboardingAge.day.parse($0) }
         let saved = defaults.string(forKey: Self.stepKey).map {
-            $0 == "profile" || $0 == "called" || ($0 == "photo" && birthday == nil) ? "name" : $0
+            $0 == "profile" || $0 == "called" || (["photo", "kids"].contains($0) && birthday == nil) ? "name" : $0
         }
         step = OnboardingStep.allCases.first { "\($0)" == saved } ?? .welcome
         // An install that opened the tabs before onboarding was switched on (the hello pill's last
@@ -320,6 +340,7 @@ final class OnboardingStore {
         self.birthday = birthday
         FriendsInvite.onboardingBirthday = birthday
         gender = defaults.string(forKey: Self.genderKey)
+        kids = defaults.object(forKey: Self.kidsKey) as? Bool
         color = defaults.string(forKey: Self.colorKey)
         eventAnswer = defaults.string(forKey: Self.eventKey) ?? ""
         facebookLinked = defaults.bool(forKey: Self.facebookKey)
@@ -396,6 +417,8 @@ final class OnboardingStore {
         switch step {
         case .facebook: facebookLinked || !facebookOffered || facebookOnAccount()
         case .facebookFriends: facebookFriends.isEmpty
+        // Under 18 goes past the kids page (onboarding 75).
+        case .kids: under18
         default: false
         }
     }
@@ -447,8 +470,8 @@ final class OnboardingStore {
     /// What was typed for the event, trimmed; nil with nothing but spaces.
     var event: String? { Self.trimmed(eventAnswer) }
 
-    /// The screen that is up: Log in or Create account over the Welcome, Under 13 or the business page over Birthday,
-    /// else the step.
+    /// The screen that is up: Log in or Create account over the Welcome, Under 13 over Birthday or the business page
+    /// over the kids page, else the step.
     var screen: OnboardingScreen {
         if let account { return .account(account) }
         if askingBusiness { return .business }
@@ -490,6 +513,7 @@ final class OnboardingStore {
         case .color: return OnboardingNext(title: color == nil ? "Skip" : "Next", allowed: true)
         case .event: return OnboardingNext(title: event == nil ? "Skip" : "Next", allowed: true)
         case .gender: return OnboardingNext(title: gender == nil ? "Skip" : "Next", allowed: true)
+        case .kids: return OnboardingNext(title: kids == nil ? "Skip" : "Next", allowed: true)
         case .photo: return OnboardingNext(title: "Next", allowed: photo != nil)
         case .birthday: return OnboardingNext(title: "Next", allowed: birthday != nil)
         case .interests:
@@ -547,8 +571,9 @@ final class OnboardingStore {
         // 18 and up are asked once whether they run a business or an organization, on a page of its own (Jesse,
         // 2026-12-06: "on signup a pop up question asks if you would like to setup a organizer or buisness account";
         // 2026-12-07: "18 and up get asked if your under you can create in the app"). An Owner is still 13 or
-        // older: 13 to 17 claim a page from the app (BP app launch-ready 27).
-        if step == .birthday, !businessAnswered, let birthday, OnboardingAge.years(from: birthday, to: now) >= 18 {
+        // older: 13 to 17 claim a page from the app (BP app launch-ready 27). It follows the kids page, the last typed
+        // page, which only 18 and up meet (onboarding 75).
+        if step == .kids, !businessAnswered, let birthday, OnboardingAge.years(from: birthday, to: now) >= 18 {
             forward = true
             askingBusiness = true
             return
@@ -568,7 +593,7 @@ final class OnboardingStore {
             defaults.removeObject(forKey: Self.setupKey)
             businessAnswered = false
             askingBusiness = true
-            return move(to: .birthday, forward: false)
+            return move(to: .kids, forward: false)
         }
         guard step != firstQuestion,
               let before = OnboardingStep.allCases.last(where: { $0.rawValue < step.rawValue && !skips($0) }) else { return }
@@ -581,7 +606,7 @@ final class OnboardingStore {
         tooYoung = false
     }
 
-    /// Back from the business page to the wheel, unanswered: Next asks again.
+    /// Back from the business page to the kids page, unanswered: Next asks again.
     func notBusiness() {
         forward = false
         askingBusiness = false
@@ -667,6 +692,7 @@ final class OnboardingStore {
         photo = nil
         birthday = nil
         gender = nil
+        kids = nil
         color = nil
         eventAnswer = ""
         facebookLinked = false
@@ -1330,6 +1356,10 @@ struct OnboardingFlow: View {
                                 submit: go { [store] in store.next() })
             case .gender:
                 TypedGenderPills(pick: Binding(get: { store.gender }, set: { store.gender = $0 }))
+            case .kids:
+                TypedGenderPills(options: TypedGenderPills.yesNo,
+                                 pick: Binding(get: { store.kids.map { $0 ? "yes" : "no" } },
+                                               set: { store.kids = $0.map { $0 == "yes" } }))
             case .birthday:
                 TypedBirthdayLine(date: store.birthday, now: .now)
             default:

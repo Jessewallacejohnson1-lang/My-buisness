@@ -326,13 +326,15 @@ final class BusinessClaimTests: XCTestCase {
         while store.step != .birthday { store.next() }
         store.birthday = day(birthday)
         store.next(now: day("2026-12-06"))
+        // 18 and up meet the kids page, then the business page (BP app onboarding 75).
+        if store.step == .kids { store.next(now: day("2026-12-06")) }
         return store
     }
 
-    func testAnAdultIsAskedAfterBirthdayAndYesGoesInToTheSetupOnce() {
+    func testAnAdultIsAskedAfterTheKidsPageAndYesGoesInToTheSetupOnce() {
         let store = onBirthday("1990-05-01")
         XCTAssertTrue(store.askingBusiness)
-        XCTAssertEqual(store.step, .birthday, "the page sits over Birthday, its dash still Birthday's")
+        XCTAssertEqual(store.step, .kids, "the page sits over the kids page (BP app onboarding 75)")
         XCTAssertEqual(store.screen, .business)
         let yes = store.nextBar(form: AccountForm(), suggestions: nil)
         XCTAssertEqual(yes.title, "Yes")
@@ -383,11 +385,11 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertFalse(onBirthday("2012-05-01").askingBusiness)
     }
 
-    func testBackFromThePageIsBirthdayAndNextAsksAgain() {
+    func testBackFromThePageIsTheKidsPageAndNextAsksAgain() {
         let store = onBirthday("1990-05-01")
         store.notBusiness()
         XCTAssertFalse(store.askingBusiness)
-        XCTAssertEqual(store.screen, .step(.birthday))
+        XCTAssertEqual(store.screen, .step(.kids), "unanswered, as before (BP app onboarding 75)")
         XCTAssertFalse(store.forward)
         store.next(now: day("2026-12-06"))
         XCTAssertEqual(store.screen, .business, "not answered yet, so asked again")
