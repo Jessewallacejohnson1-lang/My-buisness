@@ -204,14 +204,13 @@ enum NewEventPlaces {
             }
     }
 
-    /// A park, somewhere to eat, coffee, or a business Google calls a bar, brewery, pub, winery or
-    /// distillery.
-    // ponytail: drink places are read off Google's type words; one typed otherwise sorts with the rest.
+    /// A park, somewhere to eat, coffee, or a business whose kind holds a drink place's word (`FollowSuggestions.drinkKinds`:
+    /// bar, brewery, pub, winery, distillery). Its keywords say its kind in words ("wine bar", "irish pub").
+    // ponytail: drink places are read off Google's kinds; one typed otherwise sorts with the rest.
     static func likely(_ item: SearchItem) -> Bool {
-        item.kind != .business || item.keywords.contains { !Set($0.split(separator: " ").map(String.init)).isDisjoint(with: drink) }
+        item.kind != .business
+            || item.keywords.contains { !FollowSuggestions.drinkKinds.isDisjoint(with: $0.split(separator: " ").map(String.init)) }
     }
-
-    private static let drink: Set<String> = ["bar", "brewery", "brewpub", "pub", "taproom", "winery", "distillery"]
 }
 
 // MARK: - The Event's model
