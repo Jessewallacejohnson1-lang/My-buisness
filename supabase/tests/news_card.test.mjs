@@ -115,3 +115,22 @@ test('a Newsroom News carries newsroom: true, a business News carries none', asy
     assert.deepEqual(got, { [shop]: null, [city]: 'true' }, `${read}: the City's is a Newsroom, the shop's isn't`);
   }
 });
+
+// BP app break-it 52: Liked's News says its comment count, in the Community stories' words (none sent at 0).
+test('a liked News carries its comment count', async () => {
+  const quiet = await story({ category: 'business', created_at: '2026-11-20T13:00:00Z', published_at: '2026-11-20T13:00:00Z' });
+  const { rows: [{ id: busy }] } = await db.query(
+    `insert into public.board_items (title, blurb, category, source_name, source_url, status, place_entry_id,
+                                     created_at, published_at)
+     values ('Road closed', 'Minnesota St. is closed Monday.', 'road', 'City of St. Joseph', 'https://www.facebook.com/p/z/',
+             'published', 'white-peony', '2026-11-20T13:00:00Z', '2026-11-20T13:00:00Z') returning id`);
+  await db.query('insert into public.news_likes (user_id, item_id) values ($1, $2)', [ME, busy]);
+  await db.query(`insert into public.event_comments (news_id, user_id, body, status) values ($1, $2, 'Which block?', 'shown')`,
+                 [busy, ME]);
+  await db.exec(`set role authenticated; set request.jwt.claim.sub = '${ME}'`);
+  const { rows } = await db.query(`select (news->>'id')::uuid as id, news->'poster'->>'comments' as comments
+                                   from public.get_my_likes('2026-11-20', '2026-11-20T14:00:00Z'::timestamptz)
+                                   where news is not null`);
+  await db.exec('reset role; reset request.jwt.claim.sub; delete from public.event_comments');
+  assert.deepEqual(Object.fromEntries(rows.map((r) => [r.id, r.comments])), { [busy]: '1', [quiet]: null });
+});

@@ -175,8 +175,6 @@ struct OnboardingContactsList<Heading: View>: View {
             line(FeedStateCopy.retryMessage)
             OnboardingLink(title: "Try again") { Task { await model.load(again: true) } }
                 .padding(.leading, -12)
-        case .limit:
-            line("You've reached today's limit. Try again tomorrow.")
         case .ready(let onApp, let invite):
             // Only people you could still add: a friend, a request either way or a block isn't offered again.
             let people = onApp.filter { $0.relation == .stranger && matches($0.displayName) }

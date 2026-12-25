@@ -85,6 +85,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from db import Db, key_headers
 from registry import find_root, load
 from run import fetch, read_page, to_text, deadline, late, part_state, resume_part
 from morning_run import Part
@@ -1936,6 +1937,42 @@ def source_key(entry, src):
     return f"{entry['_name']}|{src['url']}"
 
 
+MAC_DAYS = 3  # what the Mac read stands in for a source this long; then the source fails, and the report names it
+
+
+def mac_file(entry, src):
+    return f"place-sources/mac-reads/{entry['id']}-{reader_of(src)}.json"
+
+
+def from_mac(src, entry, today, db=None):
+    """What the Mac last read of a source that refuses the cloud (`read_from: mac`, hand_over), less the days gone by."""
+    if not db and not key_headers():
+        raise RuntimeError("read on the Mac: its copy needs the database's key")
+    kept = json.loads((db or Db()).storage_get(mac_file(entry, src)))
+    if (today - date.fromisoformat(kept["day"])).days > MAC_DAYS:
+        raise RuntimeError(f"the Mac last read it on {kept['day']}")
+    return [i for i in kept["items"] if not i.get("start") or (i.get("end") or i["start"])[:10] >= today.isoformat()]
+
+
+def hand_over(entries, today, db, readers=READERS):
+    """On the Mac: read each `read_from: mac` source and leave its items for the morning job's from_mac. One that fails
+    keeps its last copy. Returns (the lines, how many failed)."""
+    lines, failed = [], 0
+    for e in entries:
+        for s in e.get("sources") or []:
+            if s.get("read_from") != "mac":
+                continue
+            try:
+                items = readers[reader_of(s)](s, e, today)
+                db.storage_overwrite(mac_file(e, s), json.dumps({"day": today.isoformat(), "items": items}).encode(),
+                                     "application/json")
+                lines.append(f"[mac] ok     {e['_name']} ({reader_of(s)}): {len(items)} items")
+            except Exception as ex:  # one site down never stops the others
+                failed += 1
+                lines.append(f"[mac] FAILED {e['_name']} ({reader_of(s)}): {type(ex).__name__}: {ex}"[:300])
+    return lines, failed
+
+
 def read_all(entries, today, readers=READERS, saved=None, stop=None):
     """Every reader source of these entries. One that fails is named in the summary and
     never stops the others. The schools' listings become games once every school is read,
@@ -1958,7 +1995,8 @@ def read_all(entries, today, readers=READERS, saved=None, stop=None):
                 if late(stop):
                     continue  # left for the next part
                 try:
-                    saved[key] = [readers[name](s, e, today), None]
+                    read = from_mac if s.get("read_from") == "mac" else readers[name]
+                    saved[key] = [read(s, e, today), None]
                 except LeftForNextPart:
                     continue  # its calls ran past the part: read whole next part
                 except Exception as ex:  # a site down or changed is a line in the summary
@@ -3028,6 +3066,37 @@ def t_part_file():
     assert reads == ["https://a", "https://b"] and items == ["https://a", "https://b"], (reads, items)
 
 
+def t_read_on_the_mac():
+    """BP app watch-every-place 70: the Mac leaves what it read, the cloud takes it up as its own read, and a copy
+    grown old, or a site that refuses the Mac too, is a failing source."""
+    class Store:
+        files = {}
+
+        def storage_overwrite(self, path, data, kind):
+            self.files[path] = data
+
+        def storage_get(self, path):
+            return self.files[path]
+    db, src = Store(), {"url": "https://k/calendar", "reader": "fine", "read_from": "mac"}
+    school = {"id": "kennedy", "_name": "Kennedy", "sources": [src, {"url": "https://k/ical", "reader": "fine"}]}
+    items = [{"title": "Gone by", "start": "2026-10-13T18:00:00-05:00"}, {"title": "Fair", "start": "2026-10-12", "end": "2026-10-15"},
+             {"title": "Play", "start": "2026-10-20T19:00:00-05:00"}, {"title": "A story"}]
+    lines, failed = hand_over([school], TODAY, db, {"fine": lambda *_: items})
+    assert lines == ["[mac] ok     Kennedy (fine): 4 items"] and not failed and len(db.files) == 1, (lines, db.files)
+    assert [i["title"] for i in from_mac(src, school, TODAY, db)] == ["Fair", "Play", "A story"]
+
+    def refused(*_):
+        raise TimeoutError("refused")
+    kept = dict(db.files)
+    lines, failed = hand_over([school], TODAY, db, {"fine": refused})
+    assert failed == 1 and "FAILED Kennedy (fine): TimeoutError" in lines[0] and db.files == kept, (lines, failed)
+    try:
+        from_mac(src, school, TODAY + timedelta(MAC_DAYS + 1), db)
+        raise AssertionError("a copy past MAC_DAYS was read")
+    except RuntimeError as ex:
+        assert str(ex) == f"the Mac last read it on {TODAY}", ex
+
+
 def t_failure_in_summary():
     def boom(*_):
         raise TimeoutError("the site took too long")
@@ -3554,6 +3623,8 @@ def main():
     ap.add_argument("--today", help="YYYY-MM-DD; default today in Chicago")
     ap.add_argument("--reader", help="read only the sources with this reader, e.g. mshsl")
     ap.add_argument("--skip-reader", help="read every source but those with this reader")
+    ap.add_argument("--hand-over", action="store_true",
+                    help="on the Mac: read the sources marked `read_from: mac` and leave their items for the morning job")
     ap.add_argument("--part", help="a timed part (morning.py prepare): what each source gave is kept in this "
                                    "file, and --items is written once every source is read")
     ap.add_argument("--minutes", type=float, help="with --part: start no source after this many minutes")
@@ -3568,6 +3639,10 @@ def main():
                                 if (not args.reader or reader_of(s) == args.reader)
                                 and (not args.skip_reader or reader_of(s) != args.skip_reader)])
                for e in load(find_root(args.root))[0] if e.get("_town") == args.town and e.get("status") in statuses]
+    if args.hand_over:
+        lines, failed = hand_over(entries, today, Db())
+        print("\n".join(lines))
+        sys.exit(1 if failed else 0)
     part = Part(args.part, deadline(args.minutes), {"sources": {}, "state": {}})
     resume_part(part.saved["state"])
     items, summary = read_all(entries, today, saved=part.saved["sources"], stop=part.stop)

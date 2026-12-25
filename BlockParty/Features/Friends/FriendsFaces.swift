@@ -152,10 +152,6 @@ struct FriendsFacesRow: View {
                 }
             }
             .buttonStyle(.press(.squish))
-            // Kept, so tomorrow's first visit doesn't show a request you already sent as a plus.
-            .onChange(of: relation) { _, now in
-                if let account { ContactsKept.note([neighbor.id: now], account: account) }
-            }
         } else {
             Button { FriendsInvitePresenter.messages(to: contact.phone) } label: {
                 slot(first) {
