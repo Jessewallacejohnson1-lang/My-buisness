@@ -50,10 +50,9 @@ final class LaunchMotionTests: XCTestCase {
     func testTheLaunchScreenIsTheSameStill() throws {
         let board = try String(contentsOf: Self.root.appendingPathComponent("BlockParty/LaunchScreen.storyboard"), encoding: .utf8)
         XCTAssertTrue(board.contains(#"image="LaunchHouse""#))
-        // #1B190C, the app icon's black (Jesse, 2026-12-24): 27, 25 and 12 over 255, the same as `Hue.launchGround`.
-        XCTAssertTrue(board.contains(#"<color key="backgroundColor" red="0.10588235294117647" green="0.09803921568627451" blue="0.047058823529411764" alpha="1""#), "the icon's black, as the app's ground")
         // The built app's launch screen, read back (the simulator never draws it: BP app device-errors.md): its ground
-        // is `Hue.launchGround` itself, so a change to one alone fails here.
+        // is `Hue.launchGround` itself, #1B190C, the app icon's black (Jesse, 2026-12-24), so a change to one alone
+        // fails here.
         let ground = try XCTUnwrap(UIStoryboard(name: "LaunchScreen", bundle: .main).instantiateInitialViewController()?.view.backgroundColor)
         XCTAssertEqual(Color(ground).hexString, Hue.launchGround.hexString)
         XCTAssertEqual(Hue.launchGround.hexString, "#1B190C")
