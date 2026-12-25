@@ -710,12 +710,9 @@ final class OnboardingStore {
     /// Interests are always asked.
     func fill(from facebook: FacebookProfile, photo picture: Data?) {
         facebookLinked = true
-        if !givenNames {
-            firstName = facebook.first ?? ""
-            lastName = facebook.last ?? ""
-            let full = [facebook.first, facebook.last].compactMap { $0 }.joined(separator: " ")
-            if displayName == nil, !full.isEmpty { name = full }
-        }
+        if Self.trimmed(firstName) == nil, let name = facebook.first { firstName = name }
+        if Self.trimmed(lastName) == nil, let name = facebook.last { lastName = name }
+        if displayName == nil { name = [firstName, lastName].compactMap(Self.trimmed).joined(separator: " ") }
         if photo == nil, let picture { photo = picture }
         if birthday == nil, let day = facebook.birthday { birthday = day }
         if gender == nil, let sex = facebook.gender { gender = sex }

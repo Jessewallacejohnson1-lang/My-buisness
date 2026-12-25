@@ -67,30 +67,33 @@ final class FacebookSignInTests: XCTestCase {
 
     // MARK: Onboarding
 
-    func testTheFacebookStepComesRightAfterSignUpAndIsTheFirstQuestion() {
+    func testTheFacebookStepComesRightAfterTheTypedWelcomeAndIsTheFirstQuestion() {
         let store = store()
+        store.next()
+        XCTAssertEqual(store.step, .greeting, "the typed welcome first (onboarding 73)")
         store.next()
         XCTAssertEqual(store.step, .facebook)
         XCTAssertEqual(store.firstQuestion, .facebook)
         store.back()
         XCTAssertEqual(store.step, .facebook, "its back is the sign-out")
         store.next()
-        XCTAssertEqual(store.step, .profile, "Not now goes on to the name")
+        XCTAssertEqual(store.step, .name, "Not now goes on to the name")
         store.back()
         XCTAssertEqual(store.step, .facebook)
     }
 
     func testLinkedOrNotOfferedTheFacebookStepIsSkipped() {
         let off = store(offered: false)
-        off.next()
-        XCTAssertEqual(off.step, .profile)
-        XCTAssertEqual(off.firstQuestion, .profile)
+        off.next(); off.next()
+        XCTAssertEqual(off.step, .name)
+        XCTAssertEqual(off.firstQuestion, .name)
 
         defaults.removePersistentDomain(forName: "FacebookSignInTests")
         let linked = store()
         linked.fill(from: FacebookProfile(first: "Jesse"), photo: nil)
-        linked.next()
-        XCTAssertEqual(linked.step, .profile, "signed up with Facebook: no offer")
+        linked.next(); linked.next()
+        XCTAssertEqual(linked.step, .name, "signed up with Facebook: no offer")
+        XCTAssertEqual(linked.name, "Jesse", "Facebook's name fills the one line (onboarding 73)")
         XCTAssertTrue(OnboardingStore(defaults: defaults).facebookLinked, "kept over a relaunch")
     }
 
@@ -99,8 +102,9 @@ final class FacebookSignInTests: XCTestCase {
         store.firstName = "Jess"
         let day = try XCTUnwrap(FacebookProfile.fullDate("04/09/1998"))
         store.fill(from: FacebookProfile(first: "Jesse", last: "Johnson", birthday: day, gender: "male"), photo: Data([1]))
-        XCTAssertEqual(store.first, "Jess", "what was typed stays")
+        XCTAssertEqual(store.first, "Jess", "what Apple or Google gave stays")
         XCTAssertEqual(store.last, "Johnson")
+        XCTAssertEqual(store.name, "Jess Johnson", "and the one line starts on both")
         XCTAssertEqual(store.photo, Data([1]))
         XCTAssertEqual(store.birthday, day)
         XCTAssertEqual(store.gender, "male")
@@ -173,8 +177,8 @@ final class FacebookSignInTests: XCTestCase {
     func testTheFacebookStepIsSkippedWhenTheAccountAlreadyHasFacebook() {
         let store = store()
         store.facebookOnAccount = { true }
-        store.next()
-        XCTAssertEqual(store.step, .profile, "back in after a Log out: no offer again")
+        store.next(); store.next()
+        XCTAssertEqual(store.step, .name, "back in after a Log out: no offer again")
     }
 
     func testTheFacebookFriendsPageReadsAgainAfterAFailure() async {
