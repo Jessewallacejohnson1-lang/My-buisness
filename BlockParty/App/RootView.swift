@@ -173,7 +173,7 @@ struct RootView: View {
         Group {
             if flowUp {
                 // Finished, the last screen waits under the island for the answers: nothing on it answers.
-                OnboardingFlow(store: onboarding)
+                OnboardingFlow(store: onboarding, profile: profile)
                     .allowsHitTesting(!onboarding.finished || !hasAccount)
                     .transition(.opacity)
             } else {
