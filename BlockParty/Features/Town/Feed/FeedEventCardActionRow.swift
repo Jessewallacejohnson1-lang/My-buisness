@@ -41,14 +41,14 @@ struct FeedEventCardActionRow: View {
     private var ink: Color { glass?.ink ?? Hue.ink }
 
     /// Instagram's row, plain icons with no pill (BP app post-card 01, Jesse 2026-12-15: "remove the circles",
-    /// "match the spacing … to Instagram's"; mock `references/post-opens-page/`). The icons are the chunky mock's set C
-    /// (BP app post-card 07 and 08, Jesse 2026-12-23: "actually C", mock `references/chunky-icons/`): Phosphor Bold's
-    /// heart and chat bubble at 26 pt and its fat share arrow at 25 pt, each centred on the 28 pt box; gaps measured
-    /// off Instagram. The catalog folder keeps Tabler's name from post-card 01.
+    /// "match the spacing … to Instagram's"; mock `references/post-opens-page/`). Chunkier since BP app post-card 07,
+    /// the mock's set A since 09 (Jesse 2026-12-23: "actually i prefer A", "A's own arrow"; mock
+    /// `references/chunky-icons/`): heart and comment are Tabler's on a 28 pt box at a 2.0 line on the 24 grid
+    /// (2.3 pt drawn), share is Reddit's arrow 5% larger with a line 0.35 pt heavier (`Tabler/reddit-share-bold`),
+    /// centred on the same box; gaps measured off Instagram.
     private enum Metric {
         static let box: CGFloat = 28
-        static let icon: CGFloat = 26
-        static let share: CGFloat = 25
+        static let share = CGSize(width: 21.7, height: 19.3)
         static let countGap: CGFloat = 2.4
         static let afterCount: CGFloat = 11.5
         static let rowHeight: CGFloat = 44
@@ -76,9 +76,9 @@ struct FeedEventCardActionRow: View {
             Spacer(minLength: 12)
 
             control(alignment: .center, action: { onShare?() }) {
-                Image("Tabler/share-fat")
+                Image("Tabler/reddit-share-bold")
                     .resizable()
-                    .frame(width: Metric.share, height: Metric.share)
+                    .frame(width: Metric.share.width, height: Metric.share.height)
                     .foregroundStyle(ink)
             }
             .accessibilityLabel("Share")
@@ -96,7 +96,7 @@ struct FeedEventCardActionRow: View {
     private var heartButton: some View {
         control(action: performHeartTap) {
             // Red only when it is yours; the outline stays ink. It pumps on a like, as every heart does.
-            HeartPumpGlyph(hearted: state.isLiked, size: Metric.icon, look: .tabler, tint: ink)
+            HeartPumpGlyph(hearted: state.isLiked, size: Metric.box, look: .tabler, tint: ink)
             if state.likeCount > 0 {
                 heartCount
             }
@@ -146,11 +146,11 @@ struct FeedEventCardActionRow: View {
         .buttonStyle(.press(.squish))
     }
 
-    /// A mark from the asset catalog (template), in ink.
+    /// A Tabler mark from the asset catalog (template), in ink.
     private func icon(_ name: String) -> some View {
         Image(name)
             .resizable()
-            .frame(width: Metric.icon, height: Metric.icon)
+            .frame(width: Metric.box, height: Metric.box)
             .foregroundStyle(ink)
     }
 

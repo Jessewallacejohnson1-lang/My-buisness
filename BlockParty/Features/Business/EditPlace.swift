@@ -49,7 +49,7 @@ nonisolated struct EditPlaceDraft: Equatable {
     static func shown(_ url: String) -> String {
         var text = url.trimmingCharacters(in: .whitespacesAndNewlines)
         for head in ["https://", "http://"] where text.lowercased().hasPrefix(head) { text = String(text.dropFirst(head.count)) }
-        if text.lowercased().hasPrefix("www.") { text = String(text.dropFirst(4)) }
+        text = LinkSite.bare(text)
         return text.hasSuffix("/") ? String(text.dropLast()) : text
     }
 

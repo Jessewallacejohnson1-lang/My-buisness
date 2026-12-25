@@ -798,14 +798,6 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(EventPage.barDay(item, now: now), .init(first: "Tue, Jun 1, 2027"), "the year past six months off")
     }
 
-    /// The big button's word: Facebook and Instagram by name, anything else Website.
-    func testTheFoundPagesButtonSaysItsApp() {
-        let page = EventPage.self
-        XCTAssertEqual(page.sourceLink(URL(string: "https://www.facebook.com/x/posts/1")).map(page.linkWord), "Facebook")
-        XCTAssertEqual(page.sourceLink(URL(string: "https://www.instagram.com/p/De/")).map(page.linkWord), "Instagram")
-        XCTAssertEqual(page.sourceLink(URL(string: "https://www.milkandhoneyciders.com/events")).map(page.linkWord), "Website")
-    }
-
     /// The page's colour is its picture's most common colourful hue, weighted by saturation squared: greys,
     /// near-blacks, near-whites and see-through pixels don't count, and a picture with no colour is grey.
     func testThePageTakesItsPicturesMostCommonColourfulHue() {

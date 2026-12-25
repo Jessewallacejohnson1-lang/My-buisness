@@ -808,12 +808,7 @@ extension TownNews {
     }
 
     nonisolated static func postedOn(_ url: URL) -> String? {
-        var host = (url.host() ?? "").lowercased()
-        for prefix in ["www.", "m."] where host.hasPrefix(prefix) { host = String(host.dropFirst(prefix.count)) }
-        if host == "instagram.com" || host.hasSuffix(".instagram.com") { return "Instagram" }
-        if ["facebook.com", "fb.com", "fb.me"].contains(host) || host.hasSuffix(".facebook.com") { return "Facebook" }
-        guard let dot = host.lastIndex(of: "."), dot > host.startIndex else { return host.isEmpty ? nil : host }
-        return String(host[..<dot])
+        LinkSite(url).map { $0.app?.word ?? $0.short }
     }
 
     /// The place's logo; a photo is its cover, which News never shows (BP app town-feed 40).
