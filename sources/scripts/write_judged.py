@@ -291,6 +291,7 @@ def interest_ids(swift=INTERESTS_SWIFT):
 def words(text, stop=STOP):
     text = (text or "").lower().replace("'", "").replace("’", "")
     text = re.sub(r"(?<=[a-z])-(?=[a-z])", "", text)  # "Boo-tique" is "Bootique", "pre-orders" "preorders"
+    text = re.sub(r"\binfo\b", "information", text)  # the district's Facebook and its schools' calendars (watch-every-place 70)
     return {w for w in re.findall(r"[a-z0-9]+", text)
             if len(w) > 1 and w not in stop and not re.fullmatch(r"5\d{4}", w)}
 
@@ -4756,6 +4757,10 @@ def t_same_event_asked_only_when_it_may_be():
     kick = listed(title="Varsity High Kick", event_date="2026-12-19", start_time="11:30 AM", location="Cathedral High School",
                   source_name="Cathedral High School", source_uid="bound:1")
     assert asked(festival, chorale) and asked(klass, workshop) and asked(season, choir)
+    parents = listed(title="Apollo Parent Info Session", event_date="2027-01-07", start_time="4 PM", source_name="District 742",
+                     location="Apollo's Resource Learning Center, Waite Park", source_uid="page:2027-01-07T1600:apollo-info-parent-session")
+    assert asked(item(title="Apollo Parent Information Sessions", start="2027-01-07T16:00:00-06:00", end=None, place="Apollo High School",
+                      source_name="Apollo High School", source_url="https://apollo.isd742.org/calendar"), parents), "Info is Information"
     assert not asked(liturgy, mass), "one source's own two ids are two events, as before"
     assert not asked(dict(klass, start="2026-11-25T10:00:00-06:00"), workshop), "another start"
     assert not asked(item(title="Junior Varsity High Kick", start="2026-12-19T11:30:00-06:00", end=None,
