@@ -204,8 +204,7 @@ final class CommentsTests: XCTestCase {
         XCTAssertEqual(thread.count, 5)
     }
 
-    /// The reads that go round the Town feed's: a Profile's posts and the bell's rows. A #tag's read sends no count,
-    /// which reads as 0: it leaves the number alone.
+    /// The reads that go round the Town feed's: a #tag's posts, a Profile's posts and the bell's rows.
     func testAProfilesReadAndTheBellsReachTheKeptThread() async {
         let server = FakeServer()
         server.answers["rpc/get_post_comments"] = .init(body: twoComments)
@@ -213,8 +212,8 @@ final class CommentsTests: XCTestCase {
         let story = CommentThread.of(story("n29-bell", comments: 2), api: api(server))
         await thread.load()
         await story.load()
-        await PostsRead { [self] in [post("p29-profile", comments: 0)] }.load()
-        XCTAssertEqual(thread.count, 2, "a #tag's read, which sends no count")
+        await PostsRead { [self] in [post("p29-profile", comments: 5)] }.load()
+        XCTAssertEqual(thread.count, 5, "a #tag's read (BP app break-it 24)")
         await PostsRead(of: "marlene") { [self] in [post("p29-profile", comments: 4)] }.load()
         XCTAssertEqual(thread.count, 4, "a Profile's posts read")
         let news = self.story("n29-bell", comments: 3)
@@ -225,6 +224,24 @@ final class CommentsTests: XCTestCase {
         await bell.refresh()
         XCTAssertEqual(thread.count, 6, "the bell says people commented: so does the post")
         XCTAssertEqual(story.count, 3)
+    }
+
+    /// Liked's read hands its News's counts over (BP app break-it 52); one that fails hands nothing, whatever list it kept.
+    func testLikedsReadReachesANewsThreadAndAFailedOneDoesNot() async {
+        let server = FakeServer()
+        server.answers["rpc/get_post_comments"] = .init(body: twoComments)
+        let thread = CommentThread.of(story("n52-liked", comments: 2), api: api(server))
+        await thread.load()
+        var answer: Result<[TownNews], Error> = .success([story("n52-liked", comments: 5)])
+        let liked = YouModel(reads: { _, _ in ([], try answer.get()) })
+        await liked.refresh()
+        XCTAssertEqual(thread.count, 5)
+        await thread.load()
+        XCTAssertEqual(thread.count, 2, "the sheet read again: its list")
+        answer = .failure(URLError(.notConnectedToInternet))
+        await liked.refresh()
+        XCTAssertEqual(liked.news.map(\.comments), [5], "the failed read keeps the old list")
+        XCTAssertEqual(thread.count, 2, "and hands nothing over")
     }
 
     func testATurnedDownCommentLeavesTheListAndTheCount() async {

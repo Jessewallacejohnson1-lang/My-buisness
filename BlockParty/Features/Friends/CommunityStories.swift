@@ -21,7 +21,10 @@ final class CommunityStories {
 
     func read(now: Date = Date()) async {
         do {
-            stories = try await api.getCommunityStories()
+            let fresh = try await api.getCommunityStories()
+            stories = fresh
+            // The read's comment counts, for each story and post whose comments were opened (BP app break-it 52).
+            CommentThread.read(news: fresh)
             failed = false
         } catch {
             Log.network("CommunityStories: \(error)")
@@ -35,6 +38,7 @@ final class CommunityStories {
         for id in CommunityPosts.shared.ids {
             if let post = await api.post(id), post.posted > now.addingTimeInterval(-90 * 86_400) { posts.append(post) }
         }
+        CommentThread.read(posts: posts)
         self.posts = posts
     }
 

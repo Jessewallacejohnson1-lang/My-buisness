@@ -124,3 +124,18 @@ test('one post by its id, as the Town feed sends it and by its rules', async () 
   assert.equal((await one(mine, YOU)).length, 0, 'blocked by the poster');
   await db.exec('delete from private.blocks');
 });
+
+// BP app break-it 24 and 52: the comment bubble's number on a #tag's page and on a post opened by its link.
+test('a post carries its comment count on its #tag\'s page and by its link, as the Town feed\'s', async () => {
+  await db.exec('reset role; delete from public.event_comments; delete from public.club_events');
+  const p = await posted(ME, 'Who has a sled? #SledDay', 1);
+  const quiet = await posted(ME, 'Nobody answered #SledDay', 2);
+  await db.query(`insert into public.event_comments (event_id, user_id, body, status) values ($1, $2, 'Me!', 'shown'),
+                  ($1, $2, 'Held back', 'pending')`, [p, PAL]);
+  await as('authenticated', YOU);
+  const tag = (await db.query(`select id, poster->>'comments' as comments from public.get_tag_posts('SledDay')`)).rows;
+  const [link] = (await db.query(`select poster->>'comments' as comments from public.get_post($1)`, [p])).rows;
+  await db.exec('reset role');
+  assert.deepEqual(tag, [{ id: p, comments: '1' }, { id: quiet, comments: '0' }], 'only shown comments count');
+  assert.equal(link.comments, '1');
+});
