@@ -243,6 +243,15 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertTrue(fade.frame(at: 1.5).done)
     }
 
+    /// While the still holds, System asks for no scheme, so iOS inks the clock white over the black; Light and
+    /// Dark keep their own, and once the close sets off the root asks as before (Jesse, 2026-12-25, BP app backlog 131).
+    func testTheClockIsWhiteWhileTheStillHolds() {
+        XCTAssertNil(RootView.scheme(launchHolds: true, choice: nil, requested: .light))
+        XCTAssertEqual(RootView.scheme(launchHolds: false, choice: nil, requested: .light), .light)
+        XCTAssertEqual(RootView.scheme(launchHolds: true, choice: .light, requested: .light), .light)
+        XCTAssertEqual(RootView.scheme(launchHolds: true, choice: .dark, requested: .dark), .dark)
+    }
+
     /// The yellow only ever goes one way.
     func testTheYellowNeverComesBack() {
         for motion in [close, fade, shoot] {
