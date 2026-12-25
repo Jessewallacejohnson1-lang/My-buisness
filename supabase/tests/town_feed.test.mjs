@@ -2415,6 +2415,16 @@ test('Event of the day: Interests one tap picks are one thing in common; no phot
   await db.query('update public.club_events set image_url = null where id = $1', [e['Bird walk']]);
   await signIn(ME, ['outdoors']);
   assert.deepEqual(await picks(at), ['Bird walk', 'Fix-It Clinic', 'Watch party'], 'yours with no photo holds nothing back');
+  // Of two that fit, the one with a photo, or the app would show none that evening.
+  await db.exec('reset role');
+  await db.query('update public.club_events set image_url = null where id = $1', [e['Theology on Tap']]);
+  await signIn(ME, ['faith', 'watch_sports']);
+  assert.deepEqual(await picks(at), ['Watch party']);
+  await db.exec('reset role');
+  await db.query('update public.club_events set image_url = null where id = $1', [e['Watch party']]);
+  await db.query(`update public.club_events set image_url = 'https://x/tap.jpg' where id = $1`, [e['Theology on Tap']]);
+  await signIn(ME, ['faith', 'watch_sports']);
+  assert.deepEqual(await picks(at), ['Theology on Tap'], 'ranked lower, with a photo');
 });
 
 test('Event of the day: once you have seen yours, the picks that share nothing are back on your next visit (event-of-the-day 05)', async () => {

@@ -107,7 +107,7 @@ as $$
   ),
   -- Each part's Event that fits you best. One the morning didn't pick needs two things in common, or one you follow, and
   -- a photo. It is never routine business, a show that also ran in the 3 days before (the morning job's `first_day_only`),
-  -- or from a host you said Not interested to. A tie goes to the morning's picks by rank, then to importance and the
+  -- or from a host you said Not interested to. Of those that fit you, one the app can draw goes first. A tie goes to the morning's picks by rank, then to importance and the
   -- earlier start. Going doesn't move it.
   mine as (
     select distinct on (s.part) s.* from fits s
@@ -121,7 +121,7 @@ as $$
                            join public.club_events h on h.id = n.item_id
                            where n.lowers and s.host <> ''
                              and s.host = coalesce(h.club_id::text, h.source_name, h.submitted_by::text, '')))
-    order by s.part, s.fit desc, s.rank nulls last, s.importance desc, s.hour nulls last, s.id
+    order by s.part, (s.fit > 0 and s.drawn) desc, s.fit desc, s.rank nulls last, s.importance desc, s.hour nulls last, s.id
   ),
   -- The job wrote nothing today: the feed's top Event, never routine business (importance 1). One
   -- you're Going to comes first, since the feed lowers an Event you acted on and Going would
