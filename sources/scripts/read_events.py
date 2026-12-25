@@ -85,9 +85,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from db import Db, key_headers
+from db import Db, DbError, key_headers
 from registry import find_root, load
-from run import fetch, read_page, to_text, deadline, late, part_state, resume_part
+from run import fetch, firecrawl, read_page, to_text, deadline, late, part_state, resume_part
 from morning_run import Part
 from towns import TOWNS
 import writer_wins
@@ -861,14 +861,15 @@ def finalsite_calendar_items(page, url, entry, src, today, words=None):
     return out
 
 
-def read_finalsite_calendar(src, entry, today):
+def read_finalsite_calendar(src, entry, today, get=None):
+    get = get or fetch
     first = today.replace(day=1)
     # The school's yes to its feed is in the registry beside `descriptions` (Jesse, 2026-11-16).
-    words = finalsite_words(fetch(src["descriptions"], owner_allows=True)[1]) if src.get("descriptions") else None
+    words = finalsite_words(get(src["descriptions"], owner_allows=True)[1]) if src.get("descriptions") else None
     out = []
     for month in (first, (first + timedelta(days=32)).replace(day=1)):
         url = f"{src['url']}?cal_date={month}"
-        out += finalsite_calendar_items(fetch(url)[1], url, entry, src, today, words)
+        out += finalsite_calendar_items(get(url)[1], url, entry, src, today, words)
     return out
 
 
@@ -1951,16 +1952,45 @@ def from_mac(src, entry, today, db=None):
     kept = json.loads((db or Db()).storage_get(mac_file(entry, src)))
     if (today - date.fromisoformat(kept["day"])).days > MAC_DAYS:
         raise RuntimeError(f"the Mac last read it on {kept['day']}")
-    return [i for i in kept["items"] if not i.get("start") or (i.get("end") or i["start"])[:10] >= today.isoformat()]
+    return still_ahead(kept["items"], today)
+
+
+def still_ahead(items, today):
+    """A copy's items less the days gone by."""
+    return [i for i in items if not i.get("start") or (i.get("end") or i["start"])[:10] >= today.isoformat()]
+
+
+FIRECRAWL_DAYS = (0, 3)  # Monday and Thursday: the three calendars cost 7 credits a read (watch-every-place 70)
+FIRECRAWL_KEPT = 3       # days a copy serves between them; an older one (a read that failed) is read again any day
+
+
+def from_firecrawl(src, entry, today, db=None, scrape=firecrawl):
+    """A Finalsite calendar that refuses the cloud's own fetch (`read_from: firecrawl`; the school allows our reading,
+    Jesse, 2026-12-25), read through Firecrawl on FIRECRAWL_DAYS and kept in Storage for the days between."""
+    if not db and not key_headers():
+        raise RuntimeError("read through Firecrawl: its copy needs the database's key")
+    db, path = db or Db(), f"place-sources/firecrawl-reads/{entry['id']}-{reader_of(src)}.json"
+    try:
+        kept = json.loads(db.storage_get(path))
+    except DbError as ex:
+        if "not_found" not in str(ex) and "not found" not in str(ex).lower():
+            raise
+        kept = None  # its first read
+    age = (today - date.fromisoformat(kept["day"])).days if kept else None
+    if kept and (age <= 0 or age <= FIRECRAWL_KEPT and today.weekday() not in FIRECRAWL_DAYS):
+        return still_ahead(kept["items"], today)
+    items = read_finalsite_calendar(src, entry, today, lambda url, **_: (200, scrape(url, "rawHtml", plain=True)))
+    db.storage_overwrite(path, json.dumps({"day": today.isoformat(), "items": items}).encode(), "application/json")
+    return items
 
 
 def hand_over(entries, today, db, readers=READERS):
-    """On the Mac: read each `read_from: mac` source and leave its items for the morning job's from_mac. One that fails
+    """On the Mac: read each `read_from` source and leave its items for the morning job's from_mac. One that fails
     keeps its last copy. Returns (the lines, how many failed)."""
     lines, failed = [], 0
     for e in entries:
         for s in e.get("sources") or []:
-            if s.get("read_from") != "mac":
+            if s.get("read_from") not in ("mac", "firecrawl"):  # firecrawl: the copy to fall back on, until its first good morning
                 continue
             try:
                 items = readers[reader_of(s)](s, e, today)
@@ -1995,7 +2025,7 @@ def read_all(entries, today, readers=READERS, saved=None, stop=None):
                 if late(stop):
                     continue  # left for the next part
                 try:
-                    read = from_mac if s.get("read_from") == "mac" else readers[name]
+                    read = {"mac": from_mac, "firecrawl": from_firecrawl}.get(s.get("read_from")) or readers[name]
                     saved[key] = [read(s, e, today), None]
                 except LeftForNextPart:
                     continue  # its calls ran past the part: read whole next part
@@ -3097,6 +3127,56 @@ def t_read_on_the_mac():
         assert str(ex) == f"the Mac last read it on {TODAY}", ex
 
 
+def t_read_through_firecrawl():
+    """BP app watch-every-place 70: read on Monday and Thursday, the copy serves the days between, a read that failed is
+    a failing source and is tried again the next day."""
+    page, asked = sample("kennedy-calendar.html"), []
+
+    class Store:
+        files = {}
+
+        def storage_overwrite(self, path, data, kind):
+            self.files[path] = data
+
+        def storage_get(self, path):
+            if path not in self.files:
+                raise DbError("GET", path, 400, '{"statusCode":"404","error":"not_found","message":"Object not found"}')
+            return self.files[path]
+
+    def scrape(url, fmt, plain):
+        assert fmt == "rawHtml" and plain, (fmt, plain)
+        asked.append(url)
+        return page
+
+    def refused(*_, **__):
+        raise RuntimeError("Firecrawl read nothing (HTTP 403)")
+    db, src = Store(), {"url": "https://k/calendar", "reader": "finalsite-calendar", "read_from": "firecrawl"}
+    school = {"id": "kennedy", "_name": "Kennedy Community School"}
+    thu = date(2026, 10, 15)
+    day = lambda n, get=scrape: from_firecrawl(src, school, thu + timedelta(n), db, get)
+    first = day(0)
+    assert first and len(asked) == 2 and first == read_finalsite_calendar(src, school, thu, lambda u, **_: (200, page)), asked
+    assert day(0, refused) == first, "the same day is read once"
+    for n in (1, 2, 3):  # Friday to Sunday
+        assert day(n, refused) == still_ahead(first, thu + timedelta(n)), n
+    for n in (4, 5):  # Monday refused, so Tuesday asks again: Thursday's copy is too old
+        try:
+            day(n, refused)
+            raise AssertionError(f"day {n} was not asked")
+        except RuntimeError as ex:
+            assert "403" in str(ex), ex
+    assert day(5) and len(asked) == 4 and day(6, refused) is not None, asked
+
+    class Down(Store):
+        def storage_get(self, path):
+            raise DbError("GET", path, 500, "down")
+    try:
+        from_firecrawl(src, school, thu, Down(), scrape)
+        raise AssertionError("Storage down read as no copy")
+    except DbError:
+        assert len(asked) == 4, asked
+
+
 def t_failure_in_summary():
     def boom(*_):
         raise TimeoutError("the site took too long")
@@ -3598,7 +3678,7 @@ TESTS = [t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ic
          t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
          t_bound_two_varsity_games_one_day,
          t_league_collegeville_and_rocori_gyms, t_a_games_title_names_both_teams, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
-         t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
+         t_read_through_firecrawl, t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
 
 
 def selftest():

@@ -108,3 +108,32 @@ test("asked with p_order, the parts carry the reader's order too, row for row ge
   }
   assert.ok(!('order' in await mine(YOU)), 'not asked: no order, as before');
 });
+
+// The file's card names the neighbour who posted (it is the signed-out read). A reader they are blocked with gets the
+// whole card in their parts, built for them, so the file's is never shown (BP app break-it 32).
+test("a blocked neighbour's Event: the reader's parts carry its whole card, with no name", async () => {
+  const sale = await add('Bake sale', 5, { by: PAL });
+  await refresh();
+  assert.equal((await full(YOU)).find((c) => c.id === sale).host.name, 'Pal Lee');
+  await as(PAL, 'select public.block_neighbor($1)', [YOU]);
+  const parts = await mine(YOU);
+  assert.ok(sale in parts.cards, 'the whole card');
+  assert.equal(parts.cards[sale].host ?? null, null, 'no name, no photo');
+  for (const who of [YOU, PAL, NEW]) assert.deepEqual(merge(await file(), await mine(who)), await full(who), who);
+  assert.deepEqual(await as(YOU, 'select card from public.get_town_calendar()'),
+                   await as(YOU, 'select card from private.town_calendar_build(now())'), 'as a build gives them');
+  assert.equal((await full(NEW)).find((c) => c.id === sale).host.name, 'Pal Lee', 'everyone else: as before');
+});
+
+// A ban reads as everyone's block: the banned neighbour's card comes whole in a signed-in reader's parts.
+test("a banned neighbour's Event: every signed-in reader's parts carry its whole card, with no name", async () => {
+  const [{ id: sale }] = (await db.query(`select id from public.club_events where title = 'Bake sale'`)).rows;
+  await db.query(`update auth.users set banned_until = now() + interval '1 day' where id = $1`, [PAL]);
+  try {
+    const parts = await mine(NEW);
+    assert.equal(parts.cards[sale].host ?? null, null);
+    assert.deepEqual(merge(await file(), parts), await full(NEW));
+  } finally {
+    await db.query(`update auth.users set banned_until = null where id = $1`, [PAL]);
+  }
+});
