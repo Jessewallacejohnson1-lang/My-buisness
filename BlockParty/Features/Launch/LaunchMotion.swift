@@ -3,7 +3,7 @@
 //  Block Party — the launch as numbers at a moment (Jesse, 2026-12-01: "match the robin hood
 //  opening"; BP app references/robinhood-opening). Every open starts as one still, at Duolingo's sizing
 //  (Jesse, 2026-12-24: "make a new splash screen cover reflecting this sizing same animation"; BP app
-//  references/splash-centre, backlog 132): the yellow house on the icon's black, 165 pt wide as Duolingo's owl is, with its middle
+//  references/splash-centre, backlog 132): the yellow house on black, 165 pt wide as Duolingo's owl is, with its middle
 //  where Duolingo's owl's is, over BlockParty. in white at the bottom, where Duolingo's word is. The iPhone's
 //  launch picture is the same still, so the hand-off can't be seen.
 //
