@@ -52,6 +52,11 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertTrue(board.contains(#"image="LaunchHouse""#))
         // #1B190C, the app icon's black (Jesse, 2026-12-24): 27, 25 and 12 over 255, the same as `Hue.launchGround`.
         XCTAssertTrue(board.contains(#"<color key="backgroundColor" red="0.10588235294117647" green="0.09803921568627451" blue="0.047058823529411764" alpha="1""#), "the icon's black, as the app's ground")
+        // The built app's launch screen, read back (the simulator never draws it: BP app device-errors.md): its ground
+        // is `Hue.launchGround` itself, so a change to one alone fails here.
+        let ground = try XCTUnwrap(UIStoryboard(name: "LaunchScreen", bundle: .main).instantiateInitialViewController()?.view.backgroundColor)
+        XCTAssertEqual(Color(ground).hexString, Hue.launchGround.hexString)
+        XCTAssertEqual(Hue.launchGround.hexString, "#1B190C")
         let centre = try XCTUnwrap(board.components(separatedBy: "\n").first { $0.contains(#"id="launch-still-y""#) })
         let digits = try XCTUnwrap(centre.range(of: #"(?<=multiplier=")[0-9.]+"#, options: .regularExpression))
         let multiplier = try XCTUnwrap(Double(centre[digits]))
