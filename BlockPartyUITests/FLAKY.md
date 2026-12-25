@@ -10,6 +10,9 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-25 · `PostPageHidesUITests.testNotInterestedFoldsThePostToItsUndoLineAndUndoBringsItBack` · red, then green on
+  its second try in `xc.sh test` on the Mac (BP app friends 30's Ship after merging main 3072313c; the change is the
+  Friends tab's picture tabs, no post page code; load over 30, another chat building beside it) · cause not found
 - 2026-12-23 · `LaunchBallTests.testTownIsThereAndTappableAfterTheLaunch` · red, then green on its second try in
   `xc.sh test` on the Mac (BP app codebase-health-5 04's Ship after merging main 0816a6e; the change is a photo's
   fallback, no launch or Town card code; load about 15): "Town's card didn't open after the launch" · cause not found

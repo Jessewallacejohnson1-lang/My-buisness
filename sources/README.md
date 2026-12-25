@@ -126,6 +126,7 @@ what keeps an entry written in 2026 readable in 2030.
 | --- | --- | --- |
 | `url` | yes | The URL to read, or the literal `TODO` when it is not known yet. **Never invent a URL** — a guessed URL scrapes a stranger's site under a local business's name (ADR-007). An `active` entry may not carry a `TODO` url **when its `method` is `fetch` or `api`** — those mean "go and read this", and there is nothing at TODO to read. A `submission` source may carry `TODO` at any status: it is never read, and two thirds of this town has no website (ADR-015). |
 | `method` | yes | How this source is read. See [allowed values](#allowed-values). |
+| `read_from` | no | `mac`: the site refuses the cloud and answers our polite reader on Jesse's Mac. The Mac's 5 AM job reads it (`read_events.py --hand-over`) and leaves its items in Storage (`place-sources/mac-reads/`); the morning job writes them as its own read, and names the source as failing once that copy is over 3 days old (BP app watch-every-place 70). Never for a site that refuses our reader by name or by robots. |
 | `kind` | no | What kind of thing the URL is. |
 | `trust` | no | How much one mention from this source is worth. |
 
@@ -365,10 +366,22 @@ rewrite a rule's line when Jesse changes it.
   when the page or post it came from, read again by both helpers, no longer gives it; a read that lacks it keeps it.
   **Supersedes**, for times only, "go closest to main source" of 2026-12-09: the listing still settles two checks
   that disagree.
+- 2026-12-25 — **A tournament's own page wins over the schools' calendars for its games' starts and places** (Jesse: "yes to
+  both"; BP app watch-every-place 68; Apollo vs Champlin Park, 8 PM at St. Cloud State on every school's page, 5:30 PM at
+  Apollo on the organizer's). The town file's `tournaments` names each page; `scripts/tournaments.py` reads it every morning,
+  fixes through the one time rule above, and names a game of a team with a page in the app that the app lacks as a
+  "Missing date" line. A host's own post still wins over the page.
 - 2026-12-21 — **Two separate checks agree through one module**, `scripts/two_checks.py` (BP app agent-architecture
   C), by one of three rules: `both` (each says yes or agree; anything else is no), `lower` (each gives a level, the
   lowest counts) and `same` (each gives a value; only one they all give counts). A check down means no verdict, the
   item waits. Splits are kept in `private.two_check_splits`, whose `settle` holds the rule's name.
+- 2026-12-24 — **A News is held back as a repeat only when two helpers both call it a repeat** (Jesse's yes to "a News is
+  held back only when two helpers name the same story"; BP app area-news 07): one helper held St. Cloud LIVE's "Buslee
+  finds fit at CSB" back as another story. Two helpers read each batch (`models/morning.md`), and
+  `write_judged.same_story_both` settles them by Two-checks' `both` (the agent's pick): a null from either, or a helper with no
+  answer, lets the News go up; the row kept is the first helper's (a place that told a story twice has two right
+  rows, and the same-row rule read under the bar). The Events' same-event check stays one helper's. The check:
+  `scripts/check_repeats.py`, 9 of 10 repeats held back and at most 1 in 50 of the others.
 
 ---
 

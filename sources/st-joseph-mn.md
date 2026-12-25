@@ -202,6 +202,7 @@ sources:
     method: fetch
     trust: official
     reader: finalsite-calendar
+    read_from: mac
     own_calendar: Kennedy Calendar
     # Under the robots-disallowed /fs/: the school said yes to reading it (Jesse, 2026-11-16).
     descriptions: "https://kennedy.isd742.org/fs/calendar-manager/events.ics?calendar_ids[]=8"
@@ -681,7 +682,7 @@ Notes: Collegeville, 3.6 miles from St. Joseph. "St. John's Prep" is how the lea
 ## Apollo High School
 ```yaml
 id: apollo-high-school
-aka: ["St. Cloud Apollo High School"]
+aka: ["St. Cloud Apollo High School", "Apollo"]
 status: active
 tier: watched
 category: nearby-school
@@ -694,6 +695,7 @@ sources:
     method: fetch
     trust: official
     reader: finalsite-calendar
+    read_from: mac
     own_calendar: Apollo Calendar
     own_calendar_only: true
   - url: https://www.gobound.com/mn/schools/stcloudapollo/calendar/ical
@@ -740,6 +742,7 @@ sources:
     method: fetch
     trust: official
     reader: finalsite-calendar
+    read_from: mac
     own_calendar: Tech Calendar
     own_calendar_only: true
 at: [45.51045, -94.21169]
@@ -10366,7 +10369,7 @@ sources:
 ```
 Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Statewide council; its annual meeting is at the College of Saint Benedict. Its own site links its Facebook page.
 
-# News outlets around St. Joseph (BP app area-news 01; Jesse approved the nine on 2026-12-22; `outlet: yes`, read since area-news 02). No address on purpose: an outside outlet has no page in the app, only its logo and name on its News card.
+# News outlets around St. Joseph (BP app area-news 01; Jesse approved the nine on 2026-12-22; `outlet: yes`, read since area-news 02). Each has its office's address, so each is a Place in the app with its own page (BP app area-news 06; Jesse, 2026-12-25: "make an account for that news station", and "yes toall 8"): its News card shows its logo and its name opens the page.
 
 ## WJON
 ```yaml
@@ -10377,6 +10380,9 @@ tier: watched
 category: radio
 newsroom: yes
 outlet: yes
+address: "640 Lincoln Ave SE, St. Cloud, MN 56304"
+phone: "+13202514422"
+at: [45.559781, -94.140628]  # Overture's point for WJON; the Census geocoder's is 146 m off (two checks, BP app area-news 06)
 added_by: agent:claude
 sources:
   - url: https://wjon.com/category/local-news/feed/
@@ -10388,7 +10394,7 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: Radio newsroom in St. Cloud, the area's biggest: about 50 stories a week, and its St. Joseph tag about one every five weeks (both feeds answered 200 with 35 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 9 of 10 (BP app area-news 01); Read since area-news 02 (2026-12-22, Jesse's yes), by the judge's outlet rules (about St. Joseph, Area news at level 4 or 5, never crime, courts, obituaries or politics). Mix 94.9, The Loon and 98.1 repeat its stories: never add them. Its closings list is read by its own reader (BP app school-activities 08), not this entry. A newsroom reports on others, so its mentions are secondhand (`squishy`) and the judge writes its own line, never the story's text.
+Notes: Radio newsroom in St. Cloud, the area's biggest: about 50 stories a week, and its St. Joseph tag about one every five weeks (both feeds answered 200 with 35 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 9 of 10 (BP app area-news 01); Read since area-news 02 (2026-12-22, Jesse's yes), by the judge's outlet rules (about St. Joseph, Area news at level 4 or 5, never crime, courts, obituaries or politics). Mix 94.9, The Loon and 98.1 repeat its stories: never add them. Its closings list is read by its own reader (BP app school-activities 08), not this entry. A newsroom reports on others, so its mentions are secondhand (`squishy`) and the judge writes its own line, never the story's text. 2026-12-25 (BP app area-news 06; Jesse: "make an account for that news station", "yes toall 8"): a Place in the app, so its News card shows its logo and its name opens its page. Its studio and office, and its business line; its own Help page also lists a studio line. Two separate readers read the address and phone on its own site.
 
 ## KNSI
 ```yaml
@@ -10399,6 +10405,9 @@ tier: watched
 category: radio
 newsroom: yes
 outlet: yes
+address: "619 W St. Germain St, St. Cloud, MN 56301"
+phone: "+13202511990"
+at: [45.560544, -94.160279]  # Overture's point for KNSI; the Census geocoder's is 55 m off (two checks, BP app area-news 06)
 added_by: agent:claude
 sources:
   - url: https://knsiradio.com/category/local-news/feed/
@@ -10410,7 +10419,7 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: Radio newsroom in St. Cloud: local news about 17 stories a week, community news about 10 (both feeds answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 8 (BP app area-news 01); read since area-news 02 (2026-12-22). `knsiradio.com/feed/` is national wire and its St. Joseph tag feed is empty: neither is read. KCLD and Wild Country 99 repeat its stories: never add them.
+Notes: Radio newsroom in St. Cloud: local news about 17 stories a week, community news about 10 (both feeds answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 8 (BP app area-news 01); read since area-news 02 (2026-12-22). `knsiradio.com/feed/` is national wire and its St. Joseph tag feed is empty: neither is read. KCLD and Wild Country 99 repeat its stories: never add them. 2026-12-25 (BP app area-news 06; Jesse: "make an account for that news station", "yes toall 8"): a Place in the app, so its News card shows its logo and its name opens its page. Its own site writes ZIP 56303; the Census geocoder and Overture both give 56301. Two separate readers read the address and phone on its own site.
 
 ## St. Cloud LIVE
 ```yaml
@@ -10422,6 +10431,8 @@ category: newspaper
 newsroom: yes
 outlet: yes
 paywall: yes
+address: "113 5th Ave S, St. Cloud, MN 56301"
+at: [45.559646, -94.157202]  # Overture's point for this address; the Census geocoder's is 37 m off (two checks, BP app area-news 06)
 added_by: agent:claude
 sources:
   - url: https://www.stcloudlive.com/news/local.rss
@@ -10433,7 +10444,7 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: Forum Communications' daily paper for St. Cloud: local news about 17 stories a week, sports about 13 (both feeds answered 200 on 2026-12-22). Some stories ask for a subscription; Jesse, 2026-12-22: they still show and a tap opens the story. Approved by Jesse on 2026-12-22, scored 8 (BP app area-news 01); read since area-news 02 (2026-12-22). `index.rss` carries state and Forum network stories: not read.
+Notes: Forum Communications' daily paper for St. Cloud: local news about 17 stories a week, sports about 13 (both feeds answered 200 on 2026-12-22). Some stories ask for a subscription; Jesse, 2026-12-22: they still show and a tap opens the story. Approved by Jesse on 2026-12-22, scored 8 (BP app area-news 01); read since area-news 02 (2026-12-22). `index.rss` carries state and Forum network stories: not read. 2026-12-25 (BP app area-news 06; Jesse: "make an account for that news station", "yes toall 8"): a Place in the app, so its News card shows its logo and its name opens its page. No phone: its site lists only Forum's toll-free customer line. Two separate readers read the address on its own site.
 
 ## The Record
 ```yaml
@@ -10444,6 +10455,10 @@ tier: watched
 category: newspaper
 newsroom: yes
 outlet: yes
+inside: sju
+address: "Mary Hall 025, 2746 Sexton Dr, Collegeville, MN 56321"
+phone: "+13203632540"
+at: [45.581203, -94.39437]  # Overture's point for 2746 Sexton Dr; OpenStreetMap's Saint Mary Hall is 63 m off, and the Census geocoder has no match (two checks, BP app area-news 06)
 added_by: agent:claude
 sources:
   - url: https://www.csbsjurecord.com/feed/
@@ -10451,7 +10466,7 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: The student paper of the College of Saint Benedict and Saint John's University: about 10 stories an issue, in term only (the feed answered 200 with 10 items, newest Nov 19, on 2026-12-22). Approved by Jesse on 2026-12-22, scored 7 (BP app area-news 01); read since area-news 02 (2026-12-22).
+Notes: The student paper of the College of Saint Benedict and Saint John's University: about 10 stories an issue, in term only (the feed answered 200 with 10 items, newest Nov 19, on 2026-12-22). Approved by Jesse on 2026-12-22, scored 7 (BP app area-news 01); read since area-news 02 (2026-12-22). 2026-12-25 (BP app area-news 06; Jesse: "make an account for that news station", "yes toall 8"): a Place in the app, so its News card shows its logo and its name opens its page. Its office is a room in Mary Hall on the Saint John's campus (`inside: sju`). Two separate readers read the address and phone on its own site.
 
 ## City of St. Cloud
 ```yaml
@@ -10461,6 +10476,10 @@ tier: watched
 category: gov
 newsroom: yes
 outlet: yes
+place_type: Government
+address: "1201 7th St S, St. Cloud, MN 56301"
+phone: "+13202557200"
+at: [45.55424, -94.16557]  # Overture's point for City of St. Cloud; the Census geocoder's is 126 m off, at the street (two checks, BP app area-news 06)
 added_by: agent:claude
 sources:
   - url: https://www.ci.stcloud.mn.us/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml
@@ -10468,7 +10487,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: The city's News Flash feed, police and fire notices included: about 2 a week (answered 200 with 7 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 7 (BP app area-news 01); read since area-news 02 (2026-12-22). Its Alert Center feed (ModID=63) was empty that day.
+Notes: The city's News Flash feed, police and fire notices included: about 2 a week (answered 200 with 7 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 7 (BP app area-news 01); read since area-news 02 (2026-12-22). Its Alert Center feed (ModID=63) was empty that day. 2026-12-25 (BP app area-news 06; Jesse: "make an account for that news station", "yes toall 8"): a Place in the app, so its News card shows its logo and its name opens its page. City Hall. Two separate readers read the address and phone on its own site.
 
 ## KVSC
 ```yaml
@@ -10479,6 +10498,9 @@ tier: watched
 category: radio
 newsroom: yes
 outlet: yes
+address: "27 Stewart Hall, 720 4th Ave S, St. Cloud, MN 56301"
+phone: "+13203083053"
+at: [45.552919, -94.147822]  # Overture's point for KVSC 88.1 FM; Overture's Stewart Hall is 35 m off. The Census geocoder gives the campus's mail address, 370 m west (two checks, BP app area-news 06)
 added_by: agent:claude
 sources:
   - url: https://www.kvsc.org/feed/
@@ -10490,7 +10512,7 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: St. Cloud State University's radio station: area news about 5 stories a week, its St. Joseph tag a few a year (both feeds answered 200 on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22). `/news/area-news/feed/` is a comments feed: not read.
+Notes: St. Cloud State University's radio station: area news about 5 stories a week, its St. Joseph tag a few a year (both feeds answered 200 on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22). `/news/area-news/feed/` is a comments feed: not read. 2026-12-25 (BP app area-news 06; Jesse: "make an account for that news station", "yes toall 8"): a Place in the app, so its News card shows its logo and its name opens its page. Its studio in Stewart Hall at St. Cloud State, and its management line (its site lists no main number). Two separate readers read the address and phone on its own site.
 
 ## City of Waite Park
 ```yaml
@@ -10500,6 +10522,10 @@ tier: watched
 category: gov
 newsroom: yes
 outlet: yes
+place_type: Government
+address: "19 13th Ave N, Waite Park, MN 56387"
+phone: "+13202526822"
+at: [45.554074, -94.233857]  # Overture's point for Waite Park City Hall; the Census geocoder's is 43 m off (two checks, BP app area-news 06)
 added_by: agent:claude
 sources:
   - url: https://www.ci.waitepark.mn.us/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml
@@ -10507,7 +10533,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: The city's News Flash feed: 1 or 2 notices a week (answered 200 with 4 items on 2026-12-22). Waite Park is 5 miles from St. Joseph. Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22).
+Notes: The city's News Flash feed: 1 or 2 notices a week (answered 200 with 4 items on 2026-12-22). Waite Park is 5 miles from St. Joseph. Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22). 2026-12-25 (BP app area-news 06; Jesse: "make an account for that news station", "yes toall 8"): a Place in the app, so its News card shows its logo and its name opens its page. City Hall. Two separate readers read the address and phone on its own site.
 
 ## Cold Spring Record
 ```yaml
@@ -10517,6 +10543,9 @@ tier: watched
 category: newspaper
 newsroom: yes
 outlet: yes
+address: "403 West Wind Ct, Cold Spring, MN 56320"
+phone: "+13206858621"
+at: [45.449757, -94.437492]  # Overture's point for Cold Spring Record; the Census geocoder's is 59 m off (two checks, BP app area-news 06)
 added_by: agent:claude
 sources:
   - url: https://csrecord.net/index.php/feed/
@@ -10524,4 +10553,4 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: Weekly paper (Tuesdays) for Cold Spring, Richmond and Rockville, ROCORI schools included: about 6 stories a week, legal notices and classifieds among them (answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22).
+Notes: Weekly paper (Tuesdays) for Cold Spring, Richmond and Rockville, ROCORI schools included: about 6 stories a week, legal notices and classifieds among them (answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22). 2026-12-25 (BP app area-news 06; Jesse: "make an account for that news station", "yes toall 8"): a Place in the app, so its News card shows its logo and its name opens its page. Its office. Two separate readers read the address and phone on its own site.

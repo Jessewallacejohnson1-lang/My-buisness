@@ -600,17 +600,21 @@ final class OnboardingStoreTests: XCTestCase {
     }
 
     func testUnder18SeesNoBarAnywhere() throws {
-        var adultGrill = line("Late Grill", "bar_and_grill", spot: 6, fit: 6)
-        adultGrill.adultsOnly = true
-        let places = [line("Grill", "bar_and_grill", spot: 1, fit: 1), line("Brewery", "brewery", spot: 2, fit: 2),
-                      line("Bar", "bar", spot: 4, fit: 3), adultGrill, poi("v", "V-Twin Tavern", "bar")]
+        // The row says who is for adults (`places.for_adults`, which the database fills from the kind or the hand flag).
+        func adults(_ poi: POI) -> POI { var poi = poi; poi.forAdults = true; return poi }
+        let places = [line("Grill", "bar_and_grill", spot: 1, fit: 1), adults(line("Brewery", "brewery", spot: 2, fit: 2)),
+                      adults(line("Bar", "bar", spot: 4, fit: 3)), adults(line("Late Grill", "bar_and_grill", spot: 6, fit: 6)),
+                      adults(poi("v", "V-Twin Tavern", "bar")), adults(line("Distillery", "distillery", spot: 5, fit: 5)),
+                      adults(poi("l", "Off-Sale Liquor", "liquor_store"))]
             + (7...34).map { (n: Int) in line("P\(n)", spot: n, fit: n) }
         XCTAssertEqual(order(places).prefix(3), ["Grill", "Brewery", "Bar"])
         XCTAssertEqual(order(places).count, places.count, "an adult sees every place")
         let teen = order(places, picked: ["bars"], under18: true)
         XCTAssertEqual(teen.first, "Grill", "a bar and grill stays")
-        XCTAssertEqual(teen.count, places.count - 4)
-        for gone in ["Brewery", "Bar", "Late Grill", "V-Twin Tavern"] { XCTAssertFalse(teen.contains(gone), gone) }
+        XCTAssertEqual(teen.count, places.count - 6)
+        for gone in ["Brewery", "Bar", "Late Grill", "V-Twin Tavern", "Distillery", "Off-Sale Liquor"] {
+            XCTAssertFalse(teen.contains(gone), gone)
+        }
         // Search and a follow's pull work over the teen's order, so neither brings one back.
         let all = FollowSuggestions.build(places: places, schools: [], pages: [], events: [])
         let grid = FollowSuggestions.ordered(all, picked: [], under18: true), grill = grid[0].target
@@ -622,11 +626,21 @@ final class OnboardingStoreTests: XCTestCase {
 
     func testAnAdultSeesTheMiddyLikeAnyBar() throws {
         let middy = try Supabase.decode(Data(#"""
-        {"id": "p", "name": "The Middy", "lat": 0, "lon": 0, "family": "food", "primary_type": "bar", "types": [], "adults_only": true}
+        {"id": "p", "name": "The Middy", "lat": 0, "lon": 0, "family": "food", "primary_type": "bar", "types": [], "adults_only": true, "for_adults": true}
         """#.utf8), as: POI.self)
         let places = [middy, poi("q", "Blend", "coffee_shop")]
         XCTAssertEqual(order(places), ["Blend", "The Middy"])
         XCTAssertEqual(order(places, under18: true), ["Blend"])
+    }
+
+    /// Follow 3 reads only the row (BP app codebase-health-5 07): the app decides nothing from a kind, so a row from
+    /// before the database had the field is for everybody. The field went live before this read did.
+    func testOnlyTheRowSaysForAdults() throws {
+        let old = try Supabase.decode(Data(#"""
+        {"id": "p", "name": "Old Bar", "lat": 0, "lon": 0, "family": "food", "primary_type": "bar", "types": [], "adults_only": true}
+        """#.utf8), as: POI.self)
+        XCTAssertNil(old.forAdults)
+        XCTAssertEqual(order([old, poi("q", "Blend", "coffee_shop")], under18: true), ["Blend", "Old Bar"])
     }
 
     func testUnder18IsReadFromTheBirthday() {

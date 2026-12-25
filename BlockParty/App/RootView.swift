@@ -101,7 +101,13 @@ struct RootView: View {
         // tree only, leaving the UIKit-backed materials resolving the device's
         // appearance underneath the ink drawn on them. It was removed a commit ago
         // (see the note further down this file) and must not come back.
-        .preferredColorScheme(appearance.requestedScheme)
+        //
+        // While the launch's still holds, System asks for nothing, so iOS inks the clock white over its black (BP app
+        // backlog 131: Robinhood's opening, and the Splash screen signed out); it turns back as the close sets off.
+        // Not `.dark`: the whole app turned over under the black, and Town's bar buttons came in grey glass for
+        // 0.15 s as the close showed them (recorded 2026-12-25).
+        .preferredColorScheme(Self.scheme(launchHolds: LaunchStage.shared.holding, choice: appearance.choice.colorScheme,
+                                          requested: appearance.requestedScheme))
         // Above the shell, its sheets and covers, and the DEBUG preview roots: Edit interests and
         // the name sheet open from all of them.
         .environment(profile)
@@ -117,6 +123,11 @@ struct RootView: View {
         // nothing in the app sets one since the town menu went (2026-10-25).
         .task { appearance.applyDebugLaunchArguments() }
         #endif
+    }
+
+    /// What the root asks for: nothing while the launch holds under System, so the clock inks white over its black.
+    nonisolated static func scheme(launchHolds: Bool, choice: ColorScheme?, requested: ColorScheme?) -> ColorScheme? {
+        launchHolds && choice == nil ? nil : requested
     }
 
     /// Only an account someone made or logged into gets past the Welcome (Jesse, 2026-11-02: "dont
@@ -173,7 +184,7 @@ struct RootView: View {
         Group {
             if flowUp {
                 // Finished, the last screen waits under the island for the answers: nothing on it answers.
-                OnboardingFlow(store: onboarding)
+                OnboardingFlow(store: onboarding, profile: profile)
                     .allowsHitTesting(!onboarding.finished || !hasAccount)
                     .transition(.opacity)
             } else {

@@ -50,7 +50,12 @@ final class LaunchMotionTests: XCTestCase {
     func testTheLaunchScreenIsTheSameStill() throws {
         let board = try String(contentsOf: Self.root.appendingPathComponent("BlockParty/LaunchScreen.storyboard"), encoding: .utf8)
         XCTAssertTrue(board.contains(#"image="LaunchHouse""#))
-        XCTAssertTrue(board.contains(#"<color key="backgroundColor" red="0.0" green="0.0" blue="0.0" alpha="1""#), "black, as the app's ground")
+        // The built app's launch screen, read back (the simulator never draws it: BP app device-errors.md): its ground
+        // is `Hue.launchGround` itself, #1B190C, the app icon's black (Jesse, 2026-12-24), so a change to one alone
+        // fails here.
+        let ground = try XCTUnwrap(UIStoryboard(name: "LaunchScreen", bundle: .main).instantiateInitialViewController()?.view.backgroundColor)
+        XCTAssertEqual(Color(ground).hexString, Hue.launchGround.hexString)
+        XCTAssertEqual(Hue.launchGround.hexString, "#1B190C")
         let centre = try XCTUnwrap(board.components(separatedBy: "\n").first { $0.contains(#"id="launch-still-y""#) })
         let digits = try XCTUnwrap(centre.range(of: #"(?<=multiplier=")[0-9.]+"#, options: .regularExpression))
         let multiplier = try XCTUnwrap(Double(centre[digits]))
@@ -236,6 +241,15 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertFalse(close.frame(at: 1.5).takesTaps)
         XCTAssertTrue(close.frame(at: 1.5).done)
         XCTAssertTrue(fade.frame(at: 1.5).done)
+    }
+
+    /// While the still holds, System asks for no scheme, so iOS inks the clock white over the black; Light and
+    /// Dark keep their own, and once the close sets off the root asks as before (Jesse, 2026-12-25, BP app backlog 131).
+    func testTheClockIsWhiteWhileTheStillHolds() {
+        XCTAssertNil(RootView.scheme(launchHolds: true, choice: nil, requested: .light))
+        XCTAssertEqual(RootView.scheme(launchHolds: false, choice: nil, requested: .light), .light)
+        XCTAssertEqual(RootView.scheme(launchHolds: true, choice: .light, requested: .light), .light)
+        XCTAssertEqual(RootView.scheme(launchHolds: true, choice: .dark, requested: .dark), .dark)
     }
 
     /// The yellow only ever goes one way.

@@ -92,6 +92,24 @@ final class FriendsPillsTests: XCTestCase {
 
     // MARK: The tabs' pictures (friends 20)
 
+    // MARK: The row and where it opens (BP app friends 30)
+
+    func testGoingChatsHasNoTabUntilYouAreGoing() {
+        XCTAssertEqual(FriendsPill.tabs(starred: [], going: false), [.community, .chats, .friends, .groups])
+        XCTAssertEqual(FriendsPill.tabs(starred: ["a"], going: false), [.community, .chats, .friends, .groups, .program("a")])
+        XCTAssertEqual(FriendsPill.tabs(starred: ["a"], going: true),
+                       [.community, .chats, .friends, .groups, .going, .program("a")], "Going chats before the programs")
+    }
+
+    func testTheTabOpensOnCommunityAndStaysOnTheTabTappedWhileTheRowHasIt() {
+        let row = FriendsPill.tabs(starred: ["a"], going: true)
+        XCTAssertEqual(FriendsPill.resting(tapped: nil, tabs: row), .community, "nothing tapped: Community")
+        for tab in row { XCTAssertEqual(FriendsPill.resting(tapped: tab, tabs: row), tab) }
+        let bare = FriendsPill.tabs(starred: [], going: false)
+        XCTAssertEqual(FriendsPill.resting(tapped: .going, tabs: bare), .community, "your last Event is over")
+        XCTAssertEqual(FriendsPill.resting(tapped: .program("a"), tabs: bare), .groups, "a program unstarred")
+    }
+
     func testEachMainTabShowsMockEsPictureAndFriendsOutlineGoesLightInDark() throws {
         func drawn(_ picture: ImageResource, _ style: UIUserInterfaceStyle) throws -> Data {
             let image = try XCTUnwrap(UIImage(resource: picture).imageAsset?.image(with: UITraitCollection(userInterfaceStyle: style)))

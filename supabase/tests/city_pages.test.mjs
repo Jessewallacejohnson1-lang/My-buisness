@@ -296,3 +296,60 @@ test("a board's meetings each send the Event card, with your heart and its count
   assert.deepEqual(Object.keys(m[1]).sort(), ['card', 'date', 'id', 'location', 'recurrence', 'time', 'title'],
                    'the row keeps its own keys for apps from before the card');
 });
+
+// BP app break-it 18: "Coming up" leaves out an Event of today that is over.
+test('an Event ends at its own end, else 2 hours after its start (3 for a game), else with its day', async () => {
+  await reset();
+  const row = (title, date, o = {}) => db.query(
+    `insert into public.club_events (title, status, source_name, event_date, start_time, all_day, end_at, team_ids, final_score)
+     values ($1, 'approved', 'City of St. Joseph', $2, $3, $4, $5, $6, $7)`,
+    [title, date, o.time ?? null, o.allDay ?? false, o.end ?? null, o.teams ?? null, o.final ?? null]);
+  await row('Meeting', '2027-01-05', { time: '6PM' });
+  await row('Game', '2027-01-05', { time: '6PM', teams: ['a', 'b'] });
+  await row('Game with its final in', '2027-01-05', { time: '6PM', teams: ['a', 'b'], final: [3, 1] });
+  await row('All day', '2027-01-05', { time: '9AM', allDay: true });
+  await row('No time we can read', '2027-01-05', { time: '7pm-9pm' });
+  await row('Its own end', '2027-01-05', { time: '9AM', end: '2027-01-05 10:00-06' });
+  await row('Summer meeting', '2027-07-06', { time: '6PM' });
+  await row('Tomorrow, with a wrong end', '2027-01-06', { time: '6PM', end: '2027-01-01 10:00-06' });
+  const coming = async (title, at) => (await db.query(
+    `select private.event_not_over(e, $2::timestamptz) c from public.club_events e where e.title = $1`, [title, at])).rows[0].c;
+  assert.equal(await coming('Meeting', '2027-01-05 19:59-06'), true, 'a 6 PM meeting is still on at 7:59');
+  assert.equal(await coming('Meeting', '2027-01-05 20:00-06'), false, 'and over at 8');
+  assert.equal(await coming('Game', '2027-01-05 20:30-06'), true, 'a game runs three hours');
+  assert.equal(await coming('Game', '2027-01-05 21:00-06'), false);
+  assert.equal(await coming('Game with its final in', '2027-01-05 18:30-06'), false, 'a final in is over');
+  assert.equal(await coming('All day', '2027-01-05 23:59-06'), true, 'an all-day Event lasts its day');
+  assert.equal(await coming('No time we can read', '2027-01-05 23:59-06'), true, 'so does a start that does not read');
+  assert.equal(await coming('Its own end', '2027-01-05 09:59-06'), true);
+  assert.equal(await coming('Its own end', '2027-01-05 10:00-06'), false, 'its own end wins');
+  assert.equal(await coming('Summer meeting', '2027-07-06 19:59-05'), true, 'in summer time too');
+  assert.equal(await coming('Summer meeting', '2027-07-06 20:00-05'), false);
+  assert.equal(await coming('Tomorrow, with a wrong end', '2027-01-05 12:00-06'), true, 'only an Event of today is tested');
+});
+
+test("Coming up, a board's next meeting and its meetings leave out today's Events that are over", async () => {
+  await reset();
+  const over = await event('City Council Work Session', 'City of St. Joseph', 0, { time: '8AM' });
+  const on = await event('City Council Meeting', 'City of St. Joseph', 0, { time: '9AM' });
+  const untimed = await event('Park Board Meeting', 'City of St. Joseph', 0);
+  await event('City Council Meeting', 'City of St. Joseph', 1);
+  // By its own end, so the story reads the same at any hour.
+  await db.query(`update public.club_events set end_at = now() - interval '1 minute' where id = $1`, [over]);
+  await db.query(`update public.club_events set end_at = now() + interval '1 hour' where id = $1`, [on]);
+  await db.query(`update public.club_events set start_time = null where id = $1`, [untimed]);
+
+  const [{ p: city }] = await as(ANA, `select public.town_page('st-joseph-mn', 'city') p`);
+  assert.deepEqual(city.events.map((e) => [e.title, e.date]).sort(), [
+    ['City Council Meeting', soon(0)], ['City Council Meeting', soon(1)], ['Park Board Meeting', soon(0)],
+  ], 'the one that ended this morning is gone; the one on now and the one with no time stay');
+  const next = (name) => city.boards.find((b) => b.name === name).next;
+  assert.equal(next('City Council').time, '9AM', "the Council's next meeting is the one on now, not the one that ended");
+  assert.equal(next('Park Board').date, soon(0));
+
+  await db.query(`update public.club_events set end_at = now() - interval '1 minute' where id = $1`, [on]);
+  const [{ p: later }] = await as(ANA, `select public.town_page('st-joseph-mn', 'city') p`);
+  assert.equal(later.boards.find((b) => b.name === 'City Council').next.date, soon(1), 'once that ends, tomorrow is next');
+  const [{ m }] = await as(ANA, 'select public.board_meetings($1) m', [COUNCIL]);
+  assert.deepEqual(m.map((e) => [e.title, e.date]), [['City Council Meeting', soon(1)]], "a board's own page, the same");
+});

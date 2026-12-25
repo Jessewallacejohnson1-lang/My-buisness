@@ -125,7 +125,8 @@ struct CommunityStoriesList: View {
                 .accessibilityLabel("Loading Community stories")
             }
         }
-        .task { await read() }
+        // On every visit: the tab stays built and now opens here (BP app friends 30), so a plain task read once.
+        .visitTask { await read() }
     }
 
     private func read() async {

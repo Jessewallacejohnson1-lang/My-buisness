@@ -11,7 +11,6 @@
 //
 
 import AuthenticationServices
-import Contacts
 import SwiftUI
 
 /// The flow's steps in order. Phone and its texted code (SPEC steps 2 and 3) are not among them: they make the
@@ -810,13 +809,10 @@ struct OnboardingFlow: View {
     let store: OnboardingStore
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Your profile, read once Log in lands: its onboarded stamp says where the account goes.
-    @Environment(ProfileModel.self) private var profile
-    /// Log in's and Create account's boxes, kept while you go back to the Welcome and in again.
-    @State private var form = AccountForm()
-    /// Phone or its texted code is up, over the Welcome or Log in (onboarding 17). Never saved: a relaunch opens on
-    /// the Welcome.
-    @State private var phone: PhoneForm?
+    /// After a sign-in, what comes next (`SignInFlow`): it reads Your profile once Log in lands, and holds Log in's
+    /// and Create account's boxes and the texted code's screen.
+    @State private var flow: SignInFlow
+    private var form: AccountForm { flow.form }
     /// Apple's web sign-in sheet, for Google's page (onboarding 39).
     @Environment(\.webAuthenticationSession) private var webSignIn
     /// Apple's Sign in with Apple sheet (onboarding 25).
@@ -850,23 +846,28 @@ struct OnboardingFlow: View {
     @State private var sliding = SlideLock()
     /// Bumped by the Photo step's Add photo; the circle asks library or camera (onboarding 71).
     @State private var askPhoto = 0
-    /// This launch's last Apple sign-in code, so deleting an account it just made takes BlockParty off Apple's list.
-    @State private var appleCode: Data?
-    /// "No account found"'s Log in another way is deleting the empty account; `noAccountLine` when it couldn't.
-    @State private var deletingEmpty = false
-    @State private var noAccountLine: String?
-    /// Under 13's Close is deleting the account made before Birthday. When it couldn't: `closeFailed` shows Settings'
-    /// line under Close, and each of `closeFailures` shakes it.
-    @State private var closing = false
-    @State private var closeFailed = false
-    @State private var closeFailures = 0
-    /// What "You already have an account" does once it has closed: Apple's and Google's sheets wait for it to go.
-    @State private var afterTaken: (() -> Void)?
     /// Contacts' check, held here so back to Find your friends and on again spends no second one of
     /// the day's five. A quiet account can't ask (`match_contacts` wants a real one): it finds nobody.
     @State private var contacts = ContactsMatch { emails, phones in
         guard Supabase.app.mode.samples || AuthStore.shared.hasAccount else { return [] }
         return try await CommunityAPI(.app).matchContacts(emails: emails, phones: phones)
+    }
+
+    /// `profile` is Your profile, read once a sign-in lands: its onboarded stamp says where the account goes.
+    init(store: OnboardingStore, profile: ProfileModel) {
+        self.store = store
+        _flow = State(initialValue: SignInFlow(store: store, auth: .shared, doors: .app(profile: profile)))
+    }
+
+    /// What the sign-in is handed at a tap: Apple's Sign in with Apple sheet (onboarding 25), Apple's web sign-in
+    /// sheet, and a move on the slide's timing.
+    private var here: SignInScreen {
+        SignInScreen(apple: { request in
+            guard case .appleID(let credential) = try await authorization.performRequest(request) else { return nil }
+            return (credential.identityToken, credential.fullName, credential.authorizationCode)
+        }, web: { page, scheme in
+            try await webSignIn.authenticate(using: page, callback: .customScheme(scheme), additionalHeaderFields: [:])
+        }, move: { go($0)() })
     }
 
     #if DEBUG
@@ -952,23 +953,18 @@ struct OnboardingFlow: View {
                 // stays out of the words: they keep the phone's own scheme.
                 .environment(\.colorScheme, screen.white ? .light : screen.typed ? .dark
                              : screen == .step(.interests) ? ownScheme : colorScheme)
-                .accessibilityHidden(screen == .step(.welcome) || phone != nil)
+                .accessibilityHidden(screen == .step(.welcome) || flow.phone != nil)
             if screen == .step(.welcome) {
                 OnboardingWelcome(form: form, apple: { signIn(.apple) }, google: { signIn(.google) },
                                   facebook: { signIn(.facebook) },
-                                  start: go { [store] in
-                                      if PhoneSignIn.isOn { phone = .signIn() } else { store.open(.create) }
-                                  },
+                                  start: go { flow.start() },
                                   logIn: go { [store] in store.open(.logIn) })
-                    .accessibilityHidden(phone != nil)
+                    .accessibilityHidden(flow.phone != nil)
                     .zIndex(1)
                     .transition(.opacity)
             }
-            if let phone {
-                PhoneSignInScreen(form: phone, close: go { [store] in
-                    self.phone = nil
-                    store.open(nil)
-                }, done: { await loggedIn() })
+            if let phone = flow.phone {
+                PhoneSignInScreen(form: phone, close: go { flow.closePhone() }, done: { await flow.loggedIn(on: here) })
                     .zIndex(2)
                     .transition(.opacity)
             }
@@ -979,35 +975,27 @@ struct OnboardingFlow: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .onChange(of: store.account, initial: true) { form.forgetSignInLine() }
-        .onChange(of: store.tooYoung) { closeFailed = false }
+        .onChange(of: store.tooYoung) { flow.forgetCloseFailure() }
         // A code sent: kept for its hour, so a relaunch comes back to it; any other screen forgets it.
-        .onChange(of: store.account) { _, way in keepPendingCode(way) }
-        .onChange(of: form.resendWait.sentAt) { _, sent in if sent != nil { keepPendingCode(store.account) } }
+        .onChange(of: store.account) { flow.accountChanged() }
+        .onChange(of: form.resendWait.sentAt) { _, sent in if sent != nil { flow.keepPendingCode() } }
         // Back on Enter the code after a relaunch: its email, and Create account's password for after the code.
-        .onAppear {
-            guard let kept = PendingCode.load(), store.account == kept.way, form.mail.isEmpty else { return }
-            form.resume(kept, password: PendingCode.password())
-        }
+        .onAppear { flow.resumePendingCode() }
         .sheet(item: Binding(get: { store.noAccount }, set: { if $0 == nil { store.noAccountClosed() } })) { asked in
-            NoAccountSheet(way: asked.way, deleting: deletingEmpty, line: noAccountLine,
-                           create: go { [store] in
-                               noAccountLine = nil
-                               store.createAnyway()
-                           },
-                           another: { Task { await deleteEmptyAccount() } })
+            NoAccountSheet(way: asked.way, deleting: flow.deletingEmpty, line: flow.noAccountLine,
+                           create: { flow.createAnyway(on: here) },
+                           another: { Task { await flow.deleteEmptyAccount(on: here) } })
         }
-        // Create account's email already has an account (onboarding 69). Each way in turns the screen into Log in first,
-        // so Apple or Google with no account here gets "No account found", not a new account. Only over Create account:
-        // a slow answer that lands after Back stays shut, and coming back to Create account starts clean.
+        // Create account's email already has an account (onboarding 69): what each way in does is the flow's
+        // (`SignInFlow.closeTaken`). Only over Create account: a slow answer that lands after Back stays shut.
         .sheet(isPresented: Binding(get: { form.taken && store.account == .create }, set: { form.taken = $0 }),
-               onDismiss: { afterTaken?(); afterTaken = nil }) {
-            TakenEmailSheet(password: closeTaken(to: .logIn) { submitAccount() },
-                            apple: closeTaken(to: .logIn) { signIn(.apple) },
-                            google: closeTaken(to: .logIn) { signIn(.google) },
-                            facebook: closeTaken(to: .logIn) { signIn(.facebook) },
-                            forgot: closeTaken(to: .forgot) {})
+               onDismiss: { flow.takenClosed() }) {
+            TakenEmailSheet(password: { flow.closeTaken(to: .logIn, on: here) { submitAccount() } },
+                            apple: { flow.closeTaken(to: .logIn, on: here) { signIn(.apple) } },
+                            google: { flow.closeTaken(to: .logIn, on: here) { signIn(.google) } },
+                            facebook: { flow.closeTaken(to: .logIn, on: here) { signIn(.facebook) } },
+                            forgot: { flow.closeTaken(to: .forgot, on: here) {} })
         }
-        .onChange(of: store.account) { _, way in if way == .create { form.taken = false } }
         // A dark clock on the white, whatever the phone is set to, as on Phone (the Photo step's too).
         .onChange(of: screen.white, initial: true) { _, white in
             AppearanceStore.shared.holdClock("account", white)
@@ -1019,19 +1007,13 @@ struct OnboardingFlow: View {
             AppearanceStore.shared.holdWhiteClock(dark)
         }
         .onDisappear { AppearanceStore.shared.holdWhiteClock(false) }
-        #if DEBUG
-        .onAppear {
-            guard let way = LaunchFlags.value(.onboardingAccount).flatMap(OnboardingAccount.init(rawValue:)) else { return }
-            form.email = "sam.rivera@example.com"
-            if LaunchFlags.has(.signUpTaken) { form.password = "joetown!" }
-            store.open(way)
-        }
-        #endif
+        // A launch flag's account screen, for a still (`SignInDoors.opens`).
+        .onAppear { flow.openStandIn() }
         // One read for Schools and for Follow 3, while the earlier steps are up.
         .task { await readSuggestions() }
         // The business question's logos, read while the steps before it are up (business-accounts 29).
         .task { _ = await QuestionLogoRows.readAhead().value }
-        .task { await readAlertsAnswered() }
+        .task { await flow.readAlertsAnswered() }
         // Reached Follow 3 or Schools with nothing read (no signal back then): read again.
         .onChange(of: store.step) { _, step in
             if step == .follow || step == .schools { readAgain() }
@@ -1100,15 +1082,9 @@ struct OnboardingFlow: View {
             }
 
             HStack(spacing: 4) {
-                OnboardingBackChevron(color: screen.deep || screen.typed ? .white : Hue.ink, action: go { [store] in
-                    // The code signed the phone in for its new password, and the first question's account is made
-                    // (Instagram's back, launch-ready 25): back out of either is a sign-out, the account kept for
-                    // Log in. The Welcome comes at once, before the sign-out lands (`RootView` resets again then).
-                    if store.account == .newPassword || store.screen == .step(store.firstQuestion) { Task { await AuthStore.shared.signOut() } }
-                    if store.screen == .step(store.firstQuestion) { store.reset() } else if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else if store.askingBusiness { store.notBusiness() } else { store.back() }
-                })
+                OnboardingBackChevron(color: screen.deep || screen.typed ? .white : Hue.ink, action: go { flow.back() })
                     // Not while Log in or Create account waits on the server: its answer moves on.
-                    .disabled(form.busy || form.signingIn || closing)
+                    .disabled(form.busy || form.signingIn || flow.closing)
                     // On the first question it signs out, so VoiceOver says so.
                     .accessibilityLabel(screen == .step(store.firstQuestion) ? "Log out" : "Back")
                     // None on the typed welcome: nothing is behind it but the account just made.
@@ -1424,8 +1400,8 @@ struct OnboardingFlow: View {
             }
             if !typedPart || typedOver {
                 OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
-                                  busy: linking && form.asking == .facebook || closing,
-                                  refused: (linking ? form.facebookRefusals : 0) + closeFailures,
+                                  busy: linking && form.asking == .facebook || flow.closing,
+                                  refused: (linking ? form.facebookRefusals : 0) + flow.closeFailures,
                                   sliding: sliding, glass: true, blue: business, action: act(next.action))
                     .transition(reduceMotion ? .opacity : .offset(y: TypedMetric.rise).combined(with: .opacity))
             }
@@ -1457,7 +1433,7 @@ struct OnboardingFlow: View {
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.capsule)
-        } else if screen == .tooYoung, closeFailed {
+        } else if screen == .tooYoung, flow.closeFailed {
             // Under 13's Close couldn't delete the account (BP app codebase-health-5 01, Jesse's pick A): Settings'
             // words, drawn as "No account found"'s line.
             Text(ProfileModel.deleteFailedLine)
@@ -1483,255 +1459,25 @@ struct OnboardingFlow: View {
     private func act(_ action: OnboardingNext.Action) -> () -> Void {
         switch action {
         case .submit: return submitAccount
-        case .close: return { Task { await closeTooYoung() } }
+        case .close: return { Task { await flow.closeTooYoung(on: here) } }
         case .business: return go { [store] in store.answerBusiness(true) }
-        case .askContacts: return askContacts
-        case .linkFacebook: return linkFacebook
-        case .askAlerts: return askAlerts
+        case .askContacts: return { Task { await flow.askContacts(on: here) } }
+        case .linkFacebook: return { Task { await flow.linkFacebook(on: here) } }
+        case .askAlerts: return { Task { await flow.askAlerts(on: here) } }
         // Interests' circles burst first, and move on when it's done; Reduce Motion goes at once.
         case .burst where !reduceMotion: return { bursting = true }
         case .burst, .next: return go { [store] in store.next() }
         }
     }
 
-    /// Log in or Create account's Next, or a Forgot password step's. A new account goes on to the
-    /// first question; a logged-in one (Log in, or the new password) reads Your profile first, and
-    /// its onboarded stamp sends it straight in or to the first question. No answer from the read
-    /// keeps the screen up with a line, to try again. The email's code sent goes on to the code, and
-    /// the code taken to the new password. An email that still wants its code (onboarding 60) goes to it first, and
-    /// the code then goes on as Create account or Log in would have.
+    /// Log in or Create account's Next, or a Forgot password step's: what comes next is the flow's (`SignInFlow`).
     private func submitAccount() {
-        guard let way = store.account else { return }
-        Task {
-            await form.submit(way, auth: .shared) {
-                if way != .confirm, let after = form.codeFor, after == way {
-                    go { [store] in store.open(.confirm) }()
-                    return nil
-                }
-                switch way == .confirm ? form.codeFor ?? .create : way {
-                case .logIn, .newPassword:
-                    guard let texted = form.textedPhone else { return await loggedIn() }
-                    go { phone = .signIn(texted: texted) }()
-                case .create: go { [store] in store.created() }()
-                case .forgot: go { [store] in store.open(.code) }()
-                case .code: go { [store] in store.open(.newPassword) }()
-                case .confirm: break
-                }
-                return nil
-            }
-        }
+        Task { await flow.submit(on: here) }
     }
 
-    /// Enter the code keeps its email and when it went (and Create account's password); any other screen clears it.
-    private func keepPendingCode(_ way: OnboardingAccount?) {
-        guard let way, way.takesCode else { return PendingCode.clear() }
-        #if DEBUG
-        // A code screen opened by `-onboarding-account` had no code sent: kept, it would open the next launch (a later
-        // UI test's) on Enter the code (onboarding-fixes 13, main red 2026-12-19). One an older build kept goes too.
-        if LaunchFlags.has(.onboardingAccount) { return PendingCode.clear() }
-        #endif
-        PendingCode(way: way, codeFor: way == .confirm ? form.codeFor : nil, email: form.mail,
-                    sentAt: form.resendWait.sentAt ?? .now)
-            .save(password: way == .confirm ? form.password : nil)
-    }
-
-    /// Logged in (an email, a new password, a texted code or Google, which has a name): Your profile's onboarded stamp
-    /// sends the account straight in or to the first question. A line when the read had no answer, to try again.
-    private func loggedIn(name: String? = nil, way: SignInWay? = nil) async -> String? {
-        guard await profile.read() else { return AuthStore.Words.offline }
-        let onboarded = profile.onboardedAt != nil
-        // Facebook fills a new account's steps only: someone logging back in waits on no Graph read.
-        if way == .facebook, !onboarded { await fillFromFacebook() }
-        go { [store] in
-            phone = nil
-            // Only an account with no profile row at all asks first: one GoTrue just made. A real neighbour's row with no
-            // onboarded stamp (made while onboarding was off) never gets "No account found", whose Log in another way deletes.
-            store.loggedIn(onboarded: onboarded, name: name, way: profile.rowRead ? nil : way)
-        }()
-        return nil
-    }
-
-    /// Continue with Apple or Google, on the Welcome and Log in (onboardings 25, 39). No signal is said before a sheet
-    /// goes up: Google's would open on an error page, and Apple's says nothing of why. Signed in with no answer from
-    /// Your profile, the sign-in goes again, so the Welcome never holds a half-made one.
+    /// Continue with Apple, Google or Facebook, on the Welcome and Log in (onboardings 25, 39).
     private func signIn(_ way: SignInWay) {
-        Task {
-            await form.signIn(way) {
-                #if DEBUG
-                // `-sign-in-refused taken|offline`: that no's shake and line, with no sheet and nothing sent.
-                if let why = LaunchFlags.value(.signInRefused) {
-                    try? await Task.sleep(for: .seconds(1))
-                    return .refused(why == "offline" ? AuthStore.Words.offline : AuthStore.Words.taken)
-                }
-                // `-log-in-no-account`: signed in to a way with no finished account, nothing sent.
-                if LaunchFlags.has(.logInNoAccount) { return .signedIn(name: nil) }
-                #endif
-                // Before either sheet: no signal says so at once.
-                if await GoogleSignIn.noSignal() { return .refused(AuthStore.Words.offline) }
-                switch way {
-                case .apple:
-                    return await AuthStore.shared.signInWithApple { request in
-                        guard case .appleID(let credential) = try await authorization.performRequest(request) else {
-                            return (nil, nil)
-                        }
-                        // Kept for "No account found"'s delete and under 13's Close, which hand it to Apple (good for
-                        // about 5 minutes).
-                        appleCode = credential.authorizationCode
-                        return (credential.identityToken, credential.fullName)
-                    }
-                case .google:
-                    return await AuthStore.shared.signInWithGoogle { page in
-                        return try await webSignIn.authenticate(using: page, callback: .customScheme(GoogleSignIn.scheme),
-                                                                additionalHeaderFields: [:])
-                    }
-                case .facebook:
-                    let answer = await AuthStore.shared.signInWithFacebook { page in
-                        try await webSignIn.authenticate(using: page, callback: .customScheme(FacebookSignIn.scheme),
-                                                         additionalHeaderFields: [:])
-                    }
-                    return answer
-                }
-            } then: { name in
-                #if DEBUG
-                if LaunchFlags.has(.logInNoAccount) {
-                    go { [store] in store.loggedIn(onboarded: false, name: name, way: way) }()
-                    return nil
-                }
-                #endif
-                let stuck = await loggedIn(name: name, way: way)
-                if stuck != nil { Task { await AuthStore.shared.signOut() } }
-                return stuck
-            }
-        }
-    }
-
-    /// A tap on "You already have an account": the sheet closes, the screen becomes `way`, then `then` runs.
-    private func closeTaken(to way: OnboardingAccount, then: @escaping () -> Void) -> () -> Void {
-        {
-            afterTaken = { go { [store] in store.open(way) }(); then() }
-            form.taken = false
-        }
-    }
-
-    /// "No account found"'s Log in another way: the account the sign-in just made goes, the phone signs out and Log in
-    /// stays. No answer keeps the sheet up, signed in, with the offline line, to try again.
-    private func deleteEmptyAccount() async {
-        guard !deletingEmpty else { return }
-        noAccountLine = nil
-        #if DEBUG
-        if LaunchFlags.has(.logInNoAccount) { return go { [store] in store.noAccountClosed() }() }
-        #endif
-        deletingEmpty = true
-        defer { deletingEmpty = false }
-        guard await deleteAccount() else {
-            noAccountLine = AuthStore.Words.offline
-            Haptics.error()
-            AccessibilityNotification.Announcement(AuthStore.Words.offline).post()
-            return
-        }
-        go { [store] in store.noAccountClosed() }()
-    }
-
-    /// Under 13's Close: the account made before Birthday goes first, so "We didn't save anything you entered" is
-    /// true on the server too, then every answer is dropped and the Welcome is back. Not gone (no signal): the screen
-    /// stays, signed in, Close shakes and Settings' line shows under it, to try again (Jesse's pick A, BP app
-    /// codebase-health-5 01). With no account there is nothing to delete.
-    private func closeTooYoung() async {
-        guard !closing else { return }
-        #if DEBUG
-        // `-town-offline` (with `-onboarding`, which makes no account): Close asks anyway, and gets no answer.
-        let shot = if case .offline = Supabase.app.mode { true } else { false }
-        #else
-        let shot = false
-        #endif
-        guard AuthStore.shared.hasAccount || shot else { return go { [store] in store.reset() }() }
-        closing = true
-        defer { closing = false }
-        closeFailed = false
-        #if DEBUG
-        // A second of the wait, as `-sign-in-refused` gives the pills, so Close's spinner can be shot.
-        if shot { try? await Task.sleep(for: .seconds(1)) }
-        #endif
-        if await deleteAccount(gone: go { [store] in store.reset() }) { return }
-        closeFailed = store.tooYoung
-        closeFailures += 1   // the pill's shake buzzes
-        AccessibilityNotification.Announcement(ProfileModel.deleteFailedLine).post()
-    }
-
-    /// The account this launch signed in goes, by the one delete (`ProfileModel`), with Apple's code from the sign-in
-    /// when it was Apple's, so the phone's Sign in with Apple list drops BlockParty. The code is kept until the account
-    /// is gone, so a try that never reached the server sends it again.
-    private func deleteAccount(gone: () -> Void = {}) async -> Bool {
-        let code = appleCode.flatMap { String(data: $0, encoding: .utf8) }
-        guard await profile.deleteAccount(appleCode: code, gone: gone) else { return false }
-        appleCode = nil
-        return true
-    }
-
-    /// The Facebook step's Continue with Facebook: Facebook's page in Apple's sheet adds Facebook to this account, then
-    /// fills the steps and reads the friends. Cancel or a no stays on the step, Not now under it going on.
-    private func linkFacebook() {
-        Task {
-            await form.signIn(.facebook) {
-                if await GoogleSignIn.noSignal() { return .refused(AuthStore.Words.offline) }
-                let answer = await AuthStore.shared.linkFacebook { page in
-                    try await webSignIn.authenticate(using: page, callback: .customScheme(FacebookSignIn.scheme),
-                                                     additionalHeaderFields: [:])
-                }
-                if case .signedIn = answer { await fillFromFacebook() }
-                return answer
-            } then: { _ in
-                go { [store] in store.next() }()
-                return nil
-            }
-        }
-    }
-
-    /// What Facebook gave fills the empty steps, and the friends already here are read for their step. Each read
-    /// gives up quietly (no signal, a refusal): that step is asked, or skipped (friends 09).
-    private func fillFromFacebook() async {
-        guard let token = AuthStore.shared.facebookToken else { store.facebookLinked = true; return }
-        // The friends read starts first, beside the profile's, so it lands before Birthday more often.
-        Task { [store] in
-            guard let data = try? await Supabase.app.invoke("facebook-friends", ["facebook_token": token]) else { return }
-            struct Answer: Decodable { let friends: [FacebookFriend] }
-            // An answer after Birthday would add a dash mid-flow: too late, the step is skipped.
-            guard store.step.rawValue < OnboardingStep.birthday.rawValue else { return }
-            store.facebookFriends = (try? JSONDecoder().decode(Answer.self, from: data).friends) ?? []
-        }
-        let profile = await FacebookGraph.profile(token: token) ?? FacebookProfile()
-        var picture: Data?
-        if let url = profile.picture { picture = await FacebookGraph.photo(url) }
-        store.fill(from: profile, photo: picture)
-    }
-
-    /// Find your friends' Next: Apple's contacts prompt, which answers at once when it was settled
-    /// before. Allowed, all of them or some, goes on to Contacts; refused ends the flow, with no nag.
-    private func askContacts() {
-        Task {
-            _ = try? await CNContactStore().requestAccess(for: .contacts)
-            let status = CNContactStore.authorizationStatus(for: .contacts)
-            let allowed = status == .authorized || status == .limited
-            go { [store] in store.answeredContacts(allowed: allowed) }()
-        }
-    }
-
-    /// The ask's Next: Apple's alerts question, which answers at once when it was settled before; either answer goes
-    /// on to Done (notifications 05).
-    private func askAlerts() {
-        Task {
-            await Push.ask()
-            go { [store] in store.answeredAlerts() }()
-        }
-    }
-
-    /// Whether this phone has answered Apple's alerts question, read as the flow opens: answered, no ask before Done.
-    private func readAlertsAnswered() async {
-        #if DEBUG
-        // UI tests can't reset Apple's answer, so they never meet the ask.
-        if LaunchFlags.has(.uiTests) { store.alertsAnswered = true; return }
-        #endif
-        if !(await Push.notAsked()) { store.alertsAnswered = true }
+        Task { await flow.signIn(way, on: here) }
     }
 
     /// A move between steps, on the slide's timing. Next, Skip and Not now take no tap till it ends (`SlideLock`).
