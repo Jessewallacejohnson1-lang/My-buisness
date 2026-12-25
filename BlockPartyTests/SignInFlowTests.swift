@@ -101,7 +101,7 @@ final class SignInFlowTests: XCTestCase {
         XCTAssertEqual([new.store.firstName, new.store.lastName], ["Avery", "Lund"], "Facebook's name fills the Name step")
         XCTAssertTrue(new.store.facebookLinked)
         XCTAssertEqual(new.store.facebookFriends.map(\.name), ["Sam Rivera"])
-        XCTAssertEqual(new.store.step, .profile, "on to the first question")
+        XCTAssertEqual(new.store.step, .greeting, "on to the typed welcome (onboarding 73)")
 
         let back = phone(row: onboarded)
         await back.flow.signIn(.facebook, on: screen)
@@ -130,7 +130,7 @@ final class SignInFlowTests: XCTestCase {
         await neighbour.flow.signIn(.apple, on: screen)
         XCTAssertNil(neighbour.store.noAccount, "a real neighbour is never asked")
         XCTAssertNil(neighbour.store.account)
-        XCTAssertEqual(neighbour.store.step, .profile, "on to the first question")
+        XCTAssertEqual(neighbour.store.step, .greeting, "on to the typed welcome (onboarding 73)")
         XCTAssertFalse(neighbour.store.finished)
 
         let done = phone(row: onboarded)
@@ -157,8 +157,8 @@ final class SignInFlowTests: XCTestCase {
         early.friendsHeld = true
         await early.flow.signIn(.facebook, on: screen)
         await early.friendsReadIsHeld()
-        for _ in 0..<10 where early.store.step.rawValue < OnboardingStep.photo.rawValue { early.store.next() }
-        XCTAssertEqual(early.store.step, .photo, "the step before Birthday")
+        for _ in 0..<10 where early.store.step.rawValue < OnboardingStep.gender.rawValue { early.store.next() }
+        XCTAssertEqual(early.store.step, .gender, "the step before Birthday (onboarding 73)")
         early.gate.open()
         await early.flow.friendsRead?.value
         XCTAssertEqual(early.store.facebookFriends.map(\.name), ["Sam Rivera"], "before Birthday it lands")
