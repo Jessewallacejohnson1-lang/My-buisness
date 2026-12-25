@@ -1190,11 +1190,12 @@ def to_describe(db, today):
     first, then any found since the 2026-10-24 backfill that a busy morning left out. Older ones were
     researched already, and one laid out before was researched on its morning (described_at), so a
     thin one stays thin rather than being searched again every day (smooth-mornings 06). A neighbour's own Event
-    is never laid out: its About is theirs, however short (BP app loopholes 23)."""
+    is never laid out: its About is theirs, however short (BP app loopholes 23); so is a Place's own, which has
+    no author once its Owner has left (break-it 31)."""
     since = (today - timedelta(days=2)).isoformat()
     ask = ("club_events?select=id,title,event_date,start_time,location,description,price,source_name,source_url,"
            "sport,category,about_written_at,clubs(name)&status=eq.approved&kind=eq.event"
-           f"&event_date=gte.{today}&described_at=is.null&submitted_by=is.null&limit=1000")
+           f"&event_date=gte.{today}&described_at=is.null&submitted_by=is.null&as_place=is.null&as_page=is.null&limit=1000")
     found = db.rest("GET", f"{ask}&created_at=gte.{since}&order=event_date")
     # A campus Event with a sign-up page is laid out once whenever it was found (event-details), after
     # the newly found, which have only two days to be read; it waits for a morning with room.
@@ -3053,7 +3054,7 @@ def missed_mornings_described():
     laid = [e["id"] for e in to_describe(Db(), date(2026, 11, 29))]
     return [(laid == ["n", "m"] and "order=followers_only,event_date" in asked[-1] and "sport=is.null" in asked[-1],
              "a thin Event a busy morning left out is laid out after the newly found, everyone's first; a full one isn't"),
-            (len(asked) == 3 and all("&submitted_by=is.null&" in a for a in asked),
+            (len(asked) == 3 and all("&submitted_by=is.null&as_place=is.null&as_page=is.null&" in a for a in asked),
              "a neighbour's own Event is never laid out to describe, its short About stays theirs (loopholes 23)")]
 
 

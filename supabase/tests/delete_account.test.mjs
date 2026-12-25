@@ -196,3 +196,21 @@ test("the kept Event's card shows the Place: its name on the host line and the P
   assert.equal(card.host?.name, 'Own Cafe');
   assert.equal(card.place_picture?.url, CAFE_PHOTO);
 });
+
+test("the morning judge leaves the kept Event as it is: no author, and still not a found one", async () => {
+  await resetPlace();
+  await clear();
+  await db.exec(`delete from auth.users where id = '${LEAVING}'`);
+  const judge = async (verdict) => {
+    await db.exec(`discard plans; set role watch; set request.jwt.claims = '{"role": "watch"}'`);
+    try {
+      return (await db.query('select public.feed_judge($1) as said',
+        [JSON.stringify({ event_id: FAIR, title: 'Fair kickoff', read_as: 'abc', why: 'the post', ...verdict })])).rows[0].said;
+    } finally { await db.exec('reset role; reset request.jwt.claims'); }
+  };
+  // Nobody is Going to the Fair's kickoff and nobody Hearted it, so only its being the page's own keeps it.
+  assert.equal(await judge({ outcome: 'taken out', reason: 'other' }), 'left');
+  assert.equal(await judge({ outcome: 'fixed', fix: { title: 'Kickoff' } }), 'left');
+  const { rows } = await db.query(`select title, status from public.club_events where id = '${FAIR}'`);
+  assert.deepEqual(rows, [{ title: 'Fair kickoff', status: 'approved' }]);
+});
