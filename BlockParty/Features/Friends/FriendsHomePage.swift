@@ -77,7 +77,7 @@ struct FriendsHomePage: View {
     @Environment(YouModel.self) private var you
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
-    /// The pill tapped, or the one the tab opened on once your chats were read; nil until then (`shownPill`).
+    /// The picture tab tapped or asked for; nil until then (`shownPill`).
     @State private var pill: FriendsPill?
     /// This visit opened on Friends for something new there (BP app break-it 19). `pill` keeps the tab it turned
     /// from, so the next visit opens as before.
@@ -87,8 +87,6 @@ struct FriendsHomePage: View {
     /// This page is the one on screen: its tab is, and no pushed page covers it (`onScreen`).
     @State private var onScreen = false
     @Environment(\.tabOnScreen) private var tabOnScreen
-    /// Whether the last read of your chats found one (`shownPill`).
-    @AppStorage("friends.hadChats") private var hadChats = false
     /// + New chat's sheet.
     @State private var newChat = false
     /// The list's width, for the faces and photos it reads ahead.
@@ -113,21 +111,15 @@ struct FriendsHomePage: View {
     /// Opens the new Group's page on the shell's stack once the sheet is down.
     @Environment(\.hostOpener) private var opener
 
-    /// The tab on screen: the one tapped; before that, Chats while your chats are read and once there's one, else
-    /// Groups (no account, or no chats; friends 16).
-    private var shownPill: FriendsPill { turned ? .friends : restingPill }
+    /// The tab on screen: the Friends page on a visit that turned to it, else the one tapped, else Community, where the
+    /// tab opens (BP app friends 30).
+    private var shownPill: FriendsPill { turned ? .friends : FriendsPill.resting(tapped: pill, tabs: tabs) }
 
-    /// `shownPill` before a visit's turn to Friends.
-    private var restingPill: FriendsPill {
-        // A program unstarred since its tab was tapped: Groups, where the rest of what you belong to is.
-        if let pill { return tabs.contains(pill) ? pill : .groups }
-        guard book.hasAccount() else { return .groups }
-        // While they're read, the page the last read opened on, so a neighbour with no chats isn't moved off Chats.
-        guard chats.chats != nil else { return hadChats ? .chats : .groups }
-        return chats.messages.isEmpty ? .groups : .chats
+    /// Going chats has its tab only while you're Going to an Event that isn't over (friends 30).
+    private var tabs: [FriendsPill] {
+        FriendsPill.tabs(starred: starred.ids,
+                         going: GoingSection.events(model: you, actions: actions, now: Date())?.isEmpty == false)
     }
-
-    private var tabs: [FriendsPill] { FriendsPill.tabs(starred: starred.ids) }
 
     /// The Friends page is on screen, with its friend requests and accepted lines.
     private var showsFriends: Bool { shownPill == .friends }
@@ -234,17 +226,12 @@ struct FriendsHomePage: View {
         .sheet(isPresented: $starting) {
             StartGroupSheet(groups: townGroups.all ?? []) { group in opener?.push(group) }
         }
-        // Opens on Chats once you have a chat, else on the Friends page (Jesse, 2026-12-11), decided once they're read.
         // You's Find Groups, a post's "In Community": that tab, whatever was open.
         .onChange(of: shell.askFriendsTab, initial: true) { _, asked in
             guard let asked else { return }
             choose(asked)
             self.asked = true
             shell.askFriendsTab = nil
-        }
-        .onChange(of: chats.chats == nil, initial: true) { _, reading in
-            if pill == nil, !reading { pill = restingPill }
-            if !reading { hadChats = !chats.messages.isEmpty }
         }
         // Another account asks again, as itself.
         .onChange(of: auth.accountKey) {
@@ -310,7 +297,7 @@ struct FriendsHomePage: View {
     }
 
     /// The Friends page under the faces row, in one list keyed by person, so a confirmed request slides down into
-    /// Your friends. Nothing with no real account (a DEBUG run: the tab then opens on Groups).
+    /// Your friends. Nothing with no real account (a DEBUG run).
     @ViewBuilder private func home(going: [DailyEvent]) -> some View {
         if book.hasAccount() {
             if !book.loaded {

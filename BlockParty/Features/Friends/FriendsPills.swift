@@ -1,6 +1,6 @@
 //
 //  FriendsPills.swift
-//  Block Party — the Friends tab's three pills (BP app friends 11): Chats, where it opens once you have a chat, the
+//  Block Party — the Friends tab's three pills (BP app friends 11): Chats, the
 //  Friends page and Going chats, in Clubhouse's cream cards with a heap of faces (Reference
 //  `references/group-inside/clubhouse-home.png`; mock frames 1 to 3 and 6 to 10, `mock.html`, `mock2.html`, Jesse's
 //  yes 2026-12-11). Chats is every chat, unread first; Going chats one card for each Event you're Going to; the Friends
@@ -115,10 +115,10 @@ nonisolated enum FriendsCardMetric {
     static let emptyButtonSide: CGFloat = 22
 }
 
-/// The tab's picture tabs, in the GLOSSARY's words (BP app friends 16): the five, then the programs you starred (friends
-/// 18): one tab each up to three, else one Starred.
+/// The tab's picture tabs, in the GLOSSARY's words (BP app friends 16): the four, Going chats while you're Going
+/// (friends 30), then the programs you starred (friends 18): one tab each up to three, else one Starred.
 enum FriendsPill: Hashable, Identifiable {
-    /// `community`: the Town's Community stories (friends 23), after Groups (Jesse: "next to groups").
+    /// `community`: the Town's Community stories (friends 23), first in the row since friends 30.
     case chats, friends, groups, community, going
     /// A starred program's own tab, by its activity id.
     case program(String)
@@ -128,9 +128,18 @@ enum FriendsPill: Hashable, Identifiable {
     /// Up to this many starred programs get a tab each; more share one Starred tab (Jesse, 2026-12-15).
     static let ownTabs = 3
 
-    /// The row: Chats, Friends, Groups, Community, Going chats, then the starred programs, in the order starred.
-    static func tabs(starred: [String]) -> [FriendsPill] {
-        [.chats, .friends, .groups, .community, .going] + (starred.count > ownTabs ? [.starred] : starred.map(FriendsPill.program))
+    /// The row: Community, where the tab opens (BP app friends 30), Chats, Friends, Groups, then Going chats while
+    /// you're Going to an Event that isn't over (`going`), then the starred programs, in the order starred.
+    static func tabs(starred: [String], going: Bool) -> [FriendsPill] {
+        [.community, .chats, .friends, .groups] + (going ? [.going] : [])
+            + (starred.count > ownTabs ? [.starred] : starred.map(FriendsPill.program))
+    }
+
+    /// The tab on screen before a visit's turn to Friends: the one tapped while the row still has it, else Community
+    /// (friends 30). A program unstarred since its tab was tapped: Groups, where the rest of what you belong to is.
+    static func resting(tapped: FriendsPill?, tabs: [FriendsPill]) -> FriendsPill {
+        guard let tapped, tapped != .going || tabs.contains(.going) else { return .community }
+        return tabs.contains(tapped) ? tapped : .groups
     }
 
     /// The word under the picture; a program's is its name, which the row is given.
@@ -172,7 +181,7 @@ struct FriendsPills: View {
     @Binding var shown: FriendsPill
     /// A chat waits unread: Chats carries the blue dot while another tab is shown (Jesse, friends 11 Check-in 2).
     var chatsUnread = false
-    var tabs: [FriendsPill] = FriendsPill.tabs(starred: [])
+    var tabs: [FriendsPill] = FriendsPill.tabs(starred: [], going: false)
     /// A starred program's tab: its name and its school's logo, bare.
     var program: (String) -> StarredProgram? = { _ in nil }
     @State private var width: CGFloat = 0
