@@ -202,6 +202,7 @@ sources:
     method: fetch
     trust: official
     reader: finalsite-calendar
+    read_from: mac
     own_calendar: Kennedy Calendar
     # Under the robots-disallowed /fs/: the school said yes to reading it (Jesse, 2026-11-16).
     descriptions: "https://kennedy.isd742.org/fs/calendar-manager/events.ics?calendar_ids[]=8"
@@ -681,7 +682,7 @@ Notes: Collegeville, 3.6 miles from St. Joseph. "St. John's Prep" is how the lea
 ## Apollo High School
 ```yaml
 id: apollo-high-school
-aka: ["St. Cloud Apollo High School"]
+aka: ["St. Cloud Apollo High School", "Apollo"]
 status: active
 tier: watched
 category: nearby-school
@@ -694,6 +695,7 @@ sources:
     method: fetch
     trust: official
     reader: finalsite-calendar
+    read_from: mac
     own_calendar: Apollo Calendar
     own_calendar_only: true
   - url: https://www.gobound.com/mn/schools/stcloudapollo/calendar/ical
@@ -740,6 +742,7 @@ sources:
     method: fetch
     trust: official
     reader: finalsite-calendar
+    read_from: mac
     own_calendar: Tech Calendar
     own_calendar_only: true
 at: [45.51045, -94.21169]
