@@ -1,0 +1,129 @@
+-- The Event of the day is each person's own (BP app event-of-the-day 05; Jesse, 2026-12-24: "yes to all 3"). It used to
+-- come only from the morning's nine picks. Now a signed-in person's comes from every Event today their Town feed may show
+-- them, when one fits them well enough; else the morning's pick, as before. Signed out, nothing changes. A day with no
+-- picks written keeps its own rule. No column or row is added or removed; private.town_feed stays as it is.
+
+-- 20261224043937_event_of_the_day_own_people.sql's, word for word but `asked`, `feed`'s host, `fits` and `mine`.
+create or replace function public.get_event_of_the_day(p_now timestamptz default now())
+returns table (
+  id uuid,
+  recurrence text,
+  leaves_at timestamptz,
+  reason text,
+  reason_name text,
+  score jsonb,
+  heart_count int,
+  hearted boolean,
+  club_id uuid,
+  in_club boolean,
+  -- The Event card (codebase-health-2 02), alone with the feed's own (03).
+  card jsonb
+)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with town as (
+    select 'st-joseph-mn'::text as town, (p_now at time zone 'America/Chicago')::date as today
+  ),
+  written as (
+    select s.event_id, s.rank from public.daily_standouts s, town
+    where s.town = town.town and s.day = town.today
+  ),
+  -- What it reads of the Town feed (feed-load): signed out, the morning's picks; signed in, or with none written,
+  -- every Event that day too (event-of-the-day 05). Each comes with the rest of its host's Events, which is all the
+  -- feed's order among them reads.
+  asked as (
+    select array(select w.event_id from written w
+                 union
+                 select e.id from public.club_events e, town
+                 where e.event_date = town.today
+                   and (auth.uid() is not null or not exists (select 1 from written))) as ids
+  ),
+  -- Today's Events as the caller's Town feed has them, in its order: on now or still to come
+  -- (the feed lets one go at its leaves_at), not called off.
+  feed as (
+    select f.*,
+           -- Its interests as the feed matches them: the tagger's, else its writer's one.
+           case when e.interests_tagged_at is not null then e.interests else array[e.category] end as tags,
+           coalesce(e.importance, 3) as importance,
+           coalesce(e.club_id::text, e.source_name, e.submitted_by::text, '') as host,
+           -- The hour it starts, read as the feed reads "7 PM", "7:30 pm", "noon", "19:00": the
+           -- same patterns as private.town_feed's start_minutes; change both together.
+           case
+             when e.all_day then null
+             when lower(btrim(e.start_time)) = 'noon' then 12
+             when m12 is not null and m12[1]::int between 1 and 12 then m12[1]::int % 12 + case when m12[3] = 'p' then 12 else 0 end
+             when m24 is not null and m24[1]::int < 24 then m24[1]::int
+           end as hour
+    from private.town_feed(p_now, false, (select a.ids from asked a)) with ordinality f
+    join public.club_events e on e.id = f.id
+    cross join town
+    cross join lateral (select
+      regexp_match(lower(btrim(e.start_time)), '^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?$') as m12,
+      regexp_match(btrim(e.start_time), '^(\d{1,2}):(\d{2})(?::\d{2})?$') as m24) t
+    -- Its day, time and called-off are its own row's; the feed's Event rows send them only in the card (03).
+    -- Who may get which Event here, a game, a meet or a followers-only Event, is the feed's rule for this read
+    -- (private.town_feed's p_only, event-of-the-day 01).
+    where f.kind = 'event' and e.event_date = town.today and e.cancelled_at is null
+      -- Standing things that repeat (weekly trivia) never go here, picked or not (daily-tab 14).
+      and f.recurrence is null
+  ),
+  parts as (
+    -- Morning before noon (all day or untimed counts as morning), afternoon to 5 PM, evening.
+    select f.*, case when f.hour is null or f.hour < 12 then 1 when f.hour < 17 then 2 else 3 end as part
+    from feed f
+  ),
+  me as (
+    select coalesce((select p.interests from public.town_profiles p where p.user_id = auth.uid()),
+                    '{}'::text[]) as interests
+  ),
+  -- How well each fits you: your Interests it has, and one each for something you follow (a team, a Place, a page, a
+  -- Group you're in, as the feed's reason says) and a friend Going (event-of-the-day 05; Jesse, 2026-12-24).
+  fits as (
+    select p.*, w.rank, cardinality(t.both) + l.n as fit,
+           -- Watch sports and the school's own Interest are one thing, or every school game would have two in common.
+           (select count(*) from unnest(t.both) x
+            where not (t.both @> '{watch_sports}' and x in ('high_school', 'middle_school', 'college', 'campus'))) + l.n as in_common
+    from parts p
+    cross join me
+    cross join lateral (select array(select unnest(p.tags) intersect select unnest(me.interests)) as both) t
+    cross join lateral (select (p.reason = 'follow')::int
+                               + (jsonb_array_length(coalesce(p.card->'friends_going', '[]'::jsonb)) > 0)::int as n) l
+    left join written w on w.event_id = p.id
+  ),
+  -- Each part's Event that fits you best. One the morning didn't pick needs two things in common, or one you follow, and
+  -- is never routine business or from a host you said Not interested to. A tie goes to the
+  -- morning's picks by rank, then to importance and the earlier start. Going doesn't move it.
+  mine as (
+    select distinct on (s.part) s.* from fits s
+    where s.rank is not null
+       or (exists (select 1 from written) and s.importance > 1 and (s.in_common >= 2 or s.reason = 'follow')
+           and not exists (select 1 from private.my_not_interested() n
+                           join public.club_events h on h.id = n.item_id
+                           where n.lowers and s.host <> ''
+                             and s.host = coalesce(h.club_id::text, h.source_name, h.submitted_by::text, '')))
+    order by s.part, s.fit desc, s.rank nulls last, s.importance desc, s.hour nulls last, s.id
+  ),
+  -- The job wrote nothing today: the feed's top Event, never routine business (importance 1). One
+  -- you're Going to comes first, since the feed lowers an Event you acted on and Going would
+  -- otherwise hand its spot to the next.
+  fallback as (
+    select p.* from parts p
+    where p.importance > 1 and not exists (select 1 from written)
+    order by coalesce((p.card->>'going')::boolean, false) desc, p.ordinality
+    limit 1
+  ),
+  picked as (
+    select m.id, m.part, m.ordinality from mine m
+    union all
+    select f.id, f.part, f.ordinality from fallback f
+  )
+  select f.id, f.recurrence, f.leaves_at, f.reason, f.reason_name, f.score, f.heart_count, f.hearted,
+         f.club_id, f.in_club, f.card
+  from picked k
+  join feed f on f.id = k.id
+  order by k.part, k.ordinality;
+$$;
+grant execute on function public.get_event_of_the_day(timestamptz) to anon, authenticated;
