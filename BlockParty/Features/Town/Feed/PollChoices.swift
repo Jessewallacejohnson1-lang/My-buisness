@@ -4,7 +4,7 @@
 //
 //  A poll's choices on its post card (BP app backlog 95, references/new-post-format/07-feed-poll.html; Jesse,
 //  2026-12-21: "i agree"): grey boxes under the question; a tap votes, and the results show at once: the bars grow
-//  to each choice's share, yours yellow with a check, the percent at the right. One vote, never taken back.
+//  to each choice's share, yours light blue with a check, the percent at the right. One vote, never taken back.
 //
 
 import SwiftUI
@@ -122,7 +122,7 @@ struct PollChoices: View {
         .frame(maxWidth: .infinity, minHeight: Metric.box, alignment: .leading)
         .background(alignment: .leading) {
             Rectangle()
-                .fill(mine ? Hue.brandDisc : Hue.pollBar)
+                .fill(mine ? Hue.pollMine : Hue.pollBar)
                 .scaleEffect(x: results ? CGFloat(percent) / 100 : 0, anchor: .leading)
         }
         .background(Hue.composerBox)
