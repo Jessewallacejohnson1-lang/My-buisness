@@ -2365,21 +2365,22 @@ test('Event of the day: five people get their own, and one who told the app noth
   const five = {};
   await signIn(ME, ['live_music', 'bars']);
   five.music = await picks(at);
-  assert.deepEqual(five.music, ['Pancake breakfast', 'Fix-It Clinic', 'Jazz at the winery'], 'two Interests in common');
+  assert.deepEqual(five.music, ['Jazz at the winery'], 'two Interests in common, and what shares nothing waits');
+  assert.deepEqual(await picks('2026-10-09 20:30'), ['Watch party'], "yours over, the Town's");
   await signIn(ME, ['crafts', 'families_kids']);
   five.crafts = await picks(at);
-  assert.deepEqual(five.crafts, ['Pancake breakfast', 'Craft fair', 'Watch party'], 'two Interests in common');
+  assert.deepEqual(five.crafts, ['Craft fair'], 'two Interests in common');
   await signIn(ME, ['faith', 'volunteering']);
   five.faith = await picks(at);
-  assert.deepEqual(five.faith, ['Pancake breakfast', 'Fix-It Clinic', 'Theology on Tap'], 'routine business never, however well it fits');
+  assert.deepEqual(five.faith, ['Theology on Tap'], 'routine business never, however well it fits');
   await signIn(ME, ['outdoors']);
   five.outdoors = await picks(at);
-  assert.deepEqual(five.outdoors, ['Bird walk', 'Fix-It Clinic', 'Watch party'], "one of the morning's picks, on one Interest");
+  assert.deepEqual(five.outdoors, ['Bird walk'], "one of the morning's picks, on one Interest");
   await follow(ME, 'team', 'cathedral');
   await signIn(ME, []);
   five.follower = await picks(at);
-  assert.deepEqual(five.follower, ['Pancake breakfast', 'Fix-It Clinic', 'Cathedral Volleyball vs Sartell'], 'one team followed');
-  assert.equal(new Set(Object.values(five).map(String)).size, 5, 'five people, five answers');
+  assert.deepEqual(five.follower, ['Cathedral Volleyball vs Sartell'], 'one team followed');
+  assert.equal(new Set(Object.values(five).map((p) => p[0])).size, 5, 'five people, five posters: the app shows the first');
 });
 
 test("Event of the day: one shared Interest off the list doesn't beat the Town's pick, nor a game's two (event-of-the-day 05)", async () => {
@@ -2388,16 +2389,16 @@ test("Event of the day: one shared Interest off the list doesn't beat the Town's
   await signIn(ME, ['live_music']);
   assert.deepEqual(await picks(at), TOWN_PICKS, 'one Interest');
   await signIn(ME, ['watch_sports', 'high_school']);
-  assert.deepEqual(await picks(at), TOWN_PICKS, "Watch sports and High school are one thing in common, not two: the town's Watch party");
+  assert.deepEqual(await picks(at), ['Watch party'], "Watch sports and High school are one thing in common, not two: the morning's Watch party, not the game");
 });
 
 test('Event of the day: Interests one tap picks are one thing in common; no photo of its own, or a show on its second day, never wins (event-of-the-day 05)', async () => {
   const e = await offTheList();
   const at = '2026-10-09 07:00';
-  const jazz = ['Pancake breakfast', 'Fix-It Clinic', 'Jazz at the winery'];
+  const jazz = ['Jazz at the winery'];
   await tagged(e['Open mic'], ['live_music', 'art_theater']);
-  await signIn(ME, ['live_music', 'art_theater', 'crafts', 'books', 'talks']);
-  assert.deepEqual((await picks(at))[2], 'Watch party', 'the Arts & music circle picks five at once');
+  await signIn(ME, ['live_music', 'art_theater', 'crafts', 'talks']);
+  assert.deepEqual(await picks(at), TOWN_PICKS, 'the Arts & music circle picks them all in one tap');
   await signIn(ME, ['live_music', 'bars']);
   assert.deepEqual(await picks(at), jazz);
   await db.exec('reset role');
@@ -2409,6 +2410,11 @@ test('Event of the day: Interests one tap picks are one thing in common; no phot
   await add('Jazz at the Winery', '2026-10-08', { start_time: '6 PM', source_name: 'Another host' });
   await signIn(ME, ['live_music', 'bars']);
   assert.deepEqual(await picks(at), TOWN_PICKS, 'it ran the day before');
+  // A morning's pick that is yours but has no photo is passed over by the app, so the Town's don't wait for it.
+  await db.exec('reset role');
+  await db.query('update public.club_events set image_url = null where id = $1', [e['Bird walk']]);
+  await signIn(ME, ['outdoors']);
+  assert.deepEqual(await picks(at), ['Bird walk', 'Fix-It Clinic', 'Watch party'], 'yours with no photo holds nothing back');
 });
 
 test('Event of the day: a friend Going counts as one, and Going yourself moves nothing (event-of-the-day 05)', async () => {
@@ -2442,19 +2448,19 @@ test('Event of the day: off the list, a followed page wins; a weekly regular and
   await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
                   select $1, 'page', id from public.town_pages where slug = 'lions-story'`, [ME]);
   await signIn(ME, []);
-  assert.deepEqual(await picks(at), ['Food drive', 'Fix-It Clinic', 'Watch party'], 'one page followed');
+  assert.deepEqual(await picks(at), ['Food drive'], 'one page followed');
   // Every Friday from now on: a regular.
   await db.exec('reset role');
   for (const d of ['2026-10-16', '2026-10-23']) await add('Jazz at the winery', d, { start_time: '6 PM', source_name: 'Jazz at the winery' });
   await signIn(ME, ['live_music', 'bars']);
-  assert.deepEqual(await picks(at), ['Food drive', 'Fix-It Clinic', 'Watch party'], 'a weekly regular never');
+  assert.deepEqual(await picks(at), ['Food drive'], 'a weekly regular never');
   // Another Event of the craft fair's host, said Not interested to.
   await db.exec('reset role');
   const other = await add('Craft class', '2026-10-12', { start_time: '1 PM', source_name: 'Craft fair' });
   await signIn(ME, ['crafts', 'families_kids']);
-  assert.deepEqual((await picks(at))[1], 'Craft fair');
+  assert.deepEqual(await picks(at), ['Food drive', 'Craft fair'], 'two of yours');
   await db.query('select public.set_not_interested($1)', [other]);
-  assert.deepEqual((await picks(at))[1], 'Fix-It Clinic', 'its host, said Not interested to');
+  assert.deepEqual(await picks(at), ['Food drive'], 'its host, said Not interested to');
   await db.exec(`reset role; delete from public.feed_actions; delete from public.town_follows; delete from public.town_pages where slug = 'lions-story'`);
 });
 

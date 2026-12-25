@@ -1,9 +1,9 @@
 -- The Event of the day is each person's own (BP app event-of-the-day 05; Jesse, 2026-12-24: "yes to all 3"). It used to
 -- come only from the morning's nine picks. Now a signed-in person's comes from every Event today their Town feed may show
--- them, when one fits them well enough; else the morning's pick, as before. Signed out, nothing changes. A day with no
--- picks written keeps its own rule. No column or row is added or removed; private.town_feed stays as it is.
+-- them, when one fits them well enough, and it comes before the picks that share nothing with them; else the morning's
+-- pick, as before. Signed out, nothing changes. A day with no picks written keeps its own rule. No column or row is added or removed; private.town_feed stays as it is.
 
--- 20261224043937_event_of_the_day_own_people.sql's, word for word but `asked`, `feed`'s host, `fits` and `mine`.
+-- 20261224043937_event_of_the_day_own_people.sql's, word for word but `asked`, `feed`'s host and name, `fits`, `mine` and `picked`.
 create or replace function public.get_event_of_the_day(p_now timestamptz default now())
 returns table (
   id uuid,
@@ -94,7 +94,10 @@ as $$
                      when x in ('outdoors', 'lakes_biking') then 'outdoors'
                      when x in ('health', 'play_sports') then 'health'
                      when x in ('town_meetings', 'volunteering') then 'city'
-                     else x end) from unnest(t.both) x) + l.n as in_common
+                     else x end) from unnest(t.both) x) + l.n as in_common,
+           -- A photo of its own: the poster needs one (`todaysPicks` in the app passes over a place's cover).
+           (nullif(p.card->>'image_url', '') is not null
+            or coalesce(p.card->'place_picture'->>'kind' = 'photo' and p.card->'place_picture'->'cover' is null, false)) as photo
     from parts p
     cross join me
     cross join lateral (select array(select unnest(p.tags) intersect select unnest(me.interests)) as both) t
@@ -103,15 +106,14 @@ as $$
     left join written w on w.event_id = p.id
   ),
   -- Each part's Event that fits you best. One the morning didn't pick needs two things in common, or one you follow, and
-  -- a photo of its own, which the poster needs (`todaysPicks` in the app passes over a place's cover). It is never routine
-  -- business, a show that also ran in the 3 days before (the morning job's `first_day_only`), or from a host you said Not
-  -- interested to. A tie goes to the morning's picks by rank, then to importance and the earlier start. Going doesn't move it.
+  -- a photo. It is never routine business, a show that also ran in the 3 days before (the morning job's `first_day_only`),
+  -- or from a host you said Not interested to. A tie goes to the morning's picks by rank, then to importance and the
+  -- earlier start. Going doesn't move it.
   mine as (
     select distinct on (s.part) s.* from fits s
     where s.rank is not null
        or (exists (select 1 from written) and s.importance > 1 and (s.in_common >= 2 or s.reason = 'follow')
-           and (nullif(s.card->>'image_url', '') is not null
-                or s.card->'place_picture'->>'kind' = 'photo' and s.card->'place_picture'->'cover' is null)
+           and s.photo
            and not exists (select 1 from public.club_events d cross join town
                            where d.event_date between town.today - 3 and town.today - 1
                              and d.kind = 'event' and d.status = 'approved' and lower(btrim(d.title)) = s.name)
@@ -130,8 +132,11 @@ as $$
     order by coalesce((p.card->>'going')::boolean, false) desc, p.ordinality
     limit 1
   ),
+  -- Yours first (Jesse, 2026-12-24): the app shows the earliest pick, so while one that shares something with you is on or
+  -- still to come, the parts' picks that share nothing wait until it is over.
   picked as (
     select m.id, m.part, m.ordinality from mine m
+    where m.fit > 0 or not exists (select 1 from mine y where y.fit > 0 and y.photo)
     union all
     select f.id, f.part, f.ordinality from fallback f
   )
