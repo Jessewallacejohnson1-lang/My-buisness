@@ -2168,7 +2168,9 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                     # A post that gives a listed game its time leaves it a game (watch-every-place 56).
                     row.update({k: old[k] for k in ("sport", "team_ids", "team_names", "team_shorts", "occasion") if old.get(k)})
                 # Which writer wins on each fact: writer_wins.TABLE (codebase-health-3 04). apply_judged writes the change.
-                decided = writer_wins.decide(old, "source", dict(row, status=g["status"], game=is_game(row)))
+                # A game taken out keeps its listed title: a new one alone would send it back to Review (event-of-the-day 04).
+                named_both = is_game(row) and old["status"] != "rejected"
+                decided = writer_wins.decide(old, "source", dict(row, status=g["status"], game=named_both))
                 row.update(decided)
                 if (old["status"] == "rejected" and old.get("review_reason") not in (None, "not_event")
                         and any(row.get(k) != old.get(k) for k in ("title", "event_date", "start_time", "all_day", "location"))):
@@ -2454,6 +2456,8 @@ def t_long_titles_shortened_and_kept():
     assert [(g["id"], g["row"]["title"]) for g in got] == [(was["id"], hockey["title"])], got
     again = run([hockey], [dict(was, title=hockey["title"])])["events"]
     assert [(g["id"], g["row"]["title"], "title" in (g["change"] or {})) for g in again] == [(was["id"], hockey["title"], False)], again
+    out = run([hockey], [dict(was, status="rejected", review_reason="other")])["events"]  # a double taken out stays out
+    assert [(g["row"]["title"], g["row"]["status"]) for g in out] == [(was["title"], "rejected")], out
 
 
 def t_news_titles_fit_their_two_lines():
