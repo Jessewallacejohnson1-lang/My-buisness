@@ -30,7 +30,7 @@ Read these first:
    - `page`: the flag's page id, copied. On a social check the item links to that page's post whatever `source_url` you
      write, and save stops on an item with no word of its own on it: the Black Friday News of Nov 23 was typed beside
      another post's link, and showed that post's words (BP app watch-every-place 52).
-   - `kind`, `title` (40 characters at most, a News title 30 characters at most), `place` (the skill's rules), `town` ("St. Joseph" or the town it is in).
+   - `kind`, `title` (40 characters at most, a News title 30 characters at most; a game names both teams, however long), `place` (the skill's rules), `town` ("St. Joseph" or the town it is in).
    - `start` and `end`: ISO 8601 with Chicago's offset, `-05:00` through Nov 1, 2026 and
      `-06:00` from Nov 1, 2026 to Mar 14, 2027; a date alone with `all_day: true` when the page
      gives no time. Give `end` whenever the page gives one ("10:00 am – 4:00 pm"), and never

@@ -48,7 +48,7 @@ final class StartGroupTests: XCTestCase {
         let soon = TownGroup(id: "a", name: "Lions", meetings: [.init(what: "Meeting", day: "2026-11-23", time: "18:00")],
                              memberCount: 12)
         let now = ISO8601DateFormatter().date(from: "2026-11-22T12:00:00Z")!
-        let open = FriendsHomePage.groups([soon, invited], member: { _ in false }, now: now).open
+        let open = GroupsModel.split([soon, invited], member: { _ in false }, now: now).open
         XCTAssertEqual(open.map(\.id), ["b", "a"])
         XCTAssertEqual(GroupJoinRow.line(invited, members: 1, now: now), "Sam invited you")
     }

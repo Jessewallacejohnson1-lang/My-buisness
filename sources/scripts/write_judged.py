@@ -179,7 +179,8 @@ THE RULES
     pending -> approved on a found event the writer left pending; an admin's approve or
     decline stands, except a decline for a misread (any review_reason but not_event): when
     the source changes its title, date, time or place, it goes back to pending for another
-    look, the same rule as read_events (Jesse, 2026-10-14).
+    look, the same rule as read_events (Jesse, 2026-10-14). A game's title counts only when its teams changed
+    or its title was the misread.
   Show-from day (the event-lead-time rule, moved here from the skill): the event date minus
     14 days (everyday), 28 (notable) or 56 (big). With sign-ups closing, it lands at least a
     week before they close: size up if that does it, else the deadline minus 7 days. A re-read
@@ -695,7 +696,8 @@ def own_day(title, day):
 
 def tidy_title(title, host="", event=True):
     """The card's title, short and plain (the skill's rules); tidying it twice changes nothing.
-    A News title keeps its subtitle: there it is often the news itself."""
+    A News title keeps its subtitle: there it is often the news itself. So does a game, its night's name
+    ("vs Hamline: Senior Night"): `event` is False for both."""
     t = title.strip()
     if len(t) > 2 and t[0] in '"“' and t[-1] in '"”' and not re.search(r'["“”]', t[1:-1]):
         t = t[1:-1]
@@ -852,6 +854,10 @@ def game_of(it, title):
 GAME_TITLE = re.compile(r"^\S.*? vs\.? (?P<them>.+?)(?: · .+?)?(?:: .+)?$")
 
 
+# A bar's showing of a game is no game: "Vikings vs Colts on the Big Screen at Bad Habit", "Watch Party: Vikings vs Bears".
+SHOWN_AT = re.compile(r"\b(?:game day|(?:watch|viewing) party)\b| vs\.? .+ at ", re.I)
+
+
 def town_sees(r):
     """Not an Event of a Group the Town can't see: private, or not live (BP app start-a-group 09). Its members alone do.
     The Event of the day and the audience helpers read only these (backlog 20)."""
@@ -871,7 +877,8 @@ def is_game(e):
     if e.get("sport") or isinstance(e.get("game"), dict) and game_of(e, ""):
         return True
     m = GAME_TITLE.match(str(e.get("title") or ""))
-    return bool(m) and e.get("interest", e.get("category")) == "watch_sports" and not NOT_A_TEAM.search(m["them"])
+    return bool(m) and e.get("interest", e.get("category")) == "watch_sports" \
+        and not NOT_A_TEAM.search(m["them"]) and not SHOWN_AT.search(e["title"])
 
 
 def headline_fits(title):
@@ -909,14 +916,14 @@ def long_headlines(items, listed=()):
 def long_titles(items, existing=()):
     """Event titles still over TITLE_MAX once tidied, for the morning job's model to shorten by
     the title-and-place skill, never cut mid-word (Jesse, 2026-10-21: three lines don't fit the
-    Town's Event of the day poster). A game's reader writes it short (read_events.game_title), so
-    one over 40 is the judge's or a calendar's, and is shortened like any other. An event already
+    Town's Event of the day poster). Never a game's: it names both teams, however long (Jesse, 2026-12-24, BP app
+    event-of-the-day 03); the model once made one "Pequot Lakes Basketball vs Mpls North". An event already
     listed with a short title keeps it (plan), so it isn't asked again."""
     short = {(r.get("source_name"), r.get("source_uid")) for r in existing
              if r.get("source_uid") and len(r.get("title") or "") <= TITLE_MAX}
     out = []
     for it in items:
-        if not isinstance(it, dict) or it.get("kind") != "event" or not isinstance(it.get("title"), str):
+        if not isinstance(it, dict) or it.get("kind") != "event" or not isinstance(it.get("title"), str) or is_game(it):
             continue
         source = str(it.get("source_name") or "").strip()
         t = tidy_title(it["title"], source)
@@ -999,7 +1006,7 @@ def listed_facts(row, home=HOME):
     poster = row.get("source_name") or ""
     place = meets_at(tidy_place(row.get("location"), home), poster, tidy_title(row["title"], poster), home)
     return {"day": day, "last": event_days(row)[1], "at": t and datetime.combine(day, t), "place": words(place, PLACE_STOP),
-            "entry": where(place, poster, home=home), "title": words(tidy_title(row["title"], poster)), **place_facts(place, poster),
+            "entry": where(place, poster, home=home), "title": words(tidy_title(row["title"], poster, event=not is_game(row))), **place_facts(place, poster),
             "own_id": real_uid(row.get("source_uid")), "game": is_game(row), "poster": poster.strip(),
             "followers": row.get("followers_only") is True, "activity": (row.get("activity_name") or "").strip(),
             "league_meet": str(row.get("source_uid") or "").startswith("mshsl:meet:")}
@@ -1229,7 +1236,7 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
         notes.append(f"interest {interest!r} is not on the list ({it['title']!r}): left empty")
         interest = None
     place = without_town_start(it.get("place"), it.get("town") or home)
-    title, place = own_day(tidy_title(it["title"], it["source_name"]), day), tidy_place(place, home)
+    title, place = own_day(tidy_title(it["title"], it["source_name"], event=not is_game(it)), day), tidy_place(place, home)
     title = (titles or {}).get(title, title)
     # The judge once read Sunny Mary Meadow's "Market at the Meadow" as its own place (BP app backlog 66). A place line
     # of the title's words only, naming no Place but the poster's own, is no place: a re-read keeps the stored one, a
@@ -2162,7 +2169,10 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                     # A post that gives a listed game its time leaves it a game (watch-every-place 56).
                     row.update({k: old[k] for k in ("sport", "team_ids", "team_names", "team_shorts", "occasion") if old.get(k)})
                 # Which writer wins on each fact: writer_wins.TABLE (codebase-health-3 04). apply_judged writes the change.
-                decided = writer_wins.decide(old, "source", dict(row, status=g["status"]))
+                if (is_game(row) and old["status"] == "rejected" and old.get("review_reason") != "wrong_title"
+                        and set(row.get("team_ids") or []) == set(old.get("team_ids") or [])):
+                    row["title"] = old["title"]  # a game taken out: the same teams in new words aren't another look (event-of-the-day 04)
+                decided = writer_wins.decide(old, "source", dict(row, status=g["status"], game=is_game(row)))
                 row.update(decided)
                 if (old["status"] == "rejected" and old.get("review_reason") not in (None, "not_event")
                         and any(row.get(k) != old.get(k) for k in ("title", "event_date", "start_time", "all_day", "location"))):
@@ -2406,7 +2416,7 @@ def report(items, r):
         print(f"[ask] {n['title']!r} ({n['source_name']}): same story as one of {len(candidates)} from its place? "
               "Not asked: it goes up")
     for g in r["events"]:
-        if g["row"] and len(g["row"]["title"]) > TITLE_MAX:
+        if g["row"] and len(g["row"]["title"]) > TITLE_MAX and not is_game(g["row"]):
             print(f"[long title] {g['row']['title']!r}: over {TITLE_MAX}; give it a shorter one (title-and-place)")
     for n in r["news"]:
         if not headline_fits(n["title"]):
@@ -2421,8 +2431,11 @@ def t_long_titles_shortened_and_kept():
     chapel = item(title="Anniversary of the Dedication of Sacred Heart Chapel", source_uid="sisters:1")
     hockey = item(title="Sartell-Sauk Rapids Girls Hockey vs Fergus Falls", source_uid="mshsl:9",
                   game={"sport": "Girls Hockey", "teams": ["Sartell-Sauk Rapids", "Fergus Falls"]})
-    assert long_titles([chapel, hockey, item()]) == [chapel["title"], hockey["title"]], \
-        "every title over 40 is listed, a game's too: its reader writes it short, so this one is the judge's"
+    party = item(title="Vikings vs Colts on the Big Screen at Neighbors", source_uid="bar:1", interest="watch_sports")
+    assert long_titles([chapel, hockey, party, item()]) == [chapel["title"], party["title"]], \
+        "every title over 40 is listed but a game's, which names both teams (event-of-the-day 03); a bar's showing is no game"
+    night = item(title="Cathedral Boys Hockey vs Holy Family Catholic: Senior Night", source_uid="x:1", interest="watch_sports")
+    assert long_titles([night]) == [] and run([night])["events"][0]["row"]["title"] == night["title"], "a named game keeps its name"
     # One rule for a judged item and a listed row: a row whose teams nobody has added has no sport.
     row = lambda title, category="watch_sports", sport=None: {"title": title, "category": category, "sport": sport}
     assert [is_game(row(t)) for t in ("Boys Basketball vs Willmar · C-squad", "CSB Soccer vs Hamline: Senior Night",
@@ -2438,8 +2451,20 @@ def t_long_titles_shortened_and_kept():
                  location="Milk & Honey Ciders", source_name="Milk & Honey Ciders", source_uid="sisters:1")
     assert long_titles([chapel], [old]) == []
     assert run([chapel], [old])["events"][0]["row"]["title"] == "Sacred Heart Chapel Anniversary"
-    long_old = dict(old, title="Sartell-Sauk Rapids Girls Hockey vs Fergus Falls", source_uid="mshsl:9")
-    assert run([hockey], [long_old])["events"][0]["row"]["title"] == hockey["title"]
+    # A game listed before it named both teams takes its long title, on its own row, and once: the next read of the same
+    # schedule changes nothing and adds nothing (BP app event-of-the-day 04).
+    was = dict(old, title="Girls Hockey vs Fergus Falls", source_uid="mshsl:9", category="watch_sports")
+    got = run([hockey], [was])["events"]
+    assert [(g["id"], g["row"]["title"]) for g in got] == [(was["id"], hockey["title"])], got
+    again = run([hockey], [dict(was, title=hockey["title"])])["events"]
+    assert [(g["id"], g["row"]["title"], "title" in (g["change"] or {})) for g in again] == [(was["id"], hockey["title"], False)], again
+    gone = dict(was, status="rejected", review_reason="other", team_ids=got[0]["row"].get("team_ids"))
+    for title in (hockey["title"], "Sartell Girls Hockey vs Fergus Falls"):  # a double taken out stays out, its new title long or short
+        out = run([dict(hockey, title=title)], [gone])["events"]
+        assert [(g["row"]["title"], g["row"]["status"]) for g in out] == [(was["title"], "rejected")], out
+    for changed in ({"team_ids": ["another", "team"]}, {"review_reason": "wrong_title"}):  # who plays, or the wrong title itself: another look
+        out = run([hockey], [dict(gone, **changed)])["events"]
+        assert [g["row"]["status"] for g in out] == ["pending"], (changed, out)
 
 
 def t_news_titles_fit_their_two_lines():
@@ -3000,6 +3025,9 @@ def t_posted_twice():
     twin = dict(old, mentions=[{"source_name": "SJU Athletics", "source_url": game["source_url"], "source_uid": "4852614"}])
     moved = run([item(source_uid="4852614", **dict(game, start="2026-10-29T19:00:00-05:00"))], [twin])["events"][0]
     assert moved["id"] == old["id"] and moved["row"]["start_time"] == "7 PM" and moved["row"]["source_uid"] == "4168764", moved
+    night = dict(game, title="SJU Basketball vs Concordia-Moorhead: Senior Night")  # past 40, and still one game
+    again = run([item(source_uid="campus:2", **night)], [dict(old, title=night["title"], category="watch_sports")])["events"]
+    assert [e["id"] for e in again] == [old["id"]], "a long named game posted again lands on its row"
     at = dict(game, title="", place="Sartell High School Gym, Auxiliary", source_name="Sartell High School")
     levels = [item(source_uid="bound:c", **dict(at, title="Apollo Boys Basketball vs Sartell · C-squad")),
               item(source_uid="bound:c2", **dict(at, title="Apollo Boys Basketball vs Sartell · C2-squad"))]
@@ -3756,7 +3784,9 @@ WORDING = [  # (title, host, place) as read on 2026-10-14 -> (title, place) on t
     ("Saint John's University Rugby vs North Dakota State - SJU Red", "SJU Athletics", "Collegeville, Minn. / Radio Towers",
      "SJU Rugby vs North Dakota State: SJU Red", "Radio Towers, Collegeville"),
     ("Saint John's University Basketball vs St. Cloud State (Exhibition)", "SJU Athletics", "Collegeville, Minn., Sexton Arena",
-     "SJU Basketball vs St. Cloud State", "Sexton Arena, Collegeville"),
+     "SJU Basketball vs St. Cloud State: Exhibition", "Sexton Arena, Collegeville"),
+    ("Cathedral Boys Hockey vs Academy of Holy Angels", "Cathedral High School", "Municipal Athletic Complex",
+     "Cathedral Boys Hockey vs Academy of Holy Angels", "Municipal Athletic Complex"),  # not "Boys Hockey vs …" (2026-12-24)
     ("CSB+SJU Jazz Ensemble", "CSB SJU", "Colman Theatre, Benedicta Arts Center",
      "Jazz Ensemble", "Colman Theatre, Benedicta Arts Center"),
     ("CSB/SJU Jazz Ensemble", "City of St. Joseph", "", "CSB SJU Jazz Ensemble", ""),
@@ -3801,9 +3831,10 @@ WORDING = [  # (title, host, place) as read on 2026-10-14 -> (title, place) on t
 
 def t_wording():
     for title, host, place, want_title, want_place in WORDING:
-        got = (tidy_title(title, host), tidy_place(place))
+        event = not GAME_TITLE.match(title)  # a game keeps its night's name, as the writer sends it
+        got = (tidy_title(title, host, event), tidy_place(place))
         assert got == (want_title, want_place), (title, got)
-        assert (tidy_title(got[0], host), tidy_place(got[1])) == got, f"tidying twice changes {title!r}"
+        assert (tidy_title(got[0], host, event), tidy_place(got[1])) == got, f"tidying twice changes {title!r}"
         assert "/" not in got[0].replace("w/", ""), got
     r = run([item(title="Advent Sacred Pause • Virtual", place="104 Chapel Lane, Saint Joseph, MN"),
              item(title="College of Saint Benedict Soccer vs Hamline", place="St. Joseph, Minn., CSB Stadium",

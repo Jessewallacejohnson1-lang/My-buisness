@@ -17,6 +17,9 @@ enum ContactsPrompt {
         return [springboard, sheet].lazy.map { $0.buttons.matching(allow).firstMatch }.first { $0.exists && $0.isHittable }
     }
 
+    /// Whether the prompt is up.
+    static var isUp: Bool { button != nil }
+
     /// Allows it until `done`, for at most 20 s. One tap a round: the sheet's button tapped while SpringBoard's
     /// alert still leaves goes stale.
     static func allow(until done: () -> Bool) {

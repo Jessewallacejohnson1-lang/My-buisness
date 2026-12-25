@@ -42,8 +42,8 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
 
 ## The tab bar
 
-- **One slot per tab in `Tab.bar(business:)`** `[test]` (`TabBarTests`): Town, Friends, Search; an Owner's
-  Town, Insights, Search. No compose entry in the bar: the Post button beside it on Town posts. Your Profile
+- **One slot per tab in `Tab.bar(business:)`** `[test]` (`TabBarTests`): Town, Search, Friends; an Owner's
+  Town, Search, Insights. No compose entry in the bar: the Post button beside it on Town posts. Your Profile
   is not a tab: the round button at the top right of Town and Search pushes it (`YouButton`,
   `Opener.Target.profile`, BP app you-tab 17). The map is not a tab either: a `.fullScreenCover` from
   Search's map and an Event page's.

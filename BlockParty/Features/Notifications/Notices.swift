@@ -260,6 +260,9 @@ final class Notices {
         async let changes = try? read()
         async let names = try? readNamed()
         let (fresh, freshNames) = await (changes, names)
+        // The bell says people commented: the post's pill says so too (BP app break-it 29).
+        CommentThread.read(posts: (freshNames ?? []).compactMap(\.post))
+        CommentThread.read(news: (freshNames ?? []).compactMap(\.news))
         // Animated, so the bell's dot grows in rather than pops.
         withAnimation(.snappy) {
             if let freshNames { named = freshNames }

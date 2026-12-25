@@ -55,6 +55,14 @@ struct ProfileFace {
         return parts
     }
 
+    /// A neighbour's followers with your own Follow or Unfollow laid over `get_profile`'s number, so it moves the
+    /// moment you tap, as a Place's does (break-it 23). `countsYou`: you followed them at that read, so the number
+    /// already has you; nil when that isn't known, and the number shows as it was sent.
+    static func followers(read: Int?, countsYou: Bool?, following: Bool) -> Int? {
+        guard let read, let countsYou else { return read }
+        return max(0, read + (following ? 1 : 0) - (countsYou ? 1 : 0))
+    }
+
     /// The next plans of a list in the Calendar's order (`YouCalendar.going`): those not over
     /// yet, three at most.
     static func nextPlans(_ events: [DailyEvent], now: Date) -> [DailyEvent] {
@@ -227,8 +235,6 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var openFollowers: (() -> Void)? = nil
     /// Your own page: Start a group, the last row of Groups (BP app start-a-group 02); nil on a neighbour's.
     var startGroup: (() -> Void)? = nil
-    /// A Join on one of Groups to join, so it holds Joined before it moves up into your Groups (first-look 07).
-    var joined: (TownGroup) -> Void = { _ in }
     /// Your own page once a Place is yours: a tap on your name opens Switch (business-accounts 09).
     var switchName: () -> Void = {}
 
@@ -532,7 +538,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                               action: startGroup)
                     .padding(.top, Sizes.rowTop)
                 ForEach(face.toJoin) { group in
-                    GroupJoinRow(group: group, joined: joined, tile: Sizes.tile, corner: Sizes.tileCorner,
+                    GroupJoinRow(group: group, tile: Sizes.tile, corner: Sizes.tileCorner,
                                  font: .apple(16, weight: .semibold), side: 0, height: nil)
                         .padding(.top, Sizes.rowTop)
                 }

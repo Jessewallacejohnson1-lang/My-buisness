@@ -108,9 +108,9 @@ nonisolated enum LaunchFlags {
         /// `-feed-scrolled-y 900000` lands at the list's end, where the Town feed asks for what comes after it,
         /// the mix (town-feed 92).
         case feedScrolledY = "-feed-scrolled-y"
-        /// `-dead-photos` makes every photo link dead (the app's card photo view reads none, bundled ones too), so a
-        /// still shows what each screen draws where its picture can't load (codebase-health-5 04). Logos have their
-        /// own reads and still load.
+        /// `-dead-photos` makes every photo link dead (the app's card photo view and the Share card read none, bundled
+        /// ones too), so a still shows what each screen draws where its picture can't load (codebase-health-5 04).
+        /// Logos have their own reads and still load.
         case deadPhotos = "-dead-photos"
         /// `-forget-photos` empties the kept photos and logos (the feed's photo cache and the logo cache) at launch, so
         /// a `-read-ahead-log` count of `READY` and `BLANK` lines starts cold on a phone that can't be wiped (tab-lag
@@ -139,11 +139,6 @@ nonisolated enum LaunchFlags {
         /// `-friends-none` (with `-town-samples -open-tab friends`) gives the sample page no friends, no requests and no
         /// friends going, keeping the sample suggestions: the Friends page a new neighbour sees (friends 21).
         case friendsNone = "-friends-none"
-        /// `-friends-words <text>` opens the Friends tab's search with those words typed, as Search's `-search-words`
-        /// does; it does not switch tabs, so add `-open-friends` (or `-open-tab friends`) to land there. It finds
-        /// neighbours on the live database for a real account, the sample neighbours under `-town-samples`, and every
-        /// search fails under `-town-offline`.
-        case friendsWords = "-friends-words"
         /// `-start-group <name>` opens the Friends tab's Start a group sheet with that name typed and a bundled photo
         /// picked, since nothing types on the simulator (BP app start-a-group 02, 12); add `-open-friends` to start on
         /// that tab. Add `-group-invite` to push Invite friends inside the sheet, or `-group-admin` to open the sample
@@ -354,7 +349,7 @@ nonisolated enum LaunchFlags {
         /// `-open-friends` opens the Friends tab, the middle tab. For a real account it finds neighbours on the live
         /// database; `-town-samples` gives it sample neighbours on town photos instead (two asking you, three friends,
         /// one you asked, and a BP-yellow dot on the Friends tab), and `-town-offline` makes every search and friends
-        /// read fail. `-friends-words` opens it with words typed, and with `-town-samples`, `-friends-fail` makes every
+        /// read fail. With `-town-samples`, `-friends-fail` makes every
         /// Add friend, Cancel, Confirm and Delete fail and `-friends-limit` makes Add friend hit the daily limit.
         case openFriends = "-open-friends"
         /// `-open-map` raises the map on launch, a full-screen cover with its own close X (BP app
@@ -463,8 +458,9 @@ nonisolated enum LaunchFlags {
         /// no reads (its only real entry is an admin's profile, which a clean simulator can't reach), over fixed items:
         /// a neighbour's Event the check didn't answer, an everyday post, a post with three bundled photos, found
         /// Events copied from the City's, three reported Events (a made-up scam, the first real report and a post
-        /// edited after its report) and a reported message; the other items' pictures come from the live places bucket.
-        /// A decision takes about 400 ms and writes nowhere; an item's Event page opens with the preview's own actions.
+        /// edited after its report), a reported message and a neighbour's new Group; the other items' pictures come from
+        /// the live places bucket. A decision takes about 400 ms and writes nowhere; an item's Event page, and the
+        /// Group's page, open with the preview's own actions.
         /// Add `-review-queue-fail` to make every decision fail.
         case reviewQueuePreview = "-review-queue-preview"
         /// `-scroll-log` prints `SCROLLLOG offset=<pt> hidden=<true|false>` for every offset the Town feed's scroll
@@ -543,6 +539,9 @@ nonisolated enum LaunchFlags {
         /// Honey Ciders (town-feed 58): both places' real ids and saved logos, read from the network, so the card's two
         /// stacked marks, the menu a tap on them opens and the Event page's two host rows show.
         case townCollab = "-town-collab"
+        /// `-town-game-no-place` (with `-town-games`) puts the first sample game at no one place, its place line a town
+        /// alone, "St. Peter", so its page's place row shows plain, with no arrow and no press (BP app no-one-place 01).
+        case townGameNoPlace = "-town-game-no-place"
         /// `-town-games` (with `-town-samples`) puts four game cards first (game-card 02): SJU vs Gustavus to come, and
         /// the finals SJU 33-23 Concordia, Sartell 6-0 Sauk Rapids-Rice and Sartell's 2-2 tie with Anoka, the schools'
         /// saved logos read from the network. The sport flags (`-town-volleyball`, `-town-soccer`,
@@ -647,6 +646,10 @@ nonisolated enum LaunchFlags {
         /// Take out of Community in it (friends 24). With `-town-posts` alone her post is a picked Community story: it
         /// shows "In Community" and sits among the Community tab's stories.
         case townPostsYours = "-town-posts-yours"
+        /// `-town-posts-place <name>` (with `-town-posts`) has Marlene's post posted as a Place of that name (Bad Habit
+        /// Brewing's real id), and its Comments show the box though the sample run has no account, so the box's
+        /// words for a Place's post can be shot: "Add a comment for Bad Habit Brewing" (BP app break-it 26).
+        case townPostsPlace = "-town-posts-place"
         /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
         /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending
         /// nothing, so its "Couldn't save your profile" shows; every Join, heart and save gets no answer, so it stays

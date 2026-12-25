@@ -38,13 +38,13 @@ final class OpenerTests: XCTestCase {
 
     /// An opener over the session's models, the Town feed holding e1 and e2, Search a Place with a logo, one with none
     /// and Cathedral's school, and `groups` what a Groups read answers, read once when it holds any (nil: no signal).
-    /// `later`: Events the feed's reads after the first add.
-    private func made(groups: [TownGroup]? = [], tab: Tab = .town,
-                      later: [String] = []) async -> (Opener, TownFeed, SearchModel, RealLifeActions, Box) {
+    /// `later`: Events the feed's reads after the first add. `cards`: more the Town feed holds from the start.
+    private func made(groups: [TownGroup]? = [], tab: Tab = .town, later: [String] = [],
+                      cards: [FeedCardItem] = []) async -> (Opener, TownFeed, SearchModel, RealLifeActions, Box) {
         let actions = RealLifeActions(signedIn: true, needsAccount: true, hold: .zero, flip: .zero,
                                       setGoing: { _, _ in }, setHeart: { _, _ in })
         let entry = { [self] (id: String) in TownFeedEntry(card: card(id), leavesAt: now.addingTimeInterval(86_400)) }
-        var entries = ["e1", "e2"].map(entry)
+        var entries = ["e1", "e2"].map(entry) + cards.map { TownFeedEntry(card: $0, leavesAt: now.addingTimeInterval(86_400)) }
         let feed = TownFeed(read: { entries }, actions: actions)
         await feed.refresh()
         entries += later.map(entry)
@@ -268,6 +268,21 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.last, .push(sewing))
     }
 
+    /// A link in a post's words or a comment's (break-it 27): a #tag opens its own page, a name its page, and a Place
+    /// Search can't open says nothing opened, so a comment's sheet stays up.
+    func testAWordsLinkOpensItsPage() async throws {
+        let (opener, _, search, _, _) = await made()
+        let door: HostOpener = opener.hostDoor
+        XCTAssertTrue(door.openWords(.tag("JoeTownNights")))
+        XCTAssertEqual(opener.last, .push(TagRoute(tag: "JoeTownNights")))
+        XCTAssertTrue(door.openWords(.name(AtName(kind: .place, id: "place-plain", name: "Plain Shop"))))
+        let item = try XCTUnwrap(search.items.first { $0.placeID == "place-plain" })
+        XCTAssertEqual(opener.last, .push(PlaceRoute(item: item)))
+        let before = opener.path.count
+        XCTAssertFalse(door.openWords(.name(AtName(kind: .place, id: "place-unknown", name: "Gone"))))
+        XCTAssertEqual(opener.path.count, before, "nothing pushed")
+    }
+
     // MARK: Tabs, the map, News and links
 
     /// A tab target switches only when another tab is up.
@@ -457,27 +472,28 @@ final class OpenerTests: XCTestCase {
     /// feed has it; one left on the feed opens it (added-pill 07). "added an event: …" opens its Event, though ROCORI's
     /// page is known.
     func testTheBellsAddedRowOpensWhatItNames() async throws {
-        let (opener, _, _, _, _) = await made()
         let away = hosted("away", host: "Albany High School", game: awayGame)
         let concert = hosted("concert", host: "Paramount Center")
-        let feed = [concert, away].compactMap(YouCalendar.event(from:))
-        func added(_ name: String, _ ids: [String]) -> HelloItem.Added {
-            HelloItem.Added(name: name, day: "2026-12-01", eventId: ids[0], title: "", eventDate: nil, startTime: nil,
-                            count: ids.count, picture: nil, pictureIsPhoto: false, photo: nil, eventIds: ids)
+        let (opener, _, _, _, _) = await made(cards: [concert, away])
+        func added(_ name: String, _ ids: [String]) -> HelloItem {
+            HelloItem(what: .added(HelloItem.Added(name: name, day: "2026-12-01", eventId: ids[0], title: "", eventDate: nil,
+                                                   startTime: nil, count: ids.count, picture: nil, pictureIsPhoto: false,
+                                                   photo: nil, eventIds: ids)), at: now)
         }
-        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away", "concert"]), town: feed, follows: [rocori]))()
+        let mine = [rocori]
+        opener.follows = { mine }
+        try XCTUnwrap(opener.bellRow(added("ROCORI", ["away", "concert"])))()
         XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)))
         let unknown = [row(.place, "place-unknown", "Paramount Center")]
-        try XCTUnwrap(opener.hostDoor.bellRow(added("Paramount Center", ["concert", "away"]), town: feed,
-                                              follows: unknown))()
+        opener.follows = { unknown }
+        try XCTUnwrap(opener.bellRow(added("Paramount Center", ["concert", "away"])))()
         XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: concert)), "no page known: the newest Event")
-        try XCTUnwrap(opener.hostDoor.bellRow(added("Paramount Center", ["gone", "concert"]), town: feed,
-                                              follows: unknown))()
+        try XCTUnwrap(opener.bellRow(added("Paramount Center", ["gone", "concert"])))()
         XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: concert)),
                        "the newest has left the Town feed: the one left, as the row's \"added an event\" says")
-        XCTAssertNil(opener.hostDoor.bellRow(added("Paramount Center", ["gone"]), town: feed, follows: unknown),
-                     "none left and no page known: nothing")
-        try XCTUnwrap(opener.hostDoor.bellRow(added("ROCORI", ["away"]), town: feed, follows: [rocori]))()
+        XCTAssertNil(opener.bellRow(added("Paramount Center", ["gone"])), "none left and no page known: nothing")
+        opener.follows = { mine }
+        try XCTUnwrap(opener.bellRow(added("ROCORI", ["away"])))()
         XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: away)), "one Event: that Event")
     }
 
@@ -489,20 +505,138 @@ final class OpenerTests: XCTestCase {
         away.followed = "ROCORI"
         var concert = hosted("concert", host: "Paramount Center")
         concert.followed = "ROCORI"
-        let rocoriItem = try XCTUnwrap(HelloItem.Added.found([away, concert], now: now).first)
-        XCTAssertEqual(rocoriItem.count, 2)
-        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, town: [], follows: nil))()
+        let rocoriAdded = try XCTUnwrap(HelloItem.Added.found([away, concert], now: now).first)
+        XCTAssertEqual(rocoriAdded.count, 2)
+        let rocoriItem = HelloItem(what: .added(rocoriAdded), at: now)
+        opener.follows = { nil }
+        try XCTUnwrap(opener.bellRow(rocoriItem))()
         let side = try XCTUnwrap(awayGame.teams.last)
         XCTAssertEqual(opener.last, .push(side), "gone from the feed: ROCORI's page, kept")
-        try XCTUnwrap(opener.hostDoor.bellRow(rocoriItem, town: [], follows: [rocori]))()
+        let mine = [rocori]
+        opener.follows = { mine }
+        try XCTUnwrap(opener.bellRow(rocoriItem))()
         XCTAssertEqual(opener.last, .push(Game.Team(followed: rocori)), "your own follow first")
 
         var knit = hosted("knit", host: sewing.name)
         knit.followed = sewing.name
         knit.groupID = sewing.id
-        let sewingItem = try XCTUnwrap(HelloItem.Added.found([knit], now: now).first)
-        try XCTUnwrap(opener.hostDoor.bellRow(sewingItem, town: [], follows: []))()
+        let sewingItem = HelloItem(what: .added(try XCTUnwrap(HelloItem.Added.found([knit], now: now).first)), at: now)
+        opener.follows = { [] }
+        try XCTUnwrap(opener.bellRow(sewingItem))()
         XCTAssertEqual(opener.last, .push(sewing), "one Event gone from the feed: its Group's page")
+    }
+
+    // MARK: A notification's tap, from its hello pill and from its bell row (BP app codebase-health-5 02)
+
+    /// Every kind, for the table below: a new one doesn't build until `kind` names it here, and the table fails
+    /// until it has a row.
+    private enum Kind: CaseIterable {
+        case joined, accepted, final, added, posted, post, claim, request, crowd, attended
+    }
+
+    private func kind(_ what: HelloItem.What) -> Kind {
+        switch what {
+        case .joined: .joined
+        case .accepted: .accepted
+        case .final: .final
+        case .added: .added
+        case .posted: .posted
+        case .post: .post
+        case .claim: .claim
+        case .request: .request
+        case .crowd: .crowd
+        case .attended: .attended
+        }
+    }
+
+    /// Every kind of notification, a row for each state it has: what a tap on its hello pill opens, and what a tap on
+    /// its bell row opens (nil: nothing). `.hello` is the pill's own target, opened as the pill opens it. Six rows
+    /// differ, as they did before the two were one table: a final, an "added" one, your Event waiting, a post that
+    /// didn't go up, a linked Claim with no Place, and the Event you went to, which the bell never lists.
+    func testEachKindsPillAndBellRowOpen() async throws {
+        let (opener, feed, _, _, _) = await made()
+        opener.follows = { nil }
+        let town = feed.events
+        let e1 = try XCTUnwrap(feed.cards.first { $0.id == "e1" })
+        let final = try XCTUnwrap(HelloItem.Final(TeamFinal.sample(won: true)))
+        let school = try XCTUnwrap(final.teamPage)
+        let noPage = try JSONDecoder().decode(HelloItem.Final.self,
+                                              from: Data(#"{"eventId": "g9", "team": "Gusties", "text": "Gusties beat Tommies 3–1"}"#.utf8))
+        let added = HelloItem.Added(name: "City of St. Joseph", day: "2026-12-01", eventId: "e1", title: "Event e1",
+                                    eventDate: nil, startTime: nil, count: 1, picture: nil, pictureIsPhoto: false, photo: nil,
+                                    eventIds: ["e1"])
+        func posted(live: Bool, turnedDown: Bool? = nil) -> HelloItem.Posted {
+            HelloItem.Posted(eventId: "mine", title: "Seed Swap", photo: nil, live: live, eventDate: "2026-12-12",
+                             startTime: "18:00", location: "Bad Habit Brewing", turnedDown: turnedDown)
+        }
+        func post(up: Bool) -> HelloItem.Post { HelloItem.Post(id: "p1", picture: nil, photo: false, up: up) }
+        func claim(entry: String?, linked: Bool) -> HelloItem.Claim {
+            HelloItem.Claim(id: "c1", entry: entry, place: "Bruno Press", logo: nil, linked: linked, at: now)
+        }
+        let turnedDown = claim(entry: "entry-place-logo", linked: false)
+        let request = HelloItem.Request(id: "r1", name: "Joe's Pizza", why: nil, at: now)
+        let crowd = HelloItem.Crowd(eventId: "e1", title: "Trivia Night", going: 64, record: nil, kind: "place",
+                                    target: "bad-habit-brewing", name: "Bad Habit Brewing", picture: nil, photo: false,
+                                    ended: now, line: "64 neighbours were Going to Trivia Night", confetti: nil)
+        let attended = HelloItem.Attended(try XCTUnwrap(town.first { $0.item.id == "e1" }), week: "2026-12-07",
+                                          line: "You made it to Event e1")
+
+        let table: [(String, HelloItem.What, pill: HelloDrop.Target?, bell: HelloItem.Bell?)] = [
+            ("a contact joined", .joined(sam), .person(sam), .hello(.person(sam))),
+            ("a friend request accepted", .accepted(sam), .person(sam), .hello(.person(sam))),
+            ("a final, its school has a page", .final(final), .eventID(final.eventId, page: school), .team(school)),
+            ("a final, no page", .final(noPage), .eventID("g9", page: nil), nil),
+            // Which page or Event the bell's "added" row opens is the Opener's rule, held by the two tests above
+            // (`testTheBellsAddedRowOpensWhatItNames`, `…OpensItsKeptPageOnceItsEventsHaveGone`).
+            ("what you follow added an Event", .added(added), .event(e1), .added(added)),
+            ("your Event, live", .posted(posted(live: true)), .event(posted(live: true).card), .event(posted(live: true).card)),
+            ("your Event, waiting for Review", .posted(posted(live: false)), .town, nil),
+            ("your Event, turned down", .posted(posted(live: false, turnedDown: true)),
+             .newEvent(posted(live: false, turnedDown: true)), .hello(.newEvent(posted(live: false, turnedDown: true)))),
+            ("your post, up", .post(post(up: true)), .post("p1"), .hello(.post("p1"))),
+            ("your post didn't go up", .post(post(up: false)), .newPost, nil),
+            ("your Claim linked, a Place", .claim(claim(entry: "entry-place-logo", linked: true)),
+             .place("entry-place-logo"), .hello(.place("entry-place-logo"))),
+            ("your Claim linked, no Place", .claim(claim(entry: nil, linked: true)), .town, nil),
+            ("your Claim turned down", .claim(turnedDown), .mail(turnedDown.mail), .hello(.mail(turnedDown.mail))),
+            ("your request turned down", .request(request), .addBusiness, .hello(.addBusiness)),
+            ("your Event's crowd", .crowd(crowd), .insights(crowd), .hello(.insights(crowd))),
+            ("the Event you went to", .attended(attended), .event(attended.card), nil),
+        ]
+        for (name, what, pill, bell) in table {
+            let item = HelloItem(what: what, at: now)
+            XCTAssertEqual(item.message(town: town, now: now)?.target, pill, "the pill: \(name)")
+            XCTAssertEqual(item.bell, bell, "the bell row: \(name)")
+            XCTAssertEqual(opener.bellRow(item) == nil, bell == nil, "a row that opens nothing stays still: \(name)")
+        }
+        XCTAssertEqual(Set(table.map { kind($0.1) }), Set(Kind.allCases), "every kind has a row")
+    }
+
+    /// Each thing a bell row opens lands where it did when the bell's page decided it: the pill's target the pill's
+    /// way, a final's school's page, and your own Event's page as one not counted as a Town feed open.
+    func testABellRowsTapLandsWhereItDid() async throws {
+        let (opener, feed, _, _, box) = await made()
+        let final = try XCTUnwrap(HelloItem.Final(TeamFinal.sample(won: true)))
+        try XCTUnwrap(opener.bellRow(HelloItem(what: .final(final), at: now)))()
+        XCTAssertEqual(opener.last, .push(try XCTUnwrap(final.teamPage)), "a final: its school's page, though Town is known")
+        XCTAssertEqual(box.selected, [])
+
+        try XCTUnwrap(opener.bellRow(HelloItem(what: .accepted(sam), at: now)))()
+        XCTAssertEqual(opener.last, .push(sam), "a neighbour: their page, as the pill's")
+
+        let claim = HelloItem.Claim(id: "c1", entry: nil, place: "Bruno Press", logo: nil, linked: false, at: now)
+        try XCTUnwrap(opener.bellRow(HelloItem(what: .claim(claim), at: now)))()
+        XCTAssertEqual(box.links, [claim.mail], "a Claim turned down: the email, as the pill's")
+
+        // Your own Event the Town feed has: the feed's card. One it hasn't: the card made from what was sent.
+        func mine(_ id: String) -> HelloItem.Posted {
+            HelloItem.Posted(eventId: id, title: "Seed Swap", photo: nil, live: true, eventDate: "2026-12-12",
+                             startTime: "18:00", location: "Bad Habit Brewing")
+        }
+        try XCTUnwrap(opener.bellRow(HelloItem(what: .posted(mine("e2")), at: now)))()
+        XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: try XCTUnwrap(feed.cards.first { $0.id == "e2" }))))
+        try XCTUnwrap(opener.bellRow(HelloItem(what: .posted(mine("far-off")), at: now)))()
+        XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: mine("far-off").card)))
     }
 
     // MARK: A code or a Group's link from the camera

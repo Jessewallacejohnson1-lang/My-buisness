@@ -1,10 +1,11 @@
 //
 //  SearchOpening.swift
-//  Block Party — Search's All page under the Happening map (BP app backlog 75): the friends Going, each with their
-//  next plan in a Notes bubble (or Suggested for you when no friend is Going), For you's big cards of today's Events
-//  that fit you, and Popular this weekend. Round 3's mock, which Jesse said yes to ("yes agree make sure building it
-//  gives it a bp feeling ui", 2026-12-17; BP app `references/search-opening/r3/`), in the app's own pieces: Font Dubai
-//  titles, the charcoal Attend pill, the Friends tab's suggestion cards, the Picture press.
+//  Block Party — Search's All page under the Happening map and the tiles (BP app backlog 75): the friends Going, each
+//  with their next plan in a Notes bubble (or Suggested for you when no friend is Going), Popular this weekend, and
+//  For you's big cards of today's Events that fit you (in that order since backlog 130). Round 3's mock, which
+//  Jesse said yes to ("yes agree make sure building it gives it a bp feeling ui", 2026-12-17; BP app
+//  `references/search-opening/r3/`), in the app's own pieces: Font Dubai titles, the charcoal Attend pill, the
+//  Friends tab's suggestion cards, the Picture press.
 //
 
 import SwiftUI
@@ -135,8 +136,8 @@ enum SearchOpening {
 
 // MARK: - Friends are going, or Suggested for you
 
-/// Right under the map: each friend once with their next Going, as the Friends tab reads it; with no friend Going,
-/// the Friends tab's suggestion cards; with neither, nothing, and For you moves up.
+/// Right under the tiles: each friend once with their next Going, as the Friends tab reads it; with no friend Going,
+/// the Friends tab's suggestion cards; with neither, nothing, and Popular this weekend moves up.
 struct OpeningFriends: View {
     let now: Date
     /// The Town feed is still being read: no row yet, so Suggested for you never shows and then turns into friends.
@@ -176,9 +177,8 @@ struct OpeningFriends: View {
         #if DEBUG
         if LaunchFlags.has(.searchNoFriendsGoing) { return [] }
         #endif
-        return DailyEvent.sampleFriendsGoing(now: now) ?? FriendsHomePage.going(
-            FriendsHomePage.cards(feed: townFeed.cards, hides: townFeed.hides, calendar: model.calendar, now: now),
-            now: now)
+        return DailyEvent.sampleFriendsGoing(now: now)
+            ?? model.calendar.friendsGoing(feed: townFeed.cards, hides: townFeed.hides, now: now)
     }
 }
 
@@ -187,7 +187,7 @@ private struct FriendNote: View {
     let plan: SearchOpening.FriendPlan
     let now: Date
 
-    private var when: String { SearchModel.eventLine(now: now)(plan.event) }
+    private var when: String { SearchModel.eventLine(now: now, dates: false)(plan.event) }
 
     var body: some View {
         NavigationLink(value: plan.event.item) {

@@ -62,6 +62,10 @@ extension Opener {
 struct LaunchPreview: View {
     static let flags: [LaunchFlags.Flag] = [.feedCardGallery, .townFeedPreview, .reviewQueuePreview, .showSkeletons]
     static var asked: Bool { flags.contains(where: LaunchFlags.has) }
+    /// What a waiting Group's page reads beside the actions, when the Review queue opens it (BP app break-it 16).
+    @State private var groups = GroupsModel(supabase: .app)
+    @State private var search = SearchModel(supabase: .app)
+    @State private var profile = ProfileModel()
 
     var body: some View {
         Group {
@@ -79,6 +83,9 @@ struct LaunchPreview: View {
             }
         }
         .environment(RealLifeActions.preview)
+        .environment(groups)
+        .environment(search)
+        .environment(profile)
     }
 }
 #endif

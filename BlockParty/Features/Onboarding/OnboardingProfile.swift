@@ -116,6 +116,10 @@ struct OnboardingCalledStep: View {
                                typing: typing, submit: submit)
         }
         .onAppear { if !voiceOver { typing.wrappedValue = .shown } }
+        // The line stops at the limit as it is typed, as Edit profile's does.
+        .onChange(of: store.name) { _, v in
+            if v.count > ProfileModel.nameLimit { store.name = ProfileModel.typedName(v) }
+        }
     }
 }
 
