@@ -31,6 +31,7 @@ final class LinkSiteTests: XCTestCase {
             ("https://m.startribune.com/x", nil, "startribune.com", "startribune"),
             ("https://Better-with-age-2027.eventbrite.com", nil, "Better-with-age-2027.eventbrite.com",
              "Better-with-age-2027.eventbrite"),
+            ("https://m.me/krewe", nil, "m.me", "m"),
             ("http://localhost/x", nil, "localhost", "localhost"),
         ]
         for line in table {
