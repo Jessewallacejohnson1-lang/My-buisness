@@ -133,8 +133,6 @@ final class ContactsMatch {
         /// Said no, or not allowed: the line and Allow in Settings.
         case off
         case failed
-        /// The 6th check today.
-        case limit
         case ready(onApp: [Neighbor], invite: [PhoneContact])
     }
 
@@ -143,11 +141,14 @@ final class ContactsMatch {
     /// is spent (the review: five profiles opened used up the day's five).
     private var started = false
     private let match: ([String], [String]) async throws -> [(code: String, neighbor: Neighbor)]
+    /// The account's last answer, kept on the phone (`ContactsKept`); nil with no session or none kept.
+    private let kept: () -> ContactsKept.Kept?
 
     init(match: @escaping ([String], [String]) async throws -> [(code: String, neighbor: Neighbor)] = {
         try await CommunityAPI(.app).matchContacts(emails: $0, phones: $1)
-    }) {
+    }, kept: (() -> ContactsKept.Kept?)? = nil) {
         self.match = match
+        self.kept = kept ?? { (try? Supabase.app.userID).flatMap { ContactsKept.read($0) } }
     }
 
     func load(again: Bool = false) async {
@@ -172,28 +173,37 @@ final class ContactsMatch {
         let sorted = contacts.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         // The faces row's contacts first: the row trusts today's kept match (friends 22).
         let send = FriendsFacesPick.send(sorted)
+        let ready = { (found: [(code: String, neighbor: Neighbor)]) in
+            State.ready(onApp: found.map(\.neighbor), invite: ContactCodes.invite(sorted, matched: Set(found.map(\.code))))
+        }
+        // The kept answer shows at once and the check's answer takes its place; at the day's limit, or with no
+        // connection, it stays (break-it 22).
+        let last = kept()?.found.map { (code: $0.code, neighbor: $0.neighbor) }
+        if let last { state = ready(last) }
         do {
-            let found = send.emails.isEmpty && send.phones.isEmpty ? [] : try await match(send.emails, send.phones)
-            state = .ready(onApp: found.map(\.neighbor),
-                           invite: ContactCodes.invite(sorted, matched: Set(found.map(\.code))))
+            // Its own task, so Back mid-check doesn't drop an answer the server has counted: it's kept.
+            let match = match
+            state = ready(send.emails.isEmpty && send.phones.isEmpty ? []
+                          : try await Task { try await match(send.emails, send.phones) }.value)
         } catch let error as SupabaseError where error.message == "contacts_limit" {
-            state = .limit
+            // The 6th check today. Invite never needed the server: with nothing kept, it shows alone.
+            if last == nil { state = ready([]) }
         } catch {
-            // Left mid-check (Back on onboarding's Contacts, or off the Friends page): not a failure, so
-            // the next visit checks again rather than saying the connection failed.
-            if Task.isCancelled { started = false; return }
-            state = .failed
+            if last == nil { state = .failed }
         }
     }
 
     /// Contacts on Block Party who joined since a time, newest first, for the hello pill
     /// (hello-drop 04). Only with Contacts already allowed (it never asks) and a real account; it
-    /// spends one of the day's 5 checks. nil when it can't check.
+    /// spends one of the day's 5 checks unless today's answer is kept. nil when it can't check.
     static func joined(since: Date) async -> [Neighbor]? {
         guard AuthStore.shared.hasAccount else { return nil }
         switch CNContactStore.authorizationStatus(for: .contacts) {
         case .notDetermined, .denied, .restricted: return nil
         default: break
+        }
+        if let today = today((try? Supabase.app.userID).flatMap { ContactsKept.read($0) }) {
+            return newcomers(today, since: since)
         }
         let store = CNContactStore()
         let contacts = await Task.detached { Self.read(store, photos: false) }.value
@@ -205,6 +215,11 @@ final class ContactsMatch {
               let found = try? await CommunityAPI(.app).matchContacts(emails: send.emails, phones: send.phones)
         else { return nil }
         return newcomers(found.map(\.neighbor), since: since)
+    }
+
+    /// Today's kept answer, for the pill: with one, it spends no check and reads no contacts (break-it 22).
+    nonisolated static func today(_ kept: ContactsKept.Kept?, day: String = ContactsKept.day()) -> [Neighbor]? {
+        kept.flatMap { $0.day == day ? $0.found.map(\.neighbor) : nil }
     }
 
     /// Who the pill may name: someone you could still add (not a friend, a request either way, or
@@ -267,8 +282,6 @@ struct FriendsContactsPage: View {
             ContactsNote(title: nil, line: FeedStateCopy.retryMessage, button: "Try again") {
                 Task { await model.load(again: true) }
             }
-        case .limit:
-            ContactsNote(title: nil, line: "You've reached today's limit. Try again tomorrow.")
         case .ready(let onApp, let invite):
             promise
             // Less anyone you just blocked.

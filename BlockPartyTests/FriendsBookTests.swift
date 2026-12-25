@@ -869,24 +869,86 @@ final class ContactsMatchTests: XCTestCase {
         XCTAssertEqual(invite.count, 1, "Ana matched; Cal has no phone; Ben's number saved twice shows once")
     }
 
-    func testTheSixthCheckOfTheDaySaysSoAndOfflineSaysTryAgain() async {
-        let limited = ContactsMatch(match: { _, _ in throw SupabaseError(message: "contacts_limit", status: 400) })
-        await limited.show([PhoneContact(id: "a", name: "Ana", phone: "1", thumbnail: nil, emailCodes: ["e"])])
-        XCTAssertEqual(limited.state, .limit)
-        let offline = ContactsMatch(match: { _, _ in throw URLError(.notConnectedToInternet) })
-        await offline.show([PhoneContact(id: "a", name: "Ana", phone: "1", thumbnail: nil, emailCodes: ["e"])])
-        XCTAssertEqual(offline.state, .failed)
+    // MARK: The kept answer and the day's limit (break-it 22)
+
+    private static let ana = PhoneContact(id: "a", name: "Ana", phone: "1", thumbnail: nil, emailCodes: ["e"])
+    private static let ben = PhoneContact(id: "b", name: "Ben", phone: "2", thumbnail: nil, emailCodes: ["f"])
+    /// Yesterday's answer: Ana is on Block Party.
+    private static let kept = ContactsKept.Kept(day: "2026-12-24", found: [.init(code: "e", neighbor: Neighbor.samples[0])])
+
+    private func lists(_ model: ContactsMatch, _ line: UInt = #line) -> (onApp: [Neighbor], invite: [String])? {
+        guard case .ready(let onApp, let invite) = model.state else { XCTFail("\(model.state)", line: line); return nil }
+        return (onApp, invite.map(\.name))
     }
 
-    func testLeavingMidCheckIsNotAFailure() async {
+    func testAtTheDaysLimitTheKeptListsStayAndWithNoneKeptInviteShowsAlone() async {
+        let limit: ([String], [String]) async throws -> [(code: String, neighbor: Neighbor)] = { _, _ in
+            throw SupabaseError(message: "contacts_limit", status: 400)
+        }
+        let limited = ContactsMatch(match: limit, kept: { Self.kept })
+        await limited.show([Self.ana, Self.ben])
+        XCTAssertEqual(lists(limited)?.onApp, [Neighbor.samples[0]])
+        XCTAssertEqual(lists(limited)?.invite, ["Ben"], "the kept match stays off Invite")
+        let never = ContactsMatch(match: limit, kept: { nil })
+        await never.show([Self.ana, Self.ben])
+        XCTAssertEqual(lists(never)?.onApp, [])
+        XCTAssertEqual(lists(never)?.invite, ["Ana", "Ben"], "Invite needs no check")
+    }
+
+    func testOfflineKeepsTheKeptListsAndWithNoneKeptSaysTryAgain() async {
+        let offline: ([String], [String]) async throws -> [(code: String, neighbor: Neighbor)] = { _, _ in
+            throw URLError(.notConnectedToInternet)
+        }
+        let model = ContactsMatch(match: offline, kept: { Self.kept })
+        await model.show([Self.ana, Self.ben])
+        XCTAssertEqual(lists(model)?.onApp, [Neighbor.samples[0]])
+        let never = ContactsMatch(match: offline, kept: { nil })
+        await never.show([Self.ana, Self.ben])
+        XCTAssertEqual(never.state, .failed)
+    }
+
+    func testTheKeptAnswerShowsAtOnceAndTheChecksAnswerTakesItsPlace() async {
+        var during: ContactsMatch.State?
+        var model: ContactsMatch!
+        model = ContactsMatch(match: { _, _ in
+            during = model.state
+            return [(code: "f", neighbor: Neighbor.samples[1])]
+        }, kept: { Self.kept })
+        await model.show([Self.ana, Self.ben])
+        guard case .ready(let before, _) = during else { return XCTFail("\(String(describing: during))") }
+        XCTAssertEqual(before, [Neighbor.samples[0]], "the kept lists are up while the check is on its way")
+        XCTAssertEqual(lists(model)?.onApp, [Neighbor.samples[1]])
+        XCTAssertEqual(lists(model)?.invite, ["Ana"])
+    }
+
+    func testLeavingMidCheckStillLandsItsAnswer() async {
         let model = ContactsMatch(match: { _, _ in
-            try await Task.sleep(for: .seconds(5))
-            return []
-        })
-        let check = Task { await model.show([PhoneContact(id: "a", name: "Ana", phone: "1", thumbnail: nil, emailCodes: ["e"])]) }
+            try await Task.sleep(for: .milliseconds(50))
+            return [(code: "e", neighbor: Neighbor.samples[0])]
+        }, kept: { nil })
+        let check = Task { await model.show([Self.ana]) }
         check.cancel()
         await check.value
-        XCTAssertNotEqual(model.state, .failed, "the next visit checks again")
+        XCTAssertEqual(lists(model)?.onApp, [Neighbor.samples[0]], "the server counted the check, so its answer is used")
+    }
+
+    func testThePillReadsTodaysKeptAnswerAndNoOlderOne() {
+        XCTAssertEqual(ContactsMatch.today(Self.kept, day: "2026-12-24"), [Neighbor.samples[0]])
+        XCTAssertNil(ContactsMatch.today(Self.kept, day: "2026-12-25"), "yesterday's: the pill checks")
+        XCTAssertNil(ContactsMatch.today(nil, day: "2026-12-25"))
+    }
+
+    func testAnAddIsWrittenIntoTheKeptAnswer() async {
+        let keep = UserDefaults(suiteName: #function)!
+        keep.removePersistentDomain(forName: #function)
+        let ana = Neighbor.samples[2]
+        ContactsKept.keep([(code: "e", neighbor: ana)], account: "me", keep: keep)
+        let book = FriendsBook(read: { [] }, readDot: { false }, markSeen: {}, write: { action, _ in FriendsBook.answer(to: action) },
+                               hasAccount: { true }, keep: keep, account: { "me" })
+        book.act(.add, ana, ask: false)
+        try? await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(ContactsKept.read("me", keep: keep)?.found.first?.neighbor.relation, .sent,
+                       "Contacts opened again doesn't offer Add friend")
     }
 
     func testNoCodesAsksNobody() async {
