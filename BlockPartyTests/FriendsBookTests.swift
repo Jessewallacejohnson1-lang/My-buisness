@@ -286,7 +286,7 @@ final class FriendsBookTests: XCTestCase {
         await b.refresh()
         b.act(.delete, Self.person("Sam", .received))
         XCTAssertTrue(b.requests.isEmpty)
-        XCTAssertTrue(b.isEmpty)
+        XCTAssertTrue(b.accepted.isEmpty && b.friends.isEmpty)
     }
 
     func testAFailedReadIsNotEmptyItSaysItFailed() async {
@@ -503,7 +503,6 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertTrue(b.accepted.isEmpty)
         XCTAssertTrue(b.requests.isEmpty)
         XCTAssertTrue(b.friends.isEmpty)
-        XCTAssertTrue(b.isEmpty)
         let found = NeighborSearch.State.found([Self.person("Sam"), Self.person("Ana")])
         XCTAssertEqual(b.visible(found), .found([Self.person("Ana")]))
         XCTAssertEqual(b.visible(.found([Self.person("Sam")])), NeighborSearch.State.none,

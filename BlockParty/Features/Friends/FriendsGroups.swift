@@ -110,12 +110,6 @@ struct GroupJoinRow: View {
         }
     }
 
-    /// Its next get-together still to come: a timed one before it starts, an untimed one through
-    /// its day. `get_groups` can still list one from earlier today.
-    static func next(_ group: TownGroup, now: Date) -> TownGroup.Meeting? {
-        group.meetings.first { YouCalendar.stillToCome($0, now: now) }
-    }
-
     /// "Sam invited you" while an invite waits (start-a-group 02). Else "Meets tomorrow 6 PM · 12 members": its next get-together in the bell's short words
     /// (`EventWhen.short`), then the members from 3 (Jesse, BP app first-look 04: no "1 member" on a row). nil with neither.
     /// The fewest members a row counts (first-look 04).
@@ -130,7 +124,7 @@ struct GroupJoinRow: View {
 
     static func line(_ group: TownGroup, members: Int, now: Date) -> String? {
         if let who = group.invitedBy, !group.joined { return "\(who) invited you" }
-        let meets = next(group, now: now)
+        let meets = GroupsModel.next(group, now: now)
             .flatMap { EventWhen.short(date: $0.day, time: $0.time, now: now) }
             .map { said("Meets", $0) }
         let count = members >= Self.countFrom ? "\(members) members" : nil

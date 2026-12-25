@@ -21,7 +21,7 @@ final class GroupsModel {
     private var kept: [String: TownGroup] = [:]
 
     /// Groups just joined from a Join row, still under Groups to join showing Joined until `joinedHold` is up.
-    private(set) var holding: Set<String> = []
+    private var holding: Set<String> = []
     /// Whether you're in a Group, this session's joins and leaves laid over the read (`RealLifeActions.member`; the
     /// session sets it). The read's own word until then.
     @ObservationIgnored var isMember: (TownGroup) -> Bool = { $0.joined }
@@ -71,7 +71,7 @@ final class GroupsModel {
         // "2026-11-03 18:00"; "~" sorts after every digit, so a group with no get-together still
         // to come (or no time) comes after those that have one; ties keep Search's order.
         func next(_ group: TownGroup) -> String {
-            GroupJoinRow.next(group, now: now).map { $0.day + " " + ($0.time ?? "~") } ?? "~"
+            Self.next(group, now: now).map { $0.day + " " + ($0.time ?? "~") } ?? "~"
         }
         // Each group's next get-together worked out once, not on every comparison of the sort.
         let keyed: [(at: Int, next: String, group: TownGroup)] =
@@ -82,6 +82,12 @@ final class GroupsModel {
             return ai != bi ? ai : a.next != b.next ? a.next < b.next : a.at < b.at
         }.map(\.group)
         return (all.filter(member), open)
+    }
+
+    /// A Group's next get-together still to come: a timed one before it starts, an untimed one through
+    /// its day. `get_groups` can still list one from earlier today.
+    static func next(_ group: TownGroup, now: Date) -> TownGroup.Meeting? {
+        group.meetings.first { YouCalendar.stillToCome($0, now: now) }
     }
 
     /// A Join row's Join took: Joined shows on its row, then the Group moves up into yours.
