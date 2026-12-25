@@ -69,6 +69,7 @@ final class PageStackTests: XCTestCase {
             .environment(session.groups)
             .environment(session.eventOfTheDay)
             .environment(session.dayPicks)
+            .environmentObject(AuthStore.shared)
         }
     }
 

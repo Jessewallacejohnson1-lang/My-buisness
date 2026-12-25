@@ -222,13 +222,14 @@ struct GroupPage: View {
     }
 
     var body: some View {
+        // Each part a `PagePart`: built in one go with the page, they ran past the iPhone's stack (BP app backlog 136).
         ZStack {
-            detailsTab
+            PagePart { detailsTab }
                 .opacity(onChat ? 0 : 1)
                 .allowsHitTesting(!onChat)
                 .accessibilityHidden(onChat)
             if chatKept, chatShows {
-                chatTab
+                PagePart { chatTab }
                     .opacity(onChat ? 1 : 0)
                     .allowsHitTesting(onChat)
                     .accessibilityHidden(!onChat)
@@ -241,7 +242,7 @@ struct GroupPage: View {
                 .accessibilityElement(children: .contain)
                 .accessibilitySortPriority(1)
         }
-        .background(alignment: .top) { wash }
+        .background(alignment: .top) { PagePart { wash } }
         .background(Hue.paper.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .animation(Motion.smooth, value: actions.canAct)
@@ -276,7 +277,7 @@ struct GroupPage: View {
                 dismiss()
             }
         }
-        .navigationDestination(isPresented: $showingCalendar) { calendarPage }
+        .navigationDestination(isPresented: $showingCalendar) { PagePart { calendarPage } }
         .sheet(isPresented: $inviting) {
             GroupInviteSheet(group: group, members: actions.member(group).count, inGroup: Set(faces.friendsIn.map { $0.lowercased() }))
                 .presentationDragIndicator(.visible)
@@ -314,7 +315,6 @@ struct GroupPage: View {
 
     private var detailsTab: some View {
         ScrollView(showsIndicators: false) {
-            // Each a `PagePart`: built in one go with the page, they ran past the iPhone's stack (BP app backlog 136).
             VStack(spacing: 0) {
                 PagePart { head }
                 if inside {

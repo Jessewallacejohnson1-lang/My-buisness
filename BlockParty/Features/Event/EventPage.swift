@@ -239,6 +239,8 @@ struct EventPage: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
+            // Its parts are each a `PagePart`: built in one go with the page, they ran past the iPhone's stack (BP app
+            // backlog 136).
             VStack(alignment: .leading, spacing: 0) {
                 if let game {
                     if let url = gamePhoto {
@@ -248,14 +250,12 @@ struct EventPage: View {
                             .padding(.horizontal, Metric.inset)
                             .padding(.top, Metric.buttonTop + Metric.tapBox)
                     }
-                    // Its parts are each a `PagePart`: built in one go with the page, they ran past the iPhone's stack
-                    // (BP app backlog 136).
                     PagePart { sheet }
                 } else if sun {
-                    musicWords
+                    PagePart { musicWords }
                 } else {
-                    lookHero
-                    lookWords
+                    PagePart { lookHero }
+                    PagePart { lookWords }
                 }
             }
             // The page's own coordinates, which don't move as it scrolls: where the small map sits.
@@ -907,7 +907,7 @@ struct EventPage: View {
         // it was found on by its app's name, else Website. With no one place, Website takes the whole row.
         let map = EventMapRoute.route(item)
         return VStack(spacing: 0) {
-            pictureTop(map: map, link: link, place: place, ink: ink)
+            PagePart { pictureTop(map: map, link: link, place: place, ink: ink) }
 
             // The small map, right below the buttons, opening and closing in place.
             if case .ourMap(let at)? = map {
@@ -1111,7 +1111,7 @@ struct EventPage: View {
         let map = EventMapRoute.route(item)
         let hosts = EventHostRow.carried(item)
         return VStack(alignment: .leading, spacing: 0) {
-            musicTop
+            PagePart { musicTop }
             if let about = Self.aboutText(item.description, lineup: item.lineup ? item.hostName : nil) {
                 EventAbout(text: about, sun: true)
             }
