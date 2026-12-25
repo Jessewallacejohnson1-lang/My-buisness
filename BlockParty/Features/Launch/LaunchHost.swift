@@ -32,8 +32,7 @@ import SwiftUI
     private(set) var landed: Bool
     /// The launch has set off for the Post button.
     private(set) var closing = false
-    /// The launch is on screen: the clock is white over the black, and follows Town in as the circle closes (Jesse,
-    /// 2026-12-25, BP app backlog 131).
+    /// The still holds, before it sets off: the clock is white over the black (Jesse, 2026-12-25, BP app backlog 131).
     private(set) var holding: Bool
     /// The Welcome is under the launch and slides up over its still (BP app onboarding 64), set by the Welcome
     /// as it shows; read as the hold ends.
@@ -56,9 +55,7 @@ import SwiftUI
     /// The hold is over and the launch goes as `ending` says. Fading, the Post button shows at once
     /// rather than popping in as the yellow goes.
     func setOff(_ ending: LaunchMotion.Ending) {
-        // Closing, the clock keeps following what is under it till the launch ends: let go here, it went black
-        // over the black for 0.1 s before Town showed (review, 2026-12-25). Under the Welcome it lets go now.
-        if ending == .under { holding = false }
+        holding = false
         if case .button = ending { closing = true } else { landed = true }
         if ending == .under { under = true }
     }
