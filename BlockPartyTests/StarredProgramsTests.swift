@@ -37,11 +37,12 @@ final class StarredProgramsTests: XCTestCase {
     // MARK: Tabs
 
     func testTheRowHasATabForEachOfUpToThreeStarredProgramsAfterGoingChatsElseOneStarred() {
-        // Community after Groups (friends 23).
-        let four: [FriendsPill] = [.chats, .friends, .groups, .community, .going]
-        XCTAssertEqual(FriendsPill.tabs(starred: []), four, "none starred: no tab")
-        XCTAssertEqual(FriendsPill.tabs(starred: ["a", "b", "c"]), four + [.program("a"), .program("b"), .program("c")])
-        XCTAssertEqual(FriendsPill.tabs(starred: ["a", "b", "c", "d"]), four + [.starred])
+        // Community first, Going chats last while you're Going (friends 30).
+        let five: [FriendsPill] = [.community, .chats, .friends, .groups, .going]
+        XCTAssertEqual(FriendsPill.tabs(starred: [], going: true), five, "none starred: no tab")
+        XCTAssertEqual(FriendsPill.tabs(starred: ["a", "b", "c"], going: true),
+                       five + [.program("a"), .program("b"), .program("c")])
+        XCTAssertEqual(FriendsPill.tabs(starred: ["a", "b", "c", "d"], going: true), five + [.starred])
     }
 
     // MARK: A program's card

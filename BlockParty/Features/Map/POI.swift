@@ -77,8 +77,9 @@ struct POI: Identifiable, Decodable, Hashable {
     var category: String? = nil
     /// Its spot in line in onboarding's Follow 3 (`places.follow_spot`, BP app community-value 04); nil for many places.
     var followSpot: FollowSpot? = nil
-    /// 18 and over (`places.adults_only`): in Follow 3 for adults only.
-    var adultsOnly: Bool? = nil
+    /// For adults (`places.for_adults`, which the database fills: the place keeps itself to 18+ or 21+, or its kind
+    /// is a bar's, a brewery's, a liquor store's): in Follow 3 for adults only. A row without it is for everybody.
+    var forAdults: Bool? = nil
     /// When it was taken out as a Thin place (`places.thin_at`, BP app thin-places 03): out of Search's browse, the Town
     /// feed's places and Follow's circles, still found by typing. Kept as the text Postgres sends: the app's decoder
     /// reads no dates, and one it couldn't read would fail every place.

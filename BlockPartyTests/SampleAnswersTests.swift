@@ -79,6 +79,18 @@ final class SampleAnswersTests: XCTestCase {
         }
     }
 
+    /// The samples' Places say who is for adults, as the live rows do (BP app codebase-health-5 07): Follow 3 hides a
+    /// Place under 18 by its row alone, so a saved answer without the field would offer a teen every bar.
+    func testTheSamplesPlacesSayForAdults() throws {
+        var request = URLRequest(url: URL(string: "https://x.co/rest/v1/places?select=*")!)
+        request.httpMethod = "GET"
+        let places = try Supabase.decode(try XCTUnwrap(SampleAnswers.answer(request)), as: [POI].self)
+        XCTAssertTrue(places.allSatisfy { $0.forAdults != nil })
+        let adults = Set(places.filter { $0.forAdults == true }.map(\.name))
+        XCTAssertTrue(adults.isSuperset(of: ["La Playette Bar", "Obbink Distilling", "St. Joseph Off-Sale Liquor"]), "\(adults)")
+        XCTAssertFalse(adults.contains("Sal's Bar & Grill"))
+    }
+
     /// The map finds tonight's sample concert at Millstream Park, and nothing for an id that isn't a sample's.
     func testTheMapFindsTheSamplesSpots() throws {
         var request = URLRequest(url: URL(string: "https://x.co/rest/v1/club_events?select=id,lat,lng,no_place&id=in.(e1,x9)")!)

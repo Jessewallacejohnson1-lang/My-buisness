@@ -11,7 +11,9 @@ repeat the hand check let through (32 of 197 on 2026-11-09): those score as neit
 is public and a post's words wait for the place's yes (ADR-020).
 
 The check lays the questions out as the morning does (write_judged.repeat_questions), one message a day, and reads
-them three times through Claude Code on Jesse's plan, as check_flags.py does. Bar: 9 of 10 repeats held back, and at
+them three times through Claude Code on Jesse's plan, as check_flags.py does, each time by two helpers as the morning
+asks them: a News is held back only when both call it a repeat (write_judged.same_story_both; BP app area-news 07,
+whose St. Cloud LIVE pair of 2026-12-24 is the fixture's last question). Bar: 9 of 10 repeats held back, and at
 most 1 in 50 of the others. It prints each run's score, every miss and every News wrongly held, and exits 1 below the bar.
 
 Readings on 2026-11-09 (BP app smooth-mornings 16): Haiku straddled the bar, 89% to 97% held back and 1.4% to 2.4%
@@ -30,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_flags import ask
-from write_judged import REPEAT_BATCH, REPEAT_MODEL, repeat_questions, same_story, told
+from write_judged import REPEAT_BATCH, REPEAT_MODEL, repeat_questions, same_story_both, told
 
 FIXTURE = Path.home() / "BP app/docs/plans/smooth-mornings/assets/16-repeat-check/fixture.json"
 CAUGHT, WRONG = 0.9, 1 / 50
@@ -62,8 +64,8 @@ def read_once(model, system, questions):
         day, qs = part
         today = date.fromisoformat(day)
         asks = [(q["news"], told(q["news"], q["candidates"], today)) for q in qs]
-        answer, _ = ask(model, system, repeat_questions(asks, today))
-        got = same_story(answer, asks)
+        text = repeat_questions(asks, today)
+        got = same_story_both(ask(model, system, text)[0], ask(model, system, text)[0], asks)  # the morning's two helpers
         return {q["news"]["id"]: got.get(i) for i, q in enumerate(qs, 1)}
 
     with ThreadPoolExecutor(max_workers=3) as pool:
