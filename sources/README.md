@@ -369,6 +369,13 @@ rewrite a rule's line when Jesse changes it.
   C), by one of three rules: `both` (each says yes or agree; anything else is no), `lower` (each gives a level, the
   lowest counts) and `same` (each gives a value; only one they all give counts). A check down means no verdict, the
   item waits. Splits are kept in `private.two_check_splits`, whose `settle` holds the rule's name.
+- 2026-12-24 — **A News is held back as a repeat only when two helpers both call it a repeat** (Jesse's yes to "a News is
+  held back only when two helpers name the same story"; BP app area-news 07): one helper held St. Cloud LIVE's "Buslee
+  finds fit at CSB" back as another story. Two helpers read each batch (`models/morning.md`), and
+  `write_judged.same_story_both` settles them by Two-checks' `both` (the agent's pick): a null from either, or a helper with no
+  answer, lets the News go up; the row kept is the first helper's (a place that told a story twice has two right
+  rows, and the same-row rule read under the bar). The Events' same-event check stays one helper's. The check:
+  `scripts/check_repeats.py`, 9 of 10 repeats held back and at most 1 in 50 of the others.
 
 ---
 

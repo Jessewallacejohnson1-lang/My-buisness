@@ -120,9 +120,9 @@ THE RULES
     the other's, or two shared words at least and two thirds of the shorter title's; a plural or
     "pre-" is the same word; the place's own name, weekdays, free and new not counted) is a repeat
     and is not added (repeat_of). The title rule also reads the place's News of the last 14 days, whatever their status,
-    so a take-out stands and a weekly repost just past the Town feed's 7 days is still a repeat (BP app backlog 56). What the word rules leave, a model (the routine's Sonnet) reads beside its place's News (whatever their
-    status) and Events from the last 14 days (told, sources/models/repeat.md), and a News it calls the same story
-    is a repeat too: another wording, an update to a story still showing, or an Event already there (BP app
+    so a take-out stands and a weekly repost just past the Town feed's 7 days is still a repeat (BP app backlog 56). What the word rules leave, two helpers (the routine's Sonnet) each read beside its place's News (whatever their
+    status) and Events from the last 14 days (told, sources/models/repeat.md), and a News both call the same story
+    as a row under it (same_story_both: Two-checks, rule `both`; BP app area-news 07) is a repeat too: another wording, an update to a story still showing, or an Event already there (BP app
     smooth-mornings 16; questions() lays out the questions and morning.py saves them, check_repeats.py is its eval).
     The other way round, a new Event is asked beside its host's live News sharing half its title words (news_told): the
     same sale or sign-up keeps the one that says more, and the other comes out, the Event left out or the News
@@ -231,6 +231,7 @@ from db import DbError
 from run import Supabase
 from towns import TOWNS, DEFAULT, lookup
 import registry
+import two_checks
 from where import TOWN_KEYS, Where, longest_inside, online, place_key, town_key
 import where as places_at
 import writer_wins
@@ -1760,6 +1761,24 @@ def same_story(answer, asks):
     return got
 
 
+def same_story_both(first, second, asks, items=None, record=None):
+    """Two helpers' lines, each read by same_story and settled by Two-checks' `both`: {question number: the row the first
+    names when both call the News a repeat, or None when either says null}. A question either gave no line for is left
+    out (a check down): its News goes up. One helper held St. Cloud LIVE's "Buslee finds fit at CSB" back as "BBBS
+    receives $825,000 gift" on 2026-12-24 (BP app area-news 07). Not the same row: a place that has told a story twice
+    has two right rows, and two helpers naming one each is still that story (check_repeats.py: Flour & Flower's
+    Thanksgiving orders). `items` names each question in `record`'s split rows."""
+    readings, out = [same_story(first, asks), same_story(second, asks)], {}
+    for i in range(1, len(asks) + 1):
+        # "" is a check down (no line), True a row named, False a null
+        said = ["" if i not in got else got[i] is not None for got in readings]
+        held = two_checks.agree("Does this News repeat a row under it?", items[i - 1] if items else str(i),
+                                two_checks.told(*said), settle="both", agent="repeat check", record=record)
+        if held is not None:
+            out[i] = readings[0][i] if held else None
+    return out
+
+
 def repeat_key(n):
     return f"{n['source_name']}\n{n['title'].lower()}"
 
@@ -1878,10 +1897,10 @@ def questions(result, items, today, abouts=None):
     return batches, (news, events)
 
 
-def news_answers(asked, answer):
-    """{each key of a News in `asked` (questions): the row it repeats, or None} from the helpers' lines, and how many
-    were answered: plan's `asked`."""
-    got = same_story(answer, [({}, cands) for _, cands in asked])
+def news_answers(asked, first, second, record=None):
+    """{each key of a News in `asked` (questions): the first helper's row when both call it a repeat, or None} from the two helpers'
+    lines (same_story_both), and how many both answered: plan's `asked`."""
+    got = same_story_both(first, second, [({}, cands) for _, cands in asked], [keys[0] for keys, _ in asked], record)
     return {key: got[i] for i, (keys, _) in enumerate(asked, 1) if i in got for key in keys}, len(got)
 
 
@@ -1924,7 +1943,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
     home = town["label"]
     out = {"events": [], "news": [], "outcomes": [None] * len(items), "notes": [], "cancelled": [], "restored": [],
            "checks": [], "teams_checked": teams is not None, "ask": [], "ask_events": [], "closed": [], "opened": [],
-           "hide_news": [],
+           "hide_news": [], "held": {},
            # writer_wins needs each listed Event's About and stamps: a listed_for_writer from before it has none.
            "listed_whole": all("about_written_at" in r and "judge_was" in r for r in existing)}
     asked, asked_events, said_same = asked or {}, asked_events or {}, set()
@@ -2006,6 +2025,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             if (key := answer_key(mine, asked)) is not None:
                 if same := asked[key]:
                     out["outcomes"][i] = ("repeat", f"{read!r}, the same story as {same['title']!r} (the model says)")
+                    out["held"][i] = (mine, same)  # the question, for the report (area-news 07)
                     continue
             else:
                 candidates = told(mine, [*history, *news.values()], today) if history is not None else []
@@ -2828,6 +2848,43 @@ def t_a_repeat_is_asked_about():
     assert [outcome(r, i) for i in range(4)] == ["repeat", "repeat", "repeat", "news"] and not r["ask"], r["outcomes"]
     assert page_key({"source_name": "Sal's"}) is None and not any("page" in n for n in r["news"]), "page is never written"
     assert not plan(items, [], today, INTERESTS)["ask"], "no history, nothing asked"
+
+
+def t_a_news_is_held_back_only_when_two_helpers_agree():
+    """BP app area-news 07, the morning of 2026-12-24: one helper held St. Cloud LIVE's "Buslee finds fit at CSB" back as
+    its "BBBS receives $825,000 gift", another story. Two helpers read each batch now, and a News is held back only when
+    both call it a repeat (Two-checks, rule `both`), as the first's row; a null or a helper with no line lets it go up."""
+    today = date(2026, 12, 24)
+    live = lambda title: {"title": title, "source_name": "St. Cloud LIVE", "created_at": "2026-12-24T06:18:40-06:00"}
+    asks = [(live("Buslee finds fit at CSB"), [live("BBBS receives $825,000 gift"), live("Sartell tops ROCORI 64-51")]),
+            (live("A second question"), [live("BBBS receives $825,000 gift")])]
+    assert "## News 1, posted by St. Cloud LIVE: Buslee finds fit at CSB.\n  1. News written Dec 24: BBBS receives $825,000 gift." \
+        in repeat_questions(asks, today)
+    yes, no = '{"news": 1, "same_as": 1, "title": "BBBS receives $825,000 gift"}', '{"news": 1, "same_as": null}'
+    other, rows = '{"news": 1, "same_as": 2, "title": "Sartell tops ROCORI 64-51"}', []
+    assert same_story_both(yes, yes, asks) == {1: asks[0][1][0]}, "both name the row: held back"
+    assert same_story_both(yes, no, asks) == {1: None} == same_story_both(no, yes, asks) == same_story_both(no, no, asks), \
+        "one says null: it goes up"
+    assert same_story_both(yes, other, asks, ["k", "l"], rows.append) == {1: asks[0][1][0]}, \
+        "both call it a repeat, of two rows: held back as the first's"
+    assert same_story_both(yes, no, asks, ["k", "l"], rows.append) == {1: None}
+    assert rows == [{"agent": "repeat check", "item": "k", "settle": "both", "answers": [True, True], "down": 0,
+                     "verdict": True, "split": False},
+                    {"agent": "repeat check", "item": "l", "settle": "both", "answers": [], "down": 2, "verdict": None,
+                     "split": False},
+                    {"agent": "repeat check", "item": "k", "settle": "both", "answers": [True, False], "down": 0,
+                     "verdict": False, "split": True},
+                    {"agent": "repeat check", "item": "l", "settle": "both", "answers": [], "down": 2, "verdict": None,
+                     "split": False}], rows
+    assert same_story_both(yes, "", asks) == {} == same_story_both("", yes, asks), "a helper with no line: not answered, it goes up"
+    asked = [[["St. Cloud LIVE\nbuslee finds fit at csb"], asks[0][1]]]
+    assert news_answers(asked, yes, no) == ({"St. Cloud LIVE\nbuslee finds fit at csb": None}, 1)
+    assert news_answers(asked, yes, yes) == ({"St. Cloud LIVE\nbuslee finds fit at csb": asks[0][1][0]}, 1)
+    held = plan([item(kind="news", start=None, category="announcement", title="Buslee finds fit at CSB", source_name="The North Table",
+                      source_url="https://www.instagram.com/p/Dx1/")], [], today, INTERESTS, history=[],
+                asked={"The North Table\nbuslee finds fit at csb": asks[0][1][0]})
+    assert outcome(held, 0) == "repeat" and held["held"][0][1] is asks[0][1][0] \
+        and held["held"][0][0]["title"] == "Buslee finds fit at CSB", "plan keeps the question of a News held back, for the report"
 
 
 def t_closings_wait():
@@ -4841,8 +4898,10 @@ def t_repeat_questions_saved_and_answered():
     asked, events = json.loads(json.dumps(asked, default=str)), json.loads(json.dumps(events))
     lines = '{"news": 1, "same_as": 1, "title": "Closing for the Season Soon"}\n{"news": 2, "same_as": null}\n' \
             '{"event": 1, "same_as": 2, "title": "Black Friday"}\n'
-    assert news_answers(asked, lines) == ({"The North Table\nclosing 0": soon, "The North Table\npage:instagram-1": soon,
-                                           "The North Table\nclosing 1": None}, 2)
+    assert news_answers(asked, lines, lines) == ({"The North Table\nclosing 0": soon, "The North Table\npage:instagram-1": soon,
+                                                  "The North Table\nclosing 1": None}, 2)
+    assert news_answers(asked, lines, '{"news": 1, "same_as": null}') == (
+        {"The North Table\nclosing 0": None, "The North Table\npage:instagram-1": None}, 1), "one helper alone holds nothing back"
     assert event_answers(events, lines) == {"WR Home\nfb:1": "White Peony\npage:x"}
     assert questions({"ask": [], "ask_events": []}, [], today) == ([], ([], []))
 
@@ -4879,7 +4938,7 @@ def t_college_page_game():
 
 
 TESTS = [t_school_only_event_goes_to_its_followers, t_a_news_still_showing_is_asked_about, t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_two_new_copies_one_read,
-         t_same_event_question_and_answer, t_an_event_that_is_its_hosts_news_is_asked, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_weekly_repost_past_the_feed_is_a_repeat, t_a_repeat_is_asked_about, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
+         t_same_event_question_and_answer, t_an_event_that_is_its_hosts_news_is_asked, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_weekly_repost_past_the_feed_is_a_repeat, t_a_repeat_is_asked_about, t_a_news_is_held_back_only_when_two_helpers_agree, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_title_names_other_host, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_newsroom_marked_from_the_registry, t_area_news, t_game_story_teams, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
@@ -4944,8 +5003,8 @@ def main():
     if r["ask"] and args.ask:
         asks = r["ask"]
         from check_flags import ask
-        answer, _ = ask(args.ask, REPEAT_MODEL.read_text(), repeat_questions(asks, today))
-        got = same_story(answer, asks)
+        brief, text = REPEAT_MODEL.read_text(), repeat_questions(asks, today)
+        got = same_story_both(ask(args.ask, brief, text)[0], ask(args.ask, brief, text)[0], asks)  # two helpers, as the morning
         r = plan(items, existing, today, interests, town, teams=teams, recent_news=news, history=history,
                  asked={repeat_key(n): got.get(i) for i, (n, _) in enumerate(asks, 1)})
     report(items, r)
