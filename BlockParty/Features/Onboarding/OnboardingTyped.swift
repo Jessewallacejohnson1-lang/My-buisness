@@ -38,16 +38,18 @@ nonisolated enum TypedScript {
     }
 
     /// The welcome, which asks nothing (Jesse, 2026-12-24). The 48% is Fancourt and Tymoszuk, British Journal of
-    /// Psychiatry 214(4), 2019: adults 50 and over, a link, not proof of cause; "community event" is Jesse's word.
+    /// Psychiatry 214(4), 2019: adults 50 and over, a link, not proof of cause; "community event" is Jesse's word. The
+    /// loneliness is Tymoszuk, Perkins, Fancourt and Williamon, Social Psychiatry and Psychiatric Epidemiology 55(7),
+    /// 2019: 6,222 adults of the same English ageing study, going every few months or more went with lower odds of
+    /// loneliness; also a link. The 48% is depression's alone, so it never sits on loneliness (Jesse, 2026-12-25).
     static let welcome = [
         Paragraph(lines: [Line(words: "Hey!"), Line(words: "Welcome to", logo: true)]),
-        Paragraph(lines: [Line(words: "Going to a community event once a month is linked to a 48% lower risk of depression.")],
+        Paragraph(lines: [Line(words: "Going to a community event once a month is linked to less loneliness and a 48% lower risk of depression.")],
                   source: "University College London, 2019 · adults 50+"),
-        Paragraph(lines: [Line(words: "Let’s find yours.")]),
     ]
 
     /// What VoiceOver reads on the welcome, as one run.
-    static let welcomeSpoken = "Hey! Welcome to Block Party. Going to a community event once a month is linked to a 48% lower risk of depression. University College London, 2019. Adults over 50. Let’s find yours."
+    static let welcomeSpoken = "Hey! Welcome to Block Party. Going to a community event once a month is linked to less loneliness and a 48% lower risk of depression. University College London, 2019. Adults over 50."
 
     /// One letter each 34 ms, each fading in over 100 ms; 1.35 s between paragraphs; the answer 0.3 s after the last
     /// letter. A tap shows every word over 0.15 s.

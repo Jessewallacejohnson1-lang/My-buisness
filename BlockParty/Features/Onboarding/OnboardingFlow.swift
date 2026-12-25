@@ -1324,7 +1324,7 @@ struct OnboardingFlow: View {
                 TypedColorGrid(pick: Binding(get: { store.color }, set: { store.color = $0 }))
             case .event:
                 TypedAnswerLine(text: Binding(get: { store.eventAnswer }, set: { store.eventAnswer = $0 }),
-                                hint: "A fish fry, a hockey game…", spoken: "An event you love going to", limit: 60,
+                                hint: "Art Crawl, hockey game…", spoken: "An event you love going to", limit: 60,
                                 content: nil, capitals: .sentences,
                                 caret: caret, box: .event, typing: $naming, typed: typedOver,
                                 submit: go { [store] in store.next() })

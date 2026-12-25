@@ -41,7 +41,8 @@ final class OnboardingTypedTests: XCTestCase {
         XCTAssertEqual(fact.lines[0].start, logoEnd + 1.35, accuracy: 0.0001, "1.35 s between paragraphs")
         XCTAssertEqual(fact.source, "University College London, 2019 · adults 50+")
         XCTAssertEqual(fact.sourceAt, fact.lines[0].start + Double(fact.lines[0].words.count) * 0.034 + 0.2, accuracy: 0.0001)
-        let last = timed.paragraphs[2].lines[0]
+        XCTAssertEqual(timed.paragraphs.count, 2, "the fact is the last paragraph: no \"Let’s find yours.\"")
+        let last = timed.paragraphs[1].lines[0]
         XCTAssertEqual(timed.end, last.start + Double(last.words.count) * 0.034, accuracy: 0.0001)
         let letters = TypedScript.welcome.flatMap(\.lines).reduce(0) { $0 + $1.words.filter { !$0.isWhitespace }.count }
         XCTAssertEqual(timed.ticks.count, letters + 11, "each letter, and the name's 11")

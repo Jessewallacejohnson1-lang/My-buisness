@@ -75,7 +75,7 @@ final class OnboardingNextBarTests: XCTestCase {
         XCTAssertEqual(riding.height, 48, accuracy: 0.5)
         next.tap()
         // Color, event and gender each go on with Skip, and the pill stays where the page before left it.
-        for (page, mark) in [("color", app.buttons["Blue"]), ("event", app.textFields["A fish fry, a hockey game…"]),
+        for (page, mark) in [("color", app.buttons["Blue"]), ("event", app.textFields["Art Crawl, hockey game…"]),
                              ("gender", app.buttons["Nonbinary"])] {
             XCTAssertTrue(mark.waitForExistence(timeout: 3), "never reached the \(page) page")
             XCTAssertTrue(next.wait(for: \.label, toEqual: "Skip", timeout: 3), "the \(page) page's pill says \(next.label)")
