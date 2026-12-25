@@ -1,73 +1,19 @@
 //
 //  FriendsGroups.swift
-//  Block Party — the Friends tab's Groups (BP app docs/plans/five-tabs, ticket 02; mock
-//  https://claude.ai/artifact/29BVrCrrQ3WeWhS3egMozR): the groups you're in as You's highlights,
-//  moved here from You, then Groups to join, each with its next get-together and Join, as
-//  Nextdoor's "Groups near you" (BP app references/five-tabs/refs/r2/). Joining one moves it up
-//  into your own row. Plus See all: every friend, or every Group.
+//  Block Party — a Group to join's row, with its next get-together and Join, as Nextdoor's "Groups near you" (BP app
+//  docs/plans/five-tabs, ticket 02; references/five-tabs/refs/r2/): your Profile's Groups to join and See all's rows.
+//  See all: every friend, or every Group. And the Friends tab's Groups tab, Meetup's cards (friends 16).
 //
 
 import SwiftUI
 
-/// Your groups' row, then Groups to join.
-struct FriendsGroups: View {
-    let mine: [TownGroup]
-    let open: [TownGroup]
-    /// A Join that took: the page holds the row's Joined before moving it up.
-    var joined: (TownGroup) -> Void = { _ in }
-    /// Start a group, the first row of Groups to join (BP app start-a-group 02); nil with no real account.
-    var start: (() -> Void)? = nil
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if !mine.isEmpty { GroupCircles(groups: mine) }
-            if !mine.isEmpty, !open.isEmpty || start != nil {
-                Text("Groups to join")
-                    .font(.displaySemi(13))
-                    .foregroundStyle(Hue.inkSecondary)
-                    .padding(.horizontal, FriendsMetric.side)
-                    .padding(.top, FriendsMetric.subTop)
-                    .padding(.bottom, FriendsMetric.subBottom)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            if let start {
-                StartGroupRow(action: start)
-                    .padding(.horizontal, FriendsMetric.side)
-                    .frame(height: FriendsMetric.row)
-            }
-            ForEach(open) { GroupJoinRow(group: $0, joined: joined) }
-        }
-    }
-}
-
-/// The groups you're in, as You's highlights (ticket you-tab 09), in Search's order. A tap opens
-/// the Group page.
-struct GroupCircles: View {
-    let groups: [TownGroup]
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: YouMetric.highlightGap) {
-                ForEach(groups) { group in
-                    NavigationLink(value: group) {
-                        YouHighlight(name: group.name) { YouGroupPicture(group: group) }
-                    }
-                    .buttonStyle(.press(.squish))
-                    .accessibilityLabel(group.name)
-                }
-            }
-        }
-        .contentMargins(.horizontal, FriendsMetric.side, for: .scrollContent)
-    }
-}
-
 /// One Group to join: its picture (logo on its backdrop, else its starter's photo, else its first photo, the meeting
 /// Place's, whose credit shows on the Group page (BP app first-look 04), else Search's group icon), name, when it next
 /// meets, and Join, the charcoal of Join group.
-/// Once you're in, the pill says Joined in the light face and a tap leaves (the See all page).
+/// Once you're in, the pill says Joined in the light face and a tap leaves (the See all page). A Join that took holds
+/// its Joined before the Group moves up into yours (`GroupsModel.joined`).
 struct GroupJoinRow: View {
     let group: TownGroup
-    var joined: (TownGroup) -> Void = { _ in }
     /// Under your Profile's Start a group (BP app first-look 07): its square, its face, the card's own sides and gaps.
     var tile = FriendsMetric.groupTile
     var corner = FriendsMetric.groupTileRadius
@@ -158,7 +104,7 @@ struct GroupJoinRow: View {
         let joining = !actions.member(group).isMember
         actions.toggleMember(group)
         if joining, actions.member(group).isMember {
-            joined(group)
+            townGroups.joined(group)
             // The toast asks whether its get-togethers go on your Agenda (rsvp-and-groups 09).
             GroupAgenda.shared.joined(group)
         }
@@ -209,9 +155,7 @@ struct FriendsAllPage: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if groups {
-                        ForEach(FriendsHomePage.groups(townGroups.all ?? [], member: { _ in false }, now: Date()).open) {
-                            GroupJoinRow(group: $0)
-                        }
+                        ForEach(townGroups.everyGroup(now: Date())) { GroupJoinRow(group: $0) }
                     } else {
                         ForEach(requests ? book.requests : book.friends) { PersonRow(person: $0, waiting: requests) }
                     }

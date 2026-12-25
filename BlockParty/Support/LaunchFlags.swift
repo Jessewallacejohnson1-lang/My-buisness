@@ -139,11 +139,6 @@ nonisolated enum LaunchFlags {
         /// `-friends-none` (with `-town-samples -open-tab friends`) gives the sample page no friends, no requests and no
         /// friends going, keeping the sample suggestions: the Friends page a new neighbour sees (friends 21).
         case friendsNone = "-friends-none"
-        /// `-friends-words <text>` opens the Friends tab's search with those words typed, as Search's `-search-words`
-        /// does; it does not switch tabs, so add `-open-friends` (or `-open-tab friends`) to land there. It finds
-        /// neighbours on the live database for a real account, the sample neighbours under `-town-samples`, and every
-        /// search fails under `-town-offline`.
-        case friendsWords = "-friends-words"
         /// `-start-group <name>` opens the Friends tab's Start a group sheet with that name typed and a bundled photo
         /// picked, since nothing types on the simulator (BP app start-a-group 02, 12); add `-open-friends` to start on
         /// that tab. Add `-group-invite` to push Invite friends inside the sheet, or `-group-admin` to open the sample
@@ -354,7 +349,7 @@ nonisolated enum LaunchFlags {
         /// `-open-friends` opens the Friends tab, the middle tab. For a real account it finds neighbours on the live
         /// database; `-town-samples` gives it sample neighbours on town photos instead (two asking you, three friends,
         /// one you asked, and a BP-yellow dot on the Friends tab), and `-town-offline` makes every search and friends
-        /// read fail. `-friends-words` opens it with words typed, and with `-town-samples`, `-friends-fail` makes every
+        /// read fail. With `-town-samples`, `-friends-fail` makes every
         /// Add friend, Cancel, Confirm and Delete fail and `-friends-limit` makes Add friend hit the daily limit.
         case openFriends = "-open-friends"
         /// `-open-map` raises the map on launch, a full-screen cover with its own close X (BP app

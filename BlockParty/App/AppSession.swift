@@ -163,7 +163,6 @@ final class AppSession {
         ShareCenter.shared.chats = chats
         ShareCenter.shared.friends = friendsBook
         ShareCenter.shared.groups = groups
-        ShareCenter.shared.actions = actions
         // An alert for the chat on screen drops no banner (notifications 03); here for the same reason, a global.
         Push.openChatID = { [weak chats] in chats?.open?.chatID }
         recordOpen()

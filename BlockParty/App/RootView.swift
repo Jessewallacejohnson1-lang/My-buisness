@@ -657,7 +657,7 @@ struct MainTabsView: View {
         // Neighbours and Groups (five-tabs 02): the Friends page as a tab; on top the Block Party tab's old top, the
         // wordmark, Joetown's logo and the Week (five-tabs 17).
         case .friends:
-            FriendsHomePage(tab: true)
+            FriendsHomePage()
         // Places, businesses and the Town feed's Events (five-tabs 04).
         case .search:
             SearchPage(model: searchModel)

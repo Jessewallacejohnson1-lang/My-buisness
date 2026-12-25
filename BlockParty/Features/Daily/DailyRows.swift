@@ -1,8 +1,8 @@
 //
 //  DailyRows.swift
-//  Block Party — the sideways row of Town cards Friends are going shows on the Friends tab, in the Town tab's
-//  look, the words over the photo (BP app docs/plans/daily-tab, ticket 21; Check-in 1
-//  https://claude.ai/artifact/3xQgvR2fLR2bKTp6ErQhwv). It was the Block Party tab's until that tab left (five-tabs 17).
+//  Block Party — the title over a sideways row (Suggested for you's people cards, `DailyPeople.swift`), from the
+//  Block Party tab's rows (BP app docs/plans/daily-tab, ticket 21). The row of Town cards itself left with the page
+//  that drew it (codebase-health-5 05).
 //
 
 import SwiftUI
@@ -10,45 +10,12 @@ import SwiftUI
 /// Sizes from the Check-in 1 page Jesse said yes to (BP app `references/daily-rows/mock.html`),
 /// drawn after the Daily inspo board's Town cards.
 nonisolated enum DailyRowMetric {
-    /// Friends are going's cards.
-    static let friendsSize = CGSize(width: 280, height: 300)
-    static let gap: CGFloat = 12
     /// The page's own margin, so the cards line up with the titles.
     static let side = DailyMetric.side
-    /// The Town card's corner and its fade: clear to 45% of the way down, then to black 62%.
-    static let radius: CGFloat = 20
-    static let shadeFrom: Double = 0.45
-    static let shade: Double = 0.62
-    /// The words, 14 in from the card's sides and 12 over its bottom.
-    static let wordsInset: CGFloat = 14
-    static let wordsBottom: CGFloat = 12
-    static let wordsGap: CGFloat = 5
-    /// A flyer stops this far above the words, room for the shade to come in softly (picked on the eyes sim: at
-    /// 6 pt it drew a hard line over the title), and by the words' top it is what today's card gives them there.
-    static let flyerGap: CGFloat = 20
-    static let flyerShadeAtWords: Double = 0.41
-    /// From the friends' faces to their words, as on the Town card.
-    static let facesGap: CGFloat = 7
-    static let friendsTitle: CGFloat = 21
     /// The row's title, Font Dubai, 18 in and 10 over the cards.
     static let titleSize: CGFloat = 24
     static let titleInset = DailyMetric.side
     static let titleToCards: CGFloat = 10
-    /// Most cards in a row.
-    static let limit = 10
-}
-
-extension DailyEvent {
-    /// Events with friends Going on `days` (the Friends tab's next three weeks, five-tabs 02), soonest first.
-    /// Event-centred: never one friend's list of plans; a friend's "Show my plans to friends" off already keeps
-    /// them out of the Town feed's `friends_going`.
-    static func friendsGoing(from cards: [FeedCardItem], days: Set<String>, now: Date) -> [DailyEvent] {
-        Array(cards.filter { !$0.friendsGoing.isEmpty && $0.eventDate.map(days.contains) == true }
-            .compactMap { YouCalendar.event(from: $0) }
-            .filter { !$0.isOver(now) }
-            .sorted { $0.starts < $1.starts }
-            .prefix(DailyRowMetric.limit))
-    }
 }
 
 /// A row's title, a header, so Font Dubai (Inter Tight Bold until 2026-12-01, Fraunces until 2026-11-18). Working words.
@@ -62,148 +29,5 @@ struct DailyRowTitle: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, DailyRowMetric.titleInset)
             .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// A titled row of Town cards the finger slides sideways, each stopping at the margin.
-struct DailyCardRow: View {
-    /// nil on a page that draws its own section titles (the Friends tab's Friends are going).
-    let title: String?
-    let events: [DailyEvent]
-    let size: CGSize
-    let titleSize: CGFloat
-    let showsFriends: Bool
-    let now: Date
-    /// The page's side margin, so the first card lines up with its titles.
-    var side: CGFloat = DailyRowMetric.side
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        VStack(spacing: DailyRowMetric.titleToCards) {
-            if let title { DailyRowTitle(title: title) }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: DailyRowMetric.gap) {
-                    ForEach(events) { event in
-                        DailyTownCard(event: event, size: size, titleSize: titleSize,
-                                      showsFriends: showsFriends, now: now)
-                    }
-                }
-                .scrollTargetLayout()
-                // A finished event's card closes up instead of vanishing.
-                .animation(reduceMotion ? nil : Motion.smooth, value: events.map(\.id))
-            }
-            .contentMargins(.horizontal, side, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollClipDisabled()
-        }
-    }
-}
-
-/// One Town card, the photo alone with the words over its bottom fade: the time chip at the top
-/// left, the title, then the friends going (their faces and Facebook's words) or who hosts it.
-/// It opens the Event page, as every Town card does.
-struct DailyTownCard: View {
-    let event: DailyEvent
-    let size: CGSize
-    let titleSize: CGFloat
-    let showsFriends: Bool
-    let now: Date
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// The words' height, for where a flyer's room ends.
-    @State private var wordsHeight: CGFloat = 0
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: DailyRowMetric.radius, style: .continuous) }
-
-    /// Where a flyer's room ends, from the card's top: above its words (BP app event-photos 16).
-    static func wholeFoot(height: CGFloat, words: CGFloat) -> CGFloat {
-        height - words - DailyRowMetric.wordsBottom - DailyRowMetric.flyerGap
-    }
-
-    /// Clear down to the flyer's foot, today's dark by the words' top, today's 62% at the card's bottom.
-    static func wholeShade(foot: CGFloat, height: CGFloat, words: CGFloat) -> [Gradient.Stop] {
-        let at = { (points: CGFloat) in min(max(points / max(height, 1), 0), 1) }
-        return [.init(color: .black.opacity(0), location: at(foot)),
-                .init(color: .black.opacity(DailyRowMetric.flyerShadeAtWords), location: at(height - words - DailyRowMetric.wordsBottom)),
-                .init(color: .black.opacity(DailyRowMetric.shade), location: 1)]
-    }
-
-    var body: some View {
-        let foot = Self.wholeFoot(height: size.height, words: wordsHeight)
-        NavigationLink(value: event.item) {
-            Hue.ink
-                .frame(width: size.width, height: size.height)
-                .overlay {
-                    if let url = event.photo {
-                        FeedCardURLPhoto(url: url, whole: event.item.whole ? max(size.height - foot, 0) : nil)
-                    }
-                }
-                .overlay {
-                    LinearGradient(stops: event.item.whole
-                                   ? Self.wholeShade(foot: foot, height: size.height, words: wordsHeight)
-                                   : [.init(color: .black.opacity(0), location: DailyRowMetric.shadeFrom),
-                                      .init(color: .black.opacity(DailyRowMetric.shade), location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                }
-                .overlay(alignment: .topLeading) {
-                    // On now, the Town card's "HAPPENING NOW" (BP app happening-now 08).
-                    ZStack(alignment: .topLeading) {
-                        if event.isNow(now) {
-                            HappeningNow(item: event.item).transition(.opacity)
-                        } else {
-                            PhotoChip(text: when).transition(.opacity)
-                        }
-                    }
-                    .animation(reduceMotion ? nil : Motion.smooth, value: event.isNow(now))
-                    .padding(PhotoChip.inset)
-                }
-                .overlay(alignment: .bottomLeading) { words }
-                .clipShape(shape)
-                .modifier(CardShadow())
-                .contentShape(shape)
-        }
-        .buttonStyle(.press(.squish))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([event.item.title, event.dayLine(now: now) ?? event.startSpoken(now: now), line]
-            .compactMap { $0 }.joined(separator: ", "))
-        .accessibilityAddTraits(.isButton)
-    }
-
-    /// "7 PM", "Now", or on another day "Fri · 7 PM".
-    private var when: String { event.dayLine(now: now) ?? event.startTime(now: now) }
-
-    private var friendNames: [String] { event.item.friendsGoing.map(\.name) }
-
-    /// "Kim and 2 friends are going", or who hosts it.
-    private var line: String? {
-        if showsFriends { return RSVPWords.friendsLine(friendNames, bar: false) }
-        let host = event.item.hostName
-        return host.isEmpty ? event.item.location : host
-    }
-
-    private var words: some View {
-        VStack(alignment: .leading, spacing: DailyRowMetric.wordsGap) {
-            Text(event.item.title)
-                .font(.display(titleSize))
-                .lineHeight(Font.cardTitleLine)
-                .lineLimit(2)
-                .foregroundStyle(.white)
-            HStack(spacing: DailyRowMetric.facesGap) {
-                if showsFriends { FriendFaces(friends: event.item.friendsGoing, ring: .white) }
-                if let line {
-                    Text(line)
-                        .font(.sans(13))
-                        .foregroundStyle(.white.opacity(0.88))
-                        .lineLimit(1)
-                }
-            }
-        }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .feedCardPhotoTypeShadow()
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wordsHeight = $0 }
-        .padding(.horizontal, DailyRowMetric.wordsInset)
-        .padding(.bottom, DailyRowMetric.wordsBottom)
     }
 }

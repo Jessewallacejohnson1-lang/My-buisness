@@ -22,7 +22,7 @@ final class ChatSendListTests: XCTestCase {
         let book = FriendsBook(read: { rows }, readDot: { false }, markSeen: {}, write: { _, _ in .friends },
                                hasAccount: { true })
         let list = ChatSendList(sends: sends, chats: chats, book: book)
-        await list.load(groups: nil, actions: nil)
+        await list.load(groups: nil)
         return list
     }
 

@@ -183,7 +183,6 @@ final class ShareCenter: ObservableObject {
     weak var chats: ChatBook?
     weak var friends: FriendsBook?
     weak var groups: GroupsModel?
-    weak var actions: RealLifeActions?
 
     /// The card's picture, once decoded: what Save image sends, and Messages and More for all but an Event with a link.
     var shownPhoto: CGImage?

@@ -177,9 +177,8 @@ struct OpeningFriends: View {
         #if DEBUG
         if LaunchFlags.has(.searchNoFriendsGoing) { return [] }
         #endif
-        return DailyEvent.sampleFriendsGoing(now: now) ?? FriendsHomePage.going(
-            FriendsHomePage.cards(feed: townFeed.cards, hides: townFeed.hides, calendar: model.calendar, now: now),
-            now: now)
+        return DailyEvent.sampleFriendsGoing(now: now)
+            ?? model.calendar.friendsGoing(feed: townFeed.cards, hides: townFeed.hides, now: now)
     }
 }
 

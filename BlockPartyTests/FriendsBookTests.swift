@@ -227,8 +227,9 @@ final class FriendsBookTests: XCTestCase {
         let all = [Self.group("Quilts", "2026-11-04", "09:00"), Self.group("Lions", "2026-11-03", "18:00"),
                    Self.group("Legion", "2026-11-03", "13:30"), Self.group("Walkers")]
         let sunday = Self.townDate(2026, 11, 1, hour: 12)
-        XCTAssertEqual(ProfileView.toJoin(all, mine: [], now: sunday).map(\.id), ["Legion", "Lions"])
-        XCTAssertEqual(ProfileView.toJoin(all, mine: [all[0]], now: sunday).map(\.id), [])
+        XCTAssertEqual(ProfileView.toJoin(GroupsModel.split(all, member: { _ in false }, now: sunday)).map(\.id),
+                       ["Legion", "Lions"])
+        XCTAssertEqual(ProfileView.toJoin(GroupsModel.split(all, member: { $0.id == "Quilts" }, now: sunday)).map(\.id), [])
     }
 
     /// A get-together from earlier today is over: the next one counts, and with none the group goes last.

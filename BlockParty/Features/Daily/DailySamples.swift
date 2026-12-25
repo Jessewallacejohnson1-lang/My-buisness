@@ -8,7 +8,7 @@ import SwiftUI
 
 extension DailyEvent {
     /// DEBUG `-daily-samples`: three of the sample Events with friends going, in place of the
-    /// Town feed's (`friendsGoing(from:…)`, daily-tab 21). nil otherwise. INVENTED names.
+    /// Town feed's (`EventCalendarModel.friendsGoing`, daily-tab 21). nil otherwise. INVENTED names.
     static func sampleFriendsGoing(now: Date) -> [DailyEvent]? {
         #if DEBUG
         guard DailySamples.on else { return nil }
