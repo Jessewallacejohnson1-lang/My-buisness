@@ -1883,14 +1883,13 @@ struct EventPage: View {
 
     /// The found page as the Business page draws a link: "Facebook", "Instagram", else the site's name.
     static func sourceLink(_ url: URL?) -> BusinessPage.LinkRow? {
-        guard let url, let host = url.host()?.lowercased() else { return nil }
-        let kind = host.hasSuffix("facebook.com") ? "facebook" : host.hasSuffix("instagram.com") ? "instagram" : "website"
-        return BusinessPage.rows([PlaceLink(kind: kind, url: url.absoluteString)]).first
+        guard let url, let site = LinkSite(url) else { return nil }
+        return BusinessPage.rows([PlaceLink(kind: site.app?.rawValue ?? "website", url: url.absoluteString)]).first
     }
 
     /// The big button's word for the page it was found on: Facebook and Instagram by name, else Website.
     static func linkWord(_ link: BusinessPage.LinkRow) -> String {
-        ["Facebook", "Instagram"].contains(link.text) ? link.text : "Website"
+        link.kind == .website ? "Website" : link.text
     }
 
     /// A fact's two lines, as its row prints them and as VoiceOver reads them.
