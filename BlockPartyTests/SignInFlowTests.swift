@@ -1,8 +1,8 @@
 //
 //  SignInFlowTests.swift
-//  BlockPartyTests — after a sign-in, what comes next (BP app codebase-health-5 03): the four rules that lived only in
-//  the onboarding view. Each goes through the phone's own doors to the fake server, with stand-ins for Apple's sheets
-//  and Facebook's Graph, so nothing leaves the phone.
+//  BlockPartyTests — after a sign-in, what comes next (BP app codebase-health-5 03): the rules that lived only in the
+//  onboarding view. Each goes through the phone's own doors to the fake server, with stand-ins for Apple's sheets and
+//  Facebook's Graph, so nothing leaves the phone.
 //
 
 import XCTest
@@ -20,7 +20,7 @@ final class SignInFlowTests: XCTestCase {
     /// A phone of its own on a fake server: the steps, the boxes, the account and the flow between them.
     @MainActor
     private final class Phone {
-        let server = FakeServer(), gate = Gate(), form = AccountForm()
+        let server = FakeServer(), gate = Gate()
         let store: OnboardingStore
         private let defaults: UserDefaults
         /// Holds the Facebook friends answer at `gate` until the test opens it.
@@ -40,8 +40,9 @@ final class SignInFlowTests: XCTestCase {
                 self?.graphReads += 1
                 return (FacebookProfile(first: "Avery", last: "Lund"), nil)
             }
-            return SignInFlow(store: store, form: form, auth: auth, doors: doors)
+            return SignInFlow(store: store, auth: auth, doors: doors)
         }()
+        var form: AccountForm { flow.form }
 
         init(defaults: UserDefaults) {
             self.defaults = defaults
@@ -52,6 +53,12 @@ final class SignInFlowTests: XCTestCase {
         }
 
         func sent(_ path: String) -> Int { server.requests.filter { $0.url!.lastPathComponent == path }.count }
+
+        /// Waits, 5 s at most, until the held friends read has reached the gate.
+        func friendsReadIsHeld() async {
+            for _ in 0..<1000 where gate.held == 0 { try? await Task.sleep(for: .milliseconds(5)) }
+            XCTAssertEqual(gate.held, 1, "the friends read is out")
+        }
     }
 
     /// A phone whose server signs anyone in, and answers Your profile's read with `row`.
@@ -76,6 +83,7 @@ final class SignInFlowTests: XCTestCase {
         phone.server.answers["town_profiles"] = .init(status: 500, body: "{}")
         await phone.flow.signIn(.apple, on: screen)
         XCTAssertEqual(phone.sent("token"), 1, "the sign-in itself went through")
+        XCTAssertEqual(phone.sent("town_profiles"), 1, "and Your profile was asked for")
         XCTAssertEqual(phone.form.signInLine, AuthStore.Words.offline)
         XCTAssertEqual(phone.form.appleRefusals, 1, "Apple's pill shakes")
         for _ in 0..<200 where phone.auth.isSignedIn { await Task.yield() }
@@ -137,7 +145,7 @@ final class SignInFlowTests: XCTestCase {
         let late = phone(row: noRow)
         late.friendsHeld = true
         await late.flow.signIn(.facebook, on: screen)
-        while late.gate.held == 0 { await Task.yield() }
+        await late.friendsReadIsHeld()
         for _ in 0..<10 where late.store.step.rawValue < OnboardingStep.birthday.rawValue { late.store.next() }
         XCTAssertEqual(late.store.step, .birthday)
         late.gate.open()
@@ -148,12 +156,45 @@ final class SignInFlowTests: XCTestCase {
         let early = phone(row: noRow)
         early.friendsHeld = true
         await early.flow.signIn(.facebook, on: screen)
-        while early.gate.held == 0 { await Task.yield() }
+        await early.friendsReadIsHeld()
         for _ in 0..<10 where early.store.step.rawValue < OnboardingStep.photo.rawValue { early.store.next() }
         XCTAssertEqual(early.store.step, .photo, "the step before Birthday")
         early.gate.open()
         await early.flow.friendsRead?.value
         XCTAssertEqual(early.store.facebookFriends.map(\.name), ["Sam Rivera"], "before Birthday it lands")
+    }
+
+    /// "No account found"'s Log in another way deletes the account the sign-in just made, with Apple's code so
+    /// BlockParty leaves Apple's list too; the phone signs out and Log in stays.
+    func testLogInAnotherWayDeletesTheEmptyAccountWithApplesCode() async {
+        let phone = phone(row: noRow)
+        phone.store.open(.logIn)
+        let apple = SignInScreen(apple: { _ in (Data("apple.token".utf8), nil, Data("apple-code".utf8)) }, web: screen.web)
+        await phone.flow.signIn(.apple, on: apple)
+        XCTAssertNotNil(phone.store.noAccount)
+        await phone.flow.deleteEmptyAccount(on: apple)
+        let deletes = phone.server.requests.filter { $0.url!.lastPathComponent == "delete-account" }
+        XCTAssertEqual(deletes.compactMap { $0.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String] },
+                       [["apple_code": "apple-code"]])
+        XCTAssertFalse(phone.auth.isSignedIn, "signed out")
+        XCTAssertNil(phone.store.noAccount, "the sheet is gone")
+        XCTAssertEqual(phone.store.account, .logIn, "and Log in stays")
+        XCTAssertNil(phone.flow.noAccountLine)
+    }
+
+    /// "You already have an account" turns Create account into Log in before its way in runs, so a sign-in with no
+    /// account there gets "No account found", not a new account.
+    func testYouAlreadyHaveAnAccountTurnsTheScreenIntoLogInFirst() {
+        let phone = phone(row: noRow)
+        phone.store.open(.create)
+        phone.form.taken = true
+        var seen: [OnboardingAccount?] = []
+        phone.flow.closeTaken(to: .logIn, on: screen) { seen.append(phone.store.account) }
+        XCTAssertFalse(phone.form.taken, "the sheet closes")
+        XCTAssertEqual(seen, [], "its way in waits for the sheet to go")
+        phone.flow.takenClosed()
+        phone.flow.takenClosed()
+        XCTAssertEqual(seen, [.logIn], "Log in is up before the way in runs, and it runs once")
     }
 }
 

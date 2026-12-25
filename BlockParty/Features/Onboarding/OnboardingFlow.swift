@@ -11,7 +11,6 @@
 //
 
 import AuthenticationServices
-import Contacts
 import SwiftUI
 
 /// The flow's steps in order. Phone and its texted code (SPEC steps 2 and 3) are not among them: they make the
@@ -795,8 +794,6 @@ struct OnboardingFlow: View {
     @State private var askPhoto = 0
     /// The Birthday field was tapped: the wheel is up though nothing is picked yet (BP app backlog 65).
     @State private var wheelAsked = false
-    /// What "You already have an account" does once it has closed: Apple's and Google's sheets wait for it to go.
-    @State private var afterTaken: (() -> Void)?
     /// Contacts' check, held here so back to Find your friends and on again spends no second one of
     /// the day's five. A quiet account can't ask (`match_contacts` wants a real one): it finds nobody.
     @State private var contacts = ContactsMatch { emails, phones in
@@ -909,19 +906,14 @@ struct OnboardingFlow: View {
             if screen == .step(.welcome) {
                 OnboardingWelcome(form: form, apple: { signIn(.apple) }, google: { signIn(.google) },
                                   facebook: { signIn(.facebook) },
-                                  start: go { [store] in
-                                      if PhoneSignIn.isOn { flow.phone = .signIn() } else { store.open(.create) }
-                                  },
+                                  start: go { flow.start() },
                                   logIn: go { [store] in store.open(.logIn) })
                     .accessibilityHidden(flow.phone != nil)
                     .zIndex(1)
                     .transition(.opacity)
             }
             if let phone = flow.phone {
-                PhoneSignInScreen(form: phone, close: go { [store] in
-                    flow.phone = nil
-                    store.open(nil)
-                }, done: { await flow.loggedIn(on: here) })
+                PhoneSignInScreen(form: phone, close: go { flow.closePhone() }, done: { await flow.loggedIn(on: here) })
                     .zIndex(2)
                     .transition(.opacity)
             }
@@ -934,7 +926,7 @@ struct OnboardingFlow: View {
         .onChange(of: store.account, initial: true) { form.forgetSignInLine() }
         .onChange(of: store.tooYoung) { flow.forgetCloseFailure() }
         // A code sent: kept for its hour, so a relaunch comes back to it; any other screen forgets it.
-        .onChange(of: store.account) { flow.keepPendingCode() }
+        .onChange(of: store.account) { flow.accountChanged() }
         .onChange(of: form.resendWait.sentAt) { _, sent in if sent != nil { flow.keepPendingCode() } }
         // Back on Enter the code after a relaunch: its email, and Create account's password for after the code.
         .onAppear { flow.resumePendingCode() }
@@ -943,18 +935,16 @@ struct OnboardingFlow: View {
                            create: { flow.createAnyway(on: here) },
                            another: { Task { await flow.deleteEmptyAccount(on: here) } })
         }
-        // Create account's email already has an account (onboarding 69). Each way in turns the screen into Log in first,
-        // so Apple or Google with no account here gets "No account found", not a new account. Only over Create account:
-        // a slow answer that lands after Back stays shut, and coming back to Create account starts clean.
+        // Create account's email already has an account (onboarding 69): what each way in does is the flow's
+        // (`SignInFlow.closeTaken`). Only over Create account: a slow answer that lands after Back stays shut.
         .sheet(isPresented: Binding(get: { form.taken && store.account == .create }, set: { form.taken = $0 }),
-               onDismiss: { afterTaken?(); afterTaken = nil }) {
-            TakenEmailSheet(password: closeTaken(to: .logIn) { submitAccount() },
-                            apple: closeTaken(to: .logIn) { signIn(.apple) },
-                            google: closeTaken(to: .logIn) { signIn(.google) },
-                            facebook: closeTaken(to: .logIn) { signIn(.facebook) },
-                            forgot: closeTaken(to: .forgot) {})
+               onDismiss: { flow.takenClosed() }) {
+            TakenEmailSheet(password: { flow.closeTaken(to: .logIn, on: here) { submitAccount() } },
+                            apple: { flow.closeTaken(to: .logIn, on: here) { signIn(.apple) } },
+                            google: { flow.closeTaken(to: .logIn, on: here) { signIn(.google) } },
+                            facebook: { flow.closeTaken(to: .logIn, on: here) { signIn(.facebook) } },
+                            forgot: { flow.closeTaken(to: .forgot, on: here) {} })
         }
-        .onChange(of: store.account) { _, way in if way == .create { form.taken = false } }
         // A dark clock on the white, whatever the phone is set to, as on Phone (the Photo step's too).
         .onChange(of: screen.white, initial: true) { _, white in
             AppearanceStore.shared.holdClock("account", white)
@@ -963,14 +953,8 @@ struct OnboardingFlow: View {
         // A white clock over Interests' blue day sky (onboarding 67), which iOS inked black.
         .onChange(of: screen == .step(.interests), initial: true) { _, sky in AppearanceStore.shared.holdWhiteClock(sky) }
         .onDisappear { AppearanceStore.shared.holdWhiteClock(false) }
-        #if DEBUG
-        .onAppear {
-            guard let way = LaunchFlags.value(.onboardingAccount).flatMap(OnboardingAccount.init(rawValue:)) else { return }
-            form.email = "sam.rivera@example.com"
-            if LaunchFlags.has(.signUpTaken) { form.password = "joetown!" }
-            store.open(way)
-        }
-        #endif
+        // A launch flag's account screen, for a still (`SignInDoors.opens`).
+        .onAppear { flow.openStandIn() }
         // One read for Schools and for Follow 3, while the earlier steps are up.
         .task { await readSuggestions() }
         // The business question's logos, read while the steps before it are up (business-accounts 29).
@@ -1405,14 +1389,6 @@ struct OnboardingFlow: View {
     /// Continue with Apple, Google or Facebook, on the Welcome and Log in (onboardings 25, 39).
     private func signIn(_ way: SignInWay) {
         Task { await flow.signIn(way, on: here) }
-    }
-
-    /// A tap on "You already have an account": the sheet closes, the screen becomes `way`, then `then` runs.
-    private func closeTaken(to way: OnboardingAccount, then: @escaping () -> Void) -> () -> Void {
-        {
-            afterTaken = { go { [store] in store.open(way) }(); then() }
-            form.taken = false
-        }
     }
 
     /// A move between steps, on the slide's timing. Next, Skip and Not now take no tap till it ends (`SlideLock`).

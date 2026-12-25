@@ -2,8 +2,8 @@
 //  SignInFlow.swift
 //  Block Party — after a sign-in, what comes next (BP app codebase-health-5 03): the rules between Log in's and Create
 //  account's boxes (`AccountForm`) and the steps (`OnboardingStore`). They were private methods of the onboarding
-//  view, with no test. The view hands in what only a screen has (`SignInScreen`); everything else a sign-in reaches is
-//  a door (`SignInDoors`), the phone's own or, under a DEBUG launch flag, a stand-in that sends nothing.
+//  view, with no test. The view hands in what only a screen has (`SignInScreen`); what else a sign-in reaches is a door
+//  (`SignInDoors`), the phone's own or, under a DEBUG launch flag, a stand-in that sends nothing.
 //
 
 import AuthenticationServices
@@ -29,8 +29,9 @@ struct SignedIn {
     let row: Bool
 }
 
-/// Everything a sign-in reaches outside the form and the steps. Two sets exist: the phone's (`phone`), and the launch
-/// flags' stand-ins over it (`standIns`), which is what `app` answers in a DEBUG run that asked for one.
+/// What a sign-in reaches outside the form, the steps and the session (`AuthStore`). Two sets exist: the phone's
+/// (`phone`), and the launch flags' stand-ins over it (`standIns`), which is what `app` answers in a DEBUG run that
+/// asked for one.
 struct SignInDoors {
     /// A pill's sign-in: no signal said first, then its sheet, then the server.
     var signIn: (SignInWay, SignInScreen) async -> AuthStore.SignInAnswer
@@ -39,7 +40,6 @@ struct SignInDoors {
     /// Your profile, read for the account just signed in, by a pill (`pill`) or by Log in's boxes or a texted code
     /// (nil); nil when the read had no answer.
     var account: (_ pill: SignInWay?) async -> SignedIn?
-    var signOut: () async -> Void
     /// "No account found"'s delete of the account the sign-in just made: true once it is gone.
     var deleteEmpty: () async -> Bool
     /// Under 13's Close has an account to delete.
@@ -48,8 +48,6 @@ struct SignInDoors {
     var deleteTooYoung: (_ gone: () -> Void) async -> Bool
     /// What Facebook gave is read after its pill signs in to a new account.
     var readsFacebook = true
-    /// This launch's Facebook token, nil with none.
-    var facebookToken: () -> String?
     /// The Facebook friends already here; nil with no answer.
     var facebookFriends: (_ token: String) async -> [FacebookFriend]?
     /// What Facebook says of the person, and their picture as the avatar's JPEG.
@@ -61,6 +59,8 @@ struct SignInDoors {
     var alertsAnswered: () async -> Bool
     /// Enter the code is kept for a relaunch (`PendingCode`).
     var keepsCode = true
+    /// An account screen that opens over the Welcome as the flow comes up, its boxes filled; none on the phone's own.
+    var opens: (way: OnboardingAccount, email: String, password: String?)?
 }
 
 extension SignInDoors {
@@ -121,11 +121,9 @@ extension SignInDoors {
                 guard await profile.read() else { return nil }
                 return SignedIn(onboarded: profile.onboardedAt != nil, row: profile.rowRead)
             },
-            signOut: { await auth.signOut() },
             deleteEmpty: { await delete {} },
             hasAccountToClose: { auth.hasAccount },
             deleteTooYoung: { gone in await delete(gone) },
-            facebookToken: { auth.facebookToken },
             facebookFriends: { token in
                 guard let data = try? await supabase.invoke("facebook-friends", ["facebook_token": token]) else { return nil }
                 struct Answer: Decodable { let friends: [FacebookFriend] }
@@ -151,14 +149,20 @@ extension SignInDoors {
         // A code screen opened by `-onboarding-account` had no code sent: kept, it would open the next launch (a later
         // UI test's) on Enter the code (onboarding-fixes 13, main red 2026-12-19). One an older build kept goes too.
         if LaunchFlags.has(.onboardingAccount) { doors.keepsCode = false }
+        // `-onboarding-account create|logIn|…`: that account screen opens with sam.rivera@example.com in its email box
+        // and nothing sent; `-sign-up-taken` fills Create account's password too.
+        if let way = LaunchFlags.value(.onboardingAccount).flatMap(OnboardingAccount.init(rawValue:)) {
+            doors.opens = (way, "sam.rivera@example.com", LaunchFlags.has(.signUpTaken) ? "joetown!" : nil)
+        }
         // `-town-offline` (with `-onboarding`, which makes no account): under 13's Close asks anyway, and after a
         // second of the wait, as `-sign-in-refused` gives the pills, gets no answer, so its spinner can be shot.
-        if case .offline = Supabase.app.mode {
-            doors.hasAccountToClose = { true }
-            doors.deleteTooYoung = { [delete = deleteTooYoung] gone in
-                try? await Task.sleep(for: .seconds(1))
-                return await delete(gone)
-            }
+        doors.hasAccountToClose = { [has = hasAccountToClose] in
+            if case .offline = Supabase.app.mode { return true }
+            return has()
+        }
+        doors.deleteTooYoung = { [delete = deleteTooYoung] gone in
+            if case .offline = Supabase.app.mode { try? await Task.sleep(for: .seconds(1)) }
+            return await delete(gone)
         }
         // `-log-in-no-account`: a pill signs in to a way with no finished account, with no sheet and nothing sent or
         // read, and Log in another way only closes "No account found".
@@ -189,7 +193,7 @@ final class SignInFlow {
     let form: AccountForm
     /// Phone or its texted code is up, over the Welcome or Log in (onboarding 17). Never saved: a relaunch opens on
     /// the Welcome.
-    var phone: PhoneForm?
+    private(set) var phone: PhoneForm?
     /// "No account found"'s Log in another way is deleting the empty account; `noAccountLine` when it couldn't.
     private(set) var deletingEmpty = false
     private(set) var noAccountLine: String?
@@ -200,19 +204,40 @@ final class SignInFlow {
     private(set) var closeFailures = 0
     /// The Facebook friends read that is out, or that last went.
     @ObservationIgnored private(set) var friendsRead: Task<Void, Never>?
+    /// What "You already have an account" does once it has closed: Apple's and Google's sheets wait for it to go.
+    @ObservationIgnored private var afterTaken: (() -> Void)?
 
     @ObservationIgnored private let store: OnboardingStore
     @ObservationIgnored private let auth: AuthStore
     @ObservationIgnored private let doors: SignInDoors
 
-    init(store: OnboardingStore, form: AccountForm? = nil, auth: AuthStore, doors: SignInDoors) {
+    init(store: OnboardingStore, auth: AuthStore, doors: SignInDoors) {
         self.store = store
-        self.form = form ?? AccountForm()
+        form = AccountForm()
         self.auth = auth
         self.doors = doors
     }
 
     // MARK: Log in and Create account
+
+    /// The Welcome's Continue with phone, or Continue with email until texts work (`PhoneSignIn`, onboarding 17).
+    func start() {
+        if PhoneSignIn.isOn { phone = .signIn() } else { store.open(.create) }
+    }
+
+    /// Phone's X: back to the Welcome.
+    func closePhone() {
+        phone = nil
+        store.open(nil)
+    }
+
+    /// A stand-in's account screen opens as the flow comes up (`SignInDoors.opens`).
+    func openStandIn() {
+        guard let opens = doors.opens else { return }
+        form.email = opens.email
+        if let password = opens.password { form.password = password }
+        store.open(opens.way)
+    }
 
     /// Log in or Create account's Next, or a Forgot password step's. A new account goes on to the
     /// first question; a logged-in one (Log in, or the new password) reads Your profile first, and
@@ -240,6 +265,13 @@ final class SignInFlow {
         }
     }
 
+    /// Another account screen, or none. A code sent is kept for its hour, so a relaunch comes back to it, and any other
+    /// screen forgets it; coming back to Create account starts with "You already have an account" shut.
+    func accountChanged() {
+        keepPendingCode()
+        if store.account == .create { form.taken = false }
+    }
+
     /// Enter the code keeps its email and when it went (and Create account's password); any other screen clears it.
     func keepPendingCode() {
         guard let way = store.account, way.takesCode, doors.keepsCode else { return PendingCode.clear() }
@@ -258,7 +290,7 @@ final class SignInFlow {
     /// (Instagram's back, launch-ready 25): back out of either is a sign-out, the account kept for Log in. The Welcome
     /// comes at once, before the sign-out lands (`RootView` resets again then).
     func back() {
-        if store.account == .newPassword || store.screen == .step(store.firstQuestion) { Task { await doors.signOut() } }
+        if store.account == .newPassword || store.screen == .step(store.firstQuestion) { Task { [auth] in await auth.signOut() } }
         if store.screen == .step(store.firstQuestion) {
             store.reset()
         } else if store.account != nil {
@@ -294,11 +326,28 @@ final class SignInFlow {
     func signIn(_ way: SignInWay, on screen: SignInScreen) async {
         await form.signIn(way) { [doors] in
             await doors.signIn(way, screen)
-        } then: { [doors] name in
+        } then: { [auth] name in
             let stuck = await self.loggedIn(name: name, way: way, on: screen)
-            if stuck != nil { Task { await doors.signOut() } }
+            if stuck != nil { Task { await auth.signOut() } }
             return stuck
         }
+    }
+
+    /// A tap on "You already have an account" (Create account's email has one, onboarding 69): the sheet closes, the
+    /// screen becomes `way`, then `then` runs. Each way in turns the screen into Log in first, so Apple or Google with
+    /// no account here gets "No account found", not a new account.
+    func closeTaken(to way: OnboardingAccount, on screen: SignInScreen, then: @escaping () -> Void) {
+        afterTaken = { [store] in
+            screen.move { store.open(way) }
+            then()
+        }
+        form.taken = false
+    }
+
+    /// "You already have an account" has gone: what its tap asked for runs.
+    func takenClosed() {
+        afterTaken?()
+        afterTaken = nil
     }
 
     // MARK: No account found, and under 13
@@ -364,7 +413,7 @@ final class SignInFlow {
     /// What Facebook gave fills the empty steps, and the friends already here are read for their step. Each read
     /// gives up quietly (no signal, a refusal): that step is asked, or skipped (friends 09).
     private func fillFromFacebook() async {
-        guard let token = doors.facebookToken() else { store.facebookLinked = true; return }
+        guard let token = auth.facebookToken else { store.facebookLinked = true; return }
         // The friends read starts first, beside the profile's, so it lands before Birthday more often.
         friendsRead = Task { [store, doors] in
             guard let friends = await doors.facebookFriends(token) else { return }
