@@ -399,6 +399,8 @@ final class FriendsBook {
                 // Blocked: off the hello pill and the bell at once, as off every list (hello-drop 06).
                 if answer == .blocked { HelloInbox.shared.forget(person.id) }
                 withAnimation(.easeInOut(duration: RealLifeActions.flip)) { chosen[person.id] = answer }
+                // Into the kept contacts answer, so a later open of Contacts doesn't offer Add again (break-it 22).
+                if let keep, let account = account() { ContactsKept.note([person.id: answer], account: account, keep: keep) }
             } catch {
                 await turnBack(person, to: before, after: action, error: error)
             }

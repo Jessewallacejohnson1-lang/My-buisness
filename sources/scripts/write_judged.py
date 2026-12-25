@@ -726,6 +726,8 @@ def tidy_title(title, host="", event=True):
     t = re.sub(r"\s*@\s*(?:The\b)?", lambda m: " at the" if "The" in m[0] else " at ", t)
     t = re.sub(r"\s*(?<!\b[wW])[/+]\s*", " ", t)                                     # no slash in a title but "w/"
     t = re.sub(r"\s+:", ":", re.sub(r"\s{2,}", " ", t)).strip(" :,-–")
+    if event:  # "Kennedy Theater presents: High School Musical Jr." was cut to its first half (watch-every-place 70)
+        t = re.sub(r"^.*\bpresents?: (?=\S)", "", t, flags=re.I)
     if event and len(t) > TITLE_MAX and ": " in t and len(t.split(": ", 1)[0]) >= 12:
         t = t.split(": ", 1)[0]  # the name, not its subtitle
     return t or title.strip()
@@ -3881,6 +3883,9 @@ WORDING = [  # (title, host, place) as read on 2026-10-14 -> (title, place) on t
     # Kennedy's title names the place in the town (inside-cards 44).
     ("PTO Meeting at The House in Saint Joseph", "Kennedy Community School", "The House in Saint Joseph",
      "PTO Meeting at The House in Saint Joseph", "The House"),
+    # The show, not who puts it on: it was cut to "Kennedy Theater presents" (watch-every-place 70).
+    ("Kennedy Theater presents: High School Musical Jr.", "Apollo High School", "Apollo High School Auditorium",
+     "High School Musical Jr.", "Apollo High School Auditorium"),
     ("The Nolan Lecture", "Saint John's School of Theology", "Saint John's University, Abbey Plaza, Collegeville, MN",
      "The Nolan Lecture", "SJU, Collegeville"),
 ]

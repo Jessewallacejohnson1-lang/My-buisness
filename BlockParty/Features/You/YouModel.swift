@@ -68,6 +68,8 @@ final class YouModel {
             guard mine == latestRead else { return }
             going = rows.events.compactMap(YouCalendar.event(from:))
             news = rows.news
+            // Liked's News says each story's comment count (BP app break-it 52); a failed read hands nothing over.
+            CommentThread.read(news: rows.news)
             failed = false
         } catch {
             // Leaving the tab mid-read cancels it; that says nothing about the network.
