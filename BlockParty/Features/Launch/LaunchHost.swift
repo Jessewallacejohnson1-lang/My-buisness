@@ -246,7 +246,7 @@ private struct LaunchDrawing: View {
             .opacity(frame.house ? frame.yellowOpacity : 0)
             // The house, drawn as a shape at its size on screen, never a picture drawn large and shrunk: Bp!
             // shrunk that way went jagged (recorded 2026-11-07, BP app references/launch-glitch). The launch
-            // screen's `LaunchHouseMiddle` is this shape at 135 pt.
+            // screen's `LaunchHouseMiddle` is this shape at 165 pt.
             HouseMark()
                 .fill(Hue.brandDisc)
                 .frame(width: frame.width, height: frame.height)

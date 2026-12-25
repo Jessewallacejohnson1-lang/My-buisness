@@ -3,7 +3,7 @@
 //  Block Party — the launch as numbers at a moment (Jesse, 2026-12-01: "match the robin hood
 //  opening"; BP app references/robinhood-opening). Every open starts as one still, at Duolingo's sizing
 //  (Jesse, 2026-12-24: "make a new splash screen cover reflecting this sizing same animation"; BP app
-//  references/splash-centre, backlog 132): the yellow house on the icon's black, 135 pt wide with its middle
+//  references/splash-centre, backlog 132): the yellow house on the icon's black, 165 pt wide as Duolingo's owl is, with its middle
 //  where Duolingo's owl's is, over BlockParty. in white at the bottom, where Duolingo's word is. The iPhone's
 //  launch picture is the same still, so the hand-off can't be seen.
 //
@@ -30,10 +30,10 @@ nonisolated struct LaunchMotion {
     /// screenshot (424.3 of 874 pt on an iPhone 16 Pro; BP app references/splash-centre/SPEC.md). The launch
     /// screen holds it as its 0.971 multiplier on the screen's middle: change one, change both.
     static let nameDown: CGFloat = 0.4855
-    /// The house's ink in `LaunchHouseMiddle`'s 150 x 150 pt picture, in its middle: 135 pt wide, the area of
-    /// the owl's 165 x 109 box (Jesse, 2026-12-24: yes to 135), and the house's aspect tall, 132 (BP app
+    /// The house's ink in `LaunchHouseMiddle`'s 180 x 180 pt picture, in its middle: 165 pt wide, the owl's
+    /// width (Jesse, 2026-12-24: "yes 165"), and the house's aspect tall, 161 (BP app
     /// references/splash-house/house.svg, 564:552; references/splash-centre/make_pictures.py).
-    static let nameInk = CGSize(width: 135, height: 135 * HouseMark.aspect)
+    static let nameInk = CGSize(width: 165, height: 165 * HouseMark.aspect)
     /// BlockParty. at the bottom: `LaunchNameWhite`, 179 x 36 pt as Duolingo's word is wide, its bottom this far
     /// above the screen's, which puts its baseline on Duolingo's, 73 pt up. The launch screen holds the same number.
     static let nameLift: CGFloat = 65
@@ -56,7 +56,7 @@ nonisolated struct LaunchMotion {
     static let shrink = 0.356
     private static let shrinkCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.448, y: 0.168), endControlPoint: UnitPoint(x: 0.588, y: 1))
     private static let reach: CGFloat = 1.03
-    /// The house rides the circle down from 132 pt tall to half the button's height, 30 (the close mock).
+    /// The house rides the circle down from 161 pt tall to half the button's height, 30 (the close mock).
     private static let landedHouse: CGFloat = 0.5
     /// When the circle is at the Post button and the rest of the black gone.
     static let landsAt = hold + max(travel, shrink)
@@ -136,7 +136,7 @@ nonisolated struct LaunchMotion {
         var disc: Disc?
         /// The middle of the house.
         var centre = CGPoint.zero
-        /// The house's height, 132 in the still, half the button's at the landing, swelling 1.5x on the first beat.
+        /// The house's height, 161 in the still, half the button's at the landing, swelling 1.5x on the first beat.
         var height = LaunchMotion.nameInk.height
         /// The house shows; it goes once the yellow has swelled over it.
         var house = true

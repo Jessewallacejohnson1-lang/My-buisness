@@ -3,8 +3,8 @@
      The launch's still (Jesse, 2026-12-01, 2026-12-19 and 2026-12-24; BP app references/robinhood-opening,
      references/splash-house and references/splash-centre): plain black #000 (`Hue.launchGround`:
      change one, change both), no glass and no shade (Jesse, 2026-12-08: "remove any glass or shadow from opening splash
-     screen"), at Duolingo's sizing (Jesse, 2026-12-24, backlog 132). The business card's house, 135 pt wide, in
-     BP yellow (`LaunchHouseMiddle`, a 150 x 150 pt picture drawn by references/splash-centre/make_pictures.py; a
+     screen"), at Duolingo's sizing (Jesse, 2026-12-24, backlog 132). The business card's house, 165 pt wide, in
+     BP yellow (`LaunchHouseMiddle`, a 180 x 180 pt picture drawn by references/splash-centre/make_pictures.py; a
      new name, so a phone that updates doesn't keep the old still's picture), its middle where Duolingo's owl's is:
      48.55% down the screen, 424.3 pt on an iPhone 16 Pro, the 0.971 multiplier on the screen's middle
      (`LaunchMotion.nameDown`: change one, change both). It is every launch's only picture (`LaunchHost` draws
@@ -38,10 +38,10 @@
                                 </constraints>
                             </imageView>
                             <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchHouseMiddle" translatesAutoresizingMaskIntoConstraints="NO" id="launch-still">
-                                <rect key="frame" x="126" y="349.33333333333331" width="150" height="150"/>
+                                <rect key="frame" x="111" y="334.33333333333331" width="180" height="180"/>
                                 <constraints>
-                                    <constraint firstAttribute="width" constant="150" id="launch-still-w"/>
-                                    <constraint firstAttribute="height" constant="150" id="launch-still-h"/>
+                                    <constraint firstAttribute="width" constant="180" id="launch-still-w"/>
+                                    <constraint firstAttribute="height" constant="180" id="launch-still-h"/>
                                 </constraints>
                             </imageView>
                         </subviews>
@@ -61,7 +61,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchHouseMiddle" width="150" height="150"/>
+        <image name="LaunchHouseMiddle" width="180" height="180"/>
         <image name="LaunchNameWhite" width="179" height="36"/>
     </resources>
 </document>
