@@ -41,10 +41,10 @@ final class ChatSendList {
         self.book = book
     }
 
-    func load(groups townGroups: GroupsModel?, actions: RealLifeActions?) async {
+    func load(groups townGroups: GroupsModel?) async {
         guard targets == nil else { return }
         await book.refresh()
-        let groups = friendsOnly ? [] : await chats.groupsToSend(Self.yourGroups(townGroups, actions: actions))
+        let groups = friendsOnly ? [] : await chats.groupsToSend(Self.yourGroups(townGroups))
         guard targets == nil else { return }
         let friends = Set(book.friends.map(\.id))
         targets = chats.messages.filter { !$0.waiting && $0.kind != .going }
@@ -55,11 +55,10 @@ final class ChatSendList {
     }
 
     /// The Groups you're in, read now if nothing has read them yet.
-    private static func yourGroups(_ groups: GroupsModel?, actions: RealLifeActions?) async -> [TownGroup] {
-        guard let groups, let actions else { return [] }
-        let all: [TownGroup]
-        if let read = groups.all { all = read } else { all = await groups.read() ?? [] }
-        return all.filter { actions.member($0).isMember }
+    private static func yourGroups(_ groups: GroupsModel?) async -> [TownGroup] {
+        guard let groups else { return [] }
+        if groups.all == nil { await groups.read() }
+        return groups.yours
     }
 
     /// Picks a face, or unpicks it.

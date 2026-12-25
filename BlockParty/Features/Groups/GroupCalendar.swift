@@ -25,6 +25,13 @@ enum GroupCalendar {
         return EventCalendar.ordered(found + together)
     }
 
+    /// The get-togethers Coming up and the Calendar page both show: the Calendar read's once it has answered, until
+    /// then the ones the Group came with (`get_groups`). A failed read keeps those, so a Coming up row never opens an
+    /// empty Calendar (BP app break-it 14).
+    static func meetings(_ group: TownGroup, read: Read, answered: Bool) -> [TownGroup.Meeting] {
+        answered ? read.meetings : group.meetings
+    }
+
     /// The months ‹ › step through: this month, then each later one with a plan.
     static func months(_ plans: [DailyEvent], today: Date) -> [Date] {
         Array(Set(PlaceEvents.months(plans, today: today) + [EventCalendar.month(of: today)])).sorted()

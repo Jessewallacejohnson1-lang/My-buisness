@@ -295,6 +295,15 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(store.displayName, "Ave", "a name typed there stays")
     }
 
+    /// Break-it 37: the name shown stops at 80 letters, as the first and last names do.
+    func testTheNameShownStopsAt80Letters() {
+        let store = OnboardingStore(defaults: defaults)
+        store.name = "Mary Elizabeth Schwartzberg"
+        XCTAssertEqual(store.displayName, "Mary Elizabeth Schwartzberg")
+        store.name = String(repeating: "a", count: 81)
+        XCTAssertEqual(store.displayName, String(repeating: "a", count: 80))
+    }
+
     func testAFlowSavedOnThePhotoStepResumesThereWithItsPhoto() {
         defaults.set("photo", forKey: "onboarding.step")
         defaults.set("Avery", forKey: "onboarding.name")

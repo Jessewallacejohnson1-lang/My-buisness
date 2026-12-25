@@ -246,7 +246,7 @@ struct ShareSheet: View {
         guard withPeople, let sends = payload.sends, let chats = center.chats, let book = center.friends else { return }
         let list = ChatSendList(sends: sends, friendsOnly: payload.post?.friendsOnly == true || payload.card?.friendsOnly == true, chats: chats, book: book)
         self.list = list
-        await list.load(groups: center.groups, actions: center.actions)
+        await list.load(groups: center.groups)
     }
 
     private var people: some View {

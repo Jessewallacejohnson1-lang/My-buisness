@@ -134,6 +134,12 @@ nonisolated enum PostWords {
         return found.sorted { $0.range.lowerBound < $1.range.lowerBound }
     }
 
+    /// The words' links, each target once: VoiceOver's actions on a post's words and on a comment.
+    static func targets(_ words: String, names: [AtName]) -> [Target] {
+        var seen = Set<Target>()
+        return links(words, names: names).map(\.target).filter { seen.insert($0).inserted }
+    }
+
     /// The link a run carries: `bp-words://place/<id>`, `bp-words://user/<id>`, `bp-words://tag/<word>`.
     static func url(_ target: Target) -> URL {
         var c = URLComponents()

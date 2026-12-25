@@ -313,7 +313,7 @@ final class DailyPageTests: XCTestCase {
                      dayCard("Day 20", day: "2026-11-11", at: "6 PM", friends: ["Kim"]),
                      dayCard("Day 21", day: "2026-11-12", at: "6 PM", friends: ["Kim"]),
                      dayCard("Nobody", day: "2026-10-22", at: "8 AM")]
-        XCTAssertEqual(FriendsHomePage.going(cards, now: dayStart).map(\.item.title),
+        XCTAssertEqual(EventCalendarModel.friendsGoing(cards, now: dayStart).map(\.item.title),
                        ["One, Thursday", "Three, Friday", "Day 20"])
     }
 

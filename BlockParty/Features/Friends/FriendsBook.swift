@@ -200,9 +200,6 @@ final class FriendsBook {
         Set(page.requests.filter { relation($0) == .friends }.map(\.id))
     }
 
-    /// Nothing to show: no accepted line, no request, no friend.
-    var isEmpty: Bool { accepted.isEmpty && requests.isEmpty && friends.isEmpty }
-
     /// People you may know: less anyone you hid, and anyone who became more than a stranger
     /// since the read, but a request you just sent stays, so its Cancel is right there. The new ones first, each part in
     /// the server's order.
