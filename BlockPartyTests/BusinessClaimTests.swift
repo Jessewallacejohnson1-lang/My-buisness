@@ -365,21 +365,21 @@ final class BusinessClaimTests: XCTestCase {
     func testNoGoesOnAsANeighbourAndIsNotAskedAgain() {
         let store = onBirthday("1990-05-01")
         store.answerBusiness(false, now: day("2026-12-06"))
-        XCTAssertEqual(store.step, .interests)
+        XCTAssertEqual(store.step, .photo, "the Photo step comes after the business page (BP app onboarding 73)")
         XCTAssertFalse(OnboardingStore.takeSetup(defaults))
         store.back()
         store.next(now: day("2026-12-06"))
         XCTAssertFalse(store.askingBusiness, "Back then Next asks nothing")
-        XCTAssertEqual(store.step, .interests)
+        XCTAssertEqual(store.step, .photo)
     }
 
-    /// Sign-up asks 18 and up; 13 to 17 go on to Interests and can still run a page from the app (Jesse,
+    /// Sign-up asks 18 and up; 13 to 17 go on to the Photo step and can still run a page from the app (Jesse,
     /// 2026-12-07, BP app launch-ready 27). An Owner stays 13 or older.
     func testOnlyEighteenAndUpAreAsked() {
         XCTAssertTrue(onBirthday("2008-12-06").askingBusiness, "18 today")
         let teen = onBirthday("2008-12-07")
         XCTAssertFalse(teen.askingBusiness, "a day short of 18")
-        XCTAssertEqual(teen.step, .interests)
+        XCTAssertEqual(teen.step, .photo)
         XCTAssertFalse(onBirthday("2012-05-01").askingBusiness)
     }
 
