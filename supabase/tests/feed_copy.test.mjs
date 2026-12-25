@@ -118,3 +118,19 @@ test("a blocked neighbour's Event names them to no reader they are blocked with"
   assert.equal(inFeed.card.host ?? null, null, 'in the Town feed too');
   assert.equal((await copied(null))[sale].host.name, 'Pal Lee', 'signed out: as before');
 });
+
+// A ban reads as everyone's block (private.blocked_between, 20261118032209_banned_words_hidden.sql): a signed-in
+// reader's card is built at once, where the copy names the banned neighbour until its next refresh.
+test("a banned neighbour's Event names them to no signed-in reader, before the copy's next refresh", async () => {
+  await as(PAL, 'select public.unblock_neighbor($1)', [YOU]);
+  const [{ id: sale }] = (await db.query(`select id from public.club_events where title = 'Bake sale'`)).rows;
+  assert.equal((await copied(YOU))[sale].host.name, 'Pal Lee', 'unblocked: named again');
+  await db.query(`update auth.users set banned_until = now() + interval '1 day' where id = $1`, [PAL]);
+  try {
+    // Their card alone: the other cards keep the banned neighbour's Going until the copy's next refresh.
+    assert.deepEqual((await copied(YOU))[sale], (await built(YOU))[sale]);
+    assert.equal((await copied(YOU))[sale].host ?? null, null);
+  } finally {
+    await db.query(`update auth.users set banned_until = null where id = $1`, [PAL]);
+  }
+});

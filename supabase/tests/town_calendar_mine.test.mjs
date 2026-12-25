@@ -124,3 +124,16 @@ test("a blocked neighbour's Event: the reader's parts carry its whole card, with
                    await as(YOU, 'select card from private.town_calendar_build(now())'), 'as a build gives them');
   assert.equal((await full(NEW)).find((c) => c.id === sale).host.name, 'Pal Lee', 'everyone else: as before');
 });
+
+// A ban reads as everyone's block: the banned neighbour's card comes whole in a signed-in reader's parts.
+test("a banned neighbour's Event: every signed-in reader's parts carry its whole card, with no name", async () => {
+  const [{ id: sale }] = (await db.query(`select id from public.club_events where title = 'Bake sale'`)).rows;
+  await db.query(`update auth.users set banned_until = now() + interval '1 day' where id = $1`, [PAL]);
+  try {
+    const parts = await mine(NEW);
+    assert.equal(parts.cards[sale].host ?? null, null);
+    assert.deepEqual(merge(await file(), parts), await full(NEW));
+  } finally {
+    await db.query(`update auth.users set banned_until = null where id = $1`, [PAL]);
+  }
+});
