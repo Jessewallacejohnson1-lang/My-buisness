@@ -248,7 +248,9 @@ struct EventPage: View {
                             .padding(.horizontal, Metric.inset)
                             .padding(.top, Metric.buttonTop + Metric.tapBox)
                     }
-                    sheet
+                    // Its parts are each a `PagePart`: built in one go with the page, they ran past the iPhone's stack
+                    // (BP app backlog 136).
+                    PagePart { sheet }
                 } else if sun {
                     musicWords
                 } else {
@@ -1622,7 +1624,7 @@ struct EventPage: View {
                         .transition(.opacity)
                 }
 
-                facts
+                PagePart { facts }
                     .padding(.top, Metric.sectionTop - Metric.rowsTop)
 
                 // Who hosts it, with Follow (follows 02), in Meetup's grey card.

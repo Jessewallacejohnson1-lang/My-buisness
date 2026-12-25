@@ -237,7 +237,7 @@ struct GroupPage: View {
         }
         // Over both tabs, so they hold still while the page under them cross-fades.
         .overlay(alignment: .top) {
-            topBar
+            PagePart { topBar }
                 .accessibilityElement(children: .contain)
                 .accessibilitySortPriority(1)
         }
@@ -314,13 +314,14 @@ struct GroupPage: View {
 
     private var detailsTab: some View {
         ScrollView(showsIndicators: false) {
+            // Each a `PagePart`: built in one go with the page, they ran past the iPhone's stack (BP app backlog 136).
             VStack(spacing: 0) {
-                head
+                PagePart { head }
                 if inside {
-                    roundButtons
+                    PagePart { roundButtons }
                         .transition(.opacity)
                 }
-                details
+                PagePart { details }
             }
             // On the circles' line: the bar's height back, so the picture sits between them, not under them.
             .padding(.top, -(Metric.barTop + Metric.circle))
@@ -343,7 +344,7 @@ struct GroupPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // A turned-down Group has nothing to join (start-a-group 02).
             if actions.canAct, group.status != .rejected, !shut, !inside {
-                joinBar
+                PagePart { joinBar }
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom))
             }
         }
