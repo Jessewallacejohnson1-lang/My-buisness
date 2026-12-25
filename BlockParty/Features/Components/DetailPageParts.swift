@@ -446,3 +446,18 @@ struct AboutSection: View {
         .accessibilityHidden(true)
     }
 }
+
+/// One part of a tall page, built on its own turn, as `GeometryReader` builds what's inside it. A page whose parts are
+/// plain `some View` properties builds them all inside its own `body`, one call within the next, and Swift works out one
+/// type as long as the whole page: on an iPhone, whose main thread has 1 MB of stack, that closed the app as a Group or
+/// a game opened (BP app backlog 136). `AnyView` is what keeps the part's type out of the page's. `PageStackTests`
+/// measures the pages. Not for a part with a `transition`: it would go on reading what's new as it leaves.
+struct PagePart: View {
+    private let content: () -> AnyView
+
+    init<Content: View>(@ViewBuilder _ content: @escaping () -> Content) {
+        self.content = { AnyView(content()) }
+    }
+
+    var body: some View { content() }
+}
