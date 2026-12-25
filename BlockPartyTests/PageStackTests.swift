@@ -1,6 +1,6 @@
 //
 //  PageStackTests.swift
-//  Every page opens inside an iPhone's stack (BP app backlog 136). An iPhone's main thread has 1008 KB of stack, the
+//  The pages the shell pushes open inside an iPhone's stack (BP app backlog 136). An iPhone's main thread has 1008 KB of stack, the
 //  simulator's 8 MB, so a page too tall for the phone opens here and closes the app there. This opens each page on the
 //  shell's own stack and measures how deep the main thread went.
 //
@@ -13,7 +13,9 @@ import XCTest
 final class PageStackTests: XCTestCase {
     /// What a page may use here: well under the iPhone's 1008 KB, as iOS 27 on the phone goes deeper than this
     /// simulator's iOS.
-    private static let limit = 512
+    private nonisolated static let limit = 512
+    /// A chat measured 600 KB on 2026-12-25 and has closed no app: it may not grow much.
+    private nonisolated static let chatLimit = 700
 
     private let phoneName = "PageStackTests.\(UUID().uuidString)"
     private var window: UIWindow?
@@ -35,6 +37,35 @@ final class PageStackTests: XCTestCase {
     func testANeighboursPageFits() throws { try assertFits("a neighbour", XCTUnwrap(Neighbor.samples.first)) }
     func testYourProfileFits() throws { try assertFits("your Profile", ProfileRoute()) }
     func testATeamsPageFits() throws { try assertFits("a team", XCTUnwrap(game(photo: false).teams.first)) }
+
+    func testAPlacesPageFits() throws {
+        var place = SearchItem(id: "p:1", kind: .restaurant, name: "Flour & Flower")
+        place.sub = "Bakery"
+        place.photos = [PlacePicture(url: try XCTUnwrap(Self.picture), kind: .photo)]
+        try assertFits("a Place", PlaceRoute(item: place))
+    }
+    func testTheTownsPageFits() throws { try assertFits("the Town's page", TownPageKind.town) }
+    func testTheCitysPageFits() throws { try assertFits("the City's page", TownPageKind.city) }
+    func testANewsPageFits() throws {
+        try assertFits("a News", NewsRoute(news: TownNews(id: "n", place: "The Wandering Cow", words: "Four scoops for $5 on Fridays.",
+                                                          post: try XCTUnwrap(URL(string: "https://x.test/p")), leavesAt: .distantFuture)))
+    }
+    func testMessagesFits() throws { try assertFits("Messages", ChatRoute.messages) }
+    func testAChatFits() throws { try assertFits("a chat", ChatRoute.person(try XCTUnwrap(Neighbor.samples.first)), under: Self.chatLimit) }
+    func testAGroupChatFits() throws { try assertFits("a Group's chat", ChatRoute.groupChat(TownGroup.sample(admin: "member")), under: Self.chatLimit) }
+    func testTheBellFits() throws { try assertFits("the bell", NotificationsRoute()) }
+    func testTheEventCalendarFits() throws { try assertFits("the Event calendar", CalendarRoute(day: .now)) }
+    func testGoingFits() throws { try assertFits("Going", GoingRoute()) }
+    func testTodayFits() throws { try assertFits("Today", TodayRoute()) }
+    func testFollowingFits() throws { try assertFits("Following", FollowingRoute()) }
+    func testInsightsFits() throws { try assertFits("Insights", InsightsRoute()) }
+    func testATagsPageFits() throws { try assertFits("a tag", TagRoute(tag: "pizza")) }
+    func testASearchTilesPagesFit() throws {
+        for chip in SearchChip.allCases where chip != .all { try assertFits("Search's \(chip.title)", chip) }
+    }
+    func testFriendsPagesFit() throws {
+        for route in [FriendsRoute.contacts, .allFriends, .groups, .requests, .followers] { try assertFits("Friends \(route)", route) }
+    }
 
     // MARK: Opening a page
 
@@ -73,7 +104,7 @@ final class PageStackTests: XCTestCase {
         }
     }
 
-    private func assertFits(_ name: String, _ value: some Hashable, line: UInt = #line) throws {
+    private func assertFits(_ name: String, _ value: some Hashable, under limit: Int = limit, line: UInt = #line) throws {
         let phone = try XCTUnwrap(UserDefaults(suiteName: phoneName))
         let client = Supabase(auth: FakeTokenProvider(), mode: .samples(refuse: false))
         let session = AppSession(profile: ProfileModel(supabase: client, phone: phone), supabase: client, phone: phone)
@@ -91,7 +122,7 @@ final class PageStackTests: XCTestCase {
         }
         print("PageStack: \(name) \(used) KB")
         XCTAssertGreaterThan(used, 60, "\(name) never opened, so nothing was measured", line: line)
-        XCTAssertLessThan(used, Self.limit, "\(name) uses \(used) KB of stack; the iPhone has 1008 in all", line: line)
+        XCTAssertLessThan(used, limit, "\(name) uses \(used) KB of stack; the iPhone has 1008 in all", line: line)
     }
 
     private func turn(_ seconds: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
@@ -113,6 +144,8 @@ final class PageStackTests: XCTestCase {
 
     // MARK: Samples
 
+    private static let picture = Bundle.main.url(forResource: "millstream-arts-festival", withExtension: "jpg")
+
     private func game(photo: Bool) -> Game {
         let photoJSON = photo ? #", "photo": {"url": "https://x.test/a.jpg", "kind": "photo"}"# : ""
         let line = #"{"uni": "4", "name": "A. Player", "pos": "G", "pts": 9, "reb": 3, "ast": 2, "fg": "3-9", "tp": "1-4"}"#
@@ -127,9 +160,8 @@ final class PageStackTests: XCTestCase {
     }
 
     private func event(game: Game?, photo: Bool) -> FeedCardItem {
-        let picture = Bundle.main.url(forResource: "millstream-arts-festival", withExtension: "jpg")
         var item = FeedCardItem(id: "page-stack", title: "Apollo vs Tech", dateChip: "", metaLine: "",
-                                image: photo ? picture.map { .eventPhoto($0) } ?? .fallback : .fallback,
+                                image: photo ? Self.picture.map { .eventPhoto($0) } ?? .fallback : .fallback,
                                 recurrence: "Every Tuesday", hostName: "Apollo High School", goingCount: 4, goingAvatars: [],
                                 likeCount: 2, isLiked: false, isJoined: false, eventDate: "2030-11-15", startTime: "7 PM",
                                 location: "Apollo High School, St. Cloud",

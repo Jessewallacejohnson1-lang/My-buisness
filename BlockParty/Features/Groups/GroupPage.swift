@@ -223,13 +223,15 @@ struct GroupPage: View {
 
     var body: some View {
         // Each part a `PagePart`: built in one go with the page, they ran past the iPhone's stack (BP app backlog 136).
+        // What comes and goes as you join or leave isn't one, so it keeps its last look as it leaves; the chat tab is
+        // an `AnyView`, which keeps its long type out of the page's.
         ZStack {
             PagePart { detailsTab }
                 .opacity(onChat ? 0 : 1)
                 .allowsHitTesting(!onChat)
                 .accessibilityHidden(onChat)
             if chatKept, chatShows {
-                PagePart { chatTab }
+                AnyView(chatTab)
                     .opacity(onChat ? 1 : 0)
                     .allowsHitTesting(onChat)
                     .accessibilityHidden(!onChat)
@@ -318,7 +320,7 @@ struct GroupPage: View {
             VStack(spacing: 0) {
                 PagePart { head }
                 if inside {
-                    PagePart { roundButtons }
+                    roundButtons
                         .transition(.opacity)
                 }
                 PagePart { details }
@@ -344,7 +346,7 @@ struct GroupPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // A turned-down Group has nothing to join (start-a-group 02).
             if actions.canAct, group.status != .rejected, !shut, !inside {
-                PagePart { joinBar }
+                joinBar
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom))
             }
         }
