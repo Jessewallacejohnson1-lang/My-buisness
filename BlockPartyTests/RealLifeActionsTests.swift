@@ -1102,6 +1102,50 @@ final class RealLifeActionsTests: XCTestCase {
         XCTAssertEqual(server.memberships, [], "a Place is followed, not joined")
     }
 
+    /// A person's page (break-it 23): `follow_card` sends no count for a person, so the page lays your Follow over
+    /// `get_profile`'s number, and it moves with the tap as a Place's does, a failed Follow's turn back included.
+    func testAPersonsFollowersMoveWithYourFollow() async throws {
+        let server = Server()
+        server.card = FollowCard(following: false, followers: nil, friends: [], friendsCount: 0)
+        let actions = actions(server)
+        let countsYou = await actions.refreshFollow(Self.sam)
+        XCTAssertEqual(countsYou, false, "the read says whether the server's number counts you")
+        let shown = {
+            ProfileFace.followers(read: 4, countsYou: countsYou,
+                                  following: actions.follow(Self.sam, unread: true).isFollowing)
+        }
+        XCTAssertEqual(shown(), 4, "get_profile's number until you tap")
+
+        actions.toggleFollow(Self.sam, unread: true)
+        XCTAssertEqual(shown(), 5, "up at once")
+        try await Task.sleep(for: Self.hold * 3)
+        actions.toggleFollow(Self.sam, unread: true)
+        XCTAssertEqual(shown(), 4, "and down at once")
+        try await Task.sleep(for: Self.hold * 3)
+
+        server.failing = true
+        actions.toggleFollow(Self.sam, unread: true)
+        XCTAssertEqual(shown(), 5)
+        try await waitWhile(actions.follow(Self.sam, unread: true).isFollowing)
+        XCTAssertEqual(shown(), 4, "a Follow that didn't go takes its one back")
+        let unread = await actions.refreshFollow(Self.sam)
+        XCTAssertNil(unread, "a read that failed says nothing")
+    }
+
+    /// The number `get_profile` sent counts you when you followed them at that read: Unfollow takes one off, Follow
+    /// adds none. Never under zero, and unknown stays unknown. A follow read that failed leaves the number as sent,
+    /// whatever the sheet's row guesses, so a later read can't move it with no tap.
+    func testAPersonsFollowersCountYouOnce() {
+        XCTAssertEqual(ProfileFace.followers(read: 4, countsYou: nil, following: true), 4)
+        XCTAssertEqual(ProfileFace.followers(read: 4, countsYou: nil, following: false), 4)
+        XCTAssertEqual(ProfileFace.followers(read: 4, countsYou: true, following: true), 4)
+        XCTAssertEqual(ProfileFace.followers(read: 4, countsYou: true, following: false), 3)
+        XCTAssertEqual(ProfileFace.followers(read: 4, countsYou: false, following: true), 5)
+        XCTAssertEqual(ProfileFace.followers(read: 0, countsYou: false, following: true), 1)
+        XCTAssertEqual(ProfileFace.followers(read: 0, countsYou: true, following: false), 0)
+        XCTAssertNil(ProfileFace.followers(read: nil, countsYou: false, following: true))
+    }
+
     /// As a failed Join: it holds, turns back, then shakes the button that's on screen once.
     func testAFailedFollowHoldsThenTurnsBackThenShakesOnce() async throws {
         let server = Server()

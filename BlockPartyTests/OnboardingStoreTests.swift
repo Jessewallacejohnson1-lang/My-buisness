@@ -30,6 +30,21 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertTrue(store.finished)
     }
 
+    /// Next takes no tap while a step slides in, so a fast double tap answers one step only (BP app break-it 17).
+    func testTheSlideLockIsShutForTheSlideAndOpensWhenItEnds() {
+        var lock = SlideLock()
+        let tap = Date(timeIntervalSinceReferenceDate: 1_000)
+        XCTAssertTrue(lock.open(at: tap), "shut before any step moved")
+        lock.shut(for: 0.34, from: tap)
+        XCTAssertFalse(lock.open(at: tap), "the same tap's twin got through")
+        XCTAssertFalse(lock.open(at: tap.addingTimeInterval(0.3)), "a double tap's second tap got through")
+        XCTAssertTrue(lock.open(at: tap.addingTimeInterval(0.34)), "still shut once the slide has ended")
+        // A later move shuts it again from its own start.
+        lock.shut(for: 0.2, from: tap.addingTimeInterval(1))
+        XCTAssertFalse(lock.open(at: tap.addingTimeInterval(1.1)))
+        XCTAssertTrue(lock.open(at: tap.addingTimeInterval(1.2)))
+    }
+
     func testBackGoesToThePreviousStepAndStopsAtTheFirstQuestion() {
         let store = OnboardingStore(defaults: defaults)
         store.next(); store.next(); store.next(); store.next()
@@ -278,6 +293,15 @@ final class OnboardingStoreTests: XCTestCase {
         store.back()
         store.next()
         XCTAssertEqual(store.displayName, "Ave", "a name typed there stays")
+    }
+
+    /// Break-it 37: the name shown stops at 80 letters, as the first and last names do.
+    func testTheNameShownStopsAt80Letters() {
+        let store = OnboardingStore(defaults: defaults)
+        store.name = "Mary Elizabeth Schwartzberg"
+        XCTAssertEqual(store.displayName, "Mary Elizabeth Schwartzberg")
+        store.name = String(repeating: "a", count: 81)
+        XCTAssertEqual(store.displayName, String(repeating: "a", count: 80))
     }
 
     func testAFlowSavedOnThePhotoStepResumesThereWithItsPhoto() {

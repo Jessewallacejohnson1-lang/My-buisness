@@ -22,11 +22,15 @@ struct GroupPage: View {
     private let groupChat: Bool
     /// Pushed from its chat's bar: its Group chat tab goes back to that chat, so only one thread is ever alive.
     private let fromChat: Bool
+    /// Opened from the Review queue (BP app break-it 16): a waiting Group the Groups never list for its reviewer, so
+    /// the page stays open when they are read.
+    private let reviewing: Bool
 
-    init(group: TownGroup, groupChat: Bool = true, fromChat: Bool = false) {
+    init(group: TownGroup, groupChat: Bool = true, fromChat: Bool = false, reviewing: Bool = false) {
         _opened = State(initialValue: group)
         self.groupChat = groupChat
         self.fromChat = fromChat
+        self.reviewing = reviewing
     }
 
     enum Tab { case details, chat }
@@ -287,7 +291,7 @@ struct GroupPage: View {
         .modifier(LeaveGroupQuestion(group: group, asking: $leaving, edit: { editing = true }, leave: flip))
         // Left while still waiting on its checks, and the Groups were read again without it.
         .onChange(of: groups.all?.contains { $0.id == opened.id }) { _, listed in
-            if listed == false, shut { dismiss() }
+            if listed == false, shut, !reviewing { dismiss() }
         }
         #if DEBUG
         // `-group-admin edit|hand|close`: Edit group open at launch.
@@ -498,7 +502,7 @@ struct GroupPage: View {
             calendar = read
             calendarRead = true
         }
-        if inside, !locked, let next = GroupCards.next(calendarRead ? calendar.meetings : group.meetings, now: .now) {
+        if inside, !locked, let next = GroupCards.next(meetings, now: .now) {
             GroupAgenda.shared.shown(group, next)
         }
     }
@@ -938,8 +942,12 @@ struct GroupPage: View {
     // MARK: Coming up
 
     private var upcoming: [DailyEvent] {
-        locked ? [] : Self.comingUp(GroupCalendar.plans(group, meetings: calendarRead ? calendar.meetings : group.meetings,
-                                                         events: events), now: .now)
+        locked ? [] : Self.comingUp(GroupCalendar.plans(group, meetings: meetings, events: events), now: .now)
+    }
+
+    /// The get-togethers Coming up and the Calendar page list, one rule for both (`GroupCalendar.meetings`).
+    private var meetings: [TownGroup.Meeting] {
+        GroupCalendar.meetings(group, read: calendar, answered: calendarRead)
     }
 
     /// With something coming up, or for whoever may add to it once the read says nothing is, as the Calendar card was.
@@ -1192,7 +1200,7 @@ struct GroupPage: View {
 
     /// The Calendar's page: the month, its days' lists, the + and Add when you meet (start-a-group 05).
     private var calendarPage: some View {
-        let plans = GroupCalendar.plans(group, meetings: calendar.meetings, events: events)
+        let plans = GroupCalendar.plans(group, meetings: meetings, events: events)
         return ScrollView(showsIndicators: false) {
             GroupCalendarView(plans: plans, adds: calendar.adds, admin: group.isAdmin,
                               meets: group.schedule != nil || calendar.rule != nil, takesOff: calendar.takesOff,

@@ -457,7 +457,7 @@ def summary_lines(prep, result, written):
     lines += [f"- Folded: {detail}" for what, detail in result["outcomes"] if what == "folded"]
     lines += repeat_check_lines(result)
     lines += [f"- Still over {write_judged.TITLE_MAX} characters: {g['row']['title']}" for g in result["events"]
-              if g["row"] and len(g["row"]["title"]) > write_judged.TITLE_MAX]
+              if g["row"] and len(g["row"]["title"]) > write_judged.TITLE_MAX and not write_judged.is_game(g["row"])]
     lines += [f"- Still past its 2 lines: {n['title']}" for n in news if not write_judged.headline_fits(n["title"])]
     lines += [f"- Cancelled: {str(o['event_date'])[:10]} {o['title']}, gone from its schedule" for o in result.get("cancelled", [])]
     lines += [f"- Back on: {str(o['event_date'])[:10]} {o['title']}" for o in result.get("restored", [])]
@@ -1429,7 +1429,8 @@ def todays_events(db, today, tags=None, abouts=None, levels=None):
     feed's function itself reads private helpers the service key can't reach. `tags`, `abouts` and `levels`: the
     helpers' answers finish has yet to save, so an Event found this morning carries them too."""
     rows = db.rest("GET", "club_events?select=id,title,start_time,all_day,location,source_name,description,"
-                          "interests,interests_tagged_at,category,importance,club_id,clubs(name,status,private)"
+                          "interests,interests_tagged_at,category,importance,team_ids,sport,activity_team,meet_teams,"
+                          "club_id,clubs(name,status,private)"
                           f"&status=eq.approved&kind=eq.event&friends_only=is.false&event_date=eq.{today}&cancelled_at=is.null&signups_closed_by=is.null"
                           "&or=(submitted_by.not.is.null,source_name.not.is.null)&order=start_time") or []
     rows = [r for r in rows if write_judged.town_sees(r)]
@@ -1463,13 +1464,17 @@ def first_day_only(rows, earlier_titles):
 
 def event_line(row, going, hearts):
     """One Event as the model reads it. Its interests are the tagger's, else its writer's one, as
-    the feed matches them."""
+    the feed matches them. `sports` marks a game or a meet by the Town feed's own test (the `p_only` read's
+    `case` in supabase/town_feed.sql, BP app event-of-the-day 01; change both together): two teams and a sport,
+    or tagged Watch sports and naming a school's activity or a meet's teams."""
     interests = row.get("interests") if row.get("interests_tagged_at") else [c for c in [row.get("category")] if c]
+    sports = (len(row.get("team_ids") or []) == 2 and row.get("sport")
+              or "watch_sports" in (interests or []) and (row.get("activity_team") or row.get("meet_teams")))
     return {"id": row["id"], "title": row["title"],
             "start": "all day" if row.get("all_day") else (row.get("start_time") or "no time given"),
             "place": row.get("location") or "", "host": (row.get("clubs") or {}).get("name") or row.get("source_name") or "",
             "interests": interests or [], "importance": row.get("importance"), "going": going, "hearts": hearts,
-            "about": " ".join((row.get("description") or "").split())[:300]}
+            "about": " ".join((row.get("description") or "").split())[:300], **({"sports": True} if sports else {})}
 
 
 def lay_out_today(run):
@@ -1487,15 +1492,20 @@ def lay_out_today(run):
 
 def plan_standouts(lines, events, today, town=DEFAULT):
     """The model's lines as today's daily_standouts rows: only Events it was given, each once, with
-    a reason, best first (rank is the line's place), nine at most."""
-    given, rows = {e["id"] for e in events}, []
+    a reason, best first, nine at most. Community Events lead whatever the model answered (Jesse, 2026-12-23;
+    BP app event-of-the-day 02): a plain game or meet (a `sports` line under importance 4, one not rated yet
+    too) goes after every other line, each group in the model's order; then the cut at nine; rank is the
+    place a line ends at."""
+    given, whys = {e["id"]: e for e in events}, {}
     for ln in lines:
-        if not isinstance(ln, dict) or ln.get("id") not in given or any(r["event_id"] == ln["id"] for r in rows):
+        if not isinstance(ln, dict) or ln.get("id") not in given or ln["id"] in whys:
             continue
         why = " ".join(str(ln.get("why") or "").split())[:200]
-        if why and len(rows) < STANDOUTS:
-            rows.append({"town": town, "day": str(today), "event_id": ln["id"], "rank": len(rows) + 1, "why": why})
-    return rows
+        if why:
+            whys[ln["id"]] = why
+    plain_game = lambda i: bool(given[i].get("sports")) and (given[i].get("importance") or 0) < 4
+    return [{"town": town, "day": str(today), "event_id": i, "rank": rank, "why": whys[i]}
+            for rank, i in enumerate(sorted(whys, key=plain_game)[:STANDOUTS], 1)]
 
 
 def standouts(run, dry_run):
@@ -2479,6 +2489,24 @@ def selftest():
     many = [{"id": str(i)} for i in range(12)]
     checks.append((len(plan_standouts([{"id": str(i), "why": "x"} for i in range(12)], many, "2026-10-20")) == STANDOUTS,
                    "nine standouts at most"))
+    # Community Events lead (BP app event-of-the-day 02).
+    lead = [{"id": "g", "sports": True, "importance": 3}, {"id": "m"}, {"id": "n", "sports": True, "importance": None},
+            {"id": "t", "importance": 2}, {"id": "big", "sports": True, "importance": 4}] + [{"id": str(i)} for i in range(9)]
+    saved = lambda ids: [(r["event_id"], r["rank"]) for r in plan_standouts([{"id": i, "why": "x"} for i in ids], lead, "2026-12-22")]
+    checks.append((saved(["g", "m", "n", "t"]) == [("m", 1), ("t", 2), ("g", 3), ("n", 4)],
+                   "a plain game the model ranked first is saved after the community Events, the model's order kept in each group"))
+    checks.append((saved(["big", "m", "g"]) == [("big", 1), ("m", 2), ("g", 3)], "a Big game ranked first stays first"))
+    checks.append(([i for i, _ in saved(["g"] + [str(i) for i in range(9)])] == [str(i) for i in range(9)],
+                   "nine at most is cut after the plain games move down: the game is the one cut"))
+    checks.append((saved(["g", "n"]) == [("g", 1), ("n", 2)], "a day with only games keeps them, in the model's order"))
+    mark = lambda **more: event_line({"id": "s", "title": "s", "interests": ["watch_sports"], "interests_tagged_at": "2026-12-22",
+                                      **more}, 0, 0).get("sports")
+    checks.append((mark(interests=["family"], team_ids=["sauk-rapids", "princeton"], sport="Boys Hockey") is True
+                   and mark(meet_teams=["sartell", "cathedral"]) is True and mark(activity_team="sartell-nordic") is True
+                   and mark(interests=None, interests_tagged_at=None, category="watch_sports", activity_team="x") is True
+                   and mark() is None and mark(interests=["music"], activity_team="sartell-band") is None
+                   and mark(interests=["family"], team_ids=["a", "b"]) is None,
+                   "a line says sports for a game, and for a Watch sports Event that names a school's team or a meet's teams"))
     line = event_line({"id": "g", "title": "Home game", "all_day": False, "start_time": "7 PM", "location": "Field",
                        "clubs": None, "source_name": "Sartell High School", "description": "  Rivals\n night  ",
                        "interests": [], "interests_tagged_at": None, "category": "watch_sports", "importance": 4}, 3, 1)
@@ -2882,9 +2910,8 @@ def tied_to_their_posts():
 
 def games_aside():
     """The titles step, the save's [long title] check and the describe layout agree, offline: Oct 28's
-    long game titles as Bound's calendars give them now (each read by its reader, so short), a
-    campus game and a judge's game still over 40 (both go to the titles step, review of 06d3b8e0),
-    and Events that aren't games. No game is ever laid out to describe (write_judged.is_game)."""
+    long game titles as Bound's calendars give them now, a campus game and a judge's game over 40 (a game
+    names both teams, so none goes to the titles step: event-of-the-day 03), and Events that aren't games. No game is ever laid out to describe (write_judged.is_game)."""
     import ast, io
     from read_events import bound_items, pathify_items
 
@@ -2926,13 +2953,12 @@ def games_aside():
     rows = [dict(g["row"], id=g["row"]["source_uid"]) for g in result["events"]]
     laid = [e["title"] for e in to_research(rows)]
     return [(len(games) == 7 and all("game" in i or "Athletics" in i["source_name"] for i in games) and len(rows) == len(items)
-             and titles == flagged == ["SJU Basketball vs University of Wisconsin-Eau Claire",
-                                       "Cathedral Boys Hockey vs Academy of Holy Angels",
-                                       "Anniversary of the Dedication of Sacred Heart Chapel",
+             and [g["row"]["title"] for g in result["events"]].count(judge["title"]) == 1
+             and titles == flagged == ["Anniversary of the Dedication of Sacred Heart Chapel",
                                        "Vikings vs Colts Game Day at Neighbors Route 75 Bar and Grill"]
              and laid == [write_judged.tidy_title(i["title"]) for i in others],
-             "the titles step, the save's long-title check and the describe layout agree: Oct 28's games come short from "
-             "their readers, every title over 40 (a game's too) is in both, no game is laid out to describe")]
+             "the titles step, the save's long-title check and the describe layout agree: every title over 40 but a "
+             "game's is in both, a judge's game keeps its teams and its night, no game is laid out to describe")]
 
 
 def missed_mornings_described():

@@ -36,8 +36,10 @@ nonisolated enum NowMapFrame {
     /// The weather pill's symbol and its gap to the temperature (the mock's 6 pt gap; the symbol at the words' size).
     static let weatherGlyph: CGFloat = 15
     static let weatherGap: CGFloat = 6
-    /// Under Search's pills, before the day's row.
-    static let top: CGFloat = 14
+    /// Under Search's field, where the tiles were (BP app backlog 130), and its foot's share of the 16 pt to the
+    /// tiles, which keep their own 15 over them for the day the map has nothing to show.
+    static let top: CGFloat = SearchMetric.tilesTop
+    static let foot: CGFloat = SearchMetric.tilesMapGap - SearchMetric.tilesTop
 
     /// Where a spot falls on a still `size` big, in points (Mapbox's Web Mercator, 512 pt tiles, north up).
     static func point(_ spot: CLLocationCoordinate2D, in size: CGSize) -> CGPoint {
@@ -93,6 +95,7 @@ struct SearchNowMap: View {
             card(bubbles(shown.events), title: shown.tomorrow ? "Tomorrow" : "Today")
                 .padding(.horizontal, SearchMetric.side)
                 .padding(.top, NowMapFrame.top)
+                .padding(.bottom, NowMapFrame.foot)
                 // Read again each hour, and when the card turns to tomorrow.
                 .task(id: weatherKey(tomorrow: shown.tomorrow)) {
                     #if DEBUG

@@ -1692,11 +1692,9 @@ private struct ChatEventCard: View {
                     Hue.chatFill
                         .frame(height: ChatMetric.eventPhoto)
                         .overlay {
-                            if let url = card.image.url {
-                                FeedCardURLPhoto(url: url, loadingFill: Hue.chatFill)
-                            } else if let logo = card.image.logo {
+                            PhotoOr(card.image.url, loadingFill: Hue.chatFill) {
                                 // A place we have no photo of: its logo bare, as Search shows it.
-                                CastLogo(logo: logo, side: ChatMetric.eventLogo)
+                                if let logo = card.image.logo { CastLogo(logo: logo, side: ChatMetric.eventLogo) }
                             }
                         }
                         .clipped()

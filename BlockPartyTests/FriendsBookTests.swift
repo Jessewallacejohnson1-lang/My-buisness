@@ -216,7 +216,7 @@ final class FriendsBookTests: XCTestCase {
         let all = [Self.group("Quilts", "2026-11-04", "09:00"), Self.group("Lions", "2026-11-03", "18:00"),
                    Self.group("Legion", "2026-11-03", "13:30"), Self.group("Walkers"), Self.group("Books", "2026-11-02")]
         let sunday = Self.townDate(2026, 11, 1, hour: 12)
-        let split = FriendsHomePage.groups(all, member: { ["Quilts", "Books"].contains($0.id) }, now: sunday)
+        let split = GroupsModel.split(all, member: { ["Quilts", "Books"].contains($0.id) }, now: sunday)
         XCTAssertEqual(split.mine.map(\.id), ["Quilts", "Books"])
         XCTAssertEqual(split.open.map(\.id), ["Legion", "Lions", "Walkers"])
     }
@@ -227,8 +227,9 @@ final class FriendsBookTests: XCTestCase {
         let all = [Self.group("Quilts", "2026-11-04", "09:00"), Self.group("Lions", "2026-11-03", "18:00"),
                    Self.group("Legion", "2026-11-03", "13:30"), Self.group("Walkers")]
         let sunday = Self.townDate(2026, 11, 1, hour: 12)
-        XCTAssertEqual(ProfileView.toJoin(all, mine: [], now: sunday).map(\.id), ["Legion", "Lions"])
-        XCTAssertEqual(ProfileView.toJoin(all, mine: [all[0]], now: sunday).map(\.id), [])
+        XCTAssertEqual(ProfileView.toJoin(GroupsModel.split(all, member: { _ in false }, now: sunday)).map(\.id),
+                       ["Legion", "Lions"])
+        XCTAssertEqual(ProfileView.toJoin(GroupsModel.split(all, member: { $0.id == "Quilts" }, now: sunday)).map(\.id), [])
     }
 
     /// A get-together from earlier today is over: the next one counts, and with none the group goes last.
@@ -240,7 +241,7 @@ final class FriendsBookTests: XCTestCase {
         let tonight = Self.group("Tonight", "2026-11-02", "18:00")
         XCTAssertEqual(GroupJoinRow.line(knights, members: 0, now: monday), "Meets Nov 9")
         XCTAssertNil(GroupJoinRow.line(early, members: 0, now: monday))
-        XCTAssertEqual(FriendsHomePage.groups([early, knights, tonight], member: { _ in false }, now: monday).open.map(\.id),
+        XCTAssertEqual(GroupsModel.split([early, knights, tonight], member: { _ in false }, now: monday).open.map(\.id),
                        ["Tonight", "Knights", "Early"])
     }
 
@@ -285,7 +286,7 @@ final class FriendsBookTests: XCTestCase {
         await b.refresh()
         b.act(.delete, Self.person("Sam", .received))
         XCTAssertTrue(b.requests.isEmpty)
-        XCTAssertTrue(b.isEmpty)
+        XCTAssertTrue(b.accepted.isEmpty && b.friends.isEmpty)
     }
 
     func testAFailedReadIsNotEmptyItSaysItFailed() async {
@@ -502,7 +503,6 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertTrue(b.accepted.isEmpty)
         XCTAssertTrue(b.requests.isEmpty)
         XCTAssertTrue(b.friends.isEmpty)
-        XCTAssertTrue(b.isEmpty)
         let found = NeighborSearch.State.found([Self.person("Sam"), Self.person("Ana")])
         XCTAssertEqual(b.visible(found), .found([Self.person("Ana")]))
         XCTAssertEqual(b.visible(.found([Self.person("Sam")])), NeighborSearch.State.none,

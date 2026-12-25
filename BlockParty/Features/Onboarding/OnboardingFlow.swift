@@ -388,8 +388,9 @@ final class OnboardingStore {
         return dashedSteps.filter { $0.rawValue <= step.rawValue }.count + (passedBusiness ? 1 : 0)
     }
 
-    /// The name shown, as typed on "What do friends call you?", trimmed; nil while it holds nothing but spaces.
-    var displayName: String? { Self.trimmed(name) }
+    /// The name shown, as typed on "What do friends call you?", trimmed and at most 80 letters; nil while it holds
+    /// nothing but spaces.
+    var displayName: String? { Self.trimmed(name).map { ProfileModel.typedName($0) } }
     /// The first and last name as typed, trimmed, and at most the 80 characters the server keeps (a longer one would
     /// refuse the whole save, photo and all).
     var first: String? { Self.trimmed(firstName).map { String($0.prefix(80)) } }
@@ -743,6 +744,18 @@ final class OnboardingStore {
     }
 }
 
+/// Shut while a step slides in: Next, Skip and Not now take no tap till the slide ends, so a fast double tap answers
+/// one step only. Next sits in one spot from step to step, and its second tap pressed the next step's button before
+/// that step was seen: Apple's contacts or alerts question with no reason shown, or Schools skipped (BP app break-it
+/// 17). A time, not a flag, so nothing can leave it shut.
+struct SlideLock {
+    private(set) var opens = Date.distantPast
+
+    mutating func shut(for seconds: TimeInterval, from now: Date = .now) { opens = now.addingTimeInterval(seconds) }
+
+    func open(at now: Date = .now) -> Bool { now >= opens }
+}
+
 struct OnboardingFlow: View {
     let store: OnboardingStore
 
@@ -779,6 +792,8 @@ struct OnboardingFlow: View {
     @State private var suggestions: [FollowSuggestion]?
     /// Next on Interests: its circles burst, then the step moves on (onboarding 48).
     @State private var bursting = false
+    /// Shut by every move between steps, for its slide (`go`).
+    @State private var sliding = SlideLock()
     /// Bumped by the Photo step's Add photo; the circle asks library or camera (onboarding 71).
     @State private var askPhoto = 0
     /// The Birthday field was tapped: the wheel is up though nothing is picked yet (BP app backlog 65).
@@ -788,6 +803,11 @@ struct OnboardingFlow: View {
     /// "No account found"'s Log in another way is deleting the empty account; `noAccountLine` when it couldn't.
     @State private var deletingEmpty = false
     @State private var noAccountLine: String?
+    /// Under 13's Close is deleting the account made before Birthday. When it couldn't: `closeFailed` shows Settings'
+    /// line under Close, and each of `closeFailures` shakes it.
+    @State private var closing = false
+    @State private var closeFailed = false
+    @State private var closeFailures = 0
     /// What "You already have an account" does once it has closed: Apple's and Google's sheets wait for it to go.
     @State private var afterTaken: (() -> Void)?
     /// Contacts' check, held here so back to Find your friends and on again spends no second one of
@@ -870,7 +890,8 @@ struct OnboardingFlow: View {
     }
 
     /// Out-quint over 0.34 s, the mock's question slide.
-    private static let slide: Animation = Motion.outQuint(0.34)
+    private static let slideTime = 0.34
+    private static let slide: Animation = Motion.outQuint(slideTime)
 
     var body: some View {
         // The question frame sits under the Welcome the whole time, so the Welcome fades off
@@ -907,6 +928,7 @@ struct OnboardingFlow: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .onChange(of: store.account, initial: true) { form.forgetSignInLine() }
+        .onChange(of: store.tooYoung) { closeFailed = false }
         // A code sent: kept for its hour, so a relaunch comes back to it; any other screen forgets it.
         .onChange(of: store.account) { _, way in keepPendingCode(way) }
         .onChange(of: form.resendWait.sentAt) { _, sent in if sent != nil { keepPendingCode(store.account) } }
@@ -1025,7 +1047,7 @@ struct OnboardingFlow: View {
                     if store.screen == .step(store.firstQuestion) { store.reset() } else if store.account != nil { store.accountBack(to: store.account == .confirm ? form.codeFor : nil) } else if store.tooYoung { store.notTooYoung() } else if store.askingBusiness { store.notBusiness() } else { store.back() }
                 })
                     // Not while Log in or Create account waits on the server: its answer moves on.
-                    .disabled(form.busy || form.signingIn)
+                    .disabled(form.busy || form.signingIn || closing)
                     // On the first Name step it signs out, so VoiceOver says so.
                     .accessibilityLabel(screen == .step(store.firstQuestion) ? "Log out" : "Back")
                 OnboardingProgressBar(index: store.barIndex, total: store.barTotal, deep: screen.deep)
@@ -1045,7 +1067,7 @@ struct OnboardingFlow: View {
 
             // The Photo step's Skip pill, top right (onboarding 57): on without a photo.
             if screen == .step(.photo) {
-                OnboardingSkipPill(action: go { [store] in store.next() })
+                OnboardingSkipPill(action: once(go { [store] in store.next() }))
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, ProfilePicStep.nextSide)
                     .padding(.top, ProfilePicStep.rowTop)
@@ -1319,8 +1341,9 @@ struct OnboardingFlow: View {
                     .transition(.opacity)
             }
             OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
-                              busy: linking && form.asking == .facebook, refused: linking ? form.facebookRefusals : 0,
-                              glass: true, blue: business, action: act(next.action))
+                              busy: linking && form.asking == .facebook || closing,
+                              refused: (linking ? form.facebookRefusals : 0) + closeFailures,
+                              sliding: sliding, glass: true, blue: business, action: act(next.action))
             if !keyboardUp && !onWheel && !profilePart { slot.frame(height: business ? OnboardingNextBar.height : 44) }
         }
         .padding(.horizontal, profilePart ? ProfilePicStep.nextSide : FollowGridMetric.gutter)
@@ -1337,7 +1360,7 @@ struct OnboardingFlow: View {
     @ViewBuilder private var slot: some View {
         if screen == .business {
             // Clear glass, as Log in's "Log in another way" (business-accounts 29).
-            Button(action: go { [store] in store.answerBusiness(false) }) {
+            Button(action: once(go { [store] in store.answerBusiness(false) })) {
                 Text("No thanks")
                     .font(.apple(17, weight: .semibold))
                     .foregroundStyle(Hue.ink)
@@ -1345,15 +1368,23 @@ struct OnboardingFlow: View {
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.capsule)
+        } else if screen == .tooYoung, closeFailed {
+            // Under 13's Close couldn't delete the account (BP app codebase-health-5 01, Jesse's pick A): Settings'
+            // words, drawn as "No account found"'s line.
+            Text(ProfileModel.deleteFailedLine)
+                .font(.apple(15))
+                .foregroundStyle(Hue.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         } else if let title = screen.step?.slot {
             // The ask's Not now at the mock's 17 pt (BP app backlog 65).
-            OnboardingLink(title: title, size: screen == .step(.alerts) ? 17 : 15, action: go { [store] in
+            OnboardingLink(title: title, size: screen == .step(.alerts) ? 17 : 15, action: once(go { [store] in
                 switch store.step {
                 case .facebook: store.next()
                 case .alerts: store.skipAlerts()
                 default: store.skipFriends()
                 }
-            })
+            }))
         } else {
             Color.clear
         }
@@ -1363,12 +1394,7 @@ struct OnboardingFlow: View {
     private func act(_ action: OnboardingNext.Action) -> () -> Void {
         switch action {
         case .submit: return submitAccount
-        case .close:
-            return go { [store] in
-                store.reset()
-                // The account made before this step goes too: nothing stays.
-                if AuthStore.shared.hasAccount { Task { await AuthStore.shared.deleteAccount() } }
-            }
+        case .close: return { Task { await closeTooYoung() } }
         case .business: return go { [store] in store.answerBusiness(true) }
         case .askContacts: return askContacts
         case .linkFacebook: return linkFacebook
@@ -1459,7 +1485,8 @@ struct OnboardingFlow: View {
                         guard case .appleID(let credential) = try await authorization.performRequest(request) else {
                             return (nil, nil)
                         }
-                        // Kept for "No account found"'s delete, which hands it to Apple (good for about 5 minutes).
+                        // Kept for "No account found"'s delete and under 13's Close, which hand it to Apple (good for
+                        // about 5 minutes).
                         appleCode = credential.authorizationCode
                         return (credential.identityToken, credential.fullName)
                     }
@@ -1497,9 +1524,8 @@ struct OnboardingFlow: View {
         }
     }
 
-    /// "No account found"'s Log in another way: the account the sign-in just made goes (with Apple's code, so the
-    /// phone's Sign in with Apple list drops BlockParty; a stale code goes again without it), then the phone signs
-    /// out and Log in stays. No answer keeps the sheet up, signed in, with the offline line, to try again.
+    /// "No account found"'s Log in another way: the account the sign-in just made goes, the phone signs out and Log in
+    /// stays. No answer keeps the sheet up, signed in, with the offline line, to try again.
     private func deleteEmptyAccount() async {
         guard !deletingEmpty else { return }
         noAccountLine = nil
@@ -1508,23 +1534,49 @@ struct OnboardingFlow: View {
         #endif
         deletingEmpty = true
         defer { deletingEmpty = false }
-        let code = appleCode.flatMap { String(data: $0, encoding: .utf8) }
-        appleCode = nil
-        do {
-            do {
-                _ = try await Supabase.app.invoke("delete-account", code.map { ["apple_code": $0] } ?? [:])
-            } catch where code != nil && (error as? SupabaseError)?.status == 409 {
-                _ = try await Supabase.app.invoke("delete-account", [:])
-            }
-        } catch {
-            Log.network("OnboardingFlow: empty account not deleted: \(error)")
+        guard await deleteAccount() else {
             noAccountLine = AuthStore.Words.offline
             Haptics.error()
             AccessibilityNotification.Announcement(AuthStore.Words.offline).post()
             return
         }
-        await AuthStore.shared.signOut()
         go { [store] in store.noAccountClosed() }()
+    }
+
+    /// Under 13's Close: the account made before Birthday goes first, so "We didn't save anything you entered" is
+    /// true on the server too, then every answer is dropped and the Welcome is back. Not gone (no signal): the screen
+    /// stays, signed in, Close shakes and Settings' line shows under it, to try again (Jesse's pick A, BP app
+    /// codebase-health-5 01). With no account there is nothing to delete.
+    private func closeTooYoung() async {
+        guard !closing else { return }
+        #if DEBUG
+        // `-town-offline` (with `-onboarding`, which makes no account): Close asks anyway, and gets no answer.
+        let shot = if case .offline = Supabase.app.mode { true } else { false }
+        #else
+        let shot = false
+        #endif
+        guard AuthStore.shared.hasAccount || shot else { return go { [store] in store.reset() }() }
+        closing = true
+        defer { closing = false }
+        closeFailed = false
+        #if DEBUG
+        // A second of the wait, as `-sign-in-refused` gives the pills, so Close's spinner can be shot.
+        if shot { try? await Task.sleep(for: .seconds(1)) }
+        #endif
+        if await deleteAccount(gone: go { [store] in store.reset() }) { return }
+        closeFailed = store.tooYoung
+        closeFailures += 1   // the pill's shake buzzes
+        AccessibilityNotification.Announcement(ProfileModel.deleteFailedLine).post()
+    }
+
+    /// The account this launch signed in goes, by the one delete (`ProfileModel`), with Apple's code from the sign-in
+    /// when it was Apple's, so the phone's Sign in with Apple list drops BlockParty. The code is kept until the account
+    /// is gone, so a try that never reached the server sends it again.
+    private func deleteAccount(gone: () -> Void = {}) async -> Bool {
+        let code = appleCode.flatMap { String(data: $0, encoding: .utf8) }
+        guard await profile.deleteAccount(appleCode: code, gone: gone) else { return false }
+        appleCode = nil
+        return true
     }
 
     /// The Facebook step's Continue with Facebook: Facebook's page in Apple's sheet adds Facebook to this account, then
@@ -1593,12 +1645,19 @@ struct OnboardingFlow: View {
         if !(await Push.notAsked()) { store.alertsAnswered = true }
     }
 
-    /// A move between steps, on the slide's timing.
+    /// A move between steps, on the slide's timing. Next, Skip and Not now take no tap till it ends (`SlideLock`).
     private func go(_ move: @escaping () -> Void) -> () -> Void {
         {
             naming = nil
+            // The slide's length with Reduce Motion too: its 0.2 s fade is shorter than a double tap.
+            sliding.shut(for: Self.slideTime)
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Self.slide) { move() }
         }
+    }
+
+    /// A tap on Skip, Not now or No thanks: nothing while a step slides in (`SlideLock`).
+    private func once(_ action: @escaping () -> Void) -> () -> Void {
+        { if sliding.open() { action() } }
     }
 }
 

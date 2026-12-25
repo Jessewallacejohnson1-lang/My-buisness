@@ -11,7 +11,8 @@
 //  coming back after 10 minutes or more away (a launch counts), and then only while
 //  the screen is still at the top, so nothing moves under a finger. After an hour or
 //  more away (town-feed 73) the open rolls a new top five (`TownTop`), and the screen
-//  goes to the top for it. Any other read
+//  goes to the top for it; back on the tab without an open, the new top waits for the top
+//  (break-it 36). Any other read
 //  keeps the order on screen: cards update in place, ones that went drop out, and new
 //  ones wait for the next fresh order.
 //
@@ -87,8 +88,12 @@ final class TownFeed {
     private let top: TownTop?
     /// Goes up each time a roll's new top lands: the screen goes to the top with it.
     private(set) var rolls = 0
-    /// A roll's read is due: it lands wherever the screen is, unless a finger is on it, and takes the screen up.
+    /// A roll's read is due: it lands at the top with no finger on the list, or on a pull, and stays due
+    /// through any other read (break-it 36: it landed partway down, after a scroll, and took the reader up).
     @ObservationIgnored private var rollDue = false
+    /// The roll came with the app's open: the open's own read lands it wherever the screen is and takes the
+    /// screen up (town-feed 73). Once: a later read is under a reader.
+    @ObservationIgnored private var rollOpens = false
     @ObservationIgnored private var keptChecked = false
     /// Numbers each read, so only the newest one's answer is kept.
     @ObservationIgnored private var latestRead = 0
@@ -453,8 +458,9 @@ final class TownFeed {
     }
 
     /// The feed is back on screen. After 10 minutes away the next read may bring a
-    /// fresh order, from the top; sooner, it lands where it was.
-    func cameBack(at now: Date = Date()) {
+    /// fresh order, from the top; sooner, it lands where it was. `opened`: the app came forward,
+    /// rather than the tab.
+    func cameBack(at now: Date = Date(), opened: Bool = false) {
         guard let since = awaySince else { return }
         awaySince = nil
         // Cards still half on screen start their second over.
@@ -468,6 +474,7 @@ final class TownFeed {
         if let top, now.timeIntervalSince(max(since, top.leftAt ?? .distantPast)) >= TownTop.after {
             top.roll()
             rollDue = true
+            rollOpens = opened
         }
         holdGames(at: now)
     }
@@ -484,9 +491,10 @@ final class TownFeed {
         await readAgain(at: now, freshOrder: false)
     }
 
-    /// The finger's off a list a fresh order, or a roll's new top, was waiting on.
+    /// The finger's off a list a fresh order, or a roll's new top, was waiting on: at the top it is read
+    /// for; partway down both wait, so nothing lands on a reader.
     func fingerLifted(at now: Date = Date()) async {
-        guard (freshDue && atTop) || rollDue else { return }
+        guard (freshDue || rollDue) && atTop else { return }
         await refresh(at: now)
     }
 
@@ -546,7 +554,12 @@ final class TownFeed {
                 self.cameBackAt = nil
             }
             readActions(new)
-            let rolled = rollDue && !fingerDown
+            // A fresh read's comment counts, for each post and News whose comments were opened (BP app break-it 29);
+            // never a kept list's, which is older than what the sheet left.
+            CommentThread.read(posts: new.compactMap(\.post))
+            CommentThread.read(news: new.compactMap(\.news))
+            let rolled = rollDue && !fingerDown && (atTop || rollOpens)
+            rollOpens = false
             if entries == nil || freshOrder || rolled || (freshDue && atTop && !fingerDown) {
                 if rollDue {
                     top?.landed(new.map(\.id))
@@ -571,6 +584,7 @@ final class TownFeed {
             holdGames(at: now)
         } catch {
             guard thisRead == latestRead else { return }
+            rollOpens = false
             Log.network("TownFeed: \(error)")
             noSignal = SupabaseHTTP.noSignal(error)
             failed = true

@@ -49,14 +49,9 @@ enum YouMetric {
     static let findSide: CGFloat = 36
     /// Cards the Agenda's skeleton draws while the first read is out.
     static let skeletonCards = 2
-    /// The Friends tab's own groups, Instagram's highlights as the mock draws them: a 62pt
-    /// photo in a 70pt ring (2pt line, 2pt gap), the name 6pt under it in a 72pt column, 14pt apart.
+    /// A Group's 62pt round picture, Instagram's highlight as the mock drew it: what a Group page's picture and a
+    /// Group's code scale their logo from.
     static let highlightPhoto: CGFloat = 62
-    static let highlightRing: CGFloat = 70
-    static let highlightRingLine: CGFloat = 2
-    static let highlightColumn: CGFloat = 72
-    static let highlightNameTop: CGFloat = 6
-    static let highlightGap: CGFloat = 14
     /// A group's logo in its circle: Search's row logo (`SearchMetric.avatarLogo`), which
     /// leaves its 44pt square the margin a 62pt circle's own 44pt square leaves.
     static let groupLogo: CGFloat = SearchMetric.avatarLogo
@@ -179,7 +174,7 @@ struct YouPage: View {
             let today = YouCalendar.calendar.startOfDay(for: now)
             let days = YouCalendar.days(from: first)
             // The Groups you're in, this session's joins laid over the read, as your Profile's Groups.
-            let mine = (groups.all ?? []).filter { actions.member($0).isMember }
+            let mine = groups.yours
             let gatherings = YouCalendar.groupPlans(mine, state: agenda.state, first: first)
             let going = model.going.map { read in
                 YouCalendar.withGroups(YouCalendar.going(read: read, tapped: Array(actions.goingTapped.values),
@@ -426,30 +421,6 @@ struct YouPage: View {
     }
 }
 
-/// One of Instagram's highlights: the picture in a ring with the name under it, cut at the
-/// column's width, never reworded: the Friends tab's groups.
-struct YouHighlight<Picture: View>: View {
-    let name: String
-    @ViewBuilder let picture: () -> Picture
-
-    var body: some View {
-        VStack(spacing: YouMetric.highlightNameTop) {
-            Hue.fill
-                .overlay { picture() }
-                .frame(width: YouMetric.highlightPhoto, height: YouMetric.highlightPhoto)
-                .clipShape(Circle())
-                .frame(width: YouMetric.highlightRing, height: YouMetric.highlightRing)
-                .overlay(Circle().strokeBorder(Hue.ink.opacity(0.14), lineWidth: YouMetric.highlightRingLine))
-            Text(name)
-                .font(.sans(12))
-                .foregroundStyle(Hue.ink)
-                .lineLimit(1)
-        }
-        .frame(width: YouMetric.highlightColumn)
-        .contentShape(Rectangle())
-    }
-}
-
 /// A group's picture: its logo on its backdrop as Search draws it, else Search's group icon on
 /// the grey. Never its photos in a circle: a saved photo carries its credit wherever it shows (MEMORY.md,
 /// 2026-10-16) and a circle this size has no room for one (Jesse, ticket 09 Check-in 1). `placePhoto`: the
@@ -458,8 +429,6 @@ struct YouHighlight<Picture: View>: View {
 struct YouGroupPicture: View {
     let group: TownGroup?
     var placePhoto = false
-    /// A meeting Place's photo that failed to load: the glyph, never a blank square.
-    @State private var placeFailed = false
 
     /// Whether it draws the Group's photo, not its logo or the glyph: only a photo takes the Picture press
     /// (framed-card 04).
@@ -477,15 +446,14 @@ struct YouGroupPicture: View {
                 SearchFloor()
                 CastLogo(logo: logo, side: logoSide)
             }
-        } else if let photo = group?.imageUrl {
-            // A Group a neighbour started: the photo they picked, theirs to show (start-a-group 02).
-            FeedCardURLPhoto(url: photo, loadingFill: Hue.fill)
-        } else if placePhoto, !placeFailed, let photo = group?.photos.first {
-            FeedCardURLPhoto(url: photo.url, onFailure: { placeFailed = true }, loadingFill: Hue.fill)
         } else {
-            Image(systemName: "person.2")
-                .font(.glyph(glyph))
-                .foregroundStyle(Hue.inkSecondary)
+            // A Group a neighbour started: the photo they picked, theirs to show (start-a-group 02); else its meeting
+            // Place's. One that can't load: the glyph, never a blank square.
+            PhotoOr(group?.imageUrl ?? (placePhoto ? group?.photos.first?.url : nil), loadingFill: Hue.fill) {
+                Image(systemName: "person.2")
+                    .font(.glyph(glyph))
+                    .foregroundStyle(Hue.inkSecondary)
+            }
         }
     }
 }

@@ -1,8 +1,8 @@
 //
 //  FriendsTabTests.swift
-//  BlockPartyTests — what the Friends tab works out for itself from the session's models (BP app codebase-health-4
-//  04): Friends are going, the Town feed's cards then the calendar's friend games; the page's rows and the faces row's
-//  contacts (friends 21).
+//  BlockPartyTests — what the Friends tab reads from the session's models (BP app codebase-health-4 04,
+//  codebase-health-5 05): Friends are going, the Town feed's cards then the calendar's friend games
+//  (`EventCalendarModel.friendsGoing`); the page's rows and the faces row's contacts (friends 21).
 //
 
 import XCTest
@@ -41,9 +41,9 @@ final class FriendsTabTests: XCTestCase {
         await hides.hide(id: "elsewhere", host: "Library", mute: false)
         let feed = [concert.item, try XCTUnwrap(calendar.events?.first { $0.id == "in-feed" }).item]
 
-        let cards = FriendsHomePage.cards(feed: feed, hides: hides, calendar: calendar, now: Date())
+        let going = calendar.friendsGoing(feed: feed, hides: hides, now: Date())
 
-        XCTAssertEqual(cards.map(\.id), ["concert", "in-feed", "game"])
+        XCTAssertEqual(going.map(\.item.id), ["concert", "in-feed", "game"])
     }
 
     private func person(_ name: String, _ relation: Neighbor.Relation = .friends) -> Neighbor {
@@ -95,6 +95,12 @@ final class FriendsTabTests: XCTestCase {
         XCTAssertEqual(faces.map(\.contact.name), ["Anna", "Ben", "Emma", "Jake"])
         XCTAssertEqual(faces.map(\.neighbor?.id), ["anna", "ben", nil, nil], "on BlockParty: Add, not the invite")
         XCTAssertEqual(FriendsFacesPick.faces([contact("Anna", phone: "2")]).map(\.neighbor), [nil], "nothing kept: invite")
+    }
+
+    /// The invite badge's arrow is a template image in the catalog; a name that misses it draws an empty badge
+    /// (BP app post-card 10).
+    func testFacesRowsArrowIsInTheCatalog() {
+        XCTAssertNotNil(UIImage(named: "Tabler/share-fat"))
     }
 
     /// Friends 22: today's kept match spends no check however often the row shows; with none kept the first visit

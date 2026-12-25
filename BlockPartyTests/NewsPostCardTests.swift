@@ -65,11 +65,15 @@ final class NewsPostCardTests: XCTestCase {
 
     /// "November 11 · Instagram": the day it was posted and where; a site's name without its ending.
     func testTheStripSaysWhenAndWhere() throws {
-        XCTAssertEqual(TownNews.postedOn(URL(string: "https://www.instagram.com/p/abc/")!), "Instagram")
-        XCTAssertEqual(TownNews.postedOn(URL(string: "https://m.facebook.com/story.php?id=1")!), "Facebook")
-        XCTAssertEqual(TownNews.postedOn(URL(string: "https://www.csbsju.edu/news/x")!), "csbsju")
         XCTAssertTrue(try line(poster: nil).postedLine().hasSuffix(" · Instagram"))
         XCTAssertTrue(try line(poster: nil).postedLine().hasPrefix("November 1"), "the post's day, in the phone's zone")
+    }
+
+    /// VoiceOver reads the line as a sentence: "Posted November 11 on Instagram" (post-card 11).
+    func testTheStripsLineIsReadAloudAsASentence() throws {
+        let spoken = try line(poster: nil).postedSpoken()
+        XCTAssertTrue(spoken.hasPrefix("Posted November 1"), spoken)
+        XCTAssertTrue(spoken.hasSuffix(" on Instagram"), spoken)
     }
 
     /// The viewer swipes every photo of the post, else its one.

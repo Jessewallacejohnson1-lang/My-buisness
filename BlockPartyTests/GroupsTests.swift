@@ -27,6 +27,41 @@ final class GroupsTests: XCTestCase {
         while server.gate.held < count { await Task.yield() }
     }
 
+    // MARK: Yours, and the rest to join
+
+    /// A Group joined from a Join row stays under Groups to join, showing Joined, until the hold is up; then it moves
+    /// up into yours. You and Send to count it yours at once. Every Group stays on See all's list.
+    func testAGroupJustJoinedHoldsItsRowThenMovesUp() async throws {
+        server.answers = [[group("lions", joined: true), group("quilts"), group("legion")]]
+        let groups = GroupsModel(supabase: Supabase(auth: FakeTokenProvider(userId: "a"), send: server.send),
+                                 joinedHold: .milliseconds(60))
+        await groups.read()
+        var joined: Set<String> = ["lions"]
+        groups.isMember = { joined.contains($0.id) }
+        XCTAssertEqual(groups.split(now: Date()).mine.map(\.id), ["lions"])
+        XCTAssertEqual(groups.split(now: Date()).open.map(\.id), ["quilts", "legion"])
+
+        joined.insert("legion")
+        groups.joined(try XCTUnwrap(groups.group("legion")))
+        XCTAssertEqual(groups.split(now: Date()).mine.map(\.id), ["lions"], "held")
+        XCTAssertEqual(groups.split(now: Date()).open.map(\.id), ["quilts", "legion"], "its row stays where it was")
+        XCTAssertEqual(groups.yours.map(\.id), ["lions", "legion"], "yours at once for You's Calendar and Send to")
+
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(groups.split(now: Date()).mine.map(\.id), ["lions", "legion"], "then it moves up")
+        XCTAssertEqual(groups.split(now: Date()).open.map(\.id), ["quilts"])
+        XCTAssertEqual(groups.everyGroup(now: Date()).map(\.id), ["lions", "quilts", "legion"], "See all keeps every Group")
+    }
+
+    /// Until the session says who's in what, the read's own word.
+    func testYoursIsTheReadsWordUntilTheSessionSays() async {
+        server.answers = [[group("lions", joined: true), group("quilts")]]
+        let groups = model()
+        XCTAssertEqual(groups.yours, [], "nothing read yet")
+        await groups.read()
+        XCTAssertEqual(groups.yours.map(\.id), ["lions"])
+    }
+
     // MARK: Reads
 
     /// You and Search, asking together, send one request and both get the list.

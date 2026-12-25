@@ -44,22 +44,14 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from where import NOWHERE, is_nowhere, metres, words  # noqa: E402
+from where import HEADS, NOWHERE, is_nowhere, metres, other_state, words  # noqa: E402
 from run import UA  # noqa: E402
 
 BOX = (-97.24, 43.50, -89.49, 49.38)  # Minnesota: west, south, east, north
 OSM_FILE = "https://download.geofabrik.de/north-america/us/minnesota-latest.osm.pbf"
 NEAR, ONE_PLACE, TOWN_KM, COMMON = 300, 1500, 6, 50  # metres, metres, km, places: rules 3, 4, 1 and 4
-# A last part naming another state, as the colleges' schedules write it ("Shawnee, Kan.", "Milwaukee, Wis.", "Fargo, N.D.").
-OTHER_STATE = re.compile(r"(?i)(?!mn\b|minn\.?$|minnesota$)(al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|ms|mo|mt|ne|nv|"
-                         r"nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy|ala|ariz|ark|calif|colo|conn|fla|ill|ind|"
-                         r"iowa|kan|kans|ky|mich|miss|mo|mont|neb|nev|okla|ore|pa|tenn|tex|wash|wis|wisc|wyo|n\.?\s?d|s\.?\s?d|"
-                         r"north dakota|south dakota|wisconsin|illinois|kansas|missouri|nebraska|michigan|ohio|indiana|colorado)\.?")
-
-# Rule 2's words. HEADS end a place's name; FILLER needn't be in an answer's name; a cut needs at least one
-# word that isn't GENERIC.
-HEADS = {"school", "schools", "arena", "center", "centre", "university", "college", "academy", "complex", "hall",
-         "fieldhouse", "rink", "forum", "stadium", "church", "park", "zoo"}
+# Rule 2's words. HEADS (where's) end a place's name; FILLER needn't be in an answer's name; a cut needs at least
+# one word that isn't GENERIC.
 LEVELS = {"high", "middle", "elementary", "primary", "intermediate", "secondary", "junior"}
 FILLER = {"the", "of", "and", "at", "area", "public", "senior", "school", "schools", "course", "club"}
 GENERIC = HEADS | LEVELS | FILLER | {
@@ -134,12 +126,12 @@ class Maps:
         parts = [p.strip() for p in (line or "").split(",") if p.strip()]
         if not parts:
             return None, "no place line"
-        if all(self.nowhere(p) for p in parts):  # "St. Cloud, MN" too
+        if is_nowhere(line) or all(self.nowhere(p) for p in parts):  # "St. Cloud, MN" and "Shawnee, Kan." too
             return NOWHERE, "names no one place"
         if words(parts[0])[:1] == ["downtown"]:
             return None, "a downtown is a spot chosen by hand (sources/spots/)"
-        if len(parts) > 1 and OTHER_STATE.fullmatch(parts[-1]):
-            return None, "outside Minnesota: the maps hold only Minnesota"  # "Shawnee, Kan." (codebase-health-3 20)
+        if len(parts) > 1 and other_state(parts[-1]):  # a venue there: "Eau Claire, Wis., Sonnentag Fieldhouse"
+            return None, "outside Minnesota: the maps hold only Minnesota"  # (codebase-health-3 20)
         town_key = "".join(words(parts[-1])) if len(parts) > 1 else None
         town = self.towns.get(town_key)
         in_town = lambda v: not town or "".join(words(v[3])) == town_key \
@@ -293,7 +285,8 @@ def selftest():
         ("St. Cloud, Lake George Park", None, "a town first isn't a bare town"),
         ("Heritage Park, Sartell", None, "not St. Cloud's, 9 km off"),
         ("Zoom Room, St. Cloud", None, "a room called Zoom isn't online"),
-        ("Shawnee, Kan.", None, "another state: the maps hold only Minnesota"),
+        ("Shawnee, Kan.", NOWHERE, "a town and another state is no one place (no-one-place 01)"),
+        ("Shawnee Mission Park, Kan.", None, "a venue in another state: the maps hold only Minnesota"),
         ("Pierz High School MAC GYM, Wis.", None, "another state, even where a Minnesota name agrees"),
         ("Pierz High School MAC GYM, MN", [45.98, -94.1], "Minnesota is not another state"),
         ("Downtown St. Cloud", None, "a downtown is chosen by hand"), ("", None, "no line"), (None, None, "no line"),

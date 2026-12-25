@@ -5,7 +5,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/BoDiddleysDeli",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "city-of-st-joseph",
@@ -14,7 +15,8 @@
   "url": "https://www.facebook.com/CityofStJosephMN",
   "busy": true,
   "day": "thu",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "csb",
@@ -22,7 +24,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/csbsju",
   "busy": true,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "csb",
@@ -30,7 +33,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/csbsju",
   "busy": true,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "collegeville-orchards",
@@ -38,7 +42,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/160693853956974",
   "busy": true,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "flour-and-flower",
@@ -47,7 +52,8 @@
   "url": "https://www.facebook.com/flourandflowerbakery",
   "busy": true,
   "day": "thu",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "flour-and-flower",
@@ -55,7 +61,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/flourandflowerbakery",
   "busy": true,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "garys-pizza",
@@ -63,7 +70,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/GarysPizzaMN",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "joetown",
@@ -72,7 +80,8 @@
   "url": "https://www.facebook.com/JoetownMNcvb",
   "busy": false,
   "day": "mon",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "kays-kitchen",
@@ -80,7 +89,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/114515908607728",
   "busy": true,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "krewe",
@@ -88,7 +98,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/210140619913002",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "krewe",
@@ -96,7 +107,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/krewerestaurant",
   "busy": true,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "milk-and-honey-ciders",
@@ -105,7 +117,8 @@
   "url": "https://www.facebook.com/MilkandHoneyCiders",
   "busy": true,
   "day": "mon",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "milk-and-honey-ciders",
@@ -113,7 +126,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/milkandhoneyciders",
   "busy": true,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "market-minnesota-street",
@@ -121,7 +135,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/mnstreetmarket",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "market-minnesota-street",
@@ -129,7 +144,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/mnstreetmarket",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "neighbors-route-75",
@@ -137,7 +153,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/NeighborsRoute75",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "distillery-obbink",
@@ -145,7 +162,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/obbinkdistilling",
   "busy": true,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "resurrection-lutheran-church",
@@ -153,7 +171,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/RLCStJoe",
   "busy": true,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "resurrection-lutheran-church",
@@ -161,7 +180,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/rlcstjoemn",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "church-life-of-river",
@@ -170,7 +190,8 @@
   "url": "https://www.facebook.com/riveroflifechurchmn",
   "busy": false,
   "day": "mon",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "waits"
  },
  {
   "entry_id": "department-fire-joseph-st",
@@ -178,7 +199,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/271301023797058",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bar-grill-sals",
@@ -187,7 +209,8 @@
   "url": "https://www.facebook.com/732251640162088",
   "busy": false,
   "hidden": true,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "waits"
  },
  {
   "entry_id": "st-joseph-farmers-market",
@@ -195,7 +218,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/294317540881",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "mary-meadow-sunny",
@@ -204,7 +228,8 @@
   "url": "https://www.facebook.com/sunnymarymeadow",
   "busy": true,
   "day": "fri",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "mary-meadow-sunny",
@@ -213,7 +238,8 @@
   "url": "https://www.instagram.com/sunnymarymeadow",
   "busy": true,
   "day": "fri",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "food-house-tap",
@@ -221,7 +247,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/profile.php?id=61564165713172",
   "busy": true,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "food-house-tap",
@@ -229,7 +256,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/thehousefoodandtap",
   "busy": true,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "local-blend",
@@ -238,7 +266,8 @@
   "url": "https://www.facebook.com/thelocalblend",
   "busy": false,
   "day": "wed",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "local-blend",
@@ -246,7 +275,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/local_blend",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "north-table",
@@ -255,7 +285,8 @@
   "url": "https://www.facebook.com/profile.php?id=61582164415845",
   "busy": true,
   "day": "tue",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "north-table",
@@ -263,7 +294,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/thenorthtables",
   "busy": true,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "cow-wandering",
@@ -272,7 +304,8 @@
   "url": "https://www.facebook.com/Wanderingcowicecream",
   "busy": true,
   "day": "wed",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "cow-wandering",
@@ -280,7 +313,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/thewanderingcowicecream",
   "busy": true,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "center-garden-thomsens",
@@ -288,7 +322,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/242293447495",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "boutique-peony-white",
@@ -296,7 +331,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/white_peony_boutique",
   "busy": true,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "24-north-lofts-on-college-avenue",
@@ -304,7 +340,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/24NorthLofts",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "adam-mcarthur-agency",
@@ -313,7 +350,8 @@
   "url": "https://www.instagram.com/amfam",
   "busy": false,
   "day": "sat",
-  "skip": "National American Family Insurance account: Brewers promos, holiday greetings"
+  "skip": "National American Family Insurance account: Brewers promos, holiday greetings",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "adara-home-health",
@@ -322,7 +360,8 @@
   "url": "https://www.facebook.com/HomeCareMinnesota",
   "busy": false,
   "day": "tue",
-  "hidden": true
+  "hidden": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "alderink-custom-landscaping",
@@ -330,7 +369,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/AlderinkCustomLandscaping",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "all-occasion-floral-gifts",
@@ -338,7 +378,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/saukrapidsflorist",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "tcc-materials",
@@ -347,7 +388,8 @@
   "url": "https://www.facebook.com/TCCMaterialsMasonry",
   "busy": false,
   "day": "thu",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "tcc-materials",
@@ -356,7 +398,8 @@
   "url": "https://www.instagram.com/tcc_materials_masonry",
   "busy": false,
   "day": "thu",
-  "skip": "Trade conference booth in Minneapolis and masonry product ads"
+  "skip": "Trade conference booth in Minneapolis and masonry product ads",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "328-american-legion-post",
@@ -364,7 +407,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/people/American-Legion-Post-328-St-JosephMN/61579377179822",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "amplified-electric",
@@ -373,7 +417,8 @@
   "url": "https://www.facebook.com/profile.php?id=100066883640760",
   "busy": false,
   "day": "mon",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "amy-farm-hedtke-state",
@@ -381,7 +426,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/110803641475064",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "amy-farm-hedtke-state",
@@ -390,7 +436,8 @@
   "url": "https://www.instagram.com/centralmnagent",
   "busy": false,
   "day": "sun",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "anfinson-thompson-pa",
@@ -398,7 +445,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/anfinsonthompson",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "angels-touch-massage",
@@ -407,7 +455,8 @@
   "url": "https://www.facebook.com/AngelsTouchMassageMN",
   "busy": false,
   "day": "thu",
-  "hidden": true
+  "hidden": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "angela-larcom-counseling",
@@ -415,7 +464,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/AngelaLarcomCounseling",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "armor-animal-health",
@@ -423,7 +473,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/ArmorAnimalHealth",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "armor-animal-health",
@@ -432,7 +483,8 @@
   "url": "https://www.instagram.com/armoranimalhealth",
   "busy": false,
   "day": "wed",
-  "skip": "Livestock product ads, hiring, farm tips for producers"
+  "skip": "Livestock product ads, hiring, farm tips for producers",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "artisan-renovation-design",
@@ -440,7 +492,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/ArtisanRenovationandDesign",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "artisan-renovation-design",
@@ -448,7 +501,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/artisanrenovationanddesign",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "audio-video-extremes",
@@ -457,7 +511,8 @@
   "url": "https://www.facebook.com/audiovideoextremes",
   "busy": false,
   "day": "fri",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "audio-video-extremes",
@@ -466,7 +521,8 @@
   "url": "https://www.instagram.com/avxtremes",
   "busy": false,
   "day": "fri",
-  "skip": "Smart-home gallery and product ads only"
+  "skip": "Smart-home gallery and product ads only",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "auto-body-2000",
@@ -474,7 +530,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/Autobody-2000-Inc-AB2K-122739671111703",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bad-habit-brewing",
@@ -483,7 +540,8 @@
   "url": "https://www.facebook.com/badhabitbeer",
   "busy": false,
   "hidden": true,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "baldwin-supply-st-cloud",
@@ -492,7 +550,8 @@
   "url": "https://www.facebook.com/pages/Baldwin-Supply-Company/142498955774790",
   "busy": false,
   "day": "tue",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "baldwin-supply-st-cloud",
@@ -501,7 +560,8 @@
   "url": "https://www.instagram.com/baldwinsupply",
   "busy": false,
   "day": "tue",
-  "skip": "Hiring in other cities, Sioux Falls branch news, corporate posts"
+  "skip": "Hiring in other cities, Sioux Falls branch news, corporate posts",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bdh-service-performance",
@@ -510,7 +570,8 @@
   "url": "https://www.facebook.com/BDHserviceinc",
   "busy": false,
   "day": "thu",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bee-line-auto-sport",
@@ -519,7 +580,8 @@
   "url": "https://www.facebook.com/BeeLineAutoandSport",
   "busy": false,
   "day": "sat",
-  "hidden": true
+  "hidden": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bee-line-auto-sport",
@@ -527,7 +589,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/beelineautoandsport",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "better-design-enterprises",
@@ -535,7 +598,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/latchblocker",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bloom-styling-events",
@@ -543,7 +607,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/bloomstylingevents",
   "busy": false,
-  "skip": "only ads: pictures of private parties"
+  "skip": "only ads: pictures of private parties",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bloom-styling-events",
@@ -551,7 +616,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/bloomstylingevents",
   "busy": false,
-  "skip": "only ads: pictures of private parties"
+  "skip": "only ads: pictures of private parties",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "blush-salon",
@@ -560,7 +626,8 @@
   "url": "https://www.facebook.com/blushsalonminnesota",
   "busy": false,
   "day": "sat",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "blush-salon",
@@ -568,7 +635,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/blushsalonmn",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "boulder-ridge-apartments",
@@ -576,7 +644,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/boulderridgestjoe",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "brenny-transportation",
@@ -585,7 +654,8 @@
   "url": "https://www.facebook.com/BrennyTransportation",
   "busy": false,
   "day": "wed",
-  "skip": "Driver hiring, inspection shoutouts, trunk-or-treat thank-yous"
+  "skip": "Driver hiring, inspection shoutouts, trunk-or-treat thank-yous",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "brenny-transportation",
@@ -594,7 +664,8 @@
   "url": "https://www.instagram.com/brennychampions",
   "busy": false,
   "day": "wed",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bruno-press",
@@ -603,7 +674,8 @@
   "url": "https://www.facebook.com/BrunoPress",
   "busy": false,
   "day": "sun",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bruno-press",
@@ -611,7 +683,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/brunopress",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "brush-roll-painting-deck-refinishing",
@@ -619,7 +692,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/st.joepainter",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bsn-sports",
@@ -627,7 +701,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/BSNSPORTS",
   "busy": false,
-  "skip": "only ads: the national chain's page"
+  "skip": "only ads: the national chain's page",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bsn-sports",
@@ -635,7 +710,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/bsnsports",
   "busy": false,
-  "skip": "only ads: the national chain's page"
+  "skip": "only ads: the national chain's page",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "builders-millwork",
@@ -644,7 +720,8 @@
   "url": "https://www.facebook.com/BuildersMillworkInc",
   "busy": false,
   "day": "thu",
-  "hidden": true
+  "hidden": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "builders-millwork",
@@ -652,7 +729,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/buildersmillworkinc",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "capital-storage-rental-of-st-joseph",
@@ -660,7 +738,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/capitalstorage",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "caribou-coffee",
@@ -668,7 +747,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/cariboucoffee",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "caribou-coffee",
@@ -676,7 +756,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/cariboucoffee",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "central-minnesota-detailing",
@@ -684,7 +765,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/profile.php?id=61580024969402",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "central-minnesota-detailing",
@@ -692,7 +774,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/centralminnesotadetailing",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "central-mn-realty",
@@ -700,7 +783,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/Centralmnrealty",
   "busy": false,
-  "skip": "only ads: house listings"
+  "skip": "only ads: house listings",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "central-mn-realty",
@@ -708,7 +792,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/centralmnrealty",
   "busy": false,
-  "skip": "only ads: house listings"
+  "skip": "only ads: house listings",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "china-one",
@@ -716,7 +801,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/173319986034614",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "waits"
  },
  {
   "entry_id": "cms-autobody",
@@ -724,7 +810,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/people/CMS-Autobody/100063737391804",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "cms-autobody",
@@ -732,7 +819,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/cms.autobody",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "coborns",
@@ -741,7 +829,8 @@
   "url": "https://www.facebook.com/CobornsGrocery",
   "busy": true,
   "day": "wed",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "coborns",
@@ -750,7 +839,8 @@
   "url": "https://www.instagram.com/cobornsgrocery",
   "busy": false,
   "hidden": true,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "collegeville-orchards",
@@ -759,7 +849,8 @@
   "url": "https://www.facebook.com/pages/Collegeville-Orchards/160693853956974",
   "busy": false,
   "day": "sun",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "complete-coverage-rental",
@@ -768,7 +859,8 @@
   "url": "https://www.facebook.com/Completecoveragerental",
   "busy": false,
   "day": "sun",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "complete-coverage-rental",
@@ -777,7 +869,8 @@
   "url": "https://www.instagram.com/completecoveragerental",
   "busy": false,
   "day": "sun",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "computer-repair-unlimited",
@@ -785,7 +878,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/ComputerRepairUnlimited",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "consumer-directions",
@@ -794,7 +888,8 @@
   "url": "https://www.facebook.com/Consumer-Directions-Inc-157940307698877",
   "busy": false,
   "day": "mon",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "consumer-directions",
@@ -803,7 +898,8 @@
   "url": "https://www.instagram.com/consumerdirections",
   "busy": false,
   "day": "mon",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "crafted-skin-clinic",
@@ -812,7 +908,8 @@
   "url": "https://www.facebook.com/craftedskinclinic",
   "busy": false,
   "day": "sun",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "crafted-skin-clinic",
@@ -820,7 +917,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/craftedskinclinicmn",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "curtis-marketing-group",
@@ -828,7 +926,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/CurtisGroup",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "waits"
  },
  {
   "entry_id": "cutters-lawn-service",
@@ -837,7 +936,8 @@
   "url": "https://www.facebook.com/CuttersLawnService",
   "busy": false,
   "day": "fri",
-  "skip": "Finished landscaping project photos"
+  "skip": "Finished landscaping project photos",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "daisy-day",
@@ -845,7 +945,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/152558244786604",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "daniel-funeral-home",
@@ -853,7 +954,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/danielfuneralhome",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "darling-dog-care",
@@ -862,7 +964,8 @@
   "url": "https://www.instagram.com/darlingdogcare_st.joesph_mn",
   "busy": false,
   "day": "sun",
-  "skip": "Dog photos and videos"
+  "skip": "Dog photos and videos",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "dovetail-design-remodeling",
@@ -871,7 +974,8 @@
   "url": "https://www.facebook.com/DovetailDesignRemodel",
   "busy": false,
   "day": "tue",
-  "hidden": true
+  "hidden": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "dovetail-design-remodeling",
@@ -880,7 +984,8 @@
   "url": "https://www.instagram.com/dovetaildesignremodel",
   "busy": false,
   "day": "tue",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "dpf-alternatives-st-joseph-mn",
@@ -889,7 +994,8 @@
   "url": "https://www.facebook.com/dpfalternatives",
   "busy": false,
   "day": "mon",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "edward-jones",
@@ -897,7 +1003,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/Edward-Jones-Financial-Advisor-Beau-Hanowski-720240231455289/",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "emerald-companies",
@@ -905,7 +1012,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/emeraldcompanies",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "emerald-companies",
@@ -914,7 +1022,8 @@
   "url": "https://www.instagram.com/emeraldcompanies",
   "busy": false,
   "day": "wed",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "emptypagestudios",
@@ -922,7 +1031,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/emptypagestudios",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "emptypagestudios",
@@ -930,7 +1040,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/emptypagestudios",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "executive-express",
@@ -939,7 +1050,8 @@
   "url": "https://www.facebook.com/ExecutiveExpressShuttle",
   "busy": false,
   "day": "wed",
-  "skip": "Veterans Day greeting, conference trip, service ad"
+  "skip": "Veterans Day greeting, conference trip, service ad",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "fabral",
@@ -947,7 +1059,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/fabral",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "finken-companies",
@@ -955,7 +1068,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/FinkenCompanies",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "finken-companies",
@@ -964,7 +1078,8 @@
   "url": "https://www.instagram.com/finken_companies",
   "busy": false,
   "day": "fri",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "five-star-transport-solutions",
@@ -972,7 +1087,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/FiveStarLogistics",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "ceiling-floor-to",
@@ -981,7 +1097,8 @@
   "url": "https://www.facebook.com/FloorToCeilingStJoseph",
   "busy": false,
   "day": "wed",
-  "skip": "Flooring and window treatment ads, no sales or dates"
+  "skip": "Flooring and window treatment ads, no sales or dates",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "arts-floral",
@@ -990,7 +1107,8 @@
   "url": "https://www.facebook.com/floralarts1968",
   "busy": false,
   "day": "mon",
-  "skip": "Halloween greetings and flower photos"
+  "skip": "Halloween greetings and flower photos",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "full-circle-photo-booth",
@@ -998,7 +1116,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/profile.php?id=61587982262847",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "full-circle-photo-booth",
@@ -1006,7 +1125,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/fullcircle360mn",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "full-circle-water",
@@ -1015,7 +1135,8 @@
   "url": "https://www.facebook.com/FullCircleWater",
   "busy": false,
   "day": "sun",
-  "skip": "Industrial water recycling product ads"
+  "skip": "Industrial water recycling product ads",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "geris-country-kennels",
@@ -1023,7 +1144,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/GerisCountryKennels",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "golden-hill-doodles",
@@ -1031,7 +1153,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/GoldenHillKennel83",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "golden-hour-tanning",
@@ -1039,7 +1162,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/profile.php?id=61568532076427",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "golden-hour-tanning",
@@ -1047,7 +1171,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/goldenhour_stjoetanning",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "golden-rule-real-estate",
@@ -1055,7 +1180,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/Golden-Rule-Real-Estate-Services-2017537831797600",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "grandview-buildings",
@@ -1064,7 +1190,8 @@
   "url": "https://www.facebook.com/grandviewbuildings",
   "busy": false,
   "day": "tue",
-  "skip": "Garage and shed ads, financing offers"
+  "skip": "Garage and shed ads, financing offers",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "grandview-buildings",
@@ -1072,7 +1199,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/grandviewbldgs",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "granite-city-gymnastics",
@@ -1080,7 +1208,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/GraniteCityGymnastics",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "granite-city-motor-car",
@@ -1088,7 +1217,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/granitecitymotorcar",
   "busy": false,
-  "skip": "only ads: cars for sale"
+  "skip": "only ads: cars for sale",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "granite-city-motor-car",
@@ -1096,7 +1226,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/granitecitymotorcar",
   "busy": false,
-  "skip": "only ads: cars for sale"
+  "skip": "only ads: cars for sale",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "granite-services",
@@ -1104,7 +1235,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/GraniteServicesMN",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "grey-face-rescue-retirement",
@@ -1113,7 +1245,8 @@
   "url": "https://www.facebook.com/greyfacerescue",
   "busy": true,
   "day": "sun",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "grey-face-rescue-retirement",
@@ -1122,7 +1255,8 @@
   "url": "https://www.instagram.com/greyfacerescue",
   "busy": false,
   "day": "sun",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "groundsman",
@@ -1131,7 +1265,8 @@
   "url": "https://www.facebook.com/GroundsmanLLC",
   "busy": false,
   "day": "sun",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "groundsman",
@@ -1139,7 +1274,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/groundsman_llc",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "gutter-shutter-of-st-cloud",
@@ -1147,7 +1283,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/guttershutterofstcloud",
   "busy": false,
-  "skip": "only ads"
+  "skip": "only ads",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "gutter-shutter-of-st-cloud",
@@ -1155,7 +1292,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/guttershutterofstcloud",
   "busy": false,
-  "skip": "only ads"
+  "skip": "only ads",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "hair-by-hanna",
@@ -1163,7 +1301,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/107111335620017",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "hansen-woodworks",
@@ -1172,7 +1311,8 @@
   "url": "https://www.facebook.com/HCoWoodworks",
   "busy": false,
   "day": "wed",
-  "skip": "Hiring posts and a student tour thank-you"
+  "skip": "Hiring posts and a student tour thank-you",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "hansen-woodworks",
@@ -1180,7 +1320,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/hcowoodworks",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "heartland-door-sales",
@@ -1189,7 +1330,8 @@
   "url": "https://www.facebook.com/heartlanddoorsales",
   "busy": false,
   "day": "fri",
-  "hidden": true
+  "hidden": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "heim-kins-rescued-treasures",
@@ -1197,7 +1339,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/445632982261414",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "heirborn-kennels",
@@ -1206,7 +1349,8 @@
   "url": "https://www.facebook.com/HeirbornFCR",
   "busy": false,
   "day": "sat",
-  "skip": "Puppy photos and show dog pedigrees"
+  "skip": "Puppy photos and show dog pedigrees",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "her-hair-studio",
@@ -1215,7 +1359,8 @@
   "url": "https://www.facebook.com/herhairstudiomn",
   "busy": false,
   "day": "tue",
-  "skip": "Hair colour transformation photos"
+  "skip": "Hair colour transformation photos",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "her-hair-studio",
@@ -1224,7 +1369,8 @@
   "url": "https://www.instagram.com/herhairstudiomn",
   "busy": false,
   "day": "tue",
-  "skip": "Hair colour transformation photos and reels"
+  "skip": "Hair colour transformation photos and reels",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "holistic-flower-farm",
@@ -1232,7 +1378,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/profile.php?id=61557378525198",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "holistic-flower-farm",
@@ -1240,7 +1387,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/holistic_flower_farm",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "hometown-title",
@@ -1249,7 +1397,8 @@
   "url": "https://www.facebook.com/HomeTownTitleLlc",
   "busy": false,
   "hidden": true,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "hudson",
@@ -1257,7 +1406,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/102371688780870",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "illuminet",
@@ -1265,7 +1415,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/Illuminet-LLC-105463598391437",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "interstate-bearing-systems",
@@ -1273,7 +1424,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/Interstate-BearingSystems-103209091656555",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "jupiter-moon",
@@ -1282,7 +1434,8 @@
   "url": "https://www.facebook.com/JupiterMoonIceCream",
   "busy": false,
   "day": "mon",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "jupiter-moon",
@@ -1290,32 +1443,36 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/jupitermoonicecream",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "kennedy-community-school",
-  "name": "Kennedy Community School",
+  "entry_id": "st-cloud-area-school-district-742",
+  "name": "District 742",
   "kind": "facebook",
   "url": "https://www.facebook.com/isd742.org",
   "busy": true,
   "day": "sun",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "kennedy-community-school",
-  "name": "Kennedy Community School",
+  "entry_id": "st-cloud-area-school-district-742",
+  "name": "District 742",
   "kind": "instagram",
   "url": "https://www.instagram.com/schooldistrict742",
   "busy": true,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "kidstop",
-  "name": "Kidstop",
+  "entry_id": "boys-girls-clubs-of-central-minnesota",
+  "name": "Boys & Girls Clubs of Central Minnesota",
   "kind": "facebook",
   "url": "https://www.facebook.com/BGCMN",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bank-kensington",
@@ -1323,7 +1480,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/KensingtonBankStJoeMN",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bank-kensington",
@@ -1332,7 +1490,8 @@
   "url": "https://www.instagram.com/kensington_bank",
   "busy": false,
   "day": "mon",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "klein-builders",
@@ -1341,7 +1500,8 @@
   "url": "https://www.facebook.com/kleinbuilders",
   "busy": false,
   "day": "tue",
-  "skip": "Finished home photos, mostly uncaptioned"
+  "skip": "Finished home photos, mostly uncaptioned",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "knife-river",
@@ -1350,7 +1510,8 @@
   "url": "https://www.facebook.com/KnifeRiverCorporation",
   "busy": false,
   "day": "tue",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "knife-river",
@@ -1359,7 +1520,8 @@
   "url": "https://www.instagram.com/lifeatknife",
   "busy": false,
   "day": "tue",
-  "skip": "Corporate team shoutouts, projects elsewhere, career posts"
+  "skip": "Corporate team shoutouts, projects elsewhere, career posts",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "kpower-yoga",
@@ -1369,7 +1531,8 @@
   "busy": true,
   "day": "sat",
   "events": true,
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "kpower-yoga",
@@ -1377,7 +1540,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/kpoweryogamn",
   "busy": true,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "lacey-eidem-art",
@@ -1385,7 +1549,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/laceyeidemart",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "ace-hardware-lees",
@@ -1394,7 +1559,8 @@
   "url": "https://www.facebook.com/lees-ace-hardware-329223720614166",
   "busy": false,
   "hidden": true,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "academy-little-saints",
@@ -1402,7 +1568,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/profile.php?id=100064008549158",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "lookin-good-tint",
@@ -1411,7 +1578,8 @@
   "url": "https://www.facebook.com/Lookin-Good-Tint-LLC-472251269491530",
   "busy": false,
   "day": "thu",
-  "hidden": true
+  "hidden": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "financial-magnifi",
@@ -1420,7 +1588,8 @@
   "url": "https://www.facebook.com/mymagnifi",
   "busy": false,
   "hidden": true,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "financial-magnifi",
@@ -1428,7 +1597,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/mymagnifi",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "michelich-granite-sunburst-memorials",
@@ -1437,7 +1607,8 @@
   "url": "https://www.facebook.com/SunburstMichelichGranite",
   "busy": false,
   "day": "sat",
-  "skip": "Memorial service ads and awareness-day posts"
+  "skip": "Memorial service ads and awareness-day posts",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "midwest-deer-trees-nursery-orchard",
@@ -1445,7 +1616,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/profile.php?id=100077511841629",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "milbert-johnson-cotton-family-dentistry",
@@ -1454,7 +1626,8 @@
   "url": "https://www.facebook.com/milbertjohnsoncotton",
   "busy": false,
   "day": "thu",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "minnesota-public-radio",
@@ -1464,7 +1637,8 @@
   "busy": false,
   "day": "thu",
   "events": true,
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "minnesota-public-radio",
@@ -1472,7 +1646,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/minnesotapublicradio",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "minnwebb",
@@ -1480,7 +1655,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/minnwebb",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "mission-nutrition",
@@ -1488,7 +1664,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/MissionNutritionStJoe",
   "busy": true,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "auto-oreilly-parts",
@@ -1496,7 +1673,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/oreillyautoparts",
   "busy": false,
-  "skip": "only ads: the national chain's page"
+  "skip": "only ads: the national chain's page",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "distillery-obbink",
@@ -1505,7 +1683,8 @@
   "url": "https://www.facebook.com/obbinkdistillinglabs",
   "busy": false,
   "hidden": true,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "ocean-tobacco",
@@ -1513,7 +1692,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/oceantobacco",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "opies-gold",
@@ -1521,7 +1701,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/opiesgoldheatnair",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "party-bus",
@@ -1530,7 +1711,8 @@
   "url": "https://www.facebook.com/The-Party-Bus-208428160780",
   "busy": false,
   "day": "tue",
-  "skip": "Party bus booking ads and customer thank-yous"
+  "skip": "Party bus booking ads and customer thank-yous",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "insurance-pierce",
@@ -1539,7 +1721,8 @@
   "url": "https://www.facebook.com/PierceInsurance",
   "busy": false,
   "day": "wed",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "insurance-pierce",
@@ -1547,7 +1730,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/pierce_insurance",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "powerhouse-outdoor-equipment",
@@ -1556,7 +1740,8 @@
   "url": "https://www.facebook.com/pages/Powerhouse-Outdoor-Equipment/133545816696986",
   "busy": false,
   "day": "wed",
-  "skip": "Toro mower and blower ads, no sales or dates"
+  "skip": "Toro mower and blower ads, no sales or dates",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "prairie-supply",
@@ -1565,7 +1750,8 @@
   "url": "https://www.facebook.com/prairiesupplyinc",
   "busy": false,
   "day": "thu",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "prairie-supply",
@@ -1574,7 +1760,8 @@
   "url": "https://www.instagram.com/prairiesupplyinc",
   "busy": false,
   "day": "thu",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "prairiescapes",
@@ -1582,7 +1769,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/steveprairiescapes",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "precise-heating-c-plumbing-refrigeration",
@@ -1590,7 +1778,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/precisemn",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "precision-motorsports",
@@ -1599,7 +1788,8 @@
   "url": "https://www.facebook.com/PrecisionMotorsportsMN",
   "busy": false,
   "day": "mon",
-  "skip": "Repeated powersports service ads with address"
+  "skip": "Repeated powersports service ads with address",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "premier-stone-design",
@@ -1608,7 +1798,8 @@
   "url": "https://www.facebook.com/PremierStoneDesignMN",
   "busy": false,
   "day": "fri",
-  "skip": "Countertop project photos and staff posts"
+  "skip": "Countertop project photos and staff posts",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "premier-stone-design",
@@ -1617,7 +1808,8 @@
   "url": "https://www.instagram.com/psdgranite",
   "busy": false,
   "day": "fri",
-  "skip": "Countertop project photos and staff posts"
+  "skip": "Countertop project photos and staff posts",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "pro-tech-forklift-service",
@@ -1626,7 +1818,8 @@
   "url": "https://www.facebook.com/Pro-Tech-Forklift-Service-Inc-1447677872151945",
   "busy": false,
   "day": "thu",
-  "hidden": true
+  "hidden": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "reliable-rolloff",
@@ -1635,7 +1828,8 @@
   "url": "https://www.facebook.com/tomkraemerinc",
   "busy": false,
   "day": "fri",
-  "skip": "Staff anniversaries, Halloween costumes, container and disposal ads"
+  "skip": "Staff anniversaries, Halloween costumes, container and disposal ads",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "renner-roofing",
@@ -1643,7 +1837,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/RennerRoofingInc",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "rivers-bend-cottage-homes",
@@ -1651,7 +1846,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/RiversBendCottageHomes",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "rivers-bend-cottage-homes",
@@ -1659,7 +1855,9 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/athomeapts",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "skip": "At Home Apartments' account for all its buildings, not this one's (owner check, 2026-12-23)",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "roadway-sport-n-trailer",
@@ -1667,7 +1865,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/Roadway-Sport-N-Trailer-164067050287270",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "rockhouse-productions",
@@ -1675,7 +1874,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/rockhousepro",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "rosenberger-cleaning-services",
@@ -1684,7 +1884,8 @@
   "url": "https://www.facebook.com/RosenbergerCS",
   "busy": false,
   "day": "mon",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "ross-nesbit-agencies",
@@ -1693,7 +1894,8 @@
   "url": "https://www.facebook.com/NesbitInsurance",
   "busy": false,
   "day": "sun",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "ross-nesbit-agencies",
@@ -1702,7 +1904,8 @@
   "url": "https://www.instagram.com/nesbit_agencies",
   "busy": false,
   "day": "sun",
-  "skip": "Insurance tips and agency promo"
+  "skip": "Insurance tips and agency promo",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "rustic-river-gear",
@@ -1710,7 +1913,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/RustiRiverGear",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "rustic-river-gear",
@@ -1718,7 +1922,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/rusticrivermn",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "department-fire-joseph-st",
@@ -1726,7 +1931,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/pages/category/Fire-Station/St-Joseph-MN-Fire-and-Rescue-271301023797058",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "joseph-market-meat-st",
@@ -1734,15 +1940,17 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/St.JosephMeatMarket",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "joseph-office-post-st",
-  "name": "Saint Joseph Post Office",
+  "name": "US Postal Service",
   "kind": "instagram",
   "url": "https://www.instagram.com/uspostalservice",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "scenic-specialties-landscape-professiona",
@@ -1751,7 +1959,8 @@
   "url": "https://www.facebook.com/scenicspecialties",
   "busy": false,
   "day": "mon",
-  "skip": "Fire pit inspiration posts and a shared thank-you"
+  "skip": "Fire pit inspiration posts and a shared thank-you",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "scenic-specialties-landscape-professiona",
@@ -1760,7 +1969,8 @@
   "url": "https://www.instagram.com/scenicspecialties",
   "busy": false,
   "day": "mon",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "semi-legal-service",
@@ -1768,7 +1978,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/Semi-Legal-Service-LLC-1672896279646173",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "sentry-bank",
@@ -1777,7 +1988,8 @@
   "url": "https://www.facebook.com/SentryBank",
   "busy": false,
   "day": "thu",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "shamrock-leathers",
@@ -1785,7 +1997,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/Shamrock-Leathers-192148743709",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "sojourn-counseling-group",
@@ -1793,7 +2006,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/sojourncounselinggroup",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "solar-nails-of-st-joseph",
@@ -1802,7 +2016,8 @@
   "url": "https://www.facebook.com/solarnailsMN",
   "busy": false,
   "day": "thu",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "sound-connection",
@@ -1811,7 +2026,8 @@
   "url": "https://www.facebook.com/soundconnectionmn",
   "busy": false,
   "day": "tue",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "sound-connection",
@@ -1819,7 +2035,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/soundconnectioninc",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "spectrum-supply",
@@ -1827,7 +2044,9 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/DacotahPaperCo",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "skip": "Dacotah Paper's company page, another body's (owner check, 2026-12-23)",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "health-joseph-st-wellness",
@@ -1836,7 +2055,8 @@
   "url": "https://www.facebook.com/St.JosephHealthandWellness",
   "busy": false,
   "day": "sat",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "clinic-joseph-st-vet",
@@ -1844,7 +2064,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/Cold-Spring-StJoe-Paynesville-Vet-Clinic-10150124425220268/",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "association-electric-stearns",
@@ -1852,7 +2073,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/stearnselectric",
   "busy": true,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "association-electric-stearns",
@@ -1860,7 +2082,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/stearnselectricmn",
   "busy": true,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "strack-construction",
@@ -1869,7 +2092,8 @@
   "url": "https://www.facebook.com/strackconstruction",
   "busy": false,
   "day": "sat",
-  "skip": "Construction project showcases, mostly out of town"
+  "skip": "Construction project showcases, mostly out of town",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "styledbykyliep",
@@ -1878,7 +2102,8 @@
   "url": "https://www.instagram.com/styledbykyliep",
   "busy": false,
   "day": "sun",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "johns-taco",
@@ -1887,7 +2112,8 @@
   "url": "https://www.facebook.com/tacojohns",
   "busy": false,
   "day": "tue",
-  "skip": "National chain jokes and promos"
+  "skip": "National chain jokes and promos",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "johns-taco",
@@ -1896,7 +2122,8 @@
   "url": "https://www.instagram.com/tacojohns",
   "busy": false,
   "day": "tue",
-  "skip": "National chain menu photos and jokes"
+  "skip": "National chain menu photos and jokes",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "tcc-materials",
@@ -1905,7 +2132,8 @@
   "url": "https://www.facebook.com/TCCMaterialsHardscapePrecast",
   "busy": false,
   "day": "thu",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "tcc-materials",
@@ -1914,7 +2142,8 @@
   "url": "https://www.instagram.com/tccmaterials_hardscapesprecast",
   "busy": false,
   "day": "thu",
-  "skip": "Paver product ads, trade show and project spotlight"
+  "skip": "Paver product ads, trade show and project spotlight",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bed-breakfast-estates",
@@ -1922,7 +2151,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/1848461808763836",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "la-playette",
@@ -1931,7 +2161,8 @@
   "url": "https://www.facebook.com/109778229080761",
   "busy": false,
   "hidden": true,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "waits"
  },
  {
   "entry_id": "middy",
@@ -1940,7 +2171,8 @@
   "url": "https://www.facebook.com/263856670367820",
   "busy": false,
   "hidden": true,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "waits"
  },
  {
   "entry_id": "whole-you-wellness-collective",
@@ -1949,7 +2181,8 @@
   "url": "https://www.facebook.com/thewholeyouwellnesscollective",
   "busy": false,
   "day": "fri",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "whole-you-wellness-collective",
@@ -1958,7 +2191,8 @@
   "url": "https://www.instagram.com/thewholeyouwellnesscollective",
   "busy": false,
   "day": "fri",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "center-garden-thomsens",
@@ -1967,7 +2201,8 @@
   "url": "https://www.facebook.com/Thomsens-Greenhouse-and-Garden-Center-242293447495",
   "busy": false,
   "day": "thu",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "mid-state-tire-tiremaxx-wholesale",
@@ -1975,7 +2210,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/TiremaxxServiceCenters",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "tmt-integrity-flooring",
@@ -1983,7 +2219,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/TMT-Integrity-Flooring-LLC-153759377299",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bus-service-trobecs",
@@ -1991,7 +2228,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/TrobecsBus",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bus-service-trobecs",
@@ -2000,7 +2238,8 @@
   "url": "https://www.instagram.com/trobecsbusservice",
   "busy": false,
   "day": "fri",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "truck-accessories-direct",
@@ -2008,7 +2247,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/profile.php?id=100089818405338",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "truck-accessories-direct",
@@ -2016,7 +2256,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/truckaccessoriesdirect",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "true-freedom-physical-therapy",
@@ -2025,7 +2266,8 @@
   "url": "https://www.facebook.com/profile.php?id=100074248209303",
   "busy": false,
   "day": "wed",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "true-freedom-physical-therapy",
@@ -2033,7 +2275,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/truefreedomphysicaltherapy",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "two-bits-mens-grooming-salon",
@@ -2042,7 +2285,8 @@
   "url": "https://www.facebook.com/twobitsgrooming",
   "busy": false,
   "day": "sat",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "two-bits-mens-grooming-salon",
@@ -2050,7 +2294,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/twobitsgrooming",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "unwind",
@@ -2059,7 +2304,8 @@
   "url": "https://www.facebook.com/unwindMN",
   "busy": false,
   "day": "sun",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "unwind",
@@ -2067,7 +2313,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/unwindmn",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "hair-salon-styles-uptown",
@@ -2076,7 +2323,8 @@
   "url": "https://www.facebook.com/St.Joeuptownstyles",
   "busy": false,
   "day": "mon",
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "viking-log-furniture",
@@ -2084,7 +2332,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/vikinglogfurniture",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "w-gohman-construction",
@@ -2093,7 +2342,8 @@
   "url": "https://www.facebook.com/wgohman",
   "busy": false,
   "day": "wed",
-  "skip": "Design-build ads and out-of-town project showcases"
+  "skip": "Design-build ads and out-of-town project showcases",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "we-haul-for-you",
@@ -2102,7 +2352,8 @@
   "url": "https://www.facebook.com/wehaulforyou",
   "busy": false,
   "day": "thu",
-  "skip": "Moving tips, service ads, holiday greetings"
+  "skip": "Moving tips, service ads, holiday greetings",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "well",
@@ -2110,7 +2361,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/WELL-Company-PLLC-102532464726161",
   "busy": true,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "well",
@@ -2119,7 +2371,8 @@
   "url": "https://www.instagram.com/wellandcompany_themedspa",
   "busy": false,
   "day": "tue",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "boutique-peony-white",
@@ -2128,7 +2381,8 @@
   "url": "https://www.facebook.com/whitepeonyboutique",
   "busy": false,
   "hidden": true,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "wildwood-ranch-maple-syrup",
@@ -2136,24 +2390,27 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/wildwoodranchmaplesyrup",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "country-manor-of-woodcrest",
-  "name": "Woodcrest of Country Manor",
+  "entry_id": "country-manor-campus",
+  "name": "Country Manor Campus",
   "kind": "facebook",
   "url": "https://www.facebook.com/countrymanorcampus",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "country-manor-of-woodcrest",
-  "name": "Woodcrest of Country Manor",
+  "entry_id": "country-manor-campus",
+  "name": "Country Manor Campus",
   "kind": "instagram",
   "url": "https://www.instagram.com/countrymanorcampus",
   "busy": false,
   "day": "mon",
-  "mirror": true
+  "mirror": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "home-r-w",
@@ -2162,7 +2419,8 @@
   "url": "https://www.facebook.com/wrhomecompany",
   "busy": true,
   "day": "fri",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "home-r-w",
@@ -2170,7 +2428,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/wrhomecompany",
   "busy": true,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "yamry-construction",
@@ -2178,7 +2437,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/yamryconstruction",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "st-johns-prep",
@@ -2187,7 +2447,8 @@
   "url": "https://www.facebook.com/SaintJohnsPrepMN",
   "busy": true,
   "day": "wed",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "st-johns-prep",
@@ -2195,7 +2456,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/saintjohnsprep",
   "busy": true,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "activities-athletic-csb",
@@ -2203,7 +2465,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/CSBAthletics",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "activities-athletic-csb",
@@ -2211,7 +2474,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/csb_athletics",
   "busy": true,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "activities-athletic-sju",
@@ -2219,7 +2483,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/SJUJohnnies",
   "busy": true,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "activities-athletic-sju",
@@ -2227,7 +2492,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/johnnieathletics",
   "busy": true,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "clemens-library",
@@ -2235,23 +2501,26 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/csbsjulibraries",
   "busy": true,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "st-joseph-catholic-school",
-  "name": "St. Joseph Catholic School",
+  "entry_id": "catholic-community-schools",
+  "name": "Catholic Community Schools",
   "kind": "facebook",
   "url": "https://www.facebook.com/ccsstcloud",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "st-joseph-catholic-school",
-  "name": "St. Joseph Catholic School",
+  "entry_id": "catholic-community-schools",
+  "name": "Catholic Community Schools",
   "kind": "instagram",
   "url": "https://www.instagram.com/catholicschools_mn",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "cathedral-high-school",
@@ -2259,15 +2528,17 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/cathedralhighschoolsc",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "sartell-high-school",
-  "name": "Sartell High School",
+  "entry_id": "sartell-st-stephen-schools",
+  "name": "Sartell-St. Stephen Schools",
   "kind": "instagram",
   "url": "https://www.instagram.com/isd748",
   "busy": true,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "sartell-high-school",
@@ -2275,15 +2546,17 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/sartelltheatre",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "rocori-high-school",
-  "name": "ROCORI High School",
+  "entry_id": "rocori-school-district",
+  "name": "ROCORI School District",
   "kind": "instagram",
   "url": "https://www.instagram.com/rocoridistrict",
   "busy": true,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "rocori-high-school",
@@ -2291,15 +2564,17 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/rocorihighschoolmusical",
   "busy": false,
-  "day": "sat"
+  "day": "sat",
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "sauk-rapids-rice-high-school",
-  "name": "Sauk Rapids-Rice High School",
+  "entry_id": "sauk-rapids-rice-schools",
+  "name": "Sauk Rapids-Rice Schools",
   "kind": "instagram",
   "url": "https://www.instagram.com/srrschoolsisd47",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "apollo-high-school",
@@ -2307,7 +2582,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/mnapollohoops",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "saint-johns-abbey",
@@ -2315,7 +2591,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/saintjohnsabbey",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "saint-johns-abbey",
@@ -2323,7 +2600,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/saintjohnsabbey",
   "busy": false,
-  "day": "wed"
+  "day": "wed",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "chem-dry-of-st-cloud",
@@ -2332,7 +2610,8 @@
   "url": "https://www.facebook.com/ChemDryofStCloud",
   "busy": false,
   "day": "tue",
-  "hidden": true
+  "hidden": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "ami-auction",
@@ -2340,7 +2619,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/profile.php?id=61565190705851",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "benedict-of-of-order-sisters-st",
@@ -2350,7 +2630,8 @@
   "busy": false,
   "day": "fri",
   "events": true,
-  "monthly": true
+  "monthly": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "benedict-of-of-order-sisters-st",
@@ -2358,7 +2639,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/stbensisters",
   "busy": true,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "episcopal-house-of-prayer",
@@ -2366,7 +2648,8 @@
   "kind": "facebook",
   "url": "https://www.facebook.com/ehouseofprayer",
   "busy": false,
-  "day": "sun"
+  "day": "sun",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "hemker-park-zoo",
@@ -2375,7 +2658,8 @@
   "url": "https://www.facebook.com/HemkerZoo",
   "busy": false,
   "day": "fri",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "hemker-park-zoo",
@@ -2383,7 +2667,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/hemkerzoo",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "solar-nails-of-st-joseph",
@@ -2391,7 +2676,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/solarnailsmn",
   "busy": false,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bad-habit-brewing",
@@ -2399,7 +2685,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/badhabitbrewing",
   "busy": true,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "la-playette",
@@ -2407,7 +2694,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/thelaplayette",
   "busy": true,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "joetown",
@@ -2416,7 +2704,8 @@
   "url": "https://www.instagram.com/joetownmn",
   "busy": true,
   "day": "mon",
-  "stories": true
+  "stories": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "bar-grill-sals",
@@ -2424,7 +2713,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/salsbarandgrill",
   "busy": true,
-  "day": "thu"
+  "day": "thu",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "church-jospehs-st",
@@ -2433,7 +2723,8 @@
   "url": "https://www.facebook.com/ChurchSJStJoseph",
   "busy": false,
   "day": "fri",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "st-john-baptist-parish",
@@ -2442,7 +2733,8 @@
   "url": "https://www.facebook.com/sjtbparish",
   "busy": false,
   "day": "thu",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "sju",
@@ -2451,7 +2743,8 @@
   "url": "https://www.facebook.com/saintjohnsoutdooru",
   "busy": false,
   "day": "tue",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "csbsju-music",
@@ -2460,7 +2753,8 @@
   "url": "https://www.facebook.com/csbsjumusic",
   "busy": false,
   "day": "tue",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "neighbors-route-75",
@@ -2468,7 +2762,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/neighborseatery",
   "busy": false,
-  "day": "mon"
+  "day": "mon",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "church-life-of-river",
@@ -2476,7 +2771,8 @@
   "kind": "instagram",
   "url": "https://www.instagram.com/stjoechurch",
   "busy": false,
-  "day": "tue"
+  "day": "tue",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "jeanne-bs-tours",
@@ -2485,15 +2781,17 @@
   "url": "https://www.facebook.com/jeannebstoursandshoppe",
   "busy": false,
   "day": "wed",
-  "events": true
+  "events": true,
+  "owner_checked": "2026-12-23"
  },
  {
-  "entry_id": "kraemer-lake-wildwood-county-park",
-  "name": "Kraemer Lake-Wildwood County Park",
+  "entry_id": "stearns-county",
+  "name": "Stearns County",
   "kind": "facebook",
   "url": "https://www.facebook.com/StearnsCountyParks",
   "busy": false,
-  "day": "fri"
+  "day": "fri",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "st-wendel-tamarack-bog-scientific-natura",
@@ -2502,7 +2800,8 @@
   "url": "https://www.facebook.com/MinnesotaSNAs",
   "busy": false,
   "day": "fri",
-  "skip": "Statewide DNR nature-area page: almost never about this bog (Jesse, 2026-12-20)"
+  "skip": "Statewide DNR nature-area page: almost never about this bog (Jesse, 2026-12-20)",
+  "owner_checked": "2026-12-23"
  },
  {
   "entry_id": "us-army-reserve-training",
@@ -2511,6 +2810,7 @@
   "url": "https://www.facebook.com/usarmyreserve",
   "busy": false,
   "day": "fri",
-  "skip": "National Army Reserve page: nothing about the St. Joseph center (Jesse, 2026-12-20)"
+  "skip": "National Army Reserve page: nothing about the St. Joseph center (Jesse, 2026-12-20)",
+  "owner_checked": "2026-12-23"
  }
 ]

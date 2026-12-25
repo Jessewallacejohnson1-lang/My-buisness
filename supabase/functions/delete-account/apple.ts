@@ -9,7 +9,7 @@ const CLIENT = 'Jesse.BlockParty'
 const APPLE = 'https://appleid.apple.com'
 
 export type Key = { id: string; p8: string }
-// stale: Apple turned the code down (too old, or used), so the app asks Apple's sheet again. null: the key or Apple
+// stale: Apple turned the code down (too old, or used), so the app goes once more without it. null: the key or Apple
 // failed, already logged; the delete goes on without telling Apple.
 export type Traded = { stale: true } | { token: string; sub: string } | null
 type Send = (url: string, init: RequestInit) => Promise<Response>

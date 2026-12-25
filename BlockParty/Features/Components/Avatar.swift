@@ -35,8 +35,6 @@ struct Avatar: View {
     /// A rounded square with these corners instead of a circle (an Event's host card).
     let corner: CGFloat?
 
-    /// The URL that failed to load, so a dead link shows the blank instead of the light fill.
-    @State private var failed: URL?
     /// On a page on glass the line is white, 1 pt (BP app backlog 92).
     @Environment(\.pageGlass) private var glass
 
@@ -60,11 +58,9 @@ struct Avatar: View {
             if let picked {
                 Image(uiImage: picked).resizable().scaledToFill()
                     .transition(.opacity)
-            } else if let url, failed != url {
-                FeedCardURLPhoto(url: url, onFailure: { withAnimation(.easeOut(duration: 0.2)) { failed = url } },
-                                 loadingFill: Hue.fill)
             } else {
-                blankFace
+                // A dead link shows the blank, not the light fill.
+                PhotoOr(url, loadingFill: Hue.fill) { blankFace }
             }
         }
         .frame(width: size, height: size)

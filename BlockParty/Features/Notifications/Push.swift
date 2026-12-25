@@ -5,7 +5,8 @@
 //  and each sign-in (`register_push_token`), with whether this is a development build (Apple's sandbox) or a
 //  TestFlight or App Store one; Log out takes it back (`forget_push_token`), and Delete account takes it with the
 //  account. The server's `send-push` Edge Function sends. A tap on an alert opens the page its link names (an Event,
-//  a person, a Group), its chat, the bell for a comment, or Town for a post's review (ticket 03).
+//  a person, a Group), its chat, the bell for a comment or an Event turned down in Review, or Town for a post's
+//  review (ticket 03, BP app break-it 51).
 //
 //  While the app is open, a new message drops Apple's banner, as Instagram's does (taste.md, Alerts), except inside
 //  that chat; anything else goes to the iPhone's list and the dots read again (ticket 03's Q3, Jesse's yes: the drop
@@ -88,7 +89,8 @@ enum Push {
         /// An Event's, a person's or a Group's link, as the app opens it from anywhere.
         case link(URL)
         case chat(String)
-        /// A comment: the bell, where it is on top and opens its post with the comments up (ticket 03).
+        /// A comment: the bell, where it is on top and opens its post with the comments up (ticket 03). Your Event
+        /// turned down in Review: the bell, whose row says it and opens New event filled in (BP app break-it 51).
         case bell
         /// Your post's review: the Town feed, where a post that went live shows. Your Event's, live, opens its link
         /// (BP app break-it 03).
@@ -106,7 +108,9 @@ enum Push {
             } else if kind == .postReview, let link = (payload["link"] as? String).flatMap(URL.init(string:)) {
                 self = .link(link)
             } else if kind == .postReview {
-                self = .town
+                // A post's review carries its `post`, live or not; an Event's turned down carries neither that nor a
+                // link (`private.alert_post_review`).
+                self = payload["post"] == nil ? .bell : .town
             } else if payload["kind"] as? String == "claim" {
                 self = .you
             } else if let link = (payload["link"] as? String).flatMap(URL.init(string:)) {

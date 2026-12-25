@@ -1,8 +1,8 @@
 //
 //  FeedCommentState.swift
 //  Block Party — a post's comments as its card and sheet hold them (BP app backlog 38), and a News's (BP app news 03):
-//  the list, oldest first; the pill's count, which always agrees with it; a comment of yours on its way ("Posting…")
-//  until the check answers.
+//  the list, oldest first; the pill's count, which agrees with it until a newer read counts otherwise (BP app break-it
+//  29); a comment of yours on its way ("Posting…") until the check answers.
 //
 
 import Foundation
@@ -22,10 +22,17 @@ final class CommentThread {
     /// Who posted it, for the box's "Add a comment for …" and a reply's `@`; a News has nobody (news 03).
     let poster: TownPost.Person?
     let posterPhoto: URL?
+    /// Posted as a Place or an Organizer's page (`TownPost.host`): `poster` is the page, and the box says its whole name.
+    let place: Bool
+    /// You run that Place (`TownPost.runs`): the post is your own.
+    let runs: Bool
     /// On a News: its comments go up by its `news_id`.
     let news: Bool
-    /// The count the read sent, until the sheet reads.
-    private let given: Int
+    /// The count the newest read sent, until the sheet reads.
+    private var given: Int
+    /// Once the sheet has read: how many more shown comments a read since then counted than the list holds (fewer:
+    /// below zero), until the sheet reads again.
+    private var unread = 0
     private(set) var comments: [PostComment] = []
     private(set) var loading = false
     /// The last read failed with nothing read before it.
@@ -38,6 +45,8 @@ final class CommentThread {
         id = post.id
         poster = post.poster
         posterPhoto = post.posterPhoto
+        place = post.host != nil
+        runs = post.runs
         news = false
         given = post.comments
         self.api = api
@@ -47,6 +56,8 @@ final class CommentThread {
         id = item.id
         poster = nil
         posterPhoto = nil
+        place = false
+        runs = false
         news = true
         given = item.comments
         self.api = api
@@ -73,8 +84,27 @@ final class CommentThread {
         return thread
     }
 
-    /// The pill's number: the shown ones, the feed's count until the sheet has read them.
-    var count: Int { loaded ? comments.filter { !$0.posting }.count : given }
+    /// The pill's number: the shown ones, the feed's count until the sheet has read them, and after it whatever a
+    /// newer read counted.
+    var count: Int { loaded ? max(0, shown + unread) : given }
+
+    private var shown: Int { comments.filter { !$0.posting }.count }
+
+    /// A fresh read's posts (a Town refresh, a Profile's posts, the bell): each one whose comments were opened says
+    /// the read's count from then on, with no sheet opening (BP app break-it 29). Yours still on its way counts on top
+    /// as it lands. Only from a read whose function sends the count: `get_post`, `get_tag_posts`, `get_my_likes` and
+    /// `get_following_news` send none, which reads as 0 and would wipe a right number.
+    static func read(posts: [TownPost]) {
+        for post in posts { kept[post.id]?.read(post.comments) }
+    }
+
+    static func read(news: [TownNews]) {
+        for story in news { kept[story.id]?.read(story.comments) }
+    }
+
+    private func read(_ count: Int) {
+        if loaded { unread = count - shown } else { given = count }
+    }
 
     func load() async {
         loading = true
@@ -83,6 +113,7 @@ final class CommentThread {
             // Yours still on their way stay at the bottom.
             comments = read + comments.filter { $0.posting && !read.map(\.id).contains($0.id) }
             loaded = true
+            unread = 0
             failed = false
         } catch {
             failed = comments.isEmpty
@@ -141,6 +172,11 @@ final class CommentThread {
         }
     }
 
+    /// The box's words for `me`: "Add a comment…" on a News, your own post and a post of a Place you run.
+    func placeholder(me: String?) -> String {
+        CommentCopy.placeholder(poster: runs || poster?.id == me ? nil : poster?.name, place: place)
+    }
+
     /// Who a reply's `@` offers before your friends: the poster (a post's) and everyone who wrote here, newest writer
     /// first, never you.
     func people(me: String?) -> [AtCandidate] {
@@ -171,10 +207,12 @@ enum CommentCopy {
     static let reported = "Reported. Thanks for telling us."
     static let reportFailed = "Couldn't send that report. Try again."
 
-    /// "Add a comment for Marlene", or "Add a comment…" on your own post (the mock's two).
-    static func placeholder(poster: String?) -> String {
-        guard let first = poster?.split(separator: " ").first else { return "Add a comment…" }
-        return "Add a comment for \(first)"
+    /// "Add a comment for Marlene", or "Add a comment…" on your own post (the mock's two). A Place's whole name:
+    /// "Add a comment for Bad Habit Brewing", never its first word (BP app break-it 26).
+    static func placeholder(poster: String?, place: Bool = false) -> String {
+        guard let poster, let name = place ? poster : poster.split(separator: " ").first.map(String.init),
+              !name.isEmpty else { return "Add a comment…" }
+        return "Add a comment for \(name)"
     }
 
     /// The check's one reason, after "Not posted." (the mock's "Not posted. Keep it kind: …").

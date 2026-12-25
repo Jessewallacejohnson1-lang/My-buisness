@@ -207,15 +207,27 @@ struct FollowPicture: View {
                 .scaledToFit()
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
-        } else if row.pictureKind == "logo", let url {
-            shape
-                .fill(Hue.surface)
-                .overlay { FeedCardURLPhoto(url: url, loadingFill: Hue.surface).padding(size * 0.16) }
-                .frame(width: size, height: size)
-                .clipShape(shape)
-                .overlay(shape.strokeBorder(Hue.hairline, lineWidth: FriendsMetric.hairline))
-                .accessibilityHidden(true)
-        } else if corner != nil, url == nil, row.targetType != .profile {
+        } else if row.pictureKind == "logo" {
+            // A logo that can't load: what a row with no picture shows.
+            PhotoOr(url) { url, failed in
+                shape
+                    .fill(Hue.surface)
+                    .overlay { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.surface).padding(size * 0.16) }
+                    .frame(width: size, height: size)
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(Hue.hairline, lineWidth: FriendsMetric.hairline))
+                    .accessibilityHidden(true)
+            } fallback: {
+                face(nil, shape)
+            }
+        } else {
+            face(url, shape)
+        }
+    }
+
+    /// A photo, else with none the blank person or the first letter.
+    @ViewBuilder private func face(_ url: URL?, _ shape: RoundedRectangle) -> some View {
+        if corner != nil, url == nil, row.targetType != .profile {
             // On the host card's grey, a first letter sits on white, as a logo does: on the grey it
             // had no edge.
             shape
@@ -274,6 +286,21 @@ extension HostOpener {
     /// push shows nothing; its hosts' pages are there, so none opens from here.
     static func inSheet(push: @escaping (any Hashable) -> Void) -> HostOpener {
         HostOpener(opens: { _ in false }, open: { _ in }, group: { _ in nil }, push: push)
+    }
+
+    /// A link in a post's words or a comment's (BP app break-it 27): a friend's page, a place's page, or the #tag's own
+    /// page. False when nothing opened (a Place Search can't open).
+    func openWords(_ target: PostWords.Target) -> Bool {
+        switch target {
+        case .name(let name):
+            let row = FollowRow(targetType: name.kind == .place ? .place : .profile, targetId: name.id, name: name.name,
+                                kind: nil, picture: nil, pictureKind: nil)
+            guard opens(row) else { return false }
+            open(row)
+        case .tag(let word):
+            push(TagRoute(tag: word))
+        }
+        return true
     }
 
     /// The host a card carries (codebase-health-3 10), opened at once with no read: true when its page opened, false when

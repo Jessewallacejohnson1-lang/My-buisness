@@ -367,7 +367,7 @@ struct TownView: View {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
-                townFeed.cameBack()
+                townFeed.cameBack(opened: true)
                 Task { await townFeed.refresh() }
                 Task { await eventOfTheDay.refresh() }
             case .background:

@@ -246,17 +246,6 @@ final class EventPageTests: XCTestCase {
                        "a card with no bar over it starts at its own top")
     }
 
-    /// A town card's flyer stops above its words, and they keep the shade today's card gives them.
-    func testATownCardsFlyerKeepsItsWordsReadable() {
-        let height: CGFloat = 300, words: CGFloat = 52
-        let foot = DailyTownCard.wholeFoot(height: height, words: words)
-        XCTAssertEqual(foot, 300 - 52 - 12 - 20, accuracy: 0.01)
-        let stops = DailyTownCard.wholeShade(foot: foot, height: height, words: words)
-        XCTAssertEqual(stops.map(\.location), stops.map(\.location).sorted())
-        XCTAssertEqual(stops.first?.location ?? 0, foot / height, accuracy: 0.001)
-        XCTAssertEqual(stops[1].location, (300 - 52 - 12) / 300, accuracy: 0.001, "as dark as today's card by the words' top")
-    }
-
     /// The page shows the Event's own picture alone, and the place's photos no longer follow it
     /// (BP app inside-cards 15).
     func testThePageShowsOnlyTheEventsOwnPicture() {
@@ -807,14 +796,6 @@ final class EventPageTests: XCTestCase {
         item.eventDate = "2027-06-01"
         item.endAt = nil
         XCTAssertEqual(EventPage.barDay(item, now: now), .init(first: "Tue, Jun 1, 2027"), "the year past six months off")
-    }
-
-    /// The big button's word: Facebook and Instagram by name, anything else Website.
-    func testTheFoundPagesButtonSaysItsApp() {
-        let page = EventPage.self
-        XCTAssertEqual(page.sourceLink(URL(string: "https://www.facebook.com/x/posts/1")).map(page.linkWord), "Facebook")
-        XCTAssertEqual(page.sourceLink(URL(string: "https://www.instagram.com/p/De/")).map(page.linkWord), "Instagram")
-        XCTAssertEqual(page.sourceLink(URL(string: "https://www.milkandhoneyciders.com/events")).map(page.linkWord), "Website")
     }
 
     /// The page's colour is its picture's most common colourful hue, weighted by saturation squared: greys,

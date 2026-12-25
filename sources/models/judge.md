@@ -30,7 +30,7 @@ Read these first:
    - `page`: the flag's page id, copied. On a social check the item links to that page's post whatever `source_url` you
      write, and save stops on an item with no word of its own on it: the Black Friday News of Nov 23 was typed beside
      another post's link, and showed that post's words (BP app watch-every-place 52).
-   - `kind`, `title` (40 characters at most, a News title 30 characters at most), `place` (the skill's rules), `town` ("St. Joseph" or the town it is in).
+   - `kind`, `title` (40 characters at most, a News title 30 characters at most; a game names both teams, however long), `place` (the skill's rules), `town` ("St. Joseph" or the town it is in).
    - `start` and `end`: ISO 8601 with Chicago's offset, `-05:00` through Nov 1, 2026 and
      `-06:00` from Nov 1, 2026 to Mar 14, 2027; a date alone with `all_day: true` when the page
      gives no time. Give `end` whenever the page gives one ("10:00 am – 4:00 pm"), and never
@@ -42,7 +42,9 @@ Read these first:
      mornings) ends at its last session: the page's end on the last day ("Mar 19 6-8 pm, Mar 20 9 am-3 pm":
      `"end": "2027-03-20T15:00:00-05:00"`), else that last day alone ("Dec 24 & 25, showtime 10am":
      `"end": "2026-12-25"`) (Jesse, 2026-12-22, BP app backlog 107). Flags for each date (a play's three
-     nights) stay an item each.
+     nights) stay an item each. Drop-in hours over several days are not sessions: a pop-up, open hours or
+     walk-ins you come to any time in each day's window ("Fri 10-6, Sat 10-4, Sun 12-4") are one item for each
+     day, with that day's hours (Jesse, 2026-12-22, BP app backlog 111).
    - `area`: `town` when it happens in St. Joseph; `campus` for any CSB or SJU event; `game`
      for a high school game within 20 miles; `announced` for anything else a St. Joseph place
      posts, wherever it is. `outside` for an event at a business's location in another town
@@ -128,6 +130,8 @@ the show-from day: 2, 4 or 8 weeks before.
   monthly.
 - **notable:** a one-off community event worth a spot on the calendar: a fundraiser or benefit,
   a food drive, a church or school dinner, play or concert, a community sale, an open house.
+  An open house stays notable however many days it runs: a school's Open House Week, tours every
+  day for a week, is notable, not big (Jesse, 2026-12-23, BP app backlog 123).
 - **big:** an event people plan around: a town festival, a parade or a fair, a multi-day event,
   an annual signature event that brings people from other towns, anything with tickets,
   registration or volunteer sign-ups that sell out. Tickets alone make an event notable, not

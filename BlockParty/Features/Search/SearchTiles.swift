@@ -1,7 +1,7 @@
 //
 //  SearchTiles.swift
 //  Block Party — Search's photo tiles (BP app backlog 89): with nothing typed, the pills' five pages as photo tiles
-//  under the field, as Nextdoor's Search has them, the Event calendar standing two rows tall at the left. A tile's
+//  under the map (BP app backlog 130), as Nextdoor's Search has them, the Event calendar standing two rows tall at the left. A tile's
 //  photo fills it and fades from its foot into its own dark, its word at the foot's left; each tile wears one of its
 //  photos a day, all five changing at the town's midnight. A tap pushes that pill's page (`SearchTilePage`), the
 //  app's back-arrow page with no field and no pills.
@@ -13,8 +13,8 @@
 import SwiftUI
 
 nonisolated extension SearchMetric {
-    /// The tiles 15 pt under the field, the map 16 under them, as the mock measures (its CSS's 7 pt is from the foot of
-    /// a header picture that runs 8 pt past the field).
+    /// The first of the map and the tiles 15 pt under the field, 16 between them, as the mock measures (its CSS's
+    /// 7 pt is from the foot of a header picture that runs 8 pt past the field). The map is first (BP app backlog 130).
     static let tilesTop: CGFloat = 15
     static let tilesMapGap: CGFloat = 16
     /// Two across, 10 pt apart; a short tile 72 pt tall, the Event calendar two rows and the gap (154).
@@ -108,9 +108,8 @@ struct SearchTiles: View {
             }
         }
         .padding(.horizontal, SearchMetric.side)
+        // 15 under the field with no map; under the map, its 1 pt foot makes the 16 (`NowMapFrame.foot`).
         .padding(.top, SearchMetric.tilesTop)
-        // The map keeps its own 14 pt over it.
-        .padding(.bottom, SearchMetric.tilesMapGap - NowMapFrame.top)
     }
 
     private func tile(_ chip: SearchChip, tall: Bool = false) -> some View {

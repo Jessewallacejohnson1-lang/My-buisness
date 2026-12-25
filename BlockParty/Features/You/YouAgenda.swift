@@ -357,8 +357,7 @@ private struct AgendaCard: View {
             Hue.fill
                 .frame(width: AgendaMetric.photo, height: AgendaMetric.photo)
                 .overlay {
-                    if let url = event.photo { FeedCardURLPhoto(url: url) }
-                    else if let group = event.group { YouGroupPicture(group: group) }
+                    PhotoOr(event.photo) { if let group = event.group { YouGroupPicture(group: group) } }
                 }
                 .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))

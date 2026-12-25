@@ -20,7 +20,8 @@ exact dates, no model. A source is read when its entry is active and it names a 
   csbsju-music        the CSB/SJU music department's season page, a page made by hand: each concert on
                       campus, on its ensemble's row
   finalsite-news      a Finalsite news page: titles only, dated the day first seen; the story
-                      pages are robots-disallowed (Kennedy)
+                      pages are robots-disallowed (Kennedy); `boards` names who posts a board's stories
+                      when it is another body's (the district's "742 News" on Kennedy's page)
   civicplus-hcms      CivicPlus's content service: news, notices and events, read with the
                       read-only token the county's own page gives every visitor, taken fresh
                       each run and never stored (Stearns County; Jesse, 2026-10-14)
@@ -62,8 +63,8 @@ playoff game with no opponent yet waits. On a morning every school was read, a g
 the schedules is marked cancelled by the writer (Jesse, 2026-10-15); a school whose schedule came
 back with nothing on it is left out of that, so its games stay as they are (Jesse, 2026-10-27).
 Games arrive complete (BP app smooth-mornings 06): every game the league, Bound and the CSB/SJU
-Athletics calendars bring has a title of 40 characters or fewer (game_title, the title-and-place
-rules) and an About made of its schedule's facts (game_about), so no game reaches the morning's
+Athletics calendars bring has a title that names both teams, however long (game_title, the title-and-place
+rules), and an About made of its schedule's facts (game_about), so no game reaches the morning's
 titles or describe work.
 
 Dry-run by default (ADR-009): prints what each reader found. `--items FILE` writes the
@@ -191,37 +192,31 @@ SCHOOL_KIND = re.compile(r"\s+(?:MS|Middle School|Junior High|Jr\.? High|High Sc
 LEVEL_SHORT = {"Middle school": "MS"}  # "C-squad" stays whole: the merge rule tells it from varsity by it
 
 
-def game_title(teams, sport, ours=None, level=""):
+# A school whose league name is longer than what neighbours, and its team's short_name in the app, call it. In a title
+# only: short_team's name is also a team's id and what live scores match on.
+TITLE_NAMES = {"Heritage Christian Maple Grove": "Heritage Christian",
+               "Heritage Christian Academy Maple Grove": "Heritage Christian"}
+
+# A hyphen inside one school's own name, not between a co-op's towns: "Totino-Grace" is no "Totino", "UW-Stout" no "UW".
+ONE_NAME = re.compile(r"^(?:Totino|UW|MSU|Minnesota|Concordia|University\b.*)-")
+
+
+def game_title(teams, sport, level=""):
     """A game's title by the title-and-place rules, "<home> <sport> vs <away>", then " · <level>"
-    below varsity, in 40 characters or fewer so the poster fits without the morning's model. Too
-    long, it gives up a little at a time and never cuts a word: a school's kind ("Willmar MS" is
-    "Willmar"); our own team, which the host line names ("Boys Basketball vs Willmar · C-squad");
-    a co-op's or district's later towns ("Sartell-Sauk Rapids" is "Sartell"); the level's short
-    form ("8th", "MS"); the boys or girls; then the level. The About keeps all of it. `ours`:
-    which of the two teams is the host's own, when known."""
-    names, lv = list(teams), level
+    below varsity. Both teams are always named, with the boys or girls and the level (Jesse, 2026-12-24, BP app
+    event-of-the-day 03). Past 40 characters it gives up only this, a little at a time and never cutting a word: a
+    school's kind ("Willmar MS" is "Willmar"); a co-op's or district's later towns ("Sartell-Sauk Rapids" is
+    "Sartell"); the level's long form ("8th", "MS"). Then it stays as long as it is."""
+    names, lv = [TITLE_NAMES.get(t, t) for t in teams], level
 
     def title():
-        head = f"{names[0]} {sport} vs {names[1]}" if all(names) else f"{sport} vs {''.join(names)}"
-        return head + (f" · {lv}" if lv else "")
+        return f"{names[0]} {sport} vs {names[1]}" + (f" · {lv}" if lv else "")
     if len(title()) > TITLE_MAX:
         names = [SCHOOL_KIND.sub("", n) for n in names]
-    if len(title()) > TITLE_MAX and ours is not None:
-        whole, names[ours] = list(names), ""
-        if len(title()) > TITLE_MAX:  # not enough alone: the co-ops' first towns, keeping our team if that fits
-            names = [n.split("-")[0] for n in whole]  # "River Lakes Girls Hockey vs Buffalo" (data-audit 05, GM-07)
-            if len(title()) > TITLE_MAX:
-                names[ours] = ""
     if len(title()) > TITLE_MAX:
-        names = [n.split("-")[0] for n in names]
+        names = [n if ONE_NAME.match(n) else short_team(n.split("-")[0]) for n in names]
     if len(title()) > TITLE_MAX:
         lv = LEVEL_SHORT.get(lv) or re.sub(r"^(\d+th) grade\b", r"\1", lv, flags=re.I)
-    if len(title()) > TITLE_MAX:
-        # ponytail: the boys or girls go only when nothing else fits (48 of Bound's 791 games on
-        # 2026-10-29, a C-squad or JV with a long opponent); two names longer still stay long.
-        sport = re.sub(r"^(Boys|Girls) ", "", sport)
-    if len(title()) > TITLE_MAX:
-        lv = ""
     return title()
 
 
@@ -372,13 +367,14 @@ def campus_game(title, place, host):
     tidy_title and game_of, so the card reads the same), and its About from the schedule's facts
     (smooth-mornings 06): (title, About), or (title, None) for a meet."""
     from write_judged import tidy_title, tidy_place, game_of  # the writer imports this file
-    g = game_of({"source_name": host}, tidy_title(title, host, event=False))  # its night, which a long title gives up
+    read = tidy_title(title, host, event=False)  # a game keeps its night's name, however long
+    g = game_of({"source_name": host}, read)
     if not g:
         return title, None
     (home, away), night, place = g["teams"], g["occasion"], tidy_place(place)
     if ROUND.search(away):  # its opponent still to come
         away, night = f"the {night if ROUND.match(away) and night else away}", None
-    return tidy_title(title, host), game_about("", g["sport"], home, away, occasion=night)
+    return read, game_about("", g["sport"], home, away, occasion=night)
 
 
 def campus_blurb(markup, cal):
@@ -681,7 +677,7 @@ def sidearm_items(text, entry, src, today, portal=None):
             if listing["price"]:
                 kw["price"] = listing["price"]
         end = when(ev["DTEND"])[0] if "DTEND" in ev and not all_day else None
-        out.append(judged(entry, src, title=tidy_title(title, host), start=start.isoformat(),
+        out.append(judged(entry, src, title=tidy_title(title, host, event=about is None), start=start.isoformat(),
                           end=end and end.isoformat(), all_day=all_day, place=place, town=campus_town(place) if near else None,
                           area="campus" if near else "announced", blurb=about, source_name=host,
                           interest="watch_sports", followers_only=not near, activity_team=team,
@@ -884,9 +880,13 @@ def finalsite_news_items(page, url, entry, src):
             continue
         link = re.search(r'href="([^"]+)"', head.group(1))
         summary = re.search(r'class="fsSummary"[^>]*>(.*?)</div>', body, re.S)
+        story = html.unescape(link.group(1)) if link else url
         out.append(judged(entry, src, kind="news", category="school", title=plain(head.group(1)),
-                          blurb=plain(summary.group(1)) if summary else None,
-                          source_url=html.unescape(link.group(1)) if link else url, source_uid=post_id))
+                          blurb=plain(summary.group(1)) if summary else None, source_url=story, source_uid=post_id))
+        # A board another body runs (the district's on a school's page) names its own stories (BP app news 04).
+        for board, owner in (src.get("boards") or {}).items():
+            if f"/~board/{board}/" in story:
+                out[-1]["source_name"] = owner
     return out
 
 
@@ -1181,14 +1181,11 @@ def games(listings, today):
             pair, act = (first["team"], first["opponent"]), first["activity"]
             mine = lambda lister: [n for n, t in enumerate(pair) if named[(lister, act, t)] * 2 > rows[(lister, act)]]
             # The venue's school hosts only a game it plays in, and then goes first: a section game on a
-            # third school's ground has no host and keeps both teams. On ground that is no school's, the
-            # host line is the lister's, and its own team may leave a long title.
+            # third school's ground has no host. On ground that is no school's, the host line is the lister's.
             hosts = ([n for n, t in enumerate(pair) if plays_for(t, home)] or (mine(home) if own else [])) if home else []
             us, them = pair[::-1] if hosts == [1] else pair
             teams = [short_team(us), short_team(them)]
-            listed = mine(first["lister"])
-            ours = 0 if len(hosts) == 1 else listed[0] if not home and len(listed) == 1 else None
-            title = game_title(teams, first["sport"], ours)
+            title = game_title(teams, first["sport"])
             about = game_about("Varsity", first["sport"], teams[0], teams[1], hosted=len(hosts) == 1)
             game = {"sport": first["sport"], "teams": teams}
             pair = "|".join(sorted(t.lower() for t in (first["team"], first["opponent"])))
@@ -1451,15 +1448,8 @@ def bound_items(text, entry, src, today):
             count[(*pair_day(g), words)] += 1
             if count[(*pair_day(g), words)] > 1:
                 games[n] = (g, f"{words}, Game {count[(*pair_day(g), words)]}")
-    # The school's own team, which a title too long for both leaves out: its own name, or a co-op's
-    # ("St. Cloud", "River Lakes") as the one team in more than half that activity's games here.
-    played = Counter(g["activity_name"] for g, _ in games)
-    seen = Counter((g["activity_name"], t) for g, _ in games for t in g["game"]["teams"])
     for g, words in games:
-        teams, act = g["game"]["teams"], g["activity_name"]
-        ours = [n for n, t in enumerate(teams) if bound_team({"_name": t}) == bound_team(entry)] \
-            or [n for n, t in enumerate(teams) if seen[(act, t)] * 2 > played[act]]
-        g["title"] = game_title(teams, g["game"]["sport"], ours[0] if len(ours) == 1 else None, words)
+        g["title"] = game_title(g["game"]["teams"], g["game"]["sport"], words)
         # The white card says only its sport, so the sport says the level (Jesse, 2026-11-05, game-card 16): five
         # games between two schools in one night read alike otherwise. private.sport_base leaves it out.
         if words and words not in CARD_SAYS_NO_LEVEL and not g["game"]["sport"].startswith("MS "):
@@ -1813,11 +1803,11 @@ def team_slug(name):
 
 
 def team_game(entry, src, uid, start, all_day, home, away, place, town, sport):
-    """One game of a town or junior team as the league's games come: titled "<home> <sport> vs <away>" by nickname
-    (our own team leaves a title past 40 characters first, as the league's do), its About from the schedule alone,
+    """One game of a town or junior team as the league's games come: titled "<home> <sport> vs <away>" by nickname,
+    its About from the schedule alone,
     both teams' full names for the writer to find their teams."""
-    teams, me = [nickname(home), nickname(away)], src.get("team") or entry["_name"]
-    return {"kind": "event", "title": game_title(teams, sport, ours=0 if home == me else 1), "start": start, "end": None, "all_day": all_day,
+    teams = [nickname(home), nickname(away)]
+    return {"kind": "event", "title": game_title(teams, sport), "start": start, "end": None, "all_day": all_day,
             "place": place, "town": town, "area": "game", "source_name": entry["_name"], "source_url": src["url"],
             "source_uid": uid, "trust": "official", "sure": True, "size": "everyday", "interest": "watch_sports",
             "blurb": game_about("", sport, teams[0], teams[1], many=True), "game": {"sport": sport, "teams": [home, away]}}
@@ -2489,6 +2479,10 @@ def t_kennedy_news():
     assert got[0]["title"] == "Watch Recorded School Board Candidate Forum" and got[0]["blurb"] == "Watch the forum!"
     assert all(i["kind"] == "news" and i["category"] == "school" and "start" not in i for i in got)
     assert got[0]["source_url"].startswith("https://kennedy.isd742.org/kennedy-news/kennedy-news-stories/~board/")
+    assert {i["source_name"] for i in got} == {"Kennedy Community School"}, "with no boards named, the page's place posts them"
+    district = finalsite_news_items(sample("kennedy-news.html"), "u", {"_name": "Kennedy Community School"},
+                                    {"boards": {"742-news-st-cloud-area-school-district-742-516": "District 742"}})
+    assert {i["source_name"] for i in district} == {"District 742"}, "the district's board on Kennedy's page is the district's News"
 
 
 def t_county():
@@ -2812,19 +2806,38 @@ def t_league_collegeville_and_rocori_gyms():
                             family="Gymnastics", sport="Gymnastics", activity=124)], LEAGUE_DAY)
     assert not left["unplaced"], left["unplaced"]
     assert [(i["title"], i["town"]) for i in got] == [
-        ("Albany Gymnastics vs Foley", "Albany"), ("Boys Basketball vs Kimball", "Collegeville"),
+        ("Albany Gymnastics vs Foley", "Albany"),
         ("ROCORI Boys Basketball vs Big Lake", "Cold Spring"),
         ("ROCORI Boys Basketball vs Cathedral", "Collegeville"), ("ROCORI Boys Basketball vs Delano", "Cold Spring"),
-        ("Sartell Boys Basketball vs Albany", "Collegeville")], got
-    assert got[1]["source_name"] == "St. John's Prep" and got[1]["blurb"] == "Varsity boys basketball: St. John's Prep hosts Kimball."
+        ("Sartell Boys Basketball vs Albany", "Collegeville"),
+        ("St. John's Prep Boys Basketball vs Kimball", "Collegeville")], got
+    assert got[-1]["source_name"] == "St. John's Prep" and got[-1]["blurb"] == "Varsity boys basketball: St. John's Prep hosts Kimball."
 
 
-def t_title_keeps_the_host_when_the_co_op_shortens():
-    """River Lakes hosts Buffalo-Annandale-Maple Lake (Dec 22): leaving River Lakes out still didn't fit, and the co-op's
-    first town then did, so the host was left out for nothing: "Girls Hockey vs Buffalo" (BP app data-audit 05, GM-07).
-    The host goes only when that alone makes it fit."""
-    assert game_title(["River Lakes", "Buffalo-Annandale-Maple Lake"], "Girls Hockey", 0) == "River Lakes Girls Hockey vs Buffalo"
-    assert game_title(["River Lakes", "Cloquet-Esko-Carlton"], "Girls Hockey", 0) == "Girls Hockey vs Cloquet-Esko-Carlton"
+def t_a_games_title_names_both_teams():
+    """Every game names its home team, then its visitors, however long (Jesse, 2026-12-24: "always"; BP app
+    event-of-the-day 03). On Dec 22 the Event of the day read "Boys Hockey vs Princeton", with no word of who hosted."""
+    for teams, sport, level, want in [
+            (["Sauk Rapids-Rice", "Princeton"], "Boys Hockey", "", "Sauk Rapids Boys Hockey vs Princeton"),
+            # A co-op gives up its later towns, both teams' (River Lakes was left out here: data-audit 05, GM-07).
+            (["River Lakes", "Buffalo-Annandale-Maple Lake"], "Girls Hockey", "", "River Lakes Girls Hockey vs Buffalo"),
+            (["River Lakes", "Cloquet-Esko-Carlton"], "Girls Hockey", "", "River Lakes Girls Hockey vs Cloquet"),
+            (["Sartell-Sauk Rapids", "Litchfield-Dassel-Cokato"], "Girls Hockey", "", "Sartell Girls Hockey vs Litchfield"),
+            # Away, the other school hosts and goes first; past 40 nothing more goes.
+            (["Pequot Lakes", "Minneapolis North"], "Girls Basketball", "", "Pequot Lakes Girls Basketball vs Minneapolis North"),
+            (["Detroit Lakes", "Sauk Rapids-Rice"], "Boys Basketball", "C2-squad",
+             "Detroit Lakes Boys Basketball vs Sauk Rapids · C2-squad"),
+            (["Sauk Rapids-Rice MS", "Willmar MS"], "Girls Basketball", "8th Grade", "Sauk Rapids Girls Basketball vs Willmar · 8th"),
+            (["Heritage Christian Maple Grove", "Cass Lake"], "Boys Basketball", "", "Heritage Christian Boys Basketball vs Cass Lake"),
+            (["Totino-Grace", "St. Cloud"], "Boys Hockey", "JV", "Totino-Grace Boys Hockey vs St. Cloud · JV"),
+            (["Paynesville Area-EVW", "Albany"], "Gymnastics", "JV", "Paynesville Gymnastics vs Albany · JV"),
+            # One that fits keeps its co-op whole.
+            (["Eden Valley-Watkins", "Foley"], "Volleyball", "", "Eden Valley-Watkins Volleyball vs Foley")]:
+        got = game_title(teams, sport, level)
+        assert got == want, (got, want)
+    night = "Saint John's University Basketball vs University of Wisconsin-Eau Claire (Senior Night)"
+    assert campus_game(night, "Collegeville, Minn., Sexton Arena", "SJU Athletics")[0] == \
+        "SJU Basketball vs University of Wisconsin-Eau Claire: Senior Night", "a named game keeps its name"
 
 
 def t_bound_second_game_same_level_same_day():
@@ -2838,8 +2851,8 @@ def t_bound_second_game_same_level_same_day():
     got = bound_items(ev("m2", "20261208T171500") + ev("m1", "20261208T161500"), {"_name": "Sartell High School"},
                       {"url": "u"}, date(2026, 12, 1))
     assert sorted((i["start"][11:16], i["title"], i["game"]["sport"]) for i in got if "game" in i) == [
-        ("16:15", "Girls Basketball vs Willmar · 7th Grade", "Girls Basketball · 7th Grade"),
-        ("17:15", "Basketball vs Willmar · 7th, Game 2", "Girls Basketball · 7th Grade, Game 2")], got
+        ("16:15", "Sartell Girls Basketball vs Willmar · 7th", "Girls Basketball · 7th Grade"),
+        ("17:15", "Sartell Girls Basketball vs Willmar · 7th, Game 2", "Girls Basketball · 7th Grade, Game 2")], got
 
 
 def t_bound_level_only_in_description():
@@ -3190,7 +3203,7 @@ def t_gobound():
     assert [(i["title"], i["followers_only"]) for i in events] == [
         ("The SpongeBob Musical", False), ("Detroit Lakes Band Festival", True),
         ("Fall Show", False), ("Fall Play", False), ("The Little Mermaid", False),
-        ("Kennedy Boys Soccer vs Melrose · MS", True), ("Kennedy Basketball vs Holdingford · MS", True),
+        ("Kennedy Boys Soccer vs Melrose · MS", True), ("Kennedy Girls Basketball vs Holdingford · MS", True),
         ("Apollo Volleyball vs Brainerd · JV", True), ("Fergus Falls Volleyball vs Apollo", True),
         ("Volleyball Banquet", True), ("Boys Soccer Banquet - Play Soccer", True),
         ("Robotics Competition", False), ("Apollo Girls Wrestling Meet", True),
@@ -3275,12 +3288,11 @@ def t_gobound():
     kennedy = bound_items(ics, {"_name": "Kennedy Community School"}, {**src, "game_levels": ["Middle School"]},
                           date(2026, 10, 25))
     game = [i for i in kennedy if "game" in i]
-    # The home team first, as the league's (Bound names the visitors first); too long for both, the
-    # school's own team leaves the title, since the host line names it (smooth-mornings 06).
+    # The home team first, as the league's (Bound names the visitors first).
     assert [(i["title"], i["game"], i["followers_only"], i["blurb"]) for i in game if "Melrose" in i["title"]] == [
-        ("Boys Soccer vs Melrose · Middle school", {"sport": "Boys Soccer · MS", "teams": ["Kennedy", "Melrose"]}, False,
+        ("Kennedy Boys Soccer vs Melrose · MS", {"sport": "Boys Soccer · MS", "teams": ["Kennedy", "Melrose"]}, False,
          "Middle school boys soccer: Kennedy hosts Melrose.")], game
-    assert "Girls Basketball vs Holdingford · MS" in [i["title"] for i in game], \
+    assert "Kennedy Girls Basketball vs Holdingford · MS" in [i["title"] for i in game], \
         "a title Bound cut off loses its stub"
     # A game's sport says its level, and only a level; a name keeps none of Bound's brackets (game-card 16).
     tech = one("Basketball\\, Boys: St. Cloud Tech (Junior Varsity) (Time TBA) vs Osseo (Junior Varsity)", "basketball",
@@ -3364,11 +3376,12 @@ def facts_only(about, *facts):
 
 
 def t_games_complete():
-    """Every game the school readers bring arrives titled in 40 characters or fewer by the
-    title-and-place rules, with an About of its schedule's facts alone (smooth-mornings 06): the
+    """Every game the school readers bring arrives titled by the title-and-place rules, both
+    teams named, with an About of its schedule's facts alone (smooth-mornings 06): the
     league's, the CSB/SJU Athletics calendars', and Bound's, Oct 28's long titles among them."""
     league = [i for i in games(league_sample(), LEAGUE_DAY)[0] if "game" in i]
-    assert league and all(len(i["title"]) <= TITLE_MAX for i in league), [i["title"] for i in league]
+    assert league and all(re.match(r"[A-Z].* .+ vs [A-Z]", i["title"]) and not re.match("(Boys|Girls) ", i["title"]) for i in league), \
+        [i["title"] for i in league]
     soccer = next(i for i in league if i["title"] == "Sartell Girls Soccer vs St. Cloud")
     assert soccer["blurb"] == "Varsity girls soccer: Sartell hosts St. Cloud.", soccer["blurb"]
     for i in league:
@@ -3383,10 +3396,10 @@ def t_games_complete():
     hockey = games([row("River Lakes", "River Lakes Arena", 1, team="Detroit Lakes"), row("Fergus Falls", "Fergus Falls Ice Arena", 2),
                     row("Brainerd", "Essentia Health Sports Center", 3), rocori("Detroit Lakes", "River Lakes Arena", 1),
                     rocori("Fergus Falls", "Fergus Falls Ice Arena", 2)], LEAGUE_DAY)[0]
-    assert [(i["title"], i["blurb"]) for i in hockey] == [("Girls Hockey vs Detroit Lakes", "Varsity girls hockey: "
+    assert [(i["title"], i["blurb"]) for i in hockey] == [("River Lakes Girls Hockey vs Detroit Lakes", "Varsity girls hockey: "
                                                           "River Lakes hosts Detroit Lakes.")], hockey
     # A section game on a third school's ground: the venue's school plays in neither team, so nobody hosts
-    # and both teams stay in the title (review of 06d3b8e0: "Eden Valley-Watkins hosts Albany" at Sartell).
+    # and the title names both, as every game's does (review of 06d3b8e0: "Eden Valley-Watkins hosts Albany" at Sartell).
     section = [dict(row("Eden Valley-Watkins", "Sartell High School", 4, team="Albany"), sport="Girls Basketball", activity=7),
                dict(row("Albany", "Sartell High School", 4, team="Eden Valley-Watkins"), sport="Girls Basketball", activity=7,
                     lister="Eden Valley-Watkins High School")]
@@ -3402,7 +3415,7 @@ def t_games_complete():
          "Football: Saint John's hosts Concordia. Homecoming.")], campus
     for i in campus:
         r = raw[i["source_uid"]]
-        assert len(i["title"]) <= TITLE_MAX and facts_only(i["blurb"], r["title"], r["location"]), i
+        assert facts_only(i["blurb"], r["title"], r["location"]), i
     # A calendar the reader doesn't know yet is read, never a stop (review of 06d3b8e0).
     club = pathify_items([{"id": 9, "title": "Club Hockey vs Bemidji State", "location": "Collegeville, Minn., Sexton Arena",
                            "calendar": {"name": "Club Athletics"}, "start_date": "2026-10-20T00:00:00Z", "all_day": False}],
@@ -3414,8 +3427,8 @@ def t_games_complete():
         "College of Saint Benedict Soccer vs MIAC Quarterfinals", "College of Saint Benedict Soccer vs TBD - MIAC Semifinals")] \
         == ["Soccer: Saint Benedict hosts the MIAC Quarterfinals.",
             "Soccer: Saint Benedict hosts the MIAC Semifinals."]
-    # Oct 28's long game titles, as Bound's calendars give them (the visitors first). The school's own
-    # team leaves a title too long for both; a co-op's ("River Lakes") is the team in most of its games.
+    # Oct 28's long game titles, as Bound's calendars give them (the visitors first): the home team
+    # first, the boys or girls and the level kept, however long.
     def ev(uid, summary, act, level, place):
         name = act.replace(",", "\\,")
         return (f"BEGIN:VEVENT\r\nDTSTART;TZID=America/Chicago:20261201T174500\r\nGEO:45.4;-94.6\r\n"
@@ -3445,19 +3458,19 @@ def t_games_complete():
             if "game" in i:
                 got[i["source_uid"][6:]] = (i["title"], i["blurb"])
     assert {k: t for k, (t, _) in got.items()} == {
-        "s1": "Girls Basketball vs North · 7th Grade", "s2": "Boys Basketball vs Apollo · C-squad",
-        "s3": "Boys Basketball vs Apollo · C2-squad",
-        "t1": "Boys Basketball vs Sauk Rapids · 8th", "t2": "Girls Hockey vs Thief River Falls · JV",
-        "t3": "Girls Hockey vs Willmar · JV", "t4": "Girls Hockey vs Detroit Lakes · JV",
-        "r1": "Boys Hockey vs Prairie Centre · JV", "r2": "Boys Hockey vs Hutchinson · JV",
-        "r3": "Basketball vs Little Falls · C-squad", "c1": "Sauk Rapids Basketball vs Montevideo"}, got
+        "s1": "Sauk Rapids Girls Basketball vs North · 7th", "s2": "Sauk Rapids Boys Basketball vs Apollo · C-squad",
+        "s3": "Sauk Rapids Boys Basketball vs Apollo · C2-squad",
+        "t1": "Sartell Boys Basketball vs Sauk Rapids · 8th", "t2": "Thief River Falls Girls Hockey vs Sartell · JV",
+        "t3": "Willmar Girls Hockey vs Sartell · JV", "t4": "Sartell Girls Hockey vs Detroit Lakes · JV",
+        "r1": "River Lakes Boys Hockey vs Prairie Centre · JV", "r2": "Hutchinson Boys Hockey vs River Lakes · JV",
+        "r3": "ROCORI Boys Basketball vs Little Falls · C-squad", "c1": "Sauk Rapids Boys Basketball vs Montevideo · JV"}, got
     assert got["c1"][1] == ("JV boys basketball: Sauk Rapids-Rice and Montevideo play."), got["c1"]
     assert got["s1"][1] == ("7th Grade girls basketball: Sauk Rapids-Rice hosts North Junior High."), got["s1"]
     for uid, (title, about) in got.items():
         source = next(e for es in calendars.values() for e in es if f"UID:{uid}\r" in e)
-        assert len(title) <= TITLE_MAX and facts_only(about, source.replace("/", "-")), (title, about)
-    # Two long names on a third school's ground, the host line naming neither, still fit.
-    assert game_title(["Montevideo", "Sauk Rapids-Rice"], "Boys Basketball") == "Montevideo Basketball vs Sauk Rapids"
+        assert facts_only(about, source.replace("/", "-")), (title, about)
+    # Two long names on a third school's ground, the host line naming neither, keep their boys.
+    assert game_title(["Montevideo", "Sauk Rapids-Rice"], "Boys Basketball") == "Montevideo Boys Basketball vs Sauk Rapids"
     assert game_title(["Sartell", "Fergus Falls"], "Girls Soccer") == "Sartell Girls Soccer vs Fergus Falls", \
         "a title that fits is never touched"
 
@@ -3515,7 +3528,7 @@ TESTS = [t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ic
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
          t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
          t_bound_two_varsity_games_one_day,
-         t_league_collegeville_and_rocori_gyms, t_title_keeps_the_host_when_the_co_op_shortens, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
+         t_league_collegeville_and_rocori_gyms, t_a_games_title_names_both_teams, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
          t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
 
 

@@ -127,13 +127,18 @@ final class DirectionsTests: XCTestCase {
         }
     }
 
-    func testAPlaceSearchesForItInThisTown() throws {
-        let url = try XCTUnwrap(Directions.url(forPlace: "Local Blend"))
+    /// The search is the place's words as written, aimed at the middle of the Town (`sll`); the Town's name is never
+    /// added to them, since Apple matched it to streets (BP app no-one-place 01).
+    func testAPlaceSearchesForItsOwnWordsNearThisTown() throws {
+        for place in ["Local Blend", "Fire Hall", "Husky Dome, St. Cloud", "Eau Claire, Wis., Sonnentag Fieldhouse",
+                      "109 W Ash St, Suite B"] {
+            let url = try XCTUnwrap(Directions.url(forPlace: "  \(place) "))
+            let items = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
 
-        XCTAssertEqual(url.host, "maps.apple.com")
-        let query = try XCTUnwrap(url.query?.removingPercentEncoding)
-        XCTAssertTrue(query.contains("Local Blend"))
-        XCTAssertTrue(query.contains(Town.display))
+            XCTAssertEqual(url.host, "maps.apple.com")
+            XCTAssertEqual(items.first { $0.name == "q" }?.value, place, "its own words, nothing added")
+            XCTAssertEqual(items.first { $0.name == "sll" }?.value, "45.56382,-94.3197", "the middle of the Town")
+        }
     }
 }
 
@@ -365,9 +370,9 @@ final class FeedShortCountTests: XCTestCase {
     }
 
     /// The row's icons are template images in the catalog; a name that misses one draws nothing and says nothing
-    /// (BP app post-card 07 added `Tabler/share-fat`).
+    /// (BP app post-card 09 added `Tabler/reddit-share-bold`).
     func testTheRowsIconsAreInTheCatalog() {
-        for name in ["Tabler/heart", "Tabler/heart-filled", "Tabler/message-circle", "Tabler/share-fat"] {
+        for name in ["Tabler/heart", "Tabler/heart-filled", "Tabler/message-circle", "Tabler/reddit-share-bold"] {
             XCTAssertNotNil(UIImage(named: name), name)
         }
     }

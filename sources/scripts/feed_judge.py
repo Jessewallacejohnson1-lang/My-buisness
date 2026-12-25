@@ -40,7 +40,8 @@ MOST = 0.25         # of a check's items two judges may change; FEW always may
 FEW = 4
 SOCIAL = "or=(source_url.ilike.*facebook.com*,source_url.ilike.*instagram.com*)"
 EVENT = ("id,title,event_date,start_time,end_at,all_day,location,description,price,ages,source_name,source_url,moved_at,"
-         "moved_from,place_entry_id,sport,team_ids,submitted_by,club_id,category,source_uid,followers_only")  # category: is_game reads Watch sports
+         "moved_from,place_entry_id,sport,team_ids,submitted_by,club_id,category,source_uid,followers_only,"
+         "lat,lng,no_place,as_place")  # category: is_game reads Watch sports; the spot: card_places
 NEWS = "id,title,blurb,category,source_name,source_url,post_words,posted_at,ends_on,starts_at,created_at,published_at,status"
 REASONS = {"copy": "other", "over": "other", "not open": "not_event", "not an event or news": "not_event"}
 CHECK = re.compile(r"^\[check\] (.+) \((\d{4}-\d\d-\d\d)\): (.+)$", re.M)
@@ -65,6 +66,23 @@ def showing(events, today):
 LIVE = "status=eq.approved&kind=eq.event&cancelled_at=is.null"
 
 
+def card_places(db, events):
+    """Each Event with no place in its own words gets `card_place`: the name and address its card shows when it sits on
+    its place's spot (private.event_cards' at_place, inside-cards 40). The judges read the card, so Sal's Bingo Night is
+    at "Sal's Bar & Grill, 109 W Minnesota St, St Joseph", not at no place, and no hand fix names it (BP app backlog 85)."""
+    blank = [e for e in events if not (e.get("location") or "").strip() and e.get("no_place") is not True
+             and e.get("lat") is not None and e.get("lng") is not None and (e.get("as_place") or e.get("place_entry_id"))]
+    hosts = {e.get("as_place") or e["place_entry_id"] for e in blank}
+    places = {p["entry_id"]: p for p in (db.rest("GET", f"places?select=entry_id,name,address,lat,lon&entry_id=in.{in_list(hosts)}")
+                                         or [] if hosts else [])}
+    for e in blank:
+        p = places.get(e.get("as_place") or e["place_entry_id"])
+        if p and p.get("lat") is not None and abs(p["lat"] - e["lat"]) < 0.001 and abs(p["lon"] - e["lng"]) < 0.0015:
+            address = re.sub(r"(,\s*(MN|Minnesota)(\s+\d{5}(-\d{4})?)?)?(,\s*USA)?\s*$", "", p.get("address") or "", flags=re.I)
+            e["card_place"] = p["name"] + (f", {address}" if address else "")
+    return events
+
+
 def to_judge(db, now):
     """([(kind, row, its posts, its [check] note)], the rows of the same hosts also live)."""
     today, since = now.astimezone(LOCAL).date(), quote((now - timedelta(days=DAYS)).isoformat())
@@ -77,7 +95,7 @@ def to_judge(db, now):
                                f"&event_date=in.{in_list({d for _, d in checks})}") or []
         have = {e["id"] for e in events}
         events += [e for e in named if e["id"] not in have and (e["title"], e["event_date"]) in checks]
-    events = showing(events, today)
+    events = card_places(db, showing(events, today))
     news = [n for n in db.rest("GET", f"board_items?select={NEWS}&status=eq.published&created_at=gte.{since}&{SOCIAL}") or []
             if now < write_judged.news_times(n)[1]]
     ids = [e["id"] for e in events]
@@ -105,7 +123,7 @@ def shown(kind, r):
     else:
         was = r.get("moved_from") or {}
         it = {"day": r["event_date"], "start": r["start_time"], "all_day": r["all_day"] or None, "end": chicago(r["end_at"]),
-              "place": r["location"], "about": r["description"], "price": r["price"], "ages": r["ages"], "link": r["source_url"],
+              "place": r["location"] or r.get("card_place"), "about": r["description"], "price": r["price"], "ages": r["ages"], "link": r["source_url"],
               "card_says_moved_from": {k: was.get(k) for k in ("event_date", "start_time", "location")} if was else None,
               "followers_only": r.get("followers_only") is True or None}
     it = {"kind": kind, "title": r["title"], "host": r["source_name"], **it}
@@ -595,6 +613,17 @@ def selftest():
     check(decide(peony, over, over, {}, datetime(2026, 11, 28, 19, 30, tzinfo=LOCAL))[0] == "differ"
           and decide(peony, over, over, {}, datetime(2026, 11, 29, 8, tzinfo=LOCAL))[0] == "taken out",
           "a News is over once its shows-until is before today")
+    # backlog 85: Sal's Bingo Night has no place in its own words, and its card shows Sal's name and address.
+    sals = {"entry_id": "bar-grill-sals", "name": "Sal's Bar & Grill", "address": "109 W Minnesota St, St Joseph, MN 56374, USA",
+            "lat": 45.5640, "lon": -94.3190}
+    bingo = ev(10, "Bingo Night", location=None, place_entry_id="bar-grill-sals", lat=45.5641, lng=-94.3191)
+    away = ev(11, "Bingo at the Legion", location=None, place_entry_id="bar-grill-sals", lat=45.60, lng=-94.20)
+    none = ev(12, "Bingo online", location=None, place_entry_id="bar-grill-sals", lat=45.5641, lng=-94.3191, no_place=True)
+    card_places(FakeDb(answers={"places?": [sals]}), [bingo, away, none])
+    check(shown("Event", bingo)["place"] == "Sal's Bar & Grill, 109 W Minnesota St, St Joseph"
+          and "place" not in shown("Event", away) and "place" not in shown("Event", none)
+          and shown("Event", ev(13, "Concert"))["place"] == "Rock Ridge Intermediate, Sartell",
+          "an Event with no place of its own is read at the place its card shows, only on that place's spot")
     # backlog 60: Cathedral's Art Club, a followers-only club meeting, was taken out as "not open" on 2026-12-14.
     club = ev(8, "Art Club", source_name="Cathedral High School", location="Classroom N117", followers_only=True)
     shut = {"verdict": "take out", "reason": "not open", "why": "A school club meeting in a classroom is for the school's own students"}
