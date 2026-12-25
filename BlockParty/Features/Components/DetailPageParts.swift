@@ -286,18 +286,26 @@ extension View {
     }
 }
 
-/// The Maps search for a named place in this town, or nil when there is none. There is no
-/// coordinate on an Event, so this is a text search against the town — good enough to open
-/// the right pin, and honest about being a search. An Event's place pill and a business's
-/// address pill open it. (Was `DayScheduleLogic.directionsURL(forPlace:)` until 2026-10-25.)
+/// The Maps search for a named place, or nil when there is none. An Event with no spot has no
+/// coordinate, so this is a text search, honest about being one: the place's words as written,
+/// with the middle of the Town as Apple's search-location hint (`sll`), so "124 1st Ave SE" is
+/// ours and "Fargodome, Ndsu" still finds Fargo's. The Town's name is never added to the words:
+/// Apple matched it to streets and zip codes ("Southern California, St. Joseph, Minnesota" opened
+/// Joseph Ct, "Emmaus Hall, St. Joseph, Minnesota" another St. Joseph; BP app no-one-place 01).
+/// The hint doesn't hold a bare name that Apple knows elsewhere ("Fire Hall" opens Firehall Ln,
+/// "River's Bend Park" Ramsey's): such a place needs its spot. An Event's place pill
+/// and a business's address pill open it. (Was `DayScheduleLogic.directionsURL(forPlace:)` until
+/// 2026-10-25.)
 nonisolated enum Directions {
     static func url(forPlace place: String?) -> URL? {
         guard let location = place?.trimmingCharacters(in: .whitespacesAndNewlines),
               !location.isEmpty
         else { return nil }
 
+        let town = NowMapFrame.center
         var components = URLComponents(string: "http://maps.apple.com/")
-        components?.queryItems = [URLQueryItem(name: "q", value: "\(location), \(Town.display)")]
+        components?.queryItems = [URLQueryItem(name: "q", value: location),
+                                  URLQueryItem(name: "sll", value: "\(town.latitude),\(town.longitude)")]
         return components?.url
     }
 

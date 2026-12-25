@@ -60,6 +60,14 @@ final class SampleAnswersTests: XCTestCase {
         XCTAssertEqual(liked.news.map(\.place), ["The Wandering Cow"])
     }
 
+    /// Marlene's sample post lists the three comments its card counts, the first with a #tag to tap (break-it 27).
+    func testTheSamplePostsCommentsDecode() throws {
+        let rows = TownFixtures.commentRows(now: now)
+        let comments = try CommunityAPI.commentRows(from: JSONSerialization.data(withJSONObject: rows))
+        XCTAssertEqual(comments.count, 3)
+        XCTAssertEqual(PostWords.links(comments[0].body, names: []).map(\.target), [.tag("JoeTownNights")])
+    }
+
     /// Every saved answer is JSON, and a read filed today is found tomorrow.
     func testSavedAnswersAreJSON() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "sample-answers", withExtension: "json"))

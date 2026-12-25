@@ -388,8 +388,9 @@ final class OnboardingStore {
         return dashedSteps.filter { $0.rawValue <= step.rawValue }.count + (passedBusiness ? 1 : 0)
     }
 
-    /// The name shown, as typed on "What do friends call you?", trimmed; nil while it holds nothing but spaces.
-    var displayName: String? { Self.trimmed(name) }
+    /// The name shown, as typed on "What do friends call you?", trimmed and at most 80 letters; nil while it holds
+    /// nothing but spaces.
+    var displayName: String? { Self.trimmed(name).map { ProfileModel.typedName($0) } }
     /// The first and last name as typed, trimmed, and at most the 80 characters the server keeps (a longer one would
     /// refuse the whole save, photo and all).
     var first: String? { Self.trimmed(firstName).map { String($0.prefix(80)) } }
@@ -743,6 +744,18 @@ final class OnboardingStore {
     }
 }
 
+/// Shut while a step slides in: Next, Skip and Not now take no tap till the slide ends, so a fast double tap answers
+/// one step only. Next sits in one spot from step to step, and its second tap pressed the next step's button before
+/// that step was seen: Apple's contacts or alerts question with no reason shown, or Schools skipped (BP app break-it
+/// 17). A time, not a flag, so nothing can leave it shut.
+struct SlideLock {
+    private(set) var opens = Date.distantPast
+
+    mutating func shut(for seconds: TimeInterval, from now: Date = .now) { opens = now.addingTimeInterval(seconds) }
+
+    func open(at now: Date = .now) -> Bool { now >= opens }
+}
+
 struct OnboardingFlow: View {
     let store: OnboardingStore
 
@@ -779,6 +792,8 @@ struct OnboardingFlow: View {
     @State private var suggestions: [FollowSuggestion]?
     /// Next on Interests: its circles burst, then the step moves on (onboarding 48).
     @State private var bursting = false
+    /// Shut by every move between steps, for its slide (`go`).
+    @State private var sliding = SlideLock()
     /// Bumped by the Photo step's Add photo; the circle asks library or camera (onboarding 71).
     @State private var askPhoto = 0
     /// The Birthday field was tapped: the wheel is up though nothing is picked yet (BP app backlog 65).
@@ -875,7 +890,8 @@ struct OnboardingFlow: View {
     }
 
     /// Out-quint over 0.34 s, the mock's question slide.
-    private static let slide: Animation = Motion.outQuint(0.34)
+    private static let slideTime = 0.34
+    private static let slide: Animation = Motion.outQuint(slideTime)
 
     var body: some View {
         // The question frame sits under the Welcome the whole time, so the Welcome fades off
@@ -1051,7 +1067,7 @@ struct OnboardingFlow: View {
 
             // The Photo step's Skip pill, top right (onboarding 57): on without a photo.
             if screen == .step(.photo) {
-                OnboardingSkipPill(action: go { [store] in store.next() })
+                OnboardingSkipPill(action: once(go { [store] in store.next() }))
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, ProfilePicStep.nextSide)
                     .padding(.top, ProfilePicStep.rowTop)
@@ -1327,7 +1343,7 @@ struct OnboardingFlow: View {
             OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
                               busy: linking && form.asking == .facebook || closing,
                               refused: (linking ? form.facebookRefusals : 0) + closeFailures,
-                              glass: true, blue: business, action: act(next.action))
+                              sliding: sliding, glass: true, blue: business, action: act(next.action))
             if !keyboardUp && !onWheel && !profilePart { slot.frame(height: business ? OnboardingNextBar.height : 44) }
         }
         .padding(.horizontal, profilePart ? ProfilePicStep.nextSide : FollowGridMetric.gutter)
@@ -1344,7 +1360,7 @@ struct OnboardingFlow: View {
     @ViewBuilder private var slot: some View {
         if screen == .business {
             // Clear glass, as Log in's "Log in another way" (business-accounts 29).
-            Button(action: go { [store] in store.answerBusiness(false) }) {
+            Button(action: once(go { [store] in store.answerBusiness(false) })) {
                 Text("No thanks")
                     .font(.apple(17, weight: .semibold))
                     .foregroundStyle(Hue.ink)
@@ -1362,13 +1378,13 @@ struct OnboardingFlow: View {
                 .fixedSize(horizontal: false, vertical: true)
         } else if let title = screen.step?.slot {
             // The ask's Not now at the mock's 17 pt (BP app backlog 65).
-            OnboardingLink(title: title, size: screen == .step(.alerts) ? 17 : 15, action: go { [store] in
+            OnboardingLink(title: title, size: screen == .step(.alerts) ? 17 : 15, action: once(go { [store] in
                 switch store.step {
                 case .facebook: store.next()
                 case .alerts: store.skipAlerts()
                 default: store.skipFriends()
                 }
-            })
+            }))
         } else {
             Color.clear
         }
@@ -1629,12 +1645,19 @@ struct OnboardingFlow: View {
         if !(await Push.notAsked()) { store.alertsAnswered = true }
     }
 
-    /// A move between steps, on the slide's timing.
+    /// A move between steps, on the slide's timing. Next, Skip and Not now take no tap till it ends (`SlideLock`).
     private func go(_ move: @escaping () -> Void) -> () -> Void {
         {
             naming = nil
+            // The slide's length with Reduce Motion too: its 0.2 s fade is shorter than a double tap.
+            sliding.shut(for: Self.slideTime)
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Self.slide) { move() }
         }
+    }
+
+    /// A tap on Skip, Not now or No thanks: nothing while a step slides in (`SlideLock`).
+    private func once(_ action: @escaping () -> Void) -> () -> Void {
+        { if sliding.open() { action() } }
     }
 }
 

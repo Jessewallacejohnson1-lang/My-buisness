@@ -386,6 +386,8 @@ struct OnboardingNextBar: View {
     var busy = false
     /// Bumped when the server said no (a wrong password): the bar shakes as on a tap too early.
     var refused = 0
+    /// Onboarding's step is still sliding in: taps ignored, with no tick (BP app break-it 17).
+    var sliding = SlideLock()
     /// Onboarding's yellow glass.
     var glass = false
     /// The glass in light blue with white words, at 35% until it can go on: the business question's Yes (BP app
@@ -430,7 +432,7 @@ struct OnboardingNextBar: View {
 
     private var button: some View {
         Button {
-            if busy { return }
+            if busy || !sliding.open() { return }
             if allowed {
                 // Apple's glass gives no press of its own to hang the haptic on.
                 if glass { Haptics.light() }

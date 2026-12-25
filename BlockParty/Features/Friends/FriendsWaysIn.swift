@@ -34,8 +34,6 @@ extension FriendsMetric {
     /// The empty page, from the approved draft.
     static let emptyTop: CGFloat = 56
     static let ghost: CGFloat = 64
-    static let ghostOverlap: CGFloat = 14
-    static let ghostRing: CGFloat = 3
     static let emptyTitleTop: CGFloat = 20
     static let emptyLineTop: CGFloat = 6
     static let inviteTop: CGFloat = 24
@@ -204,48 +202,6 @@ struct WayFace<Glyph: View>: View {
         }
         .frame(width: FriendsMetric.waySlot)
         .contentShape(Rectangle())
-    }
-}
-
-/// No friends and no requests: three grey faces, one line, and Invite friends (Apple's share sheet).
-struct FriendsEmptyInvite: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: -FriendsMetric.ghostOverlap) {
-                ForEach(0..<3, id: \.self) { _ in
-                    Image(systemName: "person.fill")
-                        .font(.glyph(28, weight: .regular))
-                        .foregroundStyle(Hue.inkSecondary.opacity(0.55))
-                        .frame(width: FriendsMetric.ghost, height: FriendsMetric.ghost)
-                        .background(FaceShape().fill(Hue.hairline))
-                        .overlay(FaceShape().strokeBorder(Hue.paper, lineWidth: FriendsMetric.ghostRing))
-                }
-            }
-            .accessibilityHidden(true)
-            Text("No friends yet")
-                .font(.display(20))
-                .foregroundStyle(Hue.ink)
-                .padding(.top, FriendsMetric.emptyTitleTop)
-                .accessibilityAddTraits(.isHeader)
-            Text("Invite your neighbors to BlockParty.")
-                .font(.sans(15))
-                .foregroundStyle(Hue.inkSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, FriendsMetric.emptyLineTop)
-            ShareLink(item: FriendsInvite.link, message: Text(FriendsInvite.words)) {
-                Label("Invite friends", systemImage: "square.and.arrow.up")
-                    .font(.displaySemi(17))
-                    .foregroundStyle(Hue.surface)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: FriendsMetric.invite)
-                    .background(Capsule().fill(Hue.ink))
-            }
-            .buttonStyle(.press(.squish))
-            .padding(.top, FriendsMetric.inviteTop)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, FriendsMetric.inviteSide)
-        .padding(.top, FriendsMetric.emptyTop)
     }
 }
 

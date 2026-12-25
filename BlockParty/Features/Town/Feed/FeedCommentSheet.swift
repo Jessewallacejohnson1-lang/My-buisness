@@ -152,8 +152,8 @@ struct FeedCommentSheet: View {
                     .tint(Hue.link)
                     .fixedSize(horizontal: false, vertical: true)
                     .environment(\.openURL, OpenURLAction { url in
-                        guard case .name(let name)? = PostWords.target(url, names: comment.atNames) else { return .discarded }
-                        open(name)
+                        guard let target = PostWords.target(url, names: comment.atNames) else { return .discarded }
+                        open(target)
                         return .handled
                     })
                 if !comment.posting && canComment {
@@ -183,6 +183,10 @@ struct FeedCommentSheet: View {
         .accessibilityElement(children: .combine)
         .accessibilityActions {
             if !comment.posting { menu(comment) }
+            // Each link, for VoiceOver: the row reads as one, so a double tap can't reach them (as a post's words).
+            ForEach(PostWords.targets(comment.body, names: comment.atNames), id: \.self) { target in
+                Button(PostWords.label(target)) { open(target) }
+            }
         }
     }
 
@@ -205,7 +209,11 @@ struct FeedCommentSheet: View {
     // MARK: - Composer
 
     /// Anonymous accounts read but don't write (Jesse's decision 2).
-    private var canComment: Bool { actions?.hasAccount == true && AuthStore.shared.userId != nil }
+    private var canComment: Bool {
+        // `-town-posts-place`: the box shows on the samples, to shoot its words (break-it 26).
+        if LaunchFlags.has(.townPostsPlace) { return true }
+        return actions?.hasAccount == true && AuthStore.shared.userId != nil
+    }
 
     @ViewBuilder private var composer: some View {
         if canComment {
@@ -239,8 +247,7 @@ struct FeedCommentSheet: View {
 
     private var field: some View {
         HStack(alignment: .bottom, spacing: 4) {
-            TextField(CommentCopy.placeholder(poster: mine ? nil : thread.poster?.name), text: $draft,
-                      selection: $selection, axis: .vertical)
+            TextField(thread.placeholder(me: AuthStore.shared.userId), text: $draft, selection: $selection, axis: .vertical)
                 .font(.sans(15))
                 .foregroundStyle(Hue.ink)
                 .lineLimit(1...5)
@@ -273,8 +280,6 @@ struct FeedCommentSheet: View {
         .overlay { RoundedRectangle(cornerRadius: Metric.field / 2, style: .continuous).strokeBorder(Hue.hairline) }
         .animation(reduceMotion ? nil : Motion.snappy, value: canSend)
     }
-
-    private var mine: Bool { thread.poster?.id == AuthStore.shared.userId }
 
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -365,14 +370,10 @@ struct FeedCommentSheet: View {
         }
     }
 
-    /// A name in a comment opens its page once the sheet is down.
-    private func open(_ name: AtName) {
-        guard let opener else { return }
-        let row = FollowRow(targetType: name.kind == .place ? .place : .profile, targetId: name.id, name: name.name,
-                            kind: nil, picture: nil, pictureKind: nil)
-        guard opener.opens(row) else { return }
+    /// A name or a #tag in a comment opens its page, as in a post's words, and the sheet goes down over it.
+    private func open(_ target: PostWords.Target) {
+        guard let opener, opener.openWords(target) else { return }
         dismiss()
-        opener.open(row)
     }
 }
 

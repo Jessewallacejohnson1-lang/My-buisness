@@ -138,16 +138,7 @@ struct NotificationsPage: View {
                             switch row {
                             case .change(let notice): NoticeRow(notice: notice, now: now)
                             case .named(let named): NamedRow(named: named, now: now)
-                            case .item(let item):
-                                HelloItemRow(item: item, now: now, card: {
-                                    switch item.what {
-                                    case .added(let added): return townFeed.cards.first { $0.id == added.eventId }
-                                    // Your own Event (inside-cards 29): the feed's card, else the one read for it.
-                                    case .posted(let posted):
-                                        return inbox.card(posted.eventId, feed: townFeed.cards, or: posted.card)
-                                    default: return nil
-                                    }
-                                }())
+                            case .item(let item): HelloItemRow(item: item, now: now)
                             }
                         }
                     }
@@ -330,42 +321,19 @@ struct PostPage: View {
     }
 }
 
-extension HostOpener {
-    /// Where the bell's "added" row goes (BP app added-pill 04; Jesse, 2026-12-01), never nowhere while anything is
-    /// known (added-pill review): "ROCORI added 6 events." opens the page of what you follow (`followed`: your own
-    /// follow of it, else the page kept on the item), whose Events card lists them, else its newest Event while the
-    /// Town feed has it; "added an event: …" opens that Event, else the page. nil: neither is known, and the row
-    /// stays still.
-    /// It counts as the row's words do, the item's Events still on the Town feed (`town`, added-pill 07): one left opens
-    /// that one.
-    func bellRow(_ added: HelloItem.Added, town: [DailyEvent], follows: [FollowRow]?) -> (() -> Void)? {
-        let shown = added.shown(in: town)
-        let page = followed(added.name, in: shown.map(\.item), page: added.page, follows: follows)
-        let newest: (() -> Void)? = (shown.first { $0.item.id == added.eventId } ?? shown.first).map { event in
-            { push(NoticeEventRoute(item: event.item)) }
-        }
-        return shown.count > 1 ? page ?? newest : newest ?? page
-    }
-}
-
 /// "**Sam Rivera** joined Block Party. 2h" with Add friend beside it, as Instagram's Follow back;
 /// "**Johnnies** beat Gusties 33–23. 5h"; "**Kate Moore** accepted your friend request. 3d"
-/// (hello-drop 06). A person opens their page, a final its team's page. Pressed, a row darkens as a change's does.
+/// (hello-drop 06). What its tap opens is the item's to say and the Opener's to open (`HelloItem.bell`,
+/// `Opener.bellRow`; BP app codebase-health-5 02): a row that opens something darkens when pressed, as a change's
+/// does, and one that opens nothing stays still.
 private struct HelloItemRow: View {
     let item: HelloItem
     let now: Date
-    /// An added row's newest Event, while the Town feed has it; for your own Event, the card read for it.
-    var card: FeedCardItem?
-    /// What an added row opens (added-pill 04): the shell's host opener, as the Following list's rows.
-    @Environment(\.hostOpener) private var opener
     @Environment(TownFeed.self) private var townFeed
-    /// A linked Claim's row opens your Place's page; read only on its tap.
     @Environment(Opener.self) private var shell
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let town = townFeed.events
-        let row = item.row(now: now, town: town)
+        let row = item.row(now: now, town: townFeed.events)
         let words = HStack(spacing: NoticeMetric.gap) {
             HelloItemFace(picture: row.picture, name: row.name)
             Text("\(item.lead.map { "\($0) " } ?? "")\(Text(row.name).font(.sansSemibold(15)))\(item.lead == nil ? " " : "")\(row.words) \(Text(DateHelpers.ago(item.at, now: now)).foregroundStyle(look.subInk))")
@@ -377,95 +345,42 @@ private struct HelloItemRow: View {
             // Shown only while the Town feed has its Event, so the thumbnail never sits on a dead row. A flyer whole, as
             // the Event page shows it (BP app event-photos 18). The row keeps the picture it was
             // made with, so it's whole only while that is still the card's flyer.
-            if case .added(let added) = item.what, let photo = added.photo, let card {
+            if case .added(let added) = item.what, let photo = added.photo,
+               let card = townFeed.cards.first(where: { $0.id == added.eventId }) {
                 FeedCardURLPhoto(url: photo, loadingFill: Hue.fill, whole: card.whole && card.image.url == photo ? 0 : nil)
                     .frame(width: NoticeMetric.face, height: NoticeMetric.face)
                     .clipShape(RoundedRectangle(cornerRadius: NoticeMetric.thumbRadius, style: .continuous))
                     .accessibilityHidden(true)
             }
         }
-        switch item.what {
-        case .joined(let person):
+        let open = shell.bellRow(item)
+        // A neighbour who joined: the Contacts page's button, at its own width beside the words.
+        if case .joined(let person) = item.what {
             HStack(spacing: 0) {
-                NavigationLink(value: person) {
-                    words
-                        .padding(.leading, FriendsMetric.side)
-                        .padding(.trailing, NoticeMetric.gap)
-                        .padding(.vertical, NoticeMetric.rowPad)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.press(.row))
-                // The Contacts page's button, at its own width beside the words.
+                tapped(words
+                    .padding(.leading, FriendsMetric.side)
+                    .padding(.trailing, NoticeMetric.gap)
+                    .padding(.vertical, NoticeMetric.rowPad), opens: open)
                 RelationButtons(person: person)
                     .fixedSize()
                     .padding(.trailing, FriendsMetric.side)
             }
-        case .accepted(let person):
-            NavigationLink(value: person) { padded(words).contentShape(Rectangle()) }
-                .buttonStyle(.press(.row))
-        case .final(let final):
-            if let team = final.teamPage {
-                NavigationLink(value: team) { padded(words).contentShape(Rectangle()) }
-                    .buttonStyle(.press(.row))
-            } else {
-                padded(words).accessibilityElement(children: .combine)
-            }
-        // Your own Event, live: its page, wherever it sits on Town. Turned down in Review: New post with Event on, to
-        // share it again (BP app break-it 03).
-        case .posted(let posted):
-            if posted.live {
-                NavigationLink(value: NoticeEventRoute(item: card ?? posted.card)) { padded(words).contentShape(Rectangle()) }
-                    .buttonStyle(.press(.row))
-            } else if !posted.waiting {
-                Button { shell.newEvent(posted) } label: { padded(words).contentShape(Rectangle()) }
-                    .buttonStyle(.press(.row))
-            } else {
-                padded(words).accessibilityElement(children: .combine)
-            }
-        // Your post, up (backlog 64): its own page, from the Town feed or read by its id (backlog 20).
-        case .post(let post):
-            if post.up {
-                Button { shell.openPost(post.id) } label: { padded(words).contentShape(Rectangle()) }
-                    .buttonStyle(.press(.row))
-            } else {
-                padded(words).accessibilityElement(children: .combine)
-            }
-        // "ROCORI added 6 events." opens ROCORI's page; one Event, or no page known, its Event (added-pill 04).
-        case .added(let added):
-            if let open = opener?.bellRow(added, town: town, follows: HelloInbox.shared.follows) {
-                Button { open() } label: { padded(words).contentShape(Rectangle()) }
-                    .buttonStyle(.press(.row))
-            } else {
-                padded(words).accessibilityElement(children: .combine)
-            }
-        // Your Claim (business-accounts 04): linked opens your Place's page; turned down, an email to Jesse.
-        case .claim(let claim):
-            if claim.linked, let entry = claim.entry {
-                Button { shell.openPlace(entry: entry) } label: { padded(words).contentShape(Rectangle()) }
-                    .buttonStyle(.press(.row))
-            } else if !claim.linked {
-                Button { openURL(claim.mail) } label: { padded(words).contentShape(Rectangle()) }
-                    .buttonStyle(.press(.row))
-            } else {
-                padded(words).accessibilityElement(children: .combine)
-            }
-        // Your request turned down (business-accounts 21): Add your business at Find, to send a new one.
-        case .request:
-            Button { shell.open(hello: .addBusiness) } label: { padded(words).contentShape(Rectangle()) }
-                .buttonStyle(.press(.row))
-        // Your Event's crowd (business-accounts 28): its Insights.
-        case .crowd(let crowd):
-            Button { shell.openInsights(crowd) } label: { padded(words).contentShape(Rectangle()) }
-                .buttonStyle(.press(.row))        // The pill's alone: never listed (`HelloInbox.recent`).
-        case .attended:
-            padded(words).accessibilityElement(children: .combine)
+        } else {
+            tapped(words
+                .padding(.horizontal, FriendsMetric.side)
+                .padding(.vertical, NoticeMetric.rowPad), opens: open)
         }
     }
 
-    private func padded(_ words: some View) -> some View {
-        words
-            .padding(.horizontal, FriendsMetric.side)
-            .padding(.vertical, NoticeMetric.rowPad)
+    /// The row as a button when its tap opens something; with nothing to open it stays still, one VoiceOver element.
+    @ViewBuilder
+    private func tapped(_ words: some View, opens open: (() -> Void)?) -> some View {
+        if let open {
+            Button(action: open) { words.contentShape(Rectangle()) }
+                .buttonStyle(.press(.row))
+        } else {
+            words.accessibilityElement(children: .combine)
+        }
     }
 }
 

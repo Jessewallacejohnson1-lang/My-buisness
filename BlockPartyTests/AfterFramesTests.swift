@@ -45,12 +45,12 @@ final class TabSelectionTests: XCTestCase {
             made.append(page)
             tabs.visited.insert(page)
         }
-        XCTAssertEqual(made, [.friends, .search], "a neighbour's bar has no Insights (five-tabs 17), nor You (you-tab 17)")
+        XCTAssertEqual(made, [.search, .friends], "a neighbour's bar has no Insights (five-tabs 17), nor You (you-tab 17)")
         XCTAssertTrue(tabs.allBuilt)
 
         let owner = TabSelection(.town)
         owner.bar = Tab.bar(business: true)
-        XCTAssertEqual(owner.nextEarly(), .insights, "an Owner's bar makes Insights second")
+        XCTAssertEqual(owner.nextEarly(), .search, "an Owner's bar makes Search second")
 
         let onSearch = TabSelection(.search)
         onSearch.visited = [.friends]
@@ -71,6 +71,6 @@ final class TabSelectionTests: XCTestCase {
         XCTAssertNil(tabs.nextEarly())
         XCTAssertFalse(tabs.allBuilt, "still to make, once the switch is over")
         tabs.going = .town
-        XCTAssertEqual(tabs.nextEarly(), .friends)
+        XCTAssertEqual(tabs.nextEarly(), .search)
     }
 }

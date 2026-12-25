@@ -453,15 +453,19 @@ final class RealLifeActions {
     /// A page with Follow opened: reads its count and friends (`follow_card`), settled the same
     /// way. A read that fails keeps the last one; the button works without it, and the log says so (BP app backlog 20:
     /// failing quietly, every page would show followers "Follow").
-    func refreshFollow(_ target: FollowTarget) async {
+    /// Answers whether the server has you following, nil when the read failed: a person's page counts its followers
+    /// from it (`ProfileFace.followers`).
+    @discardableResult
+    func refreshFollow(_ target: FollowTarget) async -> Bool? {
         let card: FollowCard
         do { card = try await readFollow(target) } catch {
             if !(error is CancellationError) { Log.network("Follow: follow_card \(target.type) \(target.id): \(error)") }
-            return
+            return nil
         }
         base[Self.key(target)] = Tally(on: card.following, count: card.followers ?? 0)
         followFriends[target] = (card.friends, card.friendsCount)
         settle([Self.key(target).kind])
+        return card.following
     }
 
     /// The Following list's read: everything in it is followed. Counts aren't shown there.

@@ -358,7 +358,11 @@ as $$
                                             or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl')
                               then coalesce(e.importance, 0) >= 4
                               else not e.followers_only end)
-                        or (array_append(coalesce(e.team_ids, '{}'), e.activity_team) || coalesce(e.meet_teams, '{}')) && (select mt.ids from my_teams mt))
+                        or (array_append(coalesce(e.team_ids, '{}'), e.activity_team) || coalesce(e.meet_teams, '{}')) && (select mt.ids from my_teams mt)
+                        -- The Event of the day's own (p_only, event-of-the-day 01), the asked Events alone: a Big one and
+                        -- a Watch sports pick's, followers-only too. `real_events` decides.
+                        or (e.id = any(p_only) and (coalesce(e.importance, 0) >= 4
+                                                    or 'watch_sports' = any((select m.interests from me m)::text[]))))
                    and not coalesce(cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null
                                     and coalesce(e.importance, 0) < 4
                                     and ('middle_school' = any(e.interests)
@@ -456,22 +460,40 @@ as $$
       -- or its school (Jesse, 2026-10-25). In the Town feed a game is too, unless it is a Big game, Importance 4 or 5,
       -- which everyone sees, far away or not (BP app game-card 38, Jesse 2026-11-30); Going, a Heart or a friend Going
       -- doesn't keep one ("town feed is more new things"). Middle school's and a Knowledge Bowl keep their own rule
-      -- (private.events_shown_to); the Block Party tab's Event of the day (p_only) keeps every game, as before ("they
-      -- stay"). Later Events (p_later) go by the list's rule since the mix (town-feed 92).
+      -- (private.events_shown_to); the Event of the day (p_only) has its own rule, below. Later Events (p_later) go by
+      -- the list's rule since the mix (town-feed 92).
       -- A game is what draws the game card: two teams and a sport (private.event_game).
       and (case when cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null
                      and not (coalesce('middle_school' = any(e.interests), false)
                               or concat_ws(' ', e.title, e.what, e.activity_name) ~* 'knowledge bowl')
                 then coalesce(e.importance, 0) >= 4
                 else not e.followers_only end
-           or fl.followed is not null)
+           or fl.followed is not null
+           or p_only is not null)
       -- Varsity only (Jesse, 2026-12-08, game-card 46): a JV, B-, C-squad, grade or middle school game isn't in the
-      -- Town feed, followed or not; the Event calendar and the Block Party tab keep it for its followers. A Big game
-      -- and the Event of the day as above. " · CI" is adapted sports' own top level: it stays.
+      -- Town feed, followed or not; the Event calendar keeps it for its followers. A Big game as above. " · CI" is
+      -- adapted sports' own top level: it stays.
       and not coalesce(cardinality(e.team_ids) = 2 and e.sport is not null and p_only is null
                        and coalesce(e.importance, 0) < 4
                        and ('middle_school' = any(e.interests)
                             or e.title ~* ' · (JV|[A-C][0-9]?-squad|[0-9]+th|MS|Middle school)\M'), false)
+      -- Who may get it as their Event of the day (p_only; BP app event-of-the-day 01, Jesse 2026-12-23: games "should
+      -- only really show to people who are following or are interested in that type of sports"). A sports Event (a
+      -- game, or one tagged Watch sports that names a school's activity or a meet's teams) is everyone's when it is
+      -- Big, Importance 4 or 5; below that it is for whoever follows it (the school follow above) or picked Watch
+      -- sports. Followers-only or not; never below varsity, Big or not (the test above; a meet's title says "JV" with
+      -- no " · "). Any other followers-only Event is nobody's, its followers included (school-activities 03).
+      and (p_only is null
+           or case when coalesce(cardinality(e.team_ids) = 2 and e.sport is not null
+                                 or 'watch_sports' = any(case when e.interests_tagged_at is not null then e.interests
+                                                              else array[e.category] end)
+                                    and (e.activity_team is not null or cardinality(e.meet_teams) > 0), false)
+                   then (coalesce(e.importance, 0) >= 4 or fl.followed is not null
+                         or 'watch_sports' = any((select m.interests from me m)::text[]))
+                        and not coalesce('middle_school' = any(e.interests)
+                                         or e.title ~* ' · (JV|[A-C][0-9]?-squad|[0-9]+th|MS|Middle school)\M'
+                                         or e.title ~* '\mJV\M', false)
+                   else not e.followers_only end)
   ),
   timed as (
     select r.*,

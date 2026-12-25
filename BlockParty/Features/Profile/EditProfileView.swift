@@ -259,7 +259,7 @@ struct EditProfileView: View {
                 // The whole box takes the tap, not only the text line.
                 .contentShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
                 .onTapGesture { nameFocused = true }
-                .onChange(of: name) { _, v in if v.count > 24 { name = String(v.prefix(24)) } }
+                .onChange(of: name) { _, v in name = ProfileModel.typedName(v, saved: model.displayName) }
         }
     }
 

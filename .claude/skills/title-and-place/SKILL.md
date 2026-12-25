@@ -16,7 +16,7 @@ skill covers the calls the code can't make.
 
 ## The title
 
-- **The event's own name, in 40 characters or fewer.** When a page's title runs longer, keep
+- **The event's own name, in 40 characters or fewer** (a game's may run longer: below). When a page's title runs longer, keep
   the part a neighbour would recognise: the speaker, the show or the main name. Shorten by
   keeping the source's own words, never by cutting mid-word: over 40 is three lines on the Town's
   Event of the day poster (Jesse, 2026-10-21). The morning job lists every one still over 40
@@ -33,12 +33,11 @@ skill covers the calls the code can't make.
   Rapids"); "Girls Swim", and no "Girls" on volleyball. A meet or tournament keeps its own name,
   with its sport when the name lacks one ("Central Lakes Conference Swim Meet"; the school reader's
   `bound_with_sport` does it for a Bound meet, Jesse, 2026-11-04).
-- **A game over 40** gives up a little at a time, never a word cut, until it fits: a school's kind
-  ("Willmar MS" is "Willmar"), the host line's own team ("Boys Basketball vs Willmar · C-squad"),
-  a co-op's later towns ("Sartell-Sauk Rapids" is "Sartell"), the level's short form ("8th", "MS";
-  "C-squad" stays whole, and a school's second C team is "C2-squad"), the boys or girls, then the
-  level. Its About keeps all of them. On a
-  third school's ground (a section game) neither team is the host's, so both stay.
+- **A game always names both teams, however long** (Jesse, 2026-12-24): "Sauk Rapids Boys Hockey vs
+  Princeton", never "Boys Hockey vs Princeton". Over 40 it gives up only a school's kind ("Willmar MS" is
+  "Willmar"), a co-op's later towns ("Sartell-Sauk Rapids" is "Sartell") and the level's long form ("8th",
+  "MS"; "C-squad" stays whole, and a school's second C team is "C2-squad"). The boys or girls, the level and
+  the game's own name stay. A listed short title gives way to it. No game is on the morning's list of titles over 40.
 - **The colleges are CSB and SJU.** Both together are "CSB SJU", written with a space only
   (Jesse, 2026-10-14). When the host line already names both, leave them out of the title.
   Host names follow the same rule: "CSB SJU Campus Events".
@@ -98,7 +97,8 @@ skill covers the calls the code can't make.
 
 ## Done
 
-Every title is the name alone in 40 characters or fewer (a News title fits its 2 lines), and every place line is a venue
+Every title is the name alone in 40 characters or fewer (a News title fits its 2 lines, a game names both teams
+however long), and every place line is a venue
 (and town outside St. Joseph), a bare address only when nothing names the place, or
 "Online". Check the writer's dry-run listing: the titles it prints are the cards.
 

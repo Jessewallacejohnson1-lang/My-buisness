@@ -38,7 +38,6 @@ struct ProfileView: View {
     /// hands it on (`RootView` gives it to the You tab).
     @Environment(TownFeed.self) private var townFeed
     @Environment(FriendsBook.self) private var friendsBook
-    @Environment(RealLifeActions.self) private var actions
     /// Your three weeks of Going, the You tab's (`RootView`), and the Town's Groups, for yours.
     @Environment(YouModel.self) private var you
     @Environment(GroupsModel.self) private var groups
@@ -60,8 +59,6 @@ struct ProfileView: View {
     @State private var showingCode = false
     /// Start a group's sheet, from the last row of your Groups (BP app start-a-group 02).
     @State private var startingGroup = false
-    /// Groups just joined from Groups to join, held there on Joined a moment, as on Friends (first-look 07).
-    @State private var holding: Set<String> = []
     /// Switch, from a tap on your name (business-accounts 09).
     @State private var switching = false
     /// Connect LinkedIn, from Add your LinkedIn's Add (onboarding-fixes 08).
@@ -125,7 +122,6 @@ struct ProfileView: View {
         openFriends: { opener.open(.friends(.allFriends)) } openFollowing: { opener.open(.following) }
         openFollowers: { opener.open(.friends(.followers)) }
         startGroup: { startingGroup = true }
-        joined: { hold($0) }
         switchName: { Haptics.selection(); switching = true }
         // On every visit, and for another account while it is open (`AppSession` has cleared the last one's).
         .visitTask(id: auth.accountKey) { await model.load() }
@@ -179,11 +175,11 @@ struct ProfileView: View {
         return owner.asked.map { YourBusinessRow(mine: nil, asked: $0) }
     }
 
-    /// Your page: your counts, the groups you're in (this session's joins laid over the read), your
-    /// bio or "+ Add bio".
+    /// Your page: your counts, the groups you're in (this session's joins laid over the read, one just joined from
+    /// Groups to join held there on Joined a moment: `GroupsModel.split`, first-look 07), your bio or "+ Add bio".
     private var face: ProfileFace {
         let bio = model.bio.trimmingCharacters(in: .whitespacesAndNewlines)
-        let mine = (groups.all ?? []).filter { actions.member($0).isMember && !holding.contains($0.id) }
+        let split = groups.split(now: Date())
         return ProfileFace(
             name: model.displayName.isEmpty ? "Add your name" : model.displayName,
             avatarUrl: model.avatarUrl,
@@ -192,8 +188,8 @@ struct ProfileView: View {
             following: model.extras?.following,
             followers: model.extras?.followers,
             countsLoading: model.countsLoading,
-            groups: mine,
-            toJoin: Self.toJoin(groups.all ?? [], mine: mine, now: Date()),
+            groups: split.mine,
+            toJoin: Self.toJoin(split),
             addsBio: bio.isEmpty && model.canDescribe,
             // Only while it's offered to you (your pick, or two Business & networking Events): Edit profile changes it.
             linkedin: model.linkedInOffered ? model.linkedin.flatMap(URL.init(string:)) : nil)
@@ -201,19 +197,8 @@ struct ProfileView: View {
 
     /// Until you're in a Group, the Friends tab's first two Groups to join (its order: invited first, then the soonest
     /// get-together), so a new neighbour's Groups is more than Start a group (BP app first-look 07). None once you're in one.
-    static func toJoin(_ all: [TownGroup], mine: [TownGroup], now: Date) -> [TownGroup] {
-        guard mine.isEmpty else { return [] }
-        let ids = Set(mine.map(\.id))
-        return Array(FriendsHomePage.groups(all, member: { ids.contains($0.id) }, now: now).open.prefix(2))
-    }
-
-    /// Joined shows on its row, then the Group moves up into yours (`FriendsHomePage.hold`).
-    private func hold(_ group: TownGroup) {
-        holding.insert(group.id)
-        Task {
-            try? await Task.sleep(for: FriendsMetric.joinedHold)
-            _ = holding.remove(group.id)
-        }
+    static func toJoin(_ split: (mine: [TownGroup], open: [TownGroup])) -> [TownGroup] {
+        split.mine.isEmpty ? Array(split.open.prefix(2)) : []
     }
 
     // MARK: - Settings

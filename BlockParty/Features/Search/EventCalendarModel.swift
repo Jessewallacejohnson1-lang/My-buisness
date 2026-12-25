@@ -190,4 +190,29 @@ final class EventCalendarModel {
         Self.games((events ?? []).filter { !$0.item.friendsGoing.isEmpty }, without: feed, hides: hides)
             .filter { !$0.isOver(now) }.map(\.item)
     }
+
+    // MARK: Friends are going
+
+    /// Friends are going looks this many days ahead, today included (You's three weeks), and shows this many at most.
+    nonisolated static let friendsGoingDays = 21
+    nonisolated static let friendsGoingLimit = 10
+
+    /// Events your friends are going to, for the Friends tab and Search: the Town feed's cards, then `friendGames`.
+    func friendsGoing(feed: [FeedCardItem], hides: FeedHides, now: Date) -> [DailyEvent] {
+        Self.friendsGoing(feed + friendGames(without: feed, hides: hides, now: now), now: now)
+    }
+
+    /// Those of `cards` with a friend Going in the next three weeks that aren't over, soonest first. Event-centred:
+    /// never one friend's list of plans; a friend's "Show my plans to friends" off already keeps them out of the
+    /// Town feed's `friends_going`.
+    static func friendsGoing(_ cards: [FeedCardItem], now: Date) -> [DailyEvent] {
+        let days = Set((0..<friendsGoingDays).compactMap {
+            Town.gregorian.date(byAdding: .day, value: $0, to: now).map(Town.day)
+        })
+        return Array(cards.filter { !$0.friendsGoing.isEmpty && $0.eventDate.map(days.contains) == true }
+            .compactMap { YouCalendar.event(from: $0) }
+            .filter { !$0.isOver(now) }
+            .sorted { $0.starts < $1.starts }
+            .prefix(friendsGoingLimit))
+    }
 }

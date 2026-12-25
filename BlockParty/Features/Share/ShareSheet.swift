@@ -216,8 +216,16 @@ struct ShareSheet: View {
     }
 
     private func loadPhoto() async {
-        guard let url = payload.story.photo else { return await loadMark() }
-        guard let image = await ShareCard.picture(url) else { return }
+        guard payload.story.photo != nil else { return await loadMark() }
+        let found = await ShareCard.firstPicture(payload.story)
+        // The sheet went down mid-read: that is no failed photo.
+        guard !Task.isCancelled else { return }
+        if found.story != payload.story { center.show(found.story) }
+        guard let image = found.photo else {
+            // No photo of its loaded: its mark's face on its own colour, as a share that never had one.
+            colour = found.story.mark.colour
+            return await loadMark()
+        }
         photo = image
         center.shownPhoto = image
         colour = ShareCard.colour(of: image, cancelled: payload.card?.cancelled == true)
@@ -238,7 +246,7 @@ struct ShareSheet: View {
         guard withPeople, let sends = payload.sends, let chats = center.chats, let book = center.friends else { return }
         let list = ChatSendList(sends: sends, friendsOnly: payload.post?.friendsOnly == true || payload.card?.friendsOnly == true, chats: chats, book: book)
         self.list = list
-        await list.load(groups: center.groups, actions: center.actions)
+        await list.load(groups: center.groups)
     }
 
     private var people: some View {
@@ -323,8 +331,7 @@ struct ShareSheet: View {
                         .foregroundStyle(Hue.ink)
                         .contentTransition(.symbolEffect(.replace))
                 } action: {
-                    center.saveImage()
-                    saved = true
+                    Task { if await center.saveImage() { saved = true } }
                 }
                 ShareRound(word: "More", fill: Hue.fill) {
                     Image(systemName: "ellipsis").font(.glyph(ShareMetric.glyph, weight: .semibold)).foregroundStyle(Hue.ink)

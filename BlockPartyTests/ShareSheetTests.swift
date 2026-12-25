@@ -372,4 +372,104 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertEqual(parts.queryItems?.first { $0.name == "subject" }?.value, "Wrong detail on Flour & Flower")
         XCTAssertEqual(parts.queryItems?.count, 2)
     }
+
+    // MARK: A photo that doesn't load (BP app break-it 10)
+
+    private static let placePhoto = URL(string: "https://example.com/hall.jpg")!
+    private static let placePhoto2 = URL(string: "https://example.com/hall-2.jpg")!
+
+    /// An Event's card goes on to an exhibit's other pieces, then its place's photos, when its own doesn't load, as
+    /// its page does; a place's cover isn't a photo of the Event, so there is none to go on to.
+    func testAnEventsNextPhotosAreItsPlaces() {
+        var card = item(imageUrl: Self.photo.absoluteString)
+        XCTAssertEqual(SharePayload.event(card).story.nextPhotos, [], "no place photo")
+
+        card.place = .placePhoto(Self.placePhoto, credit: nil)
+        card.placeMore = [.placePhoto(Self.placePhoto2, credit: nil)]
+        XCTAssertEqual(SharePayload.event(card).story.photo, Self.photo)
+        XCTAssertEqual(SharePayload.event(card).story.nextPhotos, [Self.placePhoto, Self.placePhoto2])
+
+        card.placeCover = true
+        XCTAssertEqual(SharePayload.event(card).story.nextPhotos, [], "the place's cover")
+
+        card.pieces = [.eventPhoto(Self.logo), .eventPhoto(Self.photo)]
+        card.placeCover = false
+        XCTAssertEqual(SharePayload.event(card).story.nextPhotos, [Self.logo, Self.placePhoto, Self.placePhoto2],
+                       "an exhibit's other pieces first, each photo once")
+    }
+
+    /// A dead photo link: the card leaves the shimmer for the next photo that loads, under our title.
+    func testACardWhosePhotoIsDeadGoesOnToItsNextPhoto() async throws {
+        var flyer = item(imageUrl: Self.photo.absoluteString)
+        flyer.whole = true
+        flyer.place = .placePhoto(Self.placePhoto, credit: nil)
+        flyer.placeMore = [.placePhoto(Self.placePhoto2, credit: nil)]
+        let story = SharePayload.event(flyer).story
+        XCTAssertTrue(story.bare)
+        let picture = try XCTUnwrap(Self.solid(width: 4, height: 4))
+
+        var asked: [URL] = []
+        let found = await ShareCard.firstPicture(story) { url in
+            asked.append(url)
+            return url == Self.placePhoto2 ? picture : nil
+        }
+
+        XCTAssertEqual(asked, [Self.photo, Self.placePhoto, Self.placePhoto2], "each once, in the page's order")
+        XCTAssertEqual(found.story.photo, Self.placePhoto2)
+        XCTAssertNotNil(found.photo)
+        XCTAssertFalse(found.story.bare, "our title is back: the flyer that said its name is gone")
+    }
+
+    /// No photo of its loads: the card is its no-photo face (its mark), never a shimmer without end, and that card
+    /// has a picture to save and send.
+    func testACardWhosePhotosAreAllDeadShowsItsMark() async {
+        var card = item(imageUrl: Self.photo.absoluteString)
+        card.hostName = "SJU Athletic Activities"
+        card.place = .placePhoto(Self.placePhoto, credit: nil)
+        let story = SharePayload.event(card).story
+
+        let found = await ShareCard.firstPicture(story) { _ in nil }
+
+        XCTAssertNil(found.photo)
+        XCTAssertNil(found.story.photo, "no photo to wait for: `ShareCard` draws its mark, not a shimmer")
+        XCTAssertEqual(found.story.nextPhotos, [])
+        XCTAssertEqual(found.story.mark, .letter("SJU Athletic Activities"))
+        let sent = ImageRenderer(content: ShareCard(story: found.story, look: nil, photo: nil))
+        XCTAssertNotNil(sent.uiImage, "Save image has its card")
+    }
+
+    /// A photo that loads is the card as it always was.
+    func testACardWhosePhotoLoadsKeepsIt() async throws {
+        let story = SharePayload.event(item(imageUrl: Self.photo.absoluteString)).story
+        let picture = try XCTUnwrap(Self.solid(width: 4, height: 4))
+        let found = await ShareCard.firstPicture(story) { _ in picture }
+        XCTAssertEqual(found.story, story)
+        XCTAssertNotNil(found.photo)
+    }
+
+    // MARK: Save image (BP app break-it 09)
+
+    /// "Saved" is only for a picture Photos took.
+    func testSaveImageIsSavedOnceTheWriteWorks() async throws {
+        let card = UIImage(cgImage: try XCTUnwrap(Self.solid(width: 4, height: 4)))
+        var wrote: [UIImage] = []
+        let saved = await PhotoSaver.save(card) { wrote.append($0); return true }
+        XCTAssertTrue(saved)
+        XCTAssertEqual(wrote, [card], "the card itself went to Photos, once")
+    }
+
+    /// Photos turned the write down (its access set to None): no "Saved".
+    func testSaveImageIsNotSavedWhenPhotosTurnsItDown() async throws {
+        let card = UIImage(cgImage: try XCTUnwrap(Self.solid(width: 4, height: 4)))
+        let saved = await PhotoSaver.save(card) { _ in false }
+        XCTAssertFalse(saved)
+    }
+
+    /// The card's photo is still on its way, so there is no picture yet: nothing is written and nothing says "Saved".
+    func testSaveImageIsNotSavedWhileTheCardStillLoads() async {
+        var wrote = 0
+        let saved = await PhotoSaver.save(nil) { _ in wrote += 1; return true }
+        XCTAssertFalse(saved)
+        XCTAssertEqual(wrote, 0)
+    }
 }

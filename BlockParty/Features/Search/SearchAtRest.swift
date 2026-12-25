@@ -1,10 +1,13 @@
 //
 //  SearchAtRest.swift
-//  Block Party — Search with nothing typed under All: the map of today's Events (happening-now 09), then under it
-//  the friends Going (or Suggested for you), For you's big cards and Popular this weekend (BP app backlog 75,
-//  `SearchOpening`), then Browse by category (backlog 76). Everything comes from real things: the Town feed's Events, the reader's calendar order and the
-//  Friends tab's suggestions. The part of the day's row, Schools, New in St. Joseph and Around town left All on
-//  2026-12-17 (Jesse: "remove everything else that I didn't say"); the pills and the Event calendar still hold them.
+//  Block Party — Search with nothing typed under All: the map of today's Events (happening-now 09), the tiles
+//  (backlog 89), the friends Going (or Suggested for you), Popular this weekend and For you's big cards (BP app
+//  backlog 75, `SearchOpening`), then Browse by category (backlog 76). The map on top and Popular above For you:
+//  BP app backlog 130 (Jesse, 2026-12-24: "map at top. then swap popular this weekend and for you"; mock
+//  https://claude.ai/artifact/BmsiwUFHDJRkZ5gM3SmvAD, BP app `references/search-map-first/`). Everything comes from
+//  real things: the Town feed's Events, the reader's calendar order and the Friends tab's suggestions. The part of
+//  the day's row, Schools, New in St. Joseph and Around town left All on 2026-12-17 (Jesse: "remove everything else
+//  that I didn't say"); the pills and the Event calendar still hold them.
 //
 //  Reference: round 3's mock (Jesse: "yes agree make sure building it gives it a bp feeling ui", 2026-12-17,
 //  https://claude.ai/artifact/1LYYpVNAEjK7dpeQyh3QaH, BP app `references/search-opening/r3/`).
@@ -33,18 +36,19 @@ struct SearchAtRest: View {
             let cards = model.events.compactMap(\.card)
             let forYou = loading ? [] : SearchOpening.forYou(cards, order: order, now: now)
             VStack(alignment: .leading, spacing: 0) {
-                // The tiles first (backlog 89), then the map (happening-now 09), on the map's own clock.
-                SearchTiles(now: context.date)
+                // The map first (happening-now 09, backlog 130), on its own clock, then the tiles (backlog 89).
                 SearchNowMap(now: TodayBubbleClock.now(context.date))
+                SearchTiles(now: context.date)
                 if townFeed.failed && townFeed.entries == nil {
                     // Nothing read and the read failed: the Town feed's words, until the next visit reads again.
                     FailedLine()
                 } else {
                     OpeningFriends(now: now, loading: loading)
-                    ForYouDeck(events: forYou, loading: loading, now: now)
+                    // Popular above For you (backlog 130); it still leaves out the Events For you shows.
                     PopularRow(events: loading ? [] : SearchOpening.popular(cards, without: Set(forYou.map(\.id)), now: now),
                                loading: loading, now: now)
-                    // Under Popular, the Luma order (backlog 76): the Event calendar's Interests with something coming up.
+                    ForYouDeck(events: forYou, loading: loading, now: now)
+                    // Last (backlog 76): the Event calendar's Interests with something coming up.
                     BrowseRow(picks: browse)
                 }
             }

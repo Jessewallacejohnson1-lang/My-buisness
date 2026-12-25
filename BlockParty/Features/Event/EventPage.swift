@@ -1680,9 +1680,10 @@ struct EventPage: View {
                         .padding(.leading, Metric.rowGlyph + Metric.rowGap)
                 }
                 if let place {
-                    // The same search Your Day's "Directions" opens.
-                    FactRow(glyph: "mappin.and.ellipse", lines: Self.placeLines(place), end: .opens,
-                            hint: "Opens in Maps") {
+                    // The same search Your Day's "Directions" opens; at no one place ("Northfield", a town alone)
+                    // the row opens nothing, as the page has no Map button (`EventMapRoute`, no-one-place 01).
+                    FactRow(glyph: "mappin.and.ellipse", lines: Self.placeLines(place),
+                            end: EventMapRoute.route(item) == nil ? nil : .opens, hint: "Opens in Maps") {
                         tapped(.map)
                         Directions.url(forPlace: place).map { openURL($0) }
                     }
@@ -1882,14 +1883,13 @@ struct EventPage: View {
 
     /// The found page as the Business page draws a link: "Facebook", "Instagram", else the site's name.
     static func sourceLink(_ url: URL?) -> BusinessPage.LinkRow? {
-        guard let url, let host = url.host()?.lowercased() else { return nil }
-        let kind = host.hasSuffix("facebook.com") ? "facebook" : host.hasSuffix("instagram.com") ? "instagram" : "website"
-        return BusinessPage.rows([PlaceLink(kind: kind, url: url.absoluteString)]).first
+        guard let url, let site = LinkSite(url) else { return nil }
+        return BusinessPage.rows([PlaceLink(kind: site.app?.rawValue ?? "website", url: url.absoluteString)]).first
     }
 
     /// The big button's word for the page it was found on: Facebook and Instagram by name, else Website.
     static func linkWord(_ link: BusinessPage.LinkRow) -> String {
-        ["Facebook", "Instagram"].contains(link.text) ? link.text : "Website"
+        link.kind == .website ? "Website" : link.text
     }
 
     /// A fact's two lines, as its row prints them and as VoiceOver reads them.
