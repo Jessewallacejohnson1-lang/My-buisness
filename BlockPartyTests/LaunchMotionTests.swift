@@ -1,9 +1,9 @@
 //
 //  LaunchMotionTests.swift
-//  Block Party — the launch is Robinhood's opening, as on the mocks Jesse approved (BP app
-//  references/robinhood-opening and references/splash-house, 2026-12-19: "black with the recommend yellow
-//  90 size", "yes perfect"): the yellow house on black standing still where Robinhood's feather stands,
-//  held; then (2026-12-02: "copy the cashapp opening ref pretty closly", BP app
+//  Block Party — the launch, as on the mocks Jesse approved (BP app references/robinhood-opening,
+//  references/splash-house, 2026-12-19: "yes perfect", and references/splash-centre, 2026-12-24: Duolingo's
+//  sizing, "yes to both"): the yellow house on black standing still where Duolingo's owl stands, BlockParty. at
+//  the bottom, held; then (2026-12-02: "copy the cashapp opening ref pretty closly", BP app
 //  references/robinhood-opening/cashapp) the black draws in to a circle that carries the house down into
 //  the Post button, where in three beats the house swells into the yellow button, a dot pops in its
 //  middle and stretches into the +; or, with nowhere to go, the house shoots out at you or the black fades.
@@ -34,35 +34,39 @@ final class LaunchMotionTests: XCTestCase {
         return (start - (try XCTUnwrap(close.frame(at: LaunchMotion.hold + e).disc).radius)) / (start - end)
     }
 
-    /// Its middle 260 pt down an iPhone 16 Pro, as the feather's on Jesse's screenshot.
-    func testTheNameSitsWhereRobinhoodsFeatherDoes() {
+    /// Its middle 424.3 pt down an iPhone 16 Pro, as the owl's on Jesse's Duolingo screenshot.
+    func testTheHouseSitsWhereDuolingosOwlDoes() {
         let middle = LaunchMotion.nameCentre(in: Self.phone)
         XCTAssertEqual(middle.x, 201, accuracy: 0.01)
-        XCTAssertEqual(middle.y, 260, accuracy: 0.1)
+        XCTAssertEqual(middle.y, 424.3, accuracy: 0.1)
         // On a bigger phone it keeps its share of the way down.
-        XCTAssertEqual(LaunchMotion.nameCentre(in: CGSize(width: 440, height: 956)).y, 284.4, accuracy: 0.1)
+        XCTAssertEqual(LaunchMotion.nameCentre(in: CGSize(width: 440, height: 956)).y, 464.1, accuracy: 0.1)
     }
 
     /// The iPhone's launch picture and the app's first frame are one still: the launch screen draws
-    /// `LaunchHouse` on black at the same share of the way down, at the picture's own size (the 90 pt house,
-    /// drawn by BP app references/splash-house/make_house.py), and the first frame draws the
-    /// whole house there, 90 x 88, on the whole black.
+    /// `LaunchHouseMiddle` on black at the same share of the way down, at the picture's own size (the 135 pt
+    /// house, drawn by BP app references/splash-centre/make_pictures.py), over `LaunchNameWhite`, BlockParty. 179 pt
+    /// wide and 65 pt above the bottom; the first frame draws the whole house there, 135 x 132, on the whole black.
     func testTheLaunchScreenIsTheSameStill() throws {
         let board = try String(contentsOf: Self.root.appendingPathComponent("BlockParty/LaunchScreen.storyboard"), encoding: .utf8)
-        XCTAssertTrue(board.contains(#"image="LaunchHouse""#))
+        XCTAssertTrue(board.contains(#"image="LaunchHouseMiddle""#))
         XCTAssertTrue(board.contains(#"<color key="backgroundColor" red="0.0" green="0.0" blue="0.0" alpha="1""#), "black, as the app's ground")
         let centre = try XCTUnwrap(board.components(separatedBy: "\n").first { $0.contains(#"id="launch-still-y""#) })
         let digits = try XCTUnwrap(centre.range(of: #"(?<=multiplier=")[0-9.]+"#, options: .regularExpression))
         let multiplier = try XCTUnwrap(Double(centre[digits]))
         XCTAssertEqual(multiplier / 2, Double(LaunchMotion.nameDown), accuracy: 0.0001)
-        let picture = try XCTUnwrap(UIImage(named: "LaunchHouse"))
-        XCTAssertEqual(picture.size, CGSize(width: 100, height: 100))
-        XCTAssertEqual(LaunchMotion.nameInk.width, 90)
-        XCTAssertEqual(LaunchMotion.nameInk.height, 88.09, accuracy: 0.01, "the house's own 564:552")
+        let picture = try XCTUnwrap(UIImage(named: "LaunchHouseMiddle"))
+        XCTAssertEqual(picture.size, CGSize(width: 150, height: 150))
+        XCTAssertEqual(LaunchMotion.nameInk.width, 135)
+        XCTAssertEqual(LaunchMotion.nameInk.height, 132.13, accuracy: 0.01, "the house's own 564:552")
+        // BlockParty. at the bottom: the same picture, as wide as Duolingo's word, the same way up in both.
+        XCTAssertTrue(board.contains(#"image="LaunchNameWhite""#))
+        XCTAssertEqual(try XCTUnwrap(UIImage(named: "LaunchNameWhite")).size, CGSize(width: 179, height: 36))
+        XCTAssertTrue(board.contains(#"constant="\#(Int(LaunchMotion.nameLift))" id="launch-footer-b""#), "the launch screen's lift is `nameLift`")
         for motion in [close, fade] {
             let still = motion.frame(at: 0)
             XCTAssertEqual(still.centre.x, 201, accuracy: 0.01)
-            XCTAssertEqual(still.centre.y, 260, accuracy: 0.1)
+            XCTAssertEqual(still.centre.y, 424.3, accuracy: 0.1)
             XCTAssertEqual(still.width, LaunchMotion.nameInk.width, accuracy: 0.01)
             XCTAssertNil(still.disc)
             XCTAssertTrue(still.house)
@@ -135,19 +139,19 @@ final class LaunchMotionTests: XCTestCase {
         let start = close.frame(at: LaunchMotion.hold + 0.0001)
         let disc = try XCTUnwrap(start.disc)
         XCTAssertEqual(disc.centre.x, 201, accuracy: 0.1)
-        XCTAssertEqual(disc.centre.y, 260, accuracy: 0.1)
-        XCTAssertGreaterThan(disc.radius, hypot(201, 874 - 260), "it covers the screen as it starts")
+        XCTAssertEqual(disc.centre.y, 424.3, accuracy: 0.1)
+        XCTAssertGreaterThan(disc.radius, hypot(201, 874 - 424.3), "it covers the screen as it starts")
         XCTAssertEqual(try shrunk(0.08), 0.157, accuracy: 0.02)
         XCTAssertEqual(try shrunk(0.18), 0.553, accuracy: 0.02)
         XCTAssertEqual(try shrunk(0.28), 0.917, accuracy: 0.02)
-        XCTAssertEqual(start.dressing, 1, accuracy: 0.01, "the still's glass edge and signature")
+        XCTAssertEqual(start.dressing, 1, accuracy: 0.01, "BlockParty. at the bottom")
         XCTAssertEqual(close.frame(at: LaunchMotion.hold + 0.1).dressing, 0, "gone once the circle shows")
         let mid = close.frame(at: LaunchMotion.hold + 0.18)
-        XCTAssertEqual((mid.centre.y - 260) / (Self.button.midY - 260), 0.65, accuracy: 0.03)
+        XCTAssertEqual((mid.centre.y - 424.3) / (Self.button.midY - 424.3), 0.65, accuracy: 0.03)
         XCTAssertEqual(mid.centre, try XCTUnwrap(mid.disc).centre, "the word rides in the circle's middle")
     }
 
-    /// The house rides the black circle down as a house, 88 to 30 pt tall, and lands as the circle reaches the button.
+    /// The house rides the black circle down as a house, 132 to 30 pt tall, and lands as the circle reaches the button.
     func testTheHouseRidesTheCircleDownAsAHouse() throws {
         for ms in stride(from: 351, through: Int(LaunchMotion.landsAt * 1000), by: 5) {
             let now = close.frame(at: Double(ms) / 1000)

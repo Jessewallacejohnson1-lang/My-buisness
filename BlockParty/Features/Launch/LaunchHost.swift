@@ -1,8 +1,8 @@
 //
 //  LaunchHost.swift
-//  Block Party — the launch (Jesse, 2026-12-01, 12-02 and 12-19; BP app references/robinhood-opening and
-//  references/splash-house, taste's launch lines). Every fresh start shows the yellow house on black and
-//  holds it; then, as Cash App's opening does, the black draws in to a circle that carries the house down
+//  Block Party — the launch (Jesse, 2026-12-01, 12-02, 12-19 and 12-24; BP app references/robinhood-opening,
+//  references/splash-house and references/splash-centre, taste's launch lines). Every fresh start shows the yellow
+//  house in the middle of the black, BlockParty. at the bottom, and holds it; then, as Cash App's opening does, the black draws in to a circle that carries the house down
 //  into the Post button as the app shows around it, where in three beats the house swells into the yellow
 //  button, a dot pops in its middle and stretches into the + (robinhood-opening 02); with no button to go
 //  to, it shoots out at you, or with Reduce Motion fades. The app loads underneath from the first frame and
@@ -203,12 +203,9 @@ struct LaunchStill: View {
 }
 
 /// One frame of the launch: the plain black, no glass and no shade (Jesse, 2026-12-08), and
-/// Jesse's signature, drawing in to a circle or fading; over it the house, then the yellow button and its +.
+/// BlockParty. at the bottom, drawing in to a circle or fading; over it the house, then the yellow button and its +.
 private struct LaunchDrawing: View {
     let frame: LaunchMotion.Frame
-
-    /// The signature's bottom above the screen's, as on the launch screen.
-    private static let footerLift: CGFloat = 64
 
     /// The Post button's shadow under the circle, coming in over its last 60 pt of radius, so the landing hands over
     /// to the button's own shadow unseen (review, 2026-12-10).
@@ -224,10 +221,11 @@ private struct LaunchDrawing: View {
                 Rectangle()   // a shape, not `Color`: a Color here reached 120 pt above the screen (measured, 2026-11-08)
                     .fill(Hue.launchGround)
                 Group {
-                    // "Made by Jesse" alone since 2026-11-14 (Jesse: "keep made by jesse", 2026-12-01), white since 2026-12-19.
-                    Image("LaunchSignature")
+                    // BlockParty. in white, the launch screen's own picture, in place of "Made by Jesse" (Jesse,
+                    // 2026-12-24: yes to BlockParty. at the bottom, BP app backlog 132).
+                    Image("LaunchNameWhite")
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, Self.footerLift)
+                        .padding(.bottom, LaunchMotion.nameLift)
                 }
                 .opacity(frame.dressing)
             }
@@ -248,7 +246,7 @@ private struct LaunchDrawing: View {
             .opacity(frame.house ? frame.yellowOpacity : 0)
             // The house, drawn as a shape at its size on screen, never a picture drawn large and shrunk: Bp!
             // shrunk that way went jagged (recorded 2026-11-07, BP app references/launch-glitch). The launch
-            // screen's `LaunchHouse` is this shape at 90 pt.
+            // screen's `LaunchHouseMiddle` is this shape at 135 pt.
             HouseMark()
                 .fill(Hue.brandDisc)
                 .frame(width: frame.width, height: frame.height)
@@ -308,7 +306,7 @@ private struct LaunchLanding: ViewModifier {
 }
 
 /// The house: the business card's curvy house (BP app references/splash-house/house.svg, its viewBox cropped
-/// to the ink, 564 x 552), scaled to the rect. `LaunchHouse`, the launch screen's picture, is drawn from the same file.
+/// to the ink, 564 x 552), scaled to the rect. `LaunchHouseMiddle`, the launch screen's picture, is drawn from the same file.
 nonisolated struct HouseMark: Shape {
     static let aspect: CGFloat = 552.0 / 564.0
 

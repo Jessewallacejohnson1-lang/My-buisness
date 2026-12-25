@@ -1,10 +1,11 @@
 //
 //  LaunchMotion.swift
 //  Block Party — the launch as numbers at a moment (Jesse, 2026-12-01: "match the robin hood
-//  opening"; BP app references/robinhood-opening). Every open starts as one still: the yellow house
-//  on black, 90 pt wide with its middle where Robinhood's feather's is, over Jesse's signature in
-//  white (Jesse, 2026-12-19: "black with the recommend yellow 90 size"; BP app references/splash-house,
-//  robinhood-opening 02). The iPhone's launch picture is the same still, so the hand-off can't be seen.
+//  opening"; BP app references/robinhood-opening). Every open starts as one still, at Duolingo's sizing
+//  (Jesse, 2026-12-24: "make a new splash screen cover reflecting this sizing same animation"; BP app
+//  references/splash-centre, backlog 132): the yellow house on the icon's black, 135 pt wide with its middle
+//  where Duolingo's owl's is, over BlockParty. in white at the bottom, where Duolingo's word is. The iPhone's
+//  launch picture is the same still, so the hand-off can't be seen.
 //
 //  It holds, then closes as Cash App's opening does (Jesse, 2026-12-02: "copy the cashapp opening ref
 //  pretty closly"; BP app references/robinhood-opening/cashapp, measured frame by frame): the black
@@ -25,13 +26,17 @@ import SwiftUI
 nonisolated struct LaunchMotion {
     // MARK: The still
 
-    /// The wordmark's middle, as a share of the way down the screen: Robinhood's feather's,
-    /// measured on Jesse's screenshot (260 of 874 pt on an iPhone 16 Pro). The launch screen holds
-    /// it as its 0.595 multiplier on the screen's middle: change one, change both.
-    static let nameDown: CGFloat = 0.2975
-    /// The house's ink in `LaunchHouse`'s 100 x 100 pt picture, in its middle: 90 pt wide (Jesse, 2026-12-19)
-    /// and the house's aspect tall, 88 (BP app references/splash-house/house.svg, 564:552; make_house.py).
-    static let nameInk = CGSize(width: 90, height: 90 * HouseMark.aspect)
+    /// The house's middle, as a share of the way down the screen: Duolingo's owl's, measured on Jesse's
+    /// screenshot (424.3 of 874 pt on an iPhone 16 Pro; BP app references/splash-centre/SPEC.md). The launch
+    /// screen holds it as its 0.971 multiplier on the screen's middle: change one, change both.
+    static let nameDown: CGFloat = 0.4855
+    /// The house's ink in `LaunchHouseMiddle`'s 150 x 150 pt picture, in its middle: 135 pt wide, the area of
+    /// the owl's 165 x 109 box (Jesse, 2026-12-24: yes to 135), and the house's aspect tall, 132 (BP app
+    /// references/splash-house/house.svg, 564:552; references/splash-centre/make_pictures.py).
+    static let nameInk = CGSize(width: 135, height: 135 * HouseMark.aspect)
+    /// BlockParty. at the bottom: `LaunchNameWhite`, 179 x 36 pt as Duolingo's word is wide, its bottom this far
+    /// above the screen's, which puts its baseline on Duolingo's, 73 pt up. The launch screen holds the same number.
+    static let nameLift: CGFloat = 65
     /// The still holds this long once the app draws: The Fork's measured word hold (Jesse,
     /// 2026-12-02: "Yes, I agree").
     static let hold = 0.35
@@ -51,7 +56,7 @@ nonisolated struct LaunchMotion {
     static let shrink = 0.356
     private static let shrinkCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.448, y: 0.168), endControlPoint: UnitPoint(x: 0.588, y: 1))
     private static let reach: CGFloat = 1.03
-    /// The house rides the circle down from 88 pt tall to half the button's height, 30 (the close mock).
+    /// The house rides the circle down from 132 pt tall to half the button's height, 30 (the close mock).
     private static let landedHouse: CGFloat = 0.5
     /// When the circle is at the Post button and the rest of the black gone.
     static let landsAt = hold + max(travel, shrink)
@@ -82,7 +87,7 @@ nonisolated struct LaunchMotion {
     // MARK: The shoot-out: the 2026-11-14 launch's (iOS main 0463857, `LaunchMotion.worded`)
 
     /// The word shoots out to 6x on the fast spring, gone by 60% of the way, while the yellow and
-    /// the signature fade in 0.18 s and the app behind settles from 105%.
+    /// BlockParty. fade in 0.18 s and the app behind settles from 105%.
     private static let zoomTo: CGFloat = 6
     private static let fast = Spring(response: 0.26, dampingRatio: 0.95)
     private static let shootFade = 0.18
@@ -131,7 +136,7 @@ nonisolated struct LaunchMotion {
         var disc: Disc?
         /// The middle of the house.
         var centre = CGPoint.zero
-        /// The house's height, 88 in the still, half the button's at the landing, swelling 1.5x on the first beat.
+        /// The house's height, 132 in the still, half the button's at the landing, swelling 1.5x on the first beat.
         var height = LaunchMotion.nameInk.height
         /// The house shows; it goes once the yellow has swelled over it.
         var house = true
@@ -141,8 +146,8 @@ nonisolated struct LaunchMotion {
         var dot: CGFloat = 0
         /// The + stretching out of the dot, its full width (beat 3); 0 before.
         var plus: CGFloat = 0
-        /// Jesse's signature, 1 to 0: it goes as the yellow draws in,
-        /// so the circle is plain yellow, as Cash App's is plain green.
+        /// BlockParty. at the bottom, 1 to 0: it goes as the black draws in,
+        /// so the circle is plain black, as Cash App's is plain green.
         var dressing = 1.0
         /// How far the word has shot out at you, 1 to 6.
         var zoom: CGFloat = 1
