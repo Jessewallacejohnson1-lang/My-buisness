@@ -1,10 +1,10 @@
 //
 //  OnboardingProfile.swift
-//  Block Party — onboarding's Name, What do friends call you? and Photo steps in October's look with today's parts (BP app
-//  onboarding 66, Jesse 2026-12-13: "yes, this one, but update it for today"; mock `references/name-photo-today/`).
-//  The BlockParty. name top left, a big question under it, the names typed on stacked underlined lines, and October's
-//  grey face for the photo, at the mock's spots. The answers live in `OnboardingStore`; `OnboardingFlow` owns the
-//  white backdrop, the back chevron, Skip and the yellow glass Next.
+//  Block Party — onboarding's Photo step in October's look with today's parts (BP app onboarding 66, Jesse 2026-12-13:
+//  "yes, this one, but update it for today"; mock `references/name-photo-today/`). The BlockParty. name top left, a
+//  big question under it and October's grey face for the photo, at the mock's spots. The answers live in
+//  `OnboardingStore`; `OnboardingFlow` owns the white backdrop, the back chevron, Skip and the yellow glass Next.
+//  The name is asked on a typed page now (`OnboardingTyped`, BP app onboarding 73).
 //  Bio left onboarding (it stays in Edit profile); one typed before then still saves.
 //
 
@@ -18,29 +18,22 @@ enum NamePhotoStep {
     static let wordmarkWidth: CGFloat = 158
     static let questionTop: CGFloat = 196
     static let questionLine: CGFloat = 36
-    /// The two name lines: 58 pt tall, their tops at 262 and 330.
-    static let fieldTop: CGFloat = 262
-    static let fieldHeight: CGFloat = 58
-    static let fieldGap: CGFloat = 10
-    static let underline: CGFloat = 1.5
-    /// The grey line under the names, its top at 400.
-    static let hintTop: CGFloat = 400
     /// The Photo step's line, its top at 240, and the 170 pt face, its top at 330.
     static let lineTop: CGFloat = 240
     static let lineHeight: CGFloat = 20
     static let faceTop: CGFloat = 330
 }
 
-/// Which name box has the keyboard.
-enum NameBox: Hashable { case first, last, shown }
+/// Which typed page's line has the keyboard: the name shown, or the event.
+enum NameBox: Hashable { case shown, event }
 
 /// The Photo step's top row and Next (onboarding 57; kept by onboarding 66).
 enum ProfilePicStep {
     /// The top row (back and Skip) comes down so its middle is Skip's, 94.5 pt down.
     static let rowTop: CGFloat = 72.5
     static let skipHeight: CGFloat = 35
-    /// Next is the Reference's: 16 pt in from each side, 58 pt over the screen's bottom (the home indicator's 34
-    /// under it), 48 tall and round (Jesse: "same size next button just round").
+    /// Skip sits 16 pt in from the right. Next is every tap step's since onboarding 73 (20 pt in, 84 pt up);
+    /// Adjust's Done keeps the old spot, 58 pt over the screen's bottom (the home indicator's 34 under it).
     static let nextSide: CGFloat = 16
     static let nextLift: CGFloat = 58 - 34
 }
@@ -68,114 +61,6 @@ private struct NamePhotoHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, NamePhotoStep.wordmarkTop)
-    }
-}
-
-/// "What's your name?" over First name and Last name on two lines, the keyboard up on First name as the step
-/// arrives (not under VoiceOver, so the question is heard first). Return moves to Last name, then goes on once
-/// both are in.
-struct OnboardingNameStep: View {
-    @Bindable var store: OnboardingStore
-    @AccessibilityFocusState.Binding var headingFocused: Bool
-    /// The flow's, so a move to the next step drops the keyboard first.
-    var typing: FocusState<NameBox?>.Binding
-    let submit: () -> Void
-
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-
-    var body: some View {
-        OnboardingNameQuestion(step: .profile, headingFocused: $headingFocused) {
-            VStack(alignment: .leading, spacing: NamePhotoStep.fieldGap) {
-                OnboardingNameLine(text: $store.firstName, prompt: "First name", content: .givenName, box: .first,
-                                   typing: typing) { typing.wrappedValue = .last }
-                OnboardingNameLine(text: $store.lastName, prompt: "Last name", content: .familyName, box: .last,
-                                   typing: typing, submit: submit)
-            }
-            Text("So friends and neighbors know it's you.")
-                .appleFont(14)
-                .foregroundStyle(Hue.inkSecondary)
-                .padding(.top, NamePhotoStep.hintTop - NamePhotoStep.fieldTop - 2 * NamePhotoStep.fieldHeight
-                         - NamePhotoStep.fieldGap)
-        }
-        .onAppear { if !voiceOver { typing.wrappedValue = .first } }
-    }
-}
-
-/// "What do friends call you?" and one name line, the name shown, filled with the first name.
-struct OnboardingCalledStep: View {
-    @Bindable var store: OnboardingStore
-    @AccessibilityFocusState.Binding var headingFocused: Bool
-    var typing: FocusState<NameBox?>.Binding
-    let submit: () -> Void
-
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-
-    var body: some View {
-        OnboardingNameQuestion(step: .called, headingFocused: $headingFocused) {
-            OnboardingNameLine(text: $store.name, prompt: "Your name", content: .nickname, box: .shown,
-                               typing: typing, submit: submit)
-        }
-        .onAppear { if !voiceOver { typing.wrappedValue = .shown } }
-        // The line stops at the limit as it is typed, as Edit profile's does.
-        .onChange(of: store.name) { _, v in
-            if v.count > ProfileModel.nameLimit { store.name = ProfileModel.typedName(v) }
-        }
-    }
-}
-
-/// A Name step's header with its lines under it, in the mock's spots.
-private struct OnboardingNameQuestion<Lines: View>: View {
-    let step: OnboardingStep
-    @AccessibilityFocusState.Binding var headingFocused: Bool
-    @ViewBuilder let lines: Lines
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            NamePhotoHeader(step: step, focused: $headingFocused)
-            VStack(alignment: .leading, spacing: 0) { lines }
-                .padding(.top, NamePhotoStep.fieldTop - NamePhotoStep.questionTop - NamePhotoStep.questionLine)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, NamePhotoStep.side)
-        .ignoresSafeArea(.container, edges: .top)
-    }
-}
-
-/// One name typed on a line, October's (onboarding 66): 26 pt words over a 1.5 pt line, grey while empty, ink once
-/// typed in or while it has the keyboard.
-private struct OnboardingNameLine: View {
-    @Binding var text: String
-    let prompt: String
-    let content: UITextContentType
-    let box: NameBox
-    var typing: FocusState<NameBox?>.Binding
-    let submit: () -> Void
-
-    var body: some View {
-        let lit = typing.wrappedValue == box || !text.isEmpty
-        TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Hue.nameLineHint))
-            .textContentType(content)
-            .textInputAutocapitalization(.words)
-            .autocorrectionDisabled()
-            .submitLabel(.next)
-            .onSubmit(submit)
-            .focused(typing, equals: box)
-            .appleFont(26)
-            .foregroundStyle(Hue.ink)
-            .tint(Hue.ink)
-            .padding(.bottom, 6)
-            // 58 pt, growing with large text so its words aren't cut.
-            .frame(maxWidth: .infinity, minHeight: NamePhotoStep.fieldHeight, alignment: .bottomLeading)
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(lit ? Hue.ink : Hue.nameLine)
-                    .frame(height: NamePhotoStep.underline)
-            }
-            .animation(.easeOut(duration: 0.15), value: lit)
-            // The whole line takes the tap.
-            .contentShape(Rectangle())
-            .onTapGesture { typing.wrappedValue = box }
-            .accessibilityLabel(prompt)
     }
 }
 

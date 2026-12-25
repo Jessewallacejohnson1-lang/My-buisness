@@ -294,13 +294,13 @@ final class ProfileModel {
     /// for its own answers again.
     func forgetOnboarding() { answersLanded = false }
 
-    /// The onboarded stamp with the birthday, the gender and the picks. On the account, the birthday
-    /// and gender leave the phone, so another account signing in here later can't take them.
+    /// The onboarded stamp with the birthday, the gender, the color and the picks. On the account, the birthday,
+    /// gender and color leave the phone, so another account signing in here later can't take them.
     private func stamp(_ onboarding: OnboardingStore) async {
         let interests = onboarding.picks
         turn += 1
         guard (try? await profiles.markOnboarded(birthday: onboarding.birthday, gender: onboarding.gender,
-                                                      interests: interests)) != nil else { return }
+                                                      color: onboarding.color, interests: interests)) != nil else { return }
         turn += 1   // and a read sent while it was out
         onboardedAt = DateHelpers.timestampString(Date())
         sinceLabel = ProfileModel.since(from: onboardedAt)
@@ -311,6 +311,7 @@ final class ProfileModel {
         if let day = onboarding.birthday { FriendsInvite.accountBirthday = day }
         onboarding.birthday = nil
         onboarding.gender = nil
+        onboarding.color = nil
         if !onboarding.finishedHere || answersLanded { lateLandings += 1 }
     }
 

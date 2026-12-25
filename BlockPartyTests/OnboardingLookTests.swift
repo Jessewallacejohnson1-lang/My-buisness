@@ -24,11 +24,11 @@ final class OnboardingLookTests: XCTestCase {
         }
     }
 
-    /// Birthday's art is Jesse's cake, not a symbol (onboarding 36, 43): the asset has to be in the app, and
-    /// sharp at the Big art look's 124 pt on a 3x screen.
+    /// The Going chat's birthday ask shows Jesse's cake, not a symbol (onboarding 36, 43): the asset has to be in the
+    /// app, and sharp at the 124 pt it was drawn for on a 3x screen.
     func testBirthdayCakeIsInTheApp() throws {
         let cake = try XCTUnwrap(UIImage(named: OnboardingBirthdayField.cakeImage))
-        XCTAssertGreaterThanOrEqual(cake.size.height * cake.scale, BigArt.art * 3)
+        XCTAssertGreaterThanOrEqual(cake.size.height * cake.scale, 124 * 3)
     }
 
     /// The alerts ask's yellow bell (notifications 05) is the bell page's, drawn sharp for its 124 pt on a 3x screen.

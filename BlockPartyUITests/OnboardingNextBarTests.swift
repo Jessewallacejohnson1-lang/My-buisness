@@ -2,10 +2,10 @@
 //  OnboardingNextBarTests.swift
 //  Block Party — onboarding's locked rule (ONBOARDING.md): the Next bar never moves, except
 //  to ride with the keyboard. Walks every question step and reads the bar's frame on each,
-//  then steps back once. The Name steps and Photo have no dashes, and the Reference's wide round pill: riding the
-//  keyboard on the Name steps (launch-ready 25), 58 pt up on Photo, where Skip goes on without a photo
-//  (onboarding 57); from Birthday the pill is every step's in every step's spot. Birthday starts on a saved
-//  one, so Next is allowed (ticket 19); Interests takes 3 picks (20);
+//  then steps back once. The typed pages (name, color, event, gender, birthday; BP app onboarding 73) have no
+//  dashes and the wide round pill, 16 pt in: riding the keyboard on the name page, over the wheel on Birthday.
+//  From Photo the pill is every step's in every step's spot; Photo's Skip goes on without a photo (onboarding 57).
+//  Birthday starts on a saved one, so Next is allowed (ticket 19); Interests takes 3 picks (20);
 //  Follow 3 takes 3 follows once its places are read (22); Schools says Skip (61); Find your friends' Next asks
 //  iPhone for contacts, which the test allows, from a fresh answer each run (23).
 //
@@ -22,10 +22,9 @@ import XCTest
 final class OnboardingNextBarTests: XCTestCase {
 
     /// The progress bar, by what VoiceOver reads on it.
-    /// The dashes' "Step n of 8": this adult's sign-up has the business page's dash too (BP app backlog 65), so the
-    /// loop's step n is dash n + 1 from Interests on.
+    /// The dashes' "Step n of 6": they start at Interests (BP app onboarding 73).
     private func bar(_ app: XCUIApplication, _ step: Int) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Step \(step) of 8")).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Step \(step) of 6")).firstMatch
     }
 
     /// The bar's frame once it has held still for 0.3 s (the keyboard leaving carries it down).
@@ -53,10 +52,10 @@ final class OnboardingNextBarTests: XCTestCase {
         // A refusal kept from an earlier run would end the flow on Find your friends.
         app.resetAuthorizationStatus(for: .contacts)
         // Follow 3's picks and Interests' stay saved between runs too: `<5b5d>` is "[]", so it starts on
-        // none, and `()` empties the interests a run before left under their own key. Starts on Profile:
+        // none, and `()` empties the interests a run before left under their own key. Starts on the name page:
         // Create account before it would make a live account (onboarding 27).
         app.launchArguments = ["-ui-tests", "-onboarding",
-                               "-onboarding.step", "profile", "-onboarding.finished", "NO",
+                               "-onboarding.step", "name", "-onboarding.finished", "NO",
                                "-onboarding.name", "", "-onboarding.firstName", "", "-onboarding.lastName", "",
                                "-onboarding.bio", "", "-onboarding.birthday", "2001-10-24",
                                "-bp.interests", "()", "-onboarding.interests", "()", "-onboarding.follows", "<5b5d>"]
@@ -64,51 +63,55 @@ final class OnboardingNextBarTests: XCTestCase {
 
         let next = app.buttons["onboarding-next"]
         XCTAssertTrue(next.waitForExistence(timeout: 15), "no Next bar")
-        // Name (launch-ready 25): no dashes; the wide round pill, faded until both names are in, riding the
-        // keyboard that comes up with the step on First name; Return moves to Last name.
-        let first = app.textFields["First name"]
-        XCTAssertTrue(first.waitForExistence(timeout: 5), "not on the name step")
-        XCTAssertFalse(bar(app, 1).exists, "dashes on the name step")
-        first.tap()
-        first.typeText("Avery\n")
-        app.textFields["Last name"].typeText("Lund")
+        // The name page (BP app onboarding 73): no dashes; one line, and the wide round pill riding the keyboard
+        // that comes up with the page. The typing is whole at once under `-ui-tests`.
+        let name = app.textFields["Your name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "not on the name page")
+        XCTAssertFalse(bar(app, 1).exists, "dashes on the name page")
+        name.tap()
+        name.typeText("Avery")
         let riding = resting(next)
         XCTAssertEqual(riding.width, app.frame.width - 32, accuracy: 0.5, "not the wide round pill")
         XCTAssertEqual(riding.height, 48, accuracy: 0.5)
         next.tap()
-        // What do friends call you?: starts on the first name, so Next may go on.
-        let shown = app.textFields["Your name"]
-        XCTAssertTrue(shown.waitForExistence(timeout: 3), "never reached What do friends call you?")
-        XCTAssertEqual(shown.value as? String, "Avery")
-        next.tap()
-        // Photo (onboarding 57): the Reference's round pill, 16 pt in from each side and 58 pt up, faded until a
-        // photo is in; Skip goes on without one.
-        XCTAssertTrue(app.buttons["Add a photo"].waitForExistence(timeout: 3), "never reached the photo step")
-        let photo = resting(next)
-        XCTAssertEqual(photo.width, app.frame.width - 32, accuracy: 0.5, "not the Reference's pill")
-        XCTAssertEqual(photo.height, 48, accuracy: 0.5)
-        XCTAssertEqual(app.frame.maxY - photo.maxY, 58, accuracy: 0.5, "not the Reference's spot")
-        XCTAssertGreaterThan(photo.maxY, riding.maxY, "the pill didn't ride the keyboard on the name step")
-        app.buttons["Skip"].tap()
-        XCTAssertTrue(bar(app, 1).waitForExistence(timeout: 3), "Skip never reached Birthday")
-        // Birthday opens its wheel (ticket 19): the bar rides above it.
+        // Color, event and gender each go on with Skip, and the pill stays where the page before left it.
+        for (page, mark) in [("color", app.buttons["Blue"]), ("event", app.textFields["Art Crawl, hockey game…"]),
+                             ("gender", app.buttons["Nonbinary"])] {
+            XCTAssertTrue(mark.waitForExistence(timeout: 3), "never reached the \(page) page")
+            XCTAssertTrue(next.wait(for: \.label, toEqual: "Skip", timeout: 3), "the \(page) page's pill says \(next.label)")
+            XCTAssertEqual(resting(next).width, riding.width, accuracy: 0.5, "the \(page) page's pill isn't the typed pages'")
+            next.tap()
+        }
+        // Birthday opens its wheel (ticket 19): the pill rides above it, no dashes.
+        let day = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'October 24, 2001'")).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 3), "never reached Birthday")
+        XCTAssertFalse(bar(app, 1).exists, "dashes on Birthday")
         let wheel = resting(next)
+        XCTAssertEqual(wheel.width, riding.width, accuracy: 0.5, "Birthday's pill isn't the typed pages'")
+        XCTAssertEqual(app.frame.maxY - wheel.maxY, 272 + 12, accuracy: 0.5, "not 12 pt over the wheel's 272 pt panel")
         next.tap()
         // An adult's one question after Birthday (business-accounts 03): No thanks goes on as a neighbour.
         let no = app.buttons["No thanks"]
         XCTAssertTrue(no.waitForExistence(timeout: 3), "no business pop-up after an adult's Birthday")
         no.tap()
-        XCTAssertTrue(bar(app, 3).waitForExistence(timeout: 3), "never reached Interests")
+        // Photo (onboarding 57, 73): every tap step's pill in every tap step's spot, faded until a photo is in; Skip
+        // goes on without one.
+        XCTAssertTrue(app.buttons["Add a photo"].waitForExistence(timeout: 3), "never reached the photo step")
+        XCTAssertFalse(bar(app, 1).exists, "dashes on the photo step")
+        let photo = resting(next)
+        XCTAssertGreaterThan(photo.maxY, riding.maxY, "the pill didn't ride the keyboard on the name page")
+        XCTAssertLessThan(wheel.maxY, photo.maxY, "the pill didn't ride above the wheel on Birthday")
+        app.buttons["Skip"].tap()
+        XCTAssertTrue(bar(app, 1).waitForExistence(timeout: 3), "never reached Interests")
         let home = resting(next)
         XCTAssertEqual(home.height, 48, accuracy: 0.5)   // Luma's flat pill (onboarding 34)
         XCTAssertEqual(home.width, app.frame.width - 40, accuracy: 0.5, "not every step's pill, 20 pt in from each side")
-        XCTAssertLessThan(wheel.maxY, home.maxY, "Next bar dropped on the Birthday")
-        XCTAssertEqual(wheel.width, home.width, accuracy: 0.5, "Birthday's pill isn't every step's")
+        XCTAssertEqual(photo, home, "the Photo step's pill isn't every step's in every step's spot")
 
-        // Interests (step 2) to Contacts (step 6): four moves, the frame read after each.
-        for step in 3...6 {
+        // Interests (dash 1) to Contacts (dash 5): four moves, the frame read after each.
+        for step in 1...4 {
             switch step {
-            case 3:
+            case 1:
                 // Interests asks for 3 before it lets you on (ticket 20).
                 // The title rolls its number (onboarding 26): read it once the roll has landed.
                 XCTAssertTrue(next.wait(for: \.label, toEqual: "Pick 3 more", timeout: 3), "Next bar says \(next.label)")
@@ -122,7 +125,7 @@ final class OnboardingNextBarTests: XCTestCase {
                 }
                 XCTAssertTrue(next.wait(for: \.label, toEqual: "Next", timeout: 3), "Next bar says \(next.label)")
                 next.tap()
-            case 4:
+            case 2:
                 // Follow 3 asks for 3 once its places are read (ticket 22, a grid since 26); a failed read
                 // lets Next on.
                 if app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Follow, '")).element(boundBy: 0)
@@ -138,13 +141,13 @@ final class OnboardingNextBarTests: XCTestCase {
                 }
                 XCTAssertTrue(next.wait(for: \.label, toEqual: "Next", timeout: 3), "Next bar says \(next.label)")
                 next.tap()
-            case 5:
+            case 3:
                 // Schools goes on with nothing followed (onboarding 61).
                 XCTAssertTrue(next.wait(for: \.label, toEqual: "Skip", timeout: 3), "Next bar says \(next.label)")
                 next.tap()
-            case 6:
+            case 4:
                 next.tap()
-                ContactsPrompt.allow { bar(app, 7).exists }
+                ContactsPrompt.allow { bar(app, 5).exists }
             default:
                 next.tap()
             }
@@ -153,7 +156,7 @@ final class OnboardingNextBarTests: XCTestCase {
         }
 
         app.buttons["Back"].tap()
-        XCTAssertTrue(bar(app, 6).waitForExistence(timeout: 3))
+        XCTAssertTrue(bar(app, 4).waitForExistence(timeout: 3))
         XCTAssertEqual(next.frame, home, "Next bar moved going back")
     }
 }

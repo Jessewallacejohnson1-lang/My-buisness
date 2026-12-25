@@ -16,11 +16,12 @@ the title, Google, "or", the boxes; no icon circle; like the other account scree
 no SDK. An Apple or Google email that already has an account signs into it (BP app onboarding 60): Create account
 proves its email with an emailed code (Forgot password's code screen), so GoTrue's own rule joins a proved account and
 takes an unproved one's password away;
-a new account's First name and Last name boxes are filled with Google's name. Nine
-question steps follow, and the name and photo are three of them: "What's your name?" (First name and Last name on two
-stacked lines, which nobody sees but Search finds people by), "What Mom calls you" (the name shown, starting on the first
-name), then "Add a profile picture" (`OnboardingProfile.swift`, BP app onboarding 55 and 57, launch-ready 25 and 26; Bio
-left onboarding). A first launch shows it; an install that opened the tabs
+a new account's name line is filled with Google's name. Six typed pages follow
+(`OnboardingTyped.swift`, BP app onboarding 73, 2026-12-25; see *The typed pages*): the welcome, "What should we call
+you?" (one line, the name shown; Search's first and last name are Apple's, Google's or Facebook's, else that line split
+at its first space), "pick a color", "what's an event you love going to?", "What's your gender?" and "When's your
+birthday?". Then Under 13 or the business page, then the tap steps, "Add a profile picture" first
+(`OnboardingProfile.swift`, BP app onboarding 57; Bio left onboarding). A first launch shows it; an install that opened the tabs
 before it was on never does. DEBUG `-skip-onboarding` (eyes.py adds it) and `-ui-tests` skip it,
 and `-onboarding` shows it anyway. Finishing stamps `town_profiles.onboarded_at` with the
 birthday and interests before the Town feed's first read, and a stamp already on the server
@@ -29,8 +30,8 @@ skips the flow on a reinstall.
 `OnboardingChrome.swift` draws Luma's look (BP app onboarding 34, 2026-11-09): the canvas (the app's
 white since BP app backlog 46, 2026-12-17; Luma's pale grey before), a grey icon circle over each question and the flat Next pill. It also draws the Big art
 look's shared pieces (BP app onboarding 43, 2026-11-19; see *Direction*): the dashes on every step from
-Birthday on (the Name steps and Photo copy Clubhouse's, which has none, onboarding 55),
-and the step colour, large drawing, centred question and white boxes Profile and Birthday wear.
+Interests on (the typed pages, the business page and Photo have none, onboarding 73),
+and the step colour and large drawing Under 13 wears.
 `refs/onboarding/REFERENCE-SPEC.md`'s Duolingo press and progress numbers (section 8) are history:
 nothing uses them now.
 
@@ -44,7 +45,7 @@ for the top 150 pt and fading to white by 440 pt (#FBFAFD until BP app backlog 4
 tall heads the step and pops in; the question is centred, 26 pt bold on a 31 pt line; boxes are white
 with a soft edge; the tracker is one 4 pt dash for each step, this step's filling as it arrives. Built so
 far (onboarding 43): the dashes on every step, and the whole look on Profile (sand, its photo as the art)
-and Birthday (lilac, Jesse's cake), and Under 13 (grey, an hourglass, its line and Close; onboarding 47, 2026-11-22). On a phone under 700 pt tall (the iPhone SE) Birthday's cake is 112 pt and its wheel has no home bar, so the date clears Next. Profile has since become Clubhouse's Name and Photo steps on white (onboarding 55, 2026-11-22; BP app `references/profile-clubhouse/`): Clubhouse's sizes in Apple's font, a 290 pt cream name box, a 158 pt cream squircle, Skip, and its narrow pill (the second exception below). Photo then became "Add a profile pic" (onboarding 57, 2026-12-04; BP app `references/profile-pic-tip/`): a 184 pt blue face squircle (a circle since 2026-12-09, BP app circle-faces) with a camera badge, a Skip pill and a plain Tip line, on the Code step's grey fade. All three then took October's look with today's parts (onboarding 66, 2026-12-14; BP app `references/name-photo-today/`): the BlockParty. name top left, a 30 pt bold question, the names typed on underlined lines, "Add a profile picture" over October's 170 pt grey face, no badge; the white screen, back chevron, glass Next and Skip kept. Each other step keeps Luma's look below until its own ticket (48 to
+and Birthday (lilac, Jesse's cake), and Under 13 (grey, an hourglass, its line and Close; onboarding 47, 2026-11-22). On a phone under 700 pt tall (the iPhone SE) Birthday's cake is 112 pt and its wheel has no home bar, so the date clears Next. Profile has since become Clubhouse's Name and Photo steps on white (onboarding 55, 2026-11-22; BP app `references/profile-clubhouse/`): Clubhouse's sizes in Apple's font, a 290 pt cream name box, a 158 pt cream squircle, Skip, and its narrow pill (the second exception below). Photo then became "Add a profile pic" (onboarding 57, 2026-12-04; BP app `references/profile-pic-tip/`): a 184 pt blue face squircle (a circle since 2026-12-09, BP app circle-faces) with a camera badge, a Skip pill and a plain Tip line, on the Code step's grey fade. All three then took October's look with today's parts (onboarding 66, 2026-12-14; BP app `references/name-photo-today/`): the BlockParty. name top left, a 30 pt bold question, the names typed on underlined lines, "Add a profile picture" over October's 170 pt grey face, no badge; the white screen, back chevron, glass Next and Skip kept. The Name steps and Birthday's lilac and cake then left for the typed pages (onboarding 73, 2026-12-25); Photo keeps this look after them, with every tap step's pill. Each other step keeps Luma's look below until its own ticket (48 to
 52), as do Log in and Create account. Where mock v2 and Luma's mock differ on a step that wears Big art,
 mock v2 wins. **Until then the look is Luma's** (Jesse,
 2026-11-08; approved 2026-11-09): the Reference for every screen is mock v8,
@@ -100,10 +101,10 @@ and its **enabled state**. Both live in one place, with what a tap does: the onb
 `nextBar`, worked out from `screen`, the one value for which screen is up (BP app codebase-health-3 15).
 The flow view draws what it says. Nothing else, apart from one look Jesse approved in mock v8
 (2026-11-09): Find your friends' pill is white with ink words (onboarding 37), in the same frame.
-The second exception: the Name steps' and the Photo step's pill (Jesse's yes, 2026-12-04, BP app onboarding 57;
-the Name steps since launch-ready 25) is his Reference's: 16 pt in from each side, 48 tall and round, 58 pt from the
-bottom or 12 over the keyboard, on white (launch-ready 30; the Code step's grey fade before).
-From Birthday on, the pill is every step's again. The
+The second exception: the typed pages' pill (Jesse's yes to mock v6, 2026-12-24, BP app onboarding 73; the Name
+steps' and Photo's before, onboarding 57) is 16 pt in from each side, 48 tall and round, 58 pt from the
+bottom or 12 over the keyboard or the wheel, and it rises in once the page has typed itself.
+From Photo on, the pill is every step's again. The
 third (Jesse's yes, 2026-11-22, BP app onboarding 44 and 45): Phone and Code copy Hinge's, so each has Hinge's
 small black pill, 120 x 48 and centred, 45 pt over the number pad on Phone and 1 pt on Code; an X back to the
 Welcome and no dashes or back; and Continue waits for the server, as signing in can't go on without it, with
@@ -125,8 +126,9 @@ not allowed:
 
 The same rule applies to the rest of the chrome: back button fixed at the top-left,
 progress bar fixed on the same baseline, both present on every data-collection step so
-they never appear and disappear underfoot. The Name and Photo steps are the exception (onboarding 55):
-Clubhouse's, so no dashes before Birthday, and the back sits level with Photo's Skip. Back on the first Name step
+they never appear and disappear underfoot. The typed pages and Photo are the exception (onboarding 73):
+no dashes before Interests, a white chevron on the typed pages (none on the welcome, which has nowhere to go back
+to), and the back sits level with Photo's Skip. Back on the name page
 logs out to the Welcome, as Instagram's does (launch-ready 25): the account stays, and Log in brings it back there.
 
 **How to build it so it cannot drift.** The flow shell owns the chrome and the footer;
@@ -153,18 +155,32 @@ the transition. Reduce Motion degrades the step change to a cross-fade.
 asserts the CTA's frame is identical throughout — a UI test reading the button's frame
 per step, or a frame-montage of the flow. A build is not done until that passes.
 
+## The typed pages
+
+The welcome, name, color, event, gender and birthday pages (BP app onboarding 73, Jesse's yes to mock v6 on
+2026-12-24, BP app `references/typed-welcome/`; his Reference is Stella's opening). Each is black with a fade of the
+picked color rising from the bottom (BP yellow until one is picked), white Inter Tight SemiBold 26 on a 34 pt line,
+32 pt in and 262 pt down (110 on a phone under 700 pt tall). The question types itself a letter at a time
+(`TypedScript`'s timings, drawn by one `TextRenderer` so the lines never reflow) with a soft tick for each letter;
+a tap finishes it. Then the answer, the keyboard or wheel and the pill come in. Next fades the page out over 0.25 s
+and the next starts typing 0.7 s later. Reduce Motion and VoiceOver show each page whole, at once and silent.
+Nothing typed here leaves the phone before Birthday has passed, so nothing an under-13 answers is sent. The gender
+(four answers) and the color go up with the finishing stamp, private as the birthday is.
+
 ## Frictionless rules
 
 - **Fewest screens that still do the job.** Every step must name what the app does
-  differently because of the answer. If nothing changes, cut the step.
+  differently because of the answer. If nothing changes, cut the step. Two dated exceptions (Jesse, 2026-12-24,
+  BP app onboarding 73): the typed welcome asks nothing, and the event question changes nothing until BP app
+  onboarding 74 reads its answer; the color waits the same way on BP app backlog 133.
 - **Never ask for what can be derived or deferred.** Anything the app can infer, or ask
   later in context, is not an onboarding question.
 - **One tap per step wherever possible.** Typing is the most expensive input; reserve
-  it for the phone number and its code, and the name (Bio left onboarding in BP app onboarding 55).
+  it for the phone number and its code, the name and the event you love (Bio left onboarding in BP app onboarding 55).
 - **No dead ends.** Back always goes somewhere real, and a first step with nowhere to
   go back to shows no back button at all rather than a dead one. The alerts ask has none either: Apple's design guide
   gives the page before its question one way on, the question itself.
-- **Progress is always visible** from Birthday on, and always honest — the bar's total is the real number
+- **Progress is always visible** from Interests on, and always honest — the bar's total is the real number
   of steps, never padded to make the flow look shorter. One exception: a phone that has already answered Apple's
   alerts question skips the ask, the bar's last dash, and goes to Done one dash short.
 - **Never block on the network.** Advance optimistically and reconcile in the

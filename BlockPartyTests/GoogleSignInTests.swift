@@ -213,12 +213,13 @@ final class GoogleSignInTests: XCTestCase {
         return OnboardingStore(defaults: defaults)
     }
 
-    func testANewAccountsNameBoxesAreFilledAndItLandsOnTheNameStep() {
+    func testANewAccountsNameLineIsFilledAndItLandsOnTheTypedWelcome() {
         let store = store()
         store.loggedIn(onboarded: false, name: "Avery Van Lind")
         XCTAssertEqual(store.first, "Avery")
         XCTAssertEqual(store.last, "Van Lind")
-        XCTAssertEqual(store.step, .profile)
+        XCTAssertEqual(store.name, "Avery Van Lind")
+        XCTAssertEqual(store.step, .greeting)
         let one = self.store()
         one.loggedIn(onboarded: false, name: "Avery")
         XCTAssertEqual(one.first, "Avery")

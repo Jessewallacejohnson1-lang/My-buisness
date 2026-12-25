@@ -10,6 +10,14 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-25 · `EventCalendarPageTests.testTheCalendarsButtonsAnswer` · red, then green on its second try in
+  `xc.sh test` on the Mac (BP app break-it 22's Ship after merging main 05b5371; the change is the Friends Contacts
+  page, no Calendar code; load over 30, other chats building beside it) · cause not found
+- 2026-12-25 · `AtNamesUITests.testTypingAtShowsTheRowAndAPickWritesTheName`,
+  `CodeBoxPasteUITests.testTapOnTheOpenBoxPastesTheCode` and
+  `EventCardPhotoTapTests.testAHeldCardOpensItsMenuAndItsButtonsKeepTheirTaps` · each red, then green on its second try
+  in one `xc.sh test` on the Mac (BP app break-it 22's run, which changed only the Friends Contacts page; load 150 to
+  230 from other chats' builds) · cause not found
 - 2026-12-25 · `PostPageHidesUITests.testNotInterestedFoldsThePostToItsUndoLineAndUndoBringsItBack` · red, then green on
   its second try in `xc.sh test` on the Mac (BP app friends 30's Ship after merging main 3072313c; the change is the
   Friends tab's picture tabs, no post page code; load over 30, another chat building beside it) · cause not found
@@ -46,6 +54,7 @@ flake moves to Fixed, dated, and stays there.
   way, 3 of 40 repeats (the branch 1 of 40), at load 2 to 12 · no fix yet: a lost double tap, not a slow one · 40 of 40
   passed on 2026-12-05 (small-ios-fixes-6, main 254c3ad's double-tap code) at load 10 to 56, so left unchanged ·
   red again once on 2026-12-12 in a full run on feat/friends-tab-pills (no feed code), green on xc.sh's retry
+  · and on 2026-12-25 on feat/typed-welcome (onboarding only), green on xc.sh's retry
 - 2026-11-22 · `EventCardPhotoTapTests.testSingleTapOnPhotoPushesTheEventPage` · red once on the Mac in a full run on
   feat/new-tab-pops-in (the tap pushed nothing) · passed alone straight after and in the next full runs · no fix yet
   · red again 2026-11-25 in a full run on feat/follow3-rating (onboarding's Follow 3; no Town card code) at load about 36,
