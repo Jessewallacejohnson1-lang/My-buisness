@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
      The launch's still (Jesse, 2026-12-01 and 2026-12-19; BP app references/robinhood-opening and
-     references/splash-house): plain black #000, no glass and no shade (Jesse, 2026-12-08: "remove any glass
+     references/splash-house): the app icon's Robinhood black #1B190C (Jesse, 2026-12-24; `Hue.launchGround`:
+     change one, change both; pure black till then), no glass and no shade (Jesse, 2026-12-08: "remove any glass
      or shadow from opening splash screen"), and the business card's house, 90 pt wide, in BP yellow
      (`LaunchHouse`, a 100 x 100 pt picture drawn by references/splash-house/make_house.py; a new name, so a
      phone that updates doesn't keep the old still's picture). Its middle sits where Robinhood's feather's does: 29.75% down the screen,
@@ -44,7 +45,7 @@
                             </imageView>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="launch-safe-area"/>
-                        <color key="backgroundColor" red="0.0" green="0.0" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <color key="backgroundColor" red="0.10588235294117647" green="0.09803921568627451" blue="0.047058823529411764" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                             <constraint firstItem="launch-footer" firstAttribute="centerX" secondItem="launch-root-view" secondAttribute="centerX" id="launch-footer-x"/>
                             <constraint firstItem="launch-root-view" firstAttribute="bottom" secondItem="launch-footer" secondAttribute="bottom" constant="64" id="launch-footer-b"/>
