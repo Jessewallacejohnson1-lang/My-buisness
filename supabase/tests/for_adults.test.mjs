@@ -10,8 +10,9 @@ const db = await realDatabase();
 const add = (name, kind, flag = false) => db.query(
   `insert into public.places (name, entry_id, lat, lon, family, primary_type, adults_only)
    values ($1, lower($1), 45.5, -94.3, 'food', $2, $3)`, [name, kind, flag]);
+// The story's own rows, by the spot `add` gives them: a real Place whose id is its name in small letters (WJON) is not one.
 const forAdults = async () => Object.fromEntries((await db.query(
-  `select name, for_adults from public.places where entry_id = lower(name) order by name`)).rows.map((r) => [r.name, r.for_adults]));
+  `select name, for_adults from public.places where entry_id = lower(name) and (lat, lon) = (45.5, -94.3) order by name`)).rows.map((r) => [r.name, r.for_adults]));
 
 test('a Place is for adults by its kind or by the hand flag, and by nothing else', async () => {
   for (const [name, kind] of [['Bar', 'bar'], ['Winery', 'winery'], ['Distillery', 'distillery'], ['Liquor', 'liquor_store'],
