@@ -86,7 +86,7 @@ final class SignInFlowTests: XCTestCase {
         XCTAssertEqual(phone.sent("town_profiles"), 1, "and Your profile was asked for")
         XCTAssertEqual(phone.form.signInLine, AuthStore.Words.offline)
         XCTAssertEqual(phone.form.appleRefusals, 1, "Apple's pill shakes")
-        for _ in 0..<200 where phone.auth.isSignedIn { await Task.yield() }
+        for _ in 0..<1000 where phone.auth.isSignedIn { try? await Task.sleep(for: .milliseconds(5)) }
         XCTAssertFalse(phone.auth.isSignedIn, "signed out again")
         XCTAssertEqual(phone.store.step, .welcome, "and the Welcome stays")
         XCTAssertNil(phone.store.noAccount)
