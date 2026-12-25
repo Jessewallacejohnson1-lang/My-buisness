@@ -204,12 +204,12 @@ enum NewEventPlaces {
             }
     }
 
-    /// A park, somewhere to eat, coffee, or a business whose kind is a drink place's (`FollowSuggestions.drinkKinds`:
-    /// a bar, brewery, pub, winery or distillery). Its keywords say its kind in words ("wine bar").
+    /// A park, somewhere to eat, coffee, or a business whose kind holds a drink place's word (`FollowSuggestions.drinkKinds`:
+    /// bar, brewery, pub, winery, distillery). Its keywords say its kind in words ("wine bar", "irish pub").
     // ponytail: drink places are read off Google's kinds; one typed otherwise sorts with the rest.
     static func likely(_ item: SearchItem) -> Bool {
         item.kind != .business
-            || item.keywords.contains { FollowSuggestions.drinkKinds.contains($0.replacingOccurrences(of: " ", with: "_")) }
+            || item.keywords.contains { !FollowSuggestions.drinkKinds.isDisjoint(with: $0.split(separator: " ").map(String.init)) }
     }
 }
 

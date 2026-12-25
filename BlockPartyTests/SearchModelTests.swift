@@ -133,7 +133,7 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(SearchModel.places(from: [poi("b", "Flour & Flower", .food, "bakery")])[0].kind, .coffee)
         XCTAssertEqual(SearchModel.places(from: [poi("k", "Krewe", .food, "cajun_restaurant")])[0].kind, .restaurant)
         let business = { (type: String) in SearchModel.places(from: [self.poi(type, type, .business, type)])[0] }
-        for kind in ["bar", "pub", "wine_bar", "cocktail_bar", "brewery", "cidery", "winery", "distillery"] {
+        for kind in ["bar", "pub", "wine_bar", "cocktail_bar", "brewery", "cidery", "winery", "distillery", "irish_pub"] {
             XCTAssertTrue(NewEventPlaces.likely(business(kind)), kind)
         }
         XCTAssertFalse(NewEventPlaces.likely(business("car_repair")))

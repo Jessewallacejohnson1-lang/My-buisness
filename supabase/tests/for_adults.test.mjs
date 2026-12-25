@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realDatabase } from './fixture.mjs';
+import requests from '../functions/town-files/requests.json' with { type: 'json' };
 
 const db = await realDatabase();
 const add = (name, kind, flag = false) => db.query(
@@ -35,4 +36,9 @@ test('the kind keeps no Event from a teen: only the hand flag does', async () =>
   assert.equal(await kept('winery'), false, 'a winery by its kind: its Events stay for a teen');
   await db.exec(`update public.places set adults_only = true where name = 'Winery'`);
   assert.equal(await kept('winery'), true);
+});
+
+test("the town's places file carries every column, so the app's rows say for_adults", () => {
+  // The app hides a Place under 18 only when its row says so: a read that names its columns would drop the field.
+  assert.equal(requests.find((r) => r.file === 'places.json').query, 'select=*');
 });
