@@ -15,14 +15,11 @@ enum BigArt {
     /// A step's colour is solid this far down the screen, and has faded into the canvas by `fadeEnd`.
     static let solid: CGFloat = 150
     static let fadeEnd: CGFloat = 440
-    /// The drawing's row starts 104 pt down and is 128 pt tall; the drawing in it is 124 pt tall.
+    /// The drawing's row starts 104 pt down and is 128 pt tall.
     static let top: CGFloat = 104
     static let row: CGFloat = 128
-    static let art: CGFloat = 124
-    /// On a phone under `shortScreen` tall (the iPhone SE's 667), Birthday's cake is 112 pt in a 116 pt
-    /// row, so the date clears Next (onboarding 47).
+    /// A phone under `shortScreen` tall (the iPhone SE's 667) has no home bar, and its typed pages start higher.
     static let shortScreen: CGFloat = 700
-    static let shortArt: CGFloat = 112
     /// The colour glides to the next step's, and a dash fills, over the mock's 420 ms out-quint.
     static let glide: Animation = Motion.outQuint(0.42)
 }
@@ -48,6 +45,10 @@ struct OnboardingBackdrop: View {
     /// Plain white over the rest as they come and go: Log in, Create account and Forgot password, the Name and Photo
     /// steps and the business page (BP app launch-ready 30; Hinge's grey fade before).
     var white = false
+    /// The typed pages' black over everything (BP app onboarding 73): `typedTint`, the picked color or BP yellow, at
+    /// 17% rising from 35% down the screen to the bottom.
+    var typed = false
+    var typedTint = Hue.brandDisc
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -66,6 +67,18 @@ struct OnboardingBackdrop: View {
             sky(Hue.nightTop, Hue.nightBottom).opacity(night ? 1 : 0)
             // White in the dark too, as Hinge's fade was: these screens' words and boxes are the light ones.
             Hue.hingeWhite.opacity(white ? 1 : 0)
+            // One colour under a still mask, so a pick glides the colour alone.
+            ZStack {
+                Hue.typedGround
+                typedTint
+                    .opacity(TypedMetric.fadeStrength)
+                    .mask {
+                        LinearGradient(stops: [.init(color: .clear, location: TypedMetric.fadeFrom),
+                                               .init(color: .black, location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+            }
+            .opacity(typed ? 1 : 0)
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
@@ -687,17 +700,6 @@ extension View {
     /// A box's edge: 1.5 pt of ink while typed in; on white, else a 1 pt grey line so it shows (launch-ready 30).
     func whiteBoxEdge(_ shape: some InsettableShape, white: Bool = true, focused: Bool) -> some View {
         overlay(shape.strokeBorder(focused ? Hue.ink : Hue.whiteBoxEdge, lineWidth: focused ? 1.5 : white ? 1 : 0))
-    }
-
-    /// The Big art look's box (BP app onboarding 43, mock v2 `.field`, `.gp`): white with 12 pt corners,
-    /// a hair of ink round it and a soft 1 pt shadow under it. Picked (a gender pill), it is flat ink.
-    func bigArtBox(picked: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
-        return background {
-            shape.fill(picked ? Hue.ink : Hue.surface)
-                .shadow(color: Hue.ink.opacity(picked ? 0 : 0.06), radius: 1, y: 1)
-        }
-        .overlay(shape.inset(by: -1).strokeBorder(Hue.ink.opacity(picked ? 0 : 0.04), lineWidth: 1))
     }
 }
 

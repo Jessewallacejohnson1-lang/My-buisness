@@ -258,8 +258,6 @@ nonisolated enum Hue {
     /// dark it and the steps' colours are `onboardingCanvas`'s dark, so the ink on them reads; they get colours of
     /// their own at dark mode's pass (iOS MEMORY.md, 2026-09-24).
     static let bigArtCanvas   = paper
-    /// A step's soft colour at the top: Birthday's lilac (Jesse's yes, 2026-11-19).
-    static let bigArtBirthday = Color(light: 0xE6D8FA, dark: 0x141412)
     /// White: Find your friends' (Jesse's market drawing is on white paper, onboarding 51), the Name and
     /// Photo steps', as Clubhouse's (onboarding 55), and the account screens' and the business page's (BP app
     /// launch-ready 30: "yes keep white").
@@ -396,10 +394,14 @@ nonisolated enum Hue {
     static let initialsTop    = Color(hex: 0xB1C3DF)
     static let initialsBottom = Color(hex: 0x7D87BA)
     static let initialsInk    = Color(hex: 0xFFFFFF)
-    /// Onboarding's Name lines (BP app onboarding 66, `references/name-photo-today/index.html`): the line under an
-    /// empty name and the grey word in it. For those steps only.
-    static let nameLine     = Color(hex: 0xC9C9CC)
-    static let nameLineHint = Color(hex: 0xA3A3A8)
+    /// Onboarding's typed pages (BP app onboarding 73, `references/typed-welcome/mock.html`): black under the words,
+    /// in both appearances, and the four of "pick a color"'s nine that no other token holds (violet, the map's
+    /// water, teal, silver). For those pages, and the glass that wears the pick later (BP app backlog 133).
+    static let typedGround  = Color(hex: 0x000000)
+    static let pickViolet   = Color(hex: 0x8B6CF0)
+    static let pickSky      = Color(hex: 0x7FBFE8)
+    static let pickTeal     = Color(hex: 0x1FB8A6)
+    static let pickSilver   = Color(hex: 0xD7D9DE)
     /// The circle behind Jesse's birthday cake on "When's your birthday?" (Jesse, 2026-11-08, BP app
     /// references/birthday-icon): a pale lilac, the frame he drew around it. For that cake only.
     static let birthdayDisc  = Color(hex: 0xF1EAFC)

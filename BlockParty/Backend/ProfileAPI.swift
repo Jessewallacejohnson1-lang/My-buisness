@@ -66,7 +66,8 @@ struct ProfileAPI {
     /// Stamp `onboarded_at` on the caller's row, making it if there is none yet (the quiet
     /// anonymous account has none). Only these columns travel, so a name or photo already there
     /// is left alone (BP app onboarding 16).
-    func markOnboarded(birthday: Date? = nil, gender: String? = nil, interests: [String] = []) async throws {
+    func markOnboarded(birthday: Date? = nil, gender: String? = nil, color: String? = nil,
+                       interests: [String] = []) async throws {
         let uid = try db.userID
         var row: [String: Any] = ["user_id": uid, "onboarded_at": DateHelpers.timestampString(Date())]
         // Onboarding's birthday (ticket 19), private to this account, and its picks (20): the two
@@ -74,6 +75,8 @@ struct ProfileAPI {
         if let birthday { row["birthday"] = OnboardingAge.day.format(birthday) }
         // Its gender pick (31), private the same way; none sends nothing, so it never clears one.
         if let gender { row["gender"] = gender }
+        // "Pick a color"'s pick (onboarding 73), by name, the same way.
+        if let color { row["color"] = color }
         if !interests.isEmpty { row["interests"] = interests }
         try await db.rest("town_profiles", method: "POST", [("on_conflict", "user_id")], body: row,
                           prefer: "resolution=merge-duplicates,return=minimal")
