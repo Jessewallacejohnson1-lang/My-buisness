@@ -401,6 +401,8 @@ private struct TypedUnderline: ViewModifier {
 struct TypedAnswerLine: View {
     @Binding var text: String
     let hint: String
+    /// What VoiceOver calls the line, where the hint is an example.
+    var spoken: String?
     let limit: Int
     let content: UITextContentType?
     let capitals: TextInputAutocapitalization
@@ -422,11 +424,13 @@ struct TypedAnswerLine: View {
             .onSubmit(submit)
             .focused(typing, equals: box)
             .tint(caret)
+            // Its own geometry: without it the hint rode the keyboard's drop down the page and back as the page left.
+            .geometryGroup()
             .modifier(TypedUnderline())
             // The whole line takes the tap.
             .contentShape(Rectangle())
             .onTapGesture { typing.wrappedValue = box }
-            .accessibilityLabel(hint)
+            .accessibilityLabel(spoken ?? hint)
             .onChange(of: typed, initial: true) { _, typed in if typed, !voiceOver { typing.wrappedValue = box } }
             // The line stops at the limit as it is typed, as Edit profile's does.
             .onChange(of: text) { _, now in if now.count > limit { text = String(now.prefix(limit)) } }
@@ -529,7 +533,6 @@ struct TypedBirthdayLine: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(date.map { $0.formatted(Date.FormatStyle(date: .long, time: .omitted, timeZone: OnboardingAge.calendar.timeZone)) }
                  ?? "Your birthday")
-                .monospacedDigit()
                 .foregroundStyle(.white.opacity(date == nil ? 0.3 : 1))
                 .contentTransition(.numericText())
                 .lineLimit(1)

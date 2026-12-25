@@ -88,6 +88,7 @@ final class OnboardingNextBarTests: XCTestCase {
         XCTAssertFalse(bar(app, 1).exists, "dashes on Birthday")
         let wheel = resting(next)
         XCTAssertEqual(wheel.width, riding.width, accuracy: 0.5, "Birthday's pill isn't the typed pages'")
+        XCTAssertEqual(app.frame.maxY - wheel.maxY, 272 + 12, accuracy: 0.5, "not 12 pt over the wheel's 272 pt panel")
         next.tap()
         // An adult's one question after Birthday (business-accounts 03): No thanks goes on as a neighbour.
         let no = app.buttons["No thanks"]

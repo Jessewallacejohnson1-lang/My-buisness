@@ -1041,7 +1041,11 @@ struct OnboardingFlow: View {
         .onChange(of: store.interests) { readAhead() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .null
-            withAnimation(Motion.sheet) { keyboardTop = Self.keyboardTop(end, screenHeight: screenHeight) }
+            // A typed page's pill arrives with its keyboard, so its first spot is the one over the keyboard: moved
+            // there with the keyboard's rise, it came up from behind the keys (onboarding 73).
+            withAnimation(screen.typed && keyboardTop == nil ? nil : Motion.sheet) {
+                keyboardTop = Self.keyboardTop(end, screenHeight: screenHeight)
+            }
         }
     }
 
@@ -1139,11 +1143,15 @@ struct OnboardingFlow: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if wheelUp {
-                OnboardingBirthdayWheel(date: birthday, now: .now, canvas: Hue.surface, homeBar: short ? 0 : 34)
-                    .ignoresSafeArea(.container, edges: .bottom)
-                    .transition(.move(edge: .bottom))
+            // On the screen's bottom edge, the home indicator inside its panel: the pill's 12 pt is over the panel.
+            VStack(spacing: 0) {
+                if wheelUp {
+                    OnboardingBirthdayWheel(date: birthday, now: .now, canvas: Hue.surface, homeBar: short ? 0 : 34)
+                        .transition(.move(edge: .bottom))
+                }
             }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .ignoresSafeArea(.container, edges: .bottom)
         }
         // The wheel comes as a keyboard does, once the question has typed.
         .animation(reduceMotion ? .easeOut(duration: 0.2) : Self.slide, value: wheelUp)
@@ -1340,7 +1348,8 @@ struct OnboardingFlow: View {
                 TypedColorGrid(pick: Binding(get: { store.color }, set: { store.color = $0 }))
             case .event:
                 TypedAnswerLine(text: Binding(get: { store.eventAnswer }, set: { store.eventAnswer = $0 }),
-                                hint: "A fish fry, a hockey game…", limit: 60, content: nil, capitals: .sentences,
+                                hint: "A fish fry, a hockey game…", spoken: "An event you love going to", limit: 60,
+                                content: nil, capitals: .sentences,
                                 caret: caret, box: .event, typing: $naming, typed: typedOver,
                                 submit: go { [store] in store.next() })
             case .gender:
@@ -1430,7 +1439,8 @@ struct OnboardingFlow: View {
         .padding(.bottom, onWheel ? Self.overWheel : 0)
         // The home indicator's 34 pt safe area is the mock's 34 under the slot; over an open keyboard,
         // 12 pt above its measured top.
-        .padding(.bottom, Self.keyboardLift(top: keyboardTop, floor: barFloor) ?? (typedPart ? TypedMetric.pillLift : 0))
+        .padding(.bottom, Self.keyboardLift(top: keyboardTop, floor: barFloor)
+                 ?? (typedPart && !onWheel ? TypedMetric.pillLift : 0))
         // No thanks 38 pt above the bottom edge: 4 over the home indicator's 34.
         .padding(.bottom, business ? BusinessAsk.footLift : 0)
     }
