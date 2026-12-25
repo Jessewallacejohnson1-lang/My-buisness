@@ -83,7 +83,7 @@ as $$
   -- How well each fits you: your Interests it has, and one each for something you follow (a team, a Place, a page, a
   -- Group you're in, as the feed's reason says) and a friend Going (event-of-the-day 05; Jesse, 2026-12-24).
   fits as (
-    select p.*, w.rank, cardinality(t.both) + l.n as fit,
+    select p.*, w.rank,
            -- Interests one tap picks are one thing in common (the Interests step's circles, `Interests.rows` in the app), or
            -- one pick would count twice; so are Watch sports and the schools, or every school game would have two.
            (select count(distinct case
@@ -94,10 +94,10 @@ as $$
                      when x in ('outdoors', 'lakes_biking') then 'outdoors'
                      when x in ('health', 'play_sports') then 'health'
                      when x in ('town_meetings', 'volunteering') then 'city'
-                     else x end) from unnest(t.both) x) + l.n as in_common,
-           -- A photo of its own: the poster needs one (`todaysPicks` in the app passes over a place's cover).
-           (nullif(p.card->>'image_url', '') is not null
-            or coalesce(p.card->'place_picture'->>'kind' = 'photo' and p.card->'place_picture'->'cover' is null, false)) as photo
+                     else x end) from unnest(t.both) x) + l.n as fit,
+           -- A poster the app will draw: with a photo that isn't its place's cover (`todaysPicks`), and no game whose final is in.
+           p.reason is distinct from 'final' and (nullif(p.card->>'image_url', '') is not null
+            or coalesce(p.card->'place_picture'->>'kind' = 'photo' and p.card->'place_picture'->'cover' is null, false)) as drawn
     from parts p
     cross join me
     cross join lateral (select array(select unnest(p.tags) intersect select unnest(me.interests)) as both) t
@@ -112,8 +112,8 @@ as $$
   mine as (
     select distinct on (s.part) s.* from fits s
     where s.rank is not null
-       or (exists (select 1 from written) and s.importance > 1 and (s.in_common >= 2 or s.reason = 'follow')
-           and s.photo
+       or (exists (select 1 from written) and s.importance > 1 and (s.fit >= 2 or s.reason = 'follow')
+           and s.drawn
            and not exists (select 1 from public.club_events d cross join town
                            where d.event_date between town.today - 3 and town.today - 1
                              and d.kind = 'event' and d.status = 'approved' and lower(btrim(d.title)) = s.name)
@@ -133,10 +133,15 @@ as $$
     limit 1
   ),
   -- Yours first (Jesse, 2026-12-24): the app shows the earliest pick, so while one that shares something with you is on or
-  -- still to come, the parts' picks that share nothing wait until it is over.
+  -- still to come, the parts' picks that share nothing wait. The app shows a poster once a day, so they are back once you
+  -- have seen yours: from half an hour after, so nothing changes in the visit you're on.
   picked as (
     select m.id, m.part, m.ordinality from mine m
-    where m.fit > 0 or not exists (select 1 from mine y where y.fit > 0 and y.photo)
+    where m.fit > 0
+       or not exists (select 1 from mine y cross join town
+                      where y.fit > 0 and y.drawn
+                        and not exists (select 1 from private.my_seen(p_now) v
+                                        where v.item_id = y.id and v.day = town.today and v.last_at < p_now - interval '30 minutes'))
     union all
     select f.id, f.part, f.ordinality from fallback f
   )

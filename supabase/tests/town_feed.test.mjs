@@ -2417,6 +2417,33 @@ test('Event of the day: Interests one tap picks are one thing in common; no phot
   assert.deepEqual(await picks(at), ['Bird walk', 'Fix-It Clinic', 'Watch party'], 'yours with no photo holds nothing back');
 });
 
+test('Event of the day: once you have seen yours, the picks that share nothing are back on your next visit (event-of-the-day 05)', async () => {
+  const e = await offTheList();
+  await signIn(ME, ['live_music', 'bars']);
+  assert.deepEqual(await picks('2026-10-09 07:00'), ['Jazz at the winery']);
+  // Seen in the list the day before says nothing of the poster.
+  await viewed(e['Jazz at the winery'], ME, '2026-10-08 18:00');
+  await signIn(ME, ['live_music', 'bars']);
+  assert.deepEqual(await picks('2026-10-09 07:00'), ['Jazz at the winery'], 'seen yesterday');
+  await viewed(e['Jazz at the winery'], ME, '2026-10-09 07:05');
+  await signIn(ME, ['live_music', 'bars']);
+  assert.deepEqual(await picks('2026-10-09 07:20'), ['Jazz at the winery'], 'the visit you are on');
+  assert.deepEqual(await picks('2026-10-09 08:00'), ['Pancake breakfast', 'Fix-It Clinic', 'Jazz at the winery'], 'the next');
+});
+
+test('Event of the day: your game that is over holds nothing back, as the app passes over it (event-of-the-day 05)', async () => {
+  const e = await offTheList();
+  await standouts('2026-10-09', []);
+  await db.query(`delete from public.daily_standouts where event_id = $1`, [e['Watch party']]);
+  await db.query(`insert into public.daily_standouts (town, day, event_id, rank, why) values ('st-joseph-mn', '2026-10-09', $1, 9, 'why')`, [e.game]);
+  await signIn(ME, ['watch_sports']);
+  assert.deepEqual(await picks('2026-10-09 07:00'), ['Cathedral Volleyball vs Sartell']);
+  await db.exec('reset role');
+  await db.query(`update public.club_events set final_score = '{3,1}' where id = $1`, [e.game]);
+  await signIn(ME, ['watch_sports']);
+  assert.ok((await picks('2026-10-09 07:00')).includes('Pancake breakfast'), 'its final is in');
+});
+
 test('Event of the day: a friend Going counts as one, and Going yourself moves nothing (event-of-the-day 05)', async () => {
   await reset();
   // Tomorrow, as friends Going are read against the real clock.
