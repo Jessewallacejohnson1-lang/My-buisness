@@ -179,7 +179,8 @@ THE RULES
     pending -> approved on a found event the writer left pending; an admin's approve or
     decline stands, except a decline for a misread (any review_reason but not_event): when
     the source changes its title, date, time or place, it goes back to pending for another
-    look, the same rule as read_events (Jesse, 2026-10-14).
+    look, the same rule as read_events (Jesse, 2026-10-14). A game's title counts only when its teams changed
+    or its title was the misread.
   Show-from day (the event-lead-time rule, moved here from the skill): the event date minus
     14 days (everyday), 28 (notable) or 56 (big). With sign-ups closing, it lands at least a
     week before they close: size up if that does it, else the deadline minus 7 days. A re-read
@@ -2168,7 +2169,10 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                     # A post that gives a listed game its time leaves it a game (watch-every-place 56).
                     row.update({k: old[k] for k in ("sport", "team_ids", "team_names", "team_shorts", "occasion") if old.get(k)})
                 # Which writer wins on each fact: writer_wins.TABLE (codebase-health-3 04). apply_judged writes the change.
-                decided = writer_wins.decide(old, "source", dict(row, status=g["status"]))
+                if (is_game(row) and old["status"] == "rejected" and old.get("review_reason") != "wrong_title"
+                        and set(row.get("team_ids") or []) == set(old.get("team_ids") or [])):
+                    row["title"] = old["title"]  # a game taken out: the same teams in new words aren't another look (event-of-the-day 04)
+                decided = writer_wins.decide(old, "source", dict(row, status=g["status"], game=is_game(row)))
                 row.update(decided)
                 if (old["status"] == "rejected" and old.get("review_reason") not in (None, "not_event")
                         and any(row.get(k) != old.get(k) for k in ("title", "event_date", "start_time", "all_day", "location"))):
@@ -2447,8 +2451,20 @@ def t_long_titles_shortened_and_kept():
                  location="Milk & Honey Ciders", source_name="Milk & Honey Ciders", source_uid="sisters:1")
     assert long_titles([chapel], [old]) == []
     assert run([chapel], [old])["events"][0]["row"]["title"] == "Sacred Heart Chapel Anniversary"
-    long_old = dict(old, title="Sartell-Sauk Rapids Girls Hockey vs Fergus Falls", source_uid="mshsl:9")
-    assert run([hockey], [long_old])["events"][0]["row"]["title"] == hockey["title"]
+    # A game listed before it named both teams takes its long title, on its own row, and once: the next read of the same
+    # schedule changes nothing and adds nothing (BP app event-of-the-day 04).
+    was = dict(old, title="Girls Hockey vs Fergus Falls", source_uid="mshsl:9", category="watch_sports")
+    got = run([hockey], [was])["events"]
+    assert [(g["id"], g["row"]["title"]) for g in got] == [(was["id"], hockey["title"])], got
+    again = run([hockey], [dict(was, title=hockey["title"])])["events"]
+    assert [(g["id"], g["row"]["title"], "title" in (g["change"] or {})) for g in again] == [(was["id"], hockey["title"], False)], again
+    gone = dict(was, status="rejected", review_reason="other", team_ids=got[0]["row"].get("team_ids"))
+    for title in (hockey["title"], "Sartell Girls Hockey vs Fergus Falls"):  # a double taken out stays out, its new title long or short
+        out = run([dict(hockey, title=title)], [gone])["events"]
+        assert [(g["row"]["title"], g["row"]["status"]) for g in out] == [(was["title"], "rejected")], out
+    for changed in ({"team_ids": ["another", "team"]}, {"review_reason": "wrong_title"}):  # who plays, or the wrong title itself: another look
+        out = run([hockey], [dict(gone, **changed)])["events"]
+        assert [g["row"]["status"] for g in out] == ["pending"], (changed, out)
 
 
 def t_news_titles_fit_their_two_lines():
