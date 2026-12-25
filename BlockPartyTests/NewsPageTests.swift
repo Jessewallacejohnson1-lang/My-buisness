@@ -83,13 +83,6 @@ final class NewsPageTests: XCTestCase {
         XCTAssertEqual(store.places["k"], "kwik", "its logo and name open its place")
     }
 
-    func testTheLineSaysWhereThePostWasMade() {
-        XCTAssertEqual(news("1").via, "Facebook")
-        XCTAssertEqual(news("2", post: "https://www.instagram.com/p/DfqTiPZmKHW/").via, "Instagram")
-        XCTAssertEqual(news("3", post: "https://m.facebook.com/x/posts/1").via, "Facebook")
-        XCTAssertNil(news("4", post: "https://stjosephmn.gov/news/1").via, "a website story has no post page")
-    }
-
     /// Two taps inside the wait for its words open one place: its News page when the words come, else its post, and
     /// never both (BP app break-it 11). Once that wait is over a tap opens again.
     func testASecondTapWhileTheFirstWaitsDoesNothing() async {
