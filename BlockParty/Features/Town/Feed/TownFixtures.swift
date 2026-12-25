@@ -158,23 +158,42 @@ enum TownFixtures {
         // Marlene's night in four photos (town-feed 46): it swipes, with "1/4" and the dots.
         // Three comments, so the row shows a count beside the bubble (post-card 01).
         let more = ["farmers-market", "rocktoberfest", "millstream-arts-festival"].compactMap(bundled)
+        // `-town-posts-place <name>`: Marlene's is posted as that Place, as `post_poster` sends one (break-it 26).
+        var marlene: [String: Any] = ["id": "sample:Marlene Ostendorf", "name": "Marlene Ostendorf"]
+        if let name = LaunchFlags.value(.townPostsPlace) {
+            let id = "3f3c5259-67f9-491e-9af5-5c4b21a80b58"
+            marlene = ["id": id, "name": name, "host": ["target_type": "place", "target_id": id, "name": name]]
+        }
         return [
             ["id": "sample-post-1", "kind": "post", "created_at": stamp(now.addingTimeInterval(-posted)),
              "leaves_at": stamp(now.addingTimeInterval(5 * 86_400)), "heart_count": 12,
              "title": "Downtown was packed tonight with @Sam Rivera. Thanks @Bad Habit Brewing for the pints! #JoeTownNights",
              "image_url": bundled("downtown") ?? NSNull(),
-             "poster": ["id": "sample:Marlene Ostendorf", "name": "Marlene Ostendorf",
-                        "photo": avatarURL("p1")?.absoluteString ?? NSNull(), "aspect": 4.0 / 3.0, "more_photos": more,
-                        "comments": 3,
-                        "at_names": [["kind": "user", "id": "sample:Sam Rivera", "name": "Sam Rivera"],
-                                     ["kind": "place", "id": "3f3c5259-67f9-491e-9af5-5c4b21a80b58",
-                                      "name": "Bad Habit Brewing"]]] as [String: Any]],
+             "poster": marlene.merging([
+                "photo": avatarURL("p1")?.absoluteString ?? NSNull(), "aspect": 4.0 / 3.0, "more_photos": more,
+                "comments": 3,
+                "at_names": [["kind": "user", "id": "sample:Sam Rivera", "name": "Sam Rivera"],
+                             ["kind": "place", "id": "3f3c5259-67f9-491e-9af5-5c4b21a80b58",
+                              "name": "Bad Habit Brewing"]],
+             ]) { _, new in new }],
             ["id": "sample-post-2", "kind": "post", "created_at": stamp(now.addingTimeInterval(-40 * 60)),
              "leaves_at": stamp(now.addingTimeInterval(6 * 86_400)), "location": "Millstream Park",
              "title": "Anyone up for #sledding after school? The big hill by the river is packed down and fast after last night. Bring a sled, a thermos and dry socks. We will be there from 3:30 until it gets dark, and the porch on Minnesota Street is open for hot chocolate after. Kids of all ages welcome, parents too. Text me if you need a ride.",
              "poster": ["id": "sample:Sam Rivera", "name": "Sam Rivera", "friends_only": true,
                         "tagged": [["id": "sample:Ana Nguyen", "name": "Ana Nguyen"]]] as [String: Any]],
         ]
+    }
+
+    /// The three comments Marlene's sample post counts, as `get_post_comments` sends them (BP app break-it 27): Sam's
+    /// tags #JoeTownNights, so a tag's tap in a comment can be seen to open its page.
+    static func commentRows(now: Date) -> [[String: Any]] {
+        [("Sam Rivera", "What a night. See you at the next one #JoeTownNights", 95.0),
+         ("Ana Nguyen", "The band was so good", 60.0),
+         ("Dale Brunner", "Saved us a table by the window, thanks Marlene", 20.0)].enumerated().map { n, comment in
+            ["id": "sample-comment-\(n + 1)", "body": comment.1,
+             "created_at": stamp(now.addingTimeInterval(-comment.2 * 60)),
+             "author": ["id": "sample:\(comment.0)", "name": comment.0]] as [String: Any]
+        }
     }
 
     /// The places' saved logos in Storage, read from the network.

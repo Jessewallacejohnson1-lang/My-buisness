@@ -188,7 +188,7 @@ private struct FriendNote: View {
     let plan: SearchOpening.FriendPlan
     let now: Date
 
-    private var when: String { SearchModel.eventLine(now: now)(plan.event) }
+    private var when: String { SearchModel.eventLine(now: now, dates: false)(plan.event) }
 
     var body: some View {
         NavigationLink(value: plan.event.item) {

@@ -331,6 +331,46 @@ struct HelloItem: Codable, Hashable, Identifiable {
         }
     }
 
+    /// What a tap on the bell's row opens, as a value beside the pill's (`message`'s `target`; BP app codebase-health-5
+    /// 02). The Opener opens both (`Opener.bellRow`, `open(hello:)`); the bell's page only asks.
+    enum Bell: Hashable {
+        /// What the pill's tap opens, opened the same way.
+        case hello(HelloDrop.Target)
+        /// A final's school's page.
+        case team(Game.Team)
+        /// Your own Event's page, not counted as a Town feed open (`NoticeEventRoute`).
+        case event(FeedCardItem)
+        /// The page of what you follow, or its Event, as the row's words name it; which, and whether either is known,
+        /// is the Opener's to say (added-pill 04).
+        case added(Added)
+    }
+
+    /// What its bell row opens; nil: nothing, and the row stays still. Not always what its pill opens: a final, an
+    /// "added" one, your Event waiting for Review, a post that didn't go up and a linked Claim with no Place differ,
+    /// kept as they were (codebase-health-5 02; its ticket's Answer has the table).
+    var bell: Bell? {
+        switch what {
+        case .joined(let person), .accepted(let person): .hello(.person(person))
+        // Its school's page; with none, nothing. The pill opens its game's page first, and Town last.
+        case .final(let final): final.teamPage.map(Bell.team)
+        case .added(let added): .added(added)
+        // Live: its page, wherever it sits on Town. Turned down in Review: New post with Event on, to share it again
+        // (BP app break-it 03). Waiting: nothing, where the pill opens Town.
+        case .posted(let posted): posted.live ? .event(posted.card) : posted.waiting ? nil : .hello(.newEvent(posted))
+        // Up: its own page (backlog 64). Not up: nothing, where the pill opens New post again.
+        case .post(let post): post.up ? .hello(.post(post.id)) : nil
+        // Linked: your Place's page (business-accounts 04); an Organizer's page has no Place: nothing, where the pill
+        // opens Town. Turned down: an email to Jesse.
+        case .claim(let claim): claim.linked ? claim.entry.map { .hello(.place($0)) } : .hello(.mail(claim.mail))
+        // Add your business at Find, to send a new one (business-accounts 21).
+        case .request: .hello(.addBusiness)
+        // Its Insights (business-accounts 28).
+        case .crowd(let crowd): .hello(.insights(crowd))
+        // The pill's alone: never listed (`HelloInbox.recent`).
+        case .attended: nil
+        }
+    }
+
     /// The bell's words before the bold name, when the row doesn't start with it: a turn-down's.
     var lead: String? {
         switch what {

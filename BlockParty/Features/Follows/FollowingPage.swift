@@ -288,6 +288,21 @@ extension HostOpener {
         HostOpener(opens: { _ in false }, open: { _ in }, group: { _ in nil }, push: push)
     }
 
+    /// A link in a post's words or a comment's (BP app break-it 27): a friend's page, a place's page, or the #tag's own
+    /// page. False when nothing opened (a Place Search can't open).
+    func openWords(_ target: PostWords.Target) -> Bool {
+        switch target {
+        case .name(let name):
+            let row = FollowRow(targetType: name.kind == .place ? .place : .profile, targetId: name.id, name: name.name,
+                                kind: nil, picture: nil, pictureKind: nil)
+            guard opens(row) else { return false }
+            open(row)
+        case .tag(let word):
+            push(TagRoute(tag: word))
+        }
+        return true
+    }
+
     /// The host a card carries (codebase-health-3 10), opened at once with no read: true when its page opened, false when
     /// it has none and the Event's opened instead.
     func openCarried(_ item: FeedCardItem) -> Bool {
