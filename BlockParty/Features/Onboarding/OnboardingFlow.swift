@@ -712,7 +712,7 @@ final class OnboardingStore {
         facebookLinked = true
         if Self.trimmed(firstName) == nil, let name = facebook.first { firstName = name }
         if Self.trimmed(lastName) == nil, let name = facebook.last { lastName = name }
-        if displayName == nil { name = [firstName, lastName].compactMap(Self.trimmed).joined(separator: " ") }
+        if displayName == nil { name = [firstName, lastName].compactMap { Self.trimmed($0) }.joined(separator: " ") }
         if photo == nil, let picture { photo = picture }
         if birthday == nil, let day = facebook.birthday { birthday = day }
         if gender == nil, let sex = facebook.gender { gender = sex }
@@ -1423,6 +1423,8 @@ struct OnboardingFlow: View {
             if !keyboardUp && !onWheel && !typedPart { slot.frame(height: business ? OnboardingNextBar.height : 44) }
         }
         .animation(reduceMotion ? nil : Motion.outQuint(TypedMetric.riseTime), value: typedOver)
+        // A typed page's words stop growing at xxLarge, so its pill's word does too.
+        .dynamicTypeSize(typedPart ? ...DynamicTypeSize.xxLarge : ...DynamicTypeSize.accessibility5)
         .padding(.horizontal, typedPart ? TypedMetric.pillSide : FollowGridMetric.gutter)
         // Over the birthday wheel as over a keyboard.
         .padding(.bottom, onWheel ? Self.overWheel : 0)
