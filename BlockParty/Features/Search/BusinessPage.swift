@@ -53,13 +53,12 @@ struct BusinessPage: View {
         ["website", "facebook", "instagram"].compactMap { kind in
             guard let link = links.first(where: { $0.kind == kind && !$0.url.isEmpty }),
                   let url = URL(string: link.url), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-                  let host = url.host(), !host.isEmpty
+                  let site = LinkSite(url)
             else { return nil }
             switch kind {
-            case "website": return LinkRow(kind: .website, glyph: "globe",
-                                           text: host.hasPrefix("www.") ? String(host.dropFirst(4)) : host, url: url)
-            case "facebook": return LinkRow(kind: .facebook, glyph: "f.circle", text: "Facebook", url: url)
-            default: return LinkRow(kind: .instagram, glyph: "camera", text: "Instagram", url: url)
+            case "website": return LinkRow(kind: .website, glyph: "globe", text: site.name, url: url)
+            case "facebook": return LinkRow(kind: .facebook, glyph: "f.circle", text: LinkSite.App.facebook.word, url: url)
+            default: return LinkRow(kind: .instagram, glyph: "camera", text: LinkSite.App.instagram.word, url: url)
             }
         }
     }

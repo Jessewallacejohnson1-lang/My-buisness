@@ -93,12 +93,7 @@ extension TownNews {
     }
 
     /// Where its post was made, for the page's line and its last row; nil for a website story.
-    var via: String? {
-        let host = post.host()?.lowercased() ?? ""
-        if host == "facebook.com" || host.hasSuffix(".facebook.com") { return "Facebook" }
-        if host == "instagram.com" || host.hasSuffix(".instagram.com") { return "Instagram" }
-        return nil
-    }
+    var via: String? { LinkSite(post)?.app?.word }
 }
 
 struct NewsPage: View {

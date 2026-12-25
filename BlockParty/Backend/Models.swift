@@ -366,10 +366,7 @@ nonisolated struct PlacePicture: Decodable, Hashable, Sendable {
     var creditLine: String? {
         guard kind == .photo else { return nil }
         if let credit, !credit.isEmpty { return credit }
-        guard let host = site?.host() else { return nil }
-        let name = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
-        guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return name }
-        return String(name[..<dot])
+        return LinkSite(site)?.short
     }
 
     /// One that doesn't decode is no picture: a bad row never costs the feed.
