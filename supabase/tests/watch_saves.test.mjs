@@ -642,6 +642,18 @@ test('the feed judge: a fix is no move, what a neighbour is Going to is never ta
     assert.equal(await judge({ event_id: id, outcome: 'taken out', reason: 'other' }), 'left');
     assert.equal((await read(id)).status, 'approved');
   }
+  // Its tournament's own page gives a game's start and place (BP app watch-every-place 68), and nothing else.
+  const page = { event_id: game, read_as: 'tournament page' };
+  assert.equal(await judge({ ...page, outcome: 'fixed', fix: { start_time: '5:30 PM', title: 'Mine' } }), 'left', 'never its title');
+  assert.equal(await judge({ ...page, outcome: 'taken out', reason: 'other' }), 'left', 'never a take-out');
+  assert.equal(await judge({ ...page, event_id: theirs, outcome: 'fixed', fix: { start_time: '5:30 PM' } }), 'left', "a neighbour's own");
+  assert.equal(await judge({ ...page, outcome: 'fixed', fix: { start_time: '5:30 PM', end_at: null, location: 'Apollo High School',
+    place_entry_id: 'apollo-high-school' } }), 'fixed');
+  const moved = await read(game);
+  assert.deepEqual([moved.title, moved.start_time, moved.location, moved.place_entry_id, moved.moved],
+    ['Volleyball', '5:30 PM', 'Apollo High School', 'apollo-high-school', false]);
+  assert.deepEqual((await db.query(`select was->>'start_time' as start, was->>'location' as place from public.feed_judgments
+    where event_id = $1 and outcome = 'fixed'`, [game])).rows, [{ start: '6 PM', place: 'Rock Ridge Intermediate' }], 'stamped with what it was');
   const { rows: [{ id: story }] } = await db.query(`insert into public.board_items (title, blurb, category, source_name, source_url,
     tier, status, published_at) values ('Weckstrom Goalie of Week', 'A save.', 'campus', 'SJU', 'https://www.instagram.com/p/w/', 1, 'published',
     now()) returning id`);

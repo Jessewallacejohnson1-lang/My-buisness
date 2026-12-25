@@ -59,7 +59,8 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             step can skip it (Oct 29's run did), and Firecrawl's credits left (BP app backlog 12). One line names the
             places busy with Events in the last 60 days that have no watched page of their own, a `venue_only` entry
             aside (busy_lines; BP app watch-every-place 28). The own page of each Event showing in the
-            Town feed is read for sign-ups that filled, closed or opened again (signups.py; BP app watch-every-place 49). On Sundays it reads each school's club
+            Town feed is read for sign-ups that filled, closed or opened again (signups.py; BP app watch-every-place 49), and
+            each tournament's own page for its games' starts and places (tournaments.py; watch-every-place 68). On Sundays it reads each school's club
             page for its clubs' meeting times, a line per change (meeting_times.sunday; BP app nothing-scheduled 05),
             and ends with how many things with nothing scheduled are due for a walk (nothing_scheduled.due_line; BP app
             nothing-scheduled 04). Its last line is Ready's, which ready.py keeps in .runs/: the Python and the
@@ -113,9 +114,11 @@ import feed_judge
 import learned
 import main_source
 import signups
+import tournaments
 import nothing_scheduled
 import meeting_times
 import ready
+import where
 import game_watch
 from game_watch import LIVE_SPORTS, CLOCK_START
 from towns import TOWNS, DEFAULT, lookup
@@ -1402,7 +1405,24 @@ def describe(run, dry_run):
             + [f"[check] {settled_check(run.db, i, c, dry_run)}" for i, c in checks])
 
 
-LISTED = "title,event_date,start_time,end_at,location,all_day,source_url,source_uid,source_name"
+LISTED = ("title,event_date,start_time,end_at,location,all_day,source_url,source_uid,source_name,place_entry_id,as_place,no_place,"
+          "lat,lng")
+# A helper's note that an Event names no place, and says nothing else is wrong ("The Event has no place; the Monastery's page names
+# none either"): its card shows its host's place (watch-every-place 69).
+NO_PLACE = re.compile(r"\b(?:has|lists|gives|names) no place\b(?! or\b| and\b|,)", re.I)
+ELSEWHERE = re.compile(r"\b(?:no (?:start|end|time|day|date)|usually|elsewhere|moved?|duplicate|ages?|price|title)\b", re.I)
+
+
+def card_place(db, row):
+    """The host's name and address an Event with no place of its own shows on its card (feed_judge.card_places), or None. A new
+    Event has no spot yet: the map step gives a blank line its host's, this same run (spots.fill)."""
+    if (row.get("location") or "").strip() or row.get("no_place") or where.no_venue(None, row.get("source_uid")):
+        return None
+    if row.get("lat") is None:
+        host = row.get("as_place") or row.get("place_entry_id")
+        p = (db.rest("GET", f"places?select=lat,lon&entry_id=eq.{quote(host)}") or [None])[0] if host else None
+        row = {**row, "lat": p and p["lat"], "lng": p and p["lon"]}
+    return feed_judge.card_places(db, [dict(row)])[0].get("card_place")
 
 
 def settled_check(db, event_id, line, dry_run, settle=main_source.settle, moved_to=None):
@@ -1416,7 +1436,8 @@ def settled_check(db, event_id, line, dry_run, settle=main_source.settle, moved_
         feeds = main_source.bound_feeds(db) if row and str(row.get("source_uid") or "").startswith("bound:") else ()
         got = row and settle(row, None, feeds=feeds, **({"moved_to": moved_to} if moved_to else {}))
         if not got:
-            return line
+            at = card_place(db, row) if row and NO_PLACE.search(line) and not ELSEWHERE.search(line) else None
+            return f"{line} Settled: its card shows its host's place, {at}." if at else line
         change, page = got
         if not change:
             return f"{line} Settled: its host's own listing agrees with the card ({page})."
@@ -1609,6 +1630,7 @@ def finish(run, dry_run):
                        ("card tags", lambda: card_tags.keep(run, dry_run)),
                        ("event parts", lambda: event_parts.keep(run, dry_run)),
                        ("sign-ups", lambda: signups.keep(run, dry_run)),
+                       ("tournaments", lambda: tournaments.keep(run, dry_run)),
                        ("away finals", lambda: away_finals(run, dry_run)),
                        ("league finals", lambda: league_finals(run, dry_run)),
                        ("live games ahead", lambda: live_ahead(db, today)),
@@ -2616,6 +2638,31 @@ def selftest():
     checks.append((settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: ({}, feed)).endswith("agrees with the card "
                    f"({feed}).") and settled_check(CheckDb(), "e1", ask, False, settle=lambda *a, **k: None) == ask,
                    "the listing says the card's: settled; no listing: the line as it was, for Jesse"))
+    # Sacred Triduum, 2026-12-25 (watch-every-place 69): no page named a place, and its card already showed the Monastery's.
+    class HomeDb(CheckDb):
+        def __init__(self, places=True, **row):
+            self.places, self.row = places, row
+
+        def rest(self, method, path, body=None, prefer=None):
+            home = {"entry_id": "sisters", "name": "Saint Benedict's Monastery", "address": "104 Chapel Lane, St. Joseph, MN 56374",
+                    "lat": 45.56306, "lon": -94.31861}
+            if path.startswith("sources"):
+                return []
+            return [home] * self.places if path.startswith("places") else [{
+                "title": "Sacred Triduum", "event_date": "2027-03-25", "start_time": "3 PM", "location": None, "source_uid": "sbm:1",
+                "source_name": "Sisters", "place_entry_id": "sisters", "lat": None, "lng": None, **self.row}]
+    none = lambda *a, **k: None
+    note = "Sacred Triduum (2027-03-25): The Event has no place; the Monastery's page (sbm.osb.org) names none either."
+    settled = f"{note} Settled: its card shows its host's place, Saint Benedict's Monastery, 104 Chapel Lane, St. Joseph."
+    checks.append((settled_check(HomeDb(), "t1", note, False, settle=none) == settled
+                   and settled_check(HomeDb(lat=45.56306, lng=-94.31861), "t1", note, False, settle=none) == settled,
+                   "no place, held at its host's own: the card shows it, so nobody is asked"))
+    board = "Park Board Meeting (2027-03-22): The City's listing has no place. It usually meets at the Government Center, not confirmed."
+    stays = [(note, HomeDb(places=False)), (note, HomeDb(lat=45.6, lng=-94.2)), (note, HomeDb(source_uid="bound:h1")),
+             (note, HomeDb(location="Quad 264")), (board, HomeDb()), ("Fair (2027-03-25): The Event has no place and no end time.", HomeDb()),
+             ("Fair (2027-03-25): two different days on its page.", HomeDb())]
+    checks.append(([settled_check(d, "t1", n, False, settle=none) for n, d in stays] == [n for n, _ in stays],
+                   "no row for its host, a spot elsewhere, Bound's blank, a host that moves about, or more to ask: still a question"))
     # Magic the Gathering (research 15): the host's post moved it to 6:30 PM; its listing still says 6 PM. The post wins
     # (Jesse, 2026-12-21), through the one time rule (main_source.time_rule).
     class StampDb(CheckDb):

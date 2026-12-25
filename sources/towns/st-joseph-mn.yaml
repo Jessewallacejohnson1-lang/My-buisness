@@ -388,6 +388,22 @@ agent_only: []
 # a regular expression. The Park Board moves between City Hall and the parks, so it stays blank.
 meets_at:
   - {host: City of St. Joseph, titles: '\b(City Council|Economic Development Authority)\b', place: City Hall}
+# Tournaments whose own page settles their games' starts and places over the schools' calendars (tournaments.py; BP app
+# watch-every-place 68; Jesse, 2026-12-25). `sites`: each site as the page heads it, then the place line the app writes, then
+# other words a school's calendar uses for it. `teams`: a name only the page uses, and the app's. The page is the same every
+# year. Breakdown's nine other pages listed no game of a team with a page in the app on 2026-12-25, so they aren't here.
+tournaments:
+  - name: Granite City Classic
+    url: https://breakdownsportsusa.com/granite-city-classic/
+    sport: Basketball
+    sites:
+      SCSU: [St Cloud State University, St. Cloud State, Halenbeck]
+      St. John's: [Saint John's University, SJU, St. John's, Sexton Arena, Guild Hall]
+      Sartell St. Stephen: [Sartell High School]
+      College of St Benedict: [College of Saint Benedict, College of St. Benedict, CSB, Claire Lynch]
+      St. Cloud Apollo High School: [St. Cloud Apollo High School, Apollo High School]
+      Sauk Rapids-Rice: [Sauk Rapids-Rice High School]
+    teams: {Sartell-St. Stephen: Sartell, St. Cloud Crush: St. Cloud, STMA: St. Michael-Albertville, Peqout Lakes: Pequot Lakes}
 # Times a source sends wrong every morning, and the right ones (BP app backlog 39; write_judged.py's WRONG_TIMES). `id` is
 # the source's own id for the Event, `sent` the exact wrong start it sends: only that start is swapped, so a real move still
 # lands. Chicago's clock throughout; `end` left out is no end. `why` is the page that says so, or whose word it is. A
