@@ -222,13 +222,16 @@ struct GroupPage: View {
     }
 
     var body: some View {
+        // Each part a `PagePart`: built in one go with the page, they ran past the iPhone's stack (BP app backlog 136).
+        // What comes and goes as you join or leave isn't one, so it keeps its last look as it leaves; the chat tab is
+        // an `AnyView`, which keeps its long type out of the page's.
         ZStack {
-            detailsTab
+            PagePart { detailsTab }
                 .opacity(onChat ? 0 : 1)
                 .allowsHitTesting(!onChat)
                 .accessibilityHidden(onChat)
             if chatKept, chatShows {
-                chatTab
+                AnyView(chatTab)
                     .opacity(onChat ? 1 : 0)
                     .allowsHitTesting(onChat)
                     .accessibilityHidden(!onChat)
@@ -237,11 +240,11 @@ struct GroupPage: View {
         }
         // Over both tabs, so they hold still while the page under them cross-fades.
         .overlay(alignment: .top) {
-            topBar
+            PagePart { topBar }
                 .accessibilityElement(children: .contain)
                 .accessibilitySortPriority(1)
         }
-        .background(alignment: .top) { wash }
+        .background(alignment: .top) { PagePart { wash } }
         .background(Hue.paper.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .animation(Motion.smooth, value: actions.canAct)
@@ -276,7 +279,7 @@ struct GroupPage: View {
                 dismiss()
             }
         }
-        .navigationDestination(isPresented: $showingCalendar) { calendarPage }
+        .navigationDestination(isPresented: $showingCalendar) { PagePart { calendarPage } }
         .sheet(isPresented: $inviting) {
             GroupInviteSheet(group: group, members: actions.member(group).count, inGroup: Set(faces.friendsIn.map { $0.lowercased() }))
                 .presentationDragIndicator(.visible)
@@ -315,12 +318,12 @@ struct GroupPage: View {
     private var detailsTab: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
-                head
+                PagePart { head }
                 if inside {
                     roundButtons
                         .transition(.opacity)
                 }
-                details
+                PagePart { details }
             }
             // On the circles' line: the bar's height back, so the picture sits between them, not under them.
             .padding(.top, -(Metric.barTop + Metric.circle))
