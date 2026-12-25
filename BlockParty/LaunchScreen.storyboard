@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-     The launch's still (Jesse, 2026-12-01 and 2026-12-19; BP app references/robinhood-opening and
-     references/splash-house): the app icon's Robinhood black #1B190C (Jesse, 2026-12-24; `Hue.launchGround`:
-     change one, change both; pure black till then), no glass and no shade (Jesse, 2026-12-08: "remove any glass
-     or shadow from opening splash screen"), and the business card's house, 90 pt wide, in BP yellow
-     (`LaunchHouse`, a 100 x 100 pt picture drawn by references/splash-house/make_house.py; a new name, so a
-     phone that updates doesn't keep the old still's picture). Its middle sits where Robinhood's feather's does: 29.75% down the screen,
-     260 pt on an iPhone 16 Pro, the 0.595 multiplier on the screen's middle (`LaunchMotion.nameDown`:
-     change one, change both). It is every launch's only picture (`LaunchHost` draws the same one
-     until the black fades), so the hand-off can't be seen. At the bottom, Jesse's signature, "Made
-     by Jesse" in white at 70% (`LaunchSignature`, 64 pt above the screen's bottom, Bending Spoons' sizes).
+     The launch's still (Jesse, 2026-12-01, 2026-12-19 and 2026-12-24; BP app references/robinhood-opening,
+     references/splash-house and references/splash-centre): the app icon's Robinhood black #1B190C (Jesse,
+     2026-12-24; `Hue.launchGround`: change one, change both), no glass and no shade (Jesse, 2026-12-08: "remove
+     any glass or shadow from opening splash screen"), at Duolingo's sizing (Jesse, 2026-12-24, backlog 132). The
+     business card's house, 165 pt wide, in BP yellow (`LaunchHouseMiddle`, a 180 x 180 pt picture drawn by
+     references/splash-centre/make_pictures.py; a new name, so a phone that updates doesn't keep the old still's
+     picture), its middle where Duolingo's owl's is: 48.55% down the screen, 424.3 pt on an iPhone 16 Pro, the
+     0.971 multiplier on the screen's middle (`LaunchMotion.nameDown`: change one, change both). It is every
+     launch's only picture (`LaunchHost` draws the same one until the black fades), so the hand-off can't be seen.
+     At the bottom, BlockParty. in white (`LaunchNameWhite`, 179 x 36 pt, Duolingo's word's width), 65 pt above
+     the screen's bottom (`LaunchMotion.nameLift`), its baseline 73 pt up as Duolingo's is.
      iPhone caches this screen: reinstall to see a change.
      (2026-09-18 to 2026-11-01 it was bare paper, Jesse's no-splash call, now reversed.)
 -->
@@ -29,18 +30,18 @@
                         <rect key="frame" x="0.0" y="0.0" width="402" height="874"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchSignature" translatesAutoresizingMaskIntoConstraints="NO" id="launch-footer">
-                                <rect key="frame" x="81" y="750" width="240" height="60"/>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchNameWhite" translatesAutoresizingMaskIntoConstraints="NO" id="launch-footer">
+                                <rect key="frame" x="111.5" y="773" width="179" height="36"/>
                                 <constraints>
-                                    <constraint firstAttribute="width" constant="240" id="launch-footer-w"/>
-                                    <constraint firstAttribute="height" constant="60" id="launch-footer-h"/>
+                                    <constraint firstAttribute="width" constant="179" id="launch-footer-w"/>
+                                    <constraint firstAttribute="height" constant="36" id="launch-footer-h"/>
                                 </constraints>
                             </imageView>
-                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchHouse" translatesAutoresizingMaskIntoConstraints="NO" id="launch-still">
-                                <rect key="frame" x="151" y="210" width="100" height="100"/>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchHouseMiddle" translatesAutoresizingMaskIntoConstraints="NO" id="launch-still">
+                                <rect key="frame" x="111" y="334.33333333333331" width="180" height="180"/>
                                 <constraints>
-                                    <constraint firstAttribute="width" constant="100" id="launch-still-w"/>
-                                    <constraint firstAttribute="height" constant="100" id="launch-still-h"/>
+                                    <constraint firstAttribute="width" constant="180" id="launch-still-w"/>
+                                    <constraint firstAttribute="height" constant="180" id="launch-still-h"/>
                                 </constraints>
                             </imageView>
                         </subviews>
@@ -48,9 +49,9 @@
                         <color key="backgroundColor" red="0.10588235294117647" green="0.09803921568627451" blue="0.047058823529411764" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                             <constraint firstItem="launch-footer" firstAttribute="centerX" secondItem="launch-root-view" secondAttribute="centerX" id="launch-footer-x"/>
-                            <constraint firstItem="launch-root-view" firstAttribute="bottom" secondItem="launch-footer" secondAttribute="bottom" constant="64" id="launch-footer-b"/>
+                            <constraint firstItem="launch-root-view" firstAttribute="bottom" secondItem="launch-footer" secondAttribute="bottom" constant="65" id="launch-footer-b"/>
                             <constraint firstItem="launch-still" firstAttribute="centerX" secondItem="launch-root-view" secondAttribute="centerX" id="launch-still-x"/>
-                            <constraint firstItem="launch-still" firstAttribute="centerY" secondItem="launch-root-view" secondAttribute="centerY" multiplier="0.595" id="launch-still-y"/>
+                            <constraint firstItem="launch-still" firstAttribute="centerY" secondItem="launch-root-view" secondAttribute="centerY" multiplier="0.971" id="launch-still-y"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -60,7 +61,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchHouse" width="100" height="100"/>
-        <image name="LaunchSignature" width="240" height="60"/>
+        <image name="LaunchHouseMiddle" width="180" height="180"/>
+        <image name="LaunchNameWhite" width="179" height="36"/>
     </resources>
 </document>
