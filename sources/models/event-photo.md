@@ -110,6 +110,15 @@ neighbour's feed, the way the post's best picture would on Instagram:
   person or thing: La Playette's front for a story on La Playette, the school for the school's story. A picture of the
   town in general does not (the water tower, the city sign, City Hall on a story that is not about City Hall): pick
   none, the story stays a card with words. Never a logo, never the outlet's own default picture.
+- Such a story also comes with its page's own words, when the page gives them (BP app area-news 08): `page_title`
+  and `page_says`, the story page's own headline and summary, and each picture's `file_name`, the name the outlet
+  gave the file. Read them with our title to name the story and to caption its picture: a file name often says what
+  the picture shows (`attachment-2026-vs-concordia-8-2.jpg` on a story about five Johnnies' honors is a Saint John's
+  game, and runs; Jesse, 2026-12-24: yes to this photo on the story), and a camera's number (`DSC_9046.jpg`) says
+  nothing. `page_says` tells the story, not the picture: name a person in a caption only when the picture plainly
+  shows that one person. These words never make a picture the story's own: the town in general (a file named
+  `water-tower` on a story that is not about the water tower), a logo and the outlet's default picture
+  (`og-share-image.png`, `bg-hero.jpg`) still get none, whatever the story says.
 
 ## Answer
 
