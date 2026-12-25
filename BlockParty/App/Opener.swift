@@ -386,7 +386,13 @@ final class Opener {
             return nil
         }
         return Task {
-            if let post = await readPost(id) { push(PostRoute(post: post)) } else { open(.tab(.town)) }
+            guard let post = await readPost(id) else {
+                open(.tab(.town))
+                return
+            }
+            // Its page's bubble says the read's count, whatever the sheet left (BP app break-it 29, 52).
+            CommentThread.read(posts: [post])
+            push(PostRoute(post: post))
         }
     }
 
