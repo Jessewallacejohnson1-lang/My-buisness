@@ -2261,6 +2261,7 @@ async function busyFriday() {
     e[title] = await add(title, '2026-10-09', { start_time: start, source_name: title });
     await tagged(e[title], interests);
   }
+  await db.exec(`update public.club_events set image_url = 'https://x/a.jpg'`);
   // The job's order: the game is the Town's top pick. The late show isn't a standout.
   await standouts('2026-10-09', [e['Watch party'], e['Pancake breakfast'], e['Theology on Tap'], e['Bird walk'], e['Fix-It Clinic']]);
   return e;
@@ -2273,9 +2274,9 @@ test('Event of the day: each part of the day gets the standout that fits you, el
   await signIn(ME, []);
   assert.deepEqual(await picks('2026-10-09 07:00'), ['Pancake breakfast', 'Fix-It Clinic', 'Watch party'], 'no interests');
   await signIn(YOU, ['faith', 'outdoors']);
-  assert.deepEqual(await picks('2026-10-09 07:00'), ['Bird walk', 'Fix-It Clinic', 'Theology on Tap']);
+  assert.deepEqual(await picks('2026-10-09 07:00'), ['Bird walk', 'Theology on Tap'], 'and the pick that shares nothing waits');
   await signIn(ME, ['watch_sports', 'coffee']);
-  assert.deepEqual(await picks('2026-10-09 07:00'), ['Pancake breakfast', 'Fix-It Clinic', 'Watch party']);
+  assert.deepEqual(await picks('2026-10-09 07:00'), ['Watch party']);
 });
 
 test("Event of the day: Going keeps your pick, and Going to another standout doesn't take its spot", async () => {
@@ -2285,9 +2286,7 @@ test("Event of the day: Going keeps your pick, and Going to another standout doe
   await db.query('insert into public.event_rsvps (event_id, user_id) values ($1, $3), ($2, $3)',
                  [e['Theology on Tap'], e['Watch party'], YOU]);
   await db.exec('set role authenticated');
-  assert.deepEqual(await ofTheDay('2026-10-09 07:00'), [
-    { title: 'Pancake breakfast', rsvpd: false }, { title: 'Fix-It Clinic', rsvpd: false },
-    { title: 'Theology on Tap', rsvpd: true }]);
+  assert.deepEqual(await ofTheDay('2026-10-09 07:00'), [{ title: 'Theology on Tap', rsvpd: true }]);
 });
 
 test('Event of the day: one that is over leaves, the next takes its spot, and none left is none', async () => {
@@ -2414,7 +2413,7 @@ test('Event of the day: Interests one tap picks are one thing in common; no phot
   await db.exec('reset role');
   await db.query('update public.club_events set image_url = null where id = $1', [e['Bird walk']]);
   await signIn(ME, ['outdoors']);
-  assert.deepEqual(await picks(at), ['Bird walk', 'Fix-It Clinic', 'Watch party'], 'yours with no photo holds nothing back');
+  assert.deepEqual(await picks(at), TOWN_PICKS, 'yours with no photo never takes a spot, nor holds one back');
   // Of two that fit, the one with a photo, or the app would show none that evening.
   await db.exec('reset role');
   await db.query('update public.club_events set image_url = null where id = $1', [e['Theology on Tap']]);
@@ -2439,6 +2438,10 @@ test('Event of the day: once you have seen yours, the picks that share nothing a
   await signIn(ME, ['live_music', 'bars']);
   assert.deepEqual(await picks('2026-10-09 07:20'), ['Jazz at the winery'], 'the visit you are on');
   assert.deepEqual(await picks('2026-10-09 08:00'), ['Pancake breakfast', 'Fix-It Clinic', 'Jazz at the winery'], 'the next');
+  // Passed again in the list at 8:02: they stay.
+  await viewed(e['Jazz at the winery'], ME, '2026-10-09 08:02');
+  await signIn(ME, ['live_music', 'bars']);
+  assert.deepEqual(await picks('2026-10-09 08:12'), ['Pancake breakfast', 'Fix-It Clinic', 'Jazz at the winery'], 'seen again');
 });
 
 test('Event of the day: your game that is over holds nothing back, as the app passes over it (event-of-the-day 05)', async () => {
@@ -2471,6 +2474,15 @@ test('Event of the day: a friend Going counts as one, and Going yourself moves n
   await goes(mic, ANNA);
   await signIn(ME, []);
   assert.deepEqual(await picks(at), ['Fall fair'], 'a friend Going alone');
+  // To one of the morning's picks with no photo: the one with a photo keeps the evening.
+  await db.exec('reset role');
+  await db.query('update public.club_events set image_url = null where id = $1', [mic]);
+  await db.query(`insert into public.daily_standouts (town, day, event_id, rank, why) values ('st-joseph-mn', $1, $2, 5, 'why')`, [day(1), mic]);
+  await signIn(ME, []);
+  assert.deepEqual(await picks(at), ['Fall fair'], 'a friend Going to one the app would pass over');
+  await db.exec('reset role');
+  await db.query('delete from public.daily_standouts where event_id = $1', [mic]);
+  await db.query(`update public.club_events set image_url = 'https://x/a.jpg' where id = $1`, [mic]);
   await signIn(ME, ['live_music']);
   assert.deepEqual(await picks(at), ['Open mic'], 'a friend Going and one Interest: two in common');
   await goes(mic, ME);
@@ -3263,6 +3275,7 @@ async function gameNight(title = 'Cathedral Volleyball vs Sartell', more = {}) {
   const g = await game(title, FRIDAY, 'Volleyball', ['cathedral', 'sartell'], { importance: 3, category: 'watch_sports', ...more });
   const fair = await add('Fall fair', FRIDAY, { start_time: '6 PM', source_name: 'Fair board' });
   await tagged(fair, ['festivals']);
+  await db.exec(`update public.club_events set image_url = 'https://x/a.jpg'`);
   await standouts(FRIDAY, [g, fair]);
   return { g, fair };
 }
@@ -3344,7 +3357,8 @@ test("Event of the day: below varsity is nobody's, a game or a meet, followed or
                          { start_time: '5 PM', source_name: 'Sartell High School', category: 'watch_sports' });
   await db.query(`update public.club_events set followers_only = true, activity_team = 'sartell',
                   activity_name = 'Swimming and Diving, Boys' where id = $1`, [meet]);
-  await db.exec(`delete from public.daily_standouts`);
+  // Without the varsity game, which is its follower's, picked or not (05).
+  await db.exec(`delete from public.daily_standouts; delete from public.club_events where title = 'Cathedral Volleyball vs Sartell'`);
   await standouts(FRIDAY, [meet]);
   assert.deepEqual(await picksOf(ME, fan), [], 'a JV meet, the only standout');
   // Big or not.
@@ -3363,8 +3377,8 @@ test('Event of the day: with only games on the list for the evening, whoever fol
   const at = async (time, who, more) => { await picksOf(who, more); return picks(`${FRIDAY} ${time}`); };
   assert.deepEqual(await at('07:00', null), ['Bake sale'], 'signed out: the morning, and no evening');
   assert.deepEqual(await at('15:00', null), [], 'once the morning is over, nothing');
-  assert.deepEqual(await at('07:00', ME, { interests: ['watch_sports'] }), ['Bake sale', 'Cathedral Volleyball vs Sartell'],
-                   'a Watch sports pick has both');
+  assert.deepEqual(await at('07:00', ME, { interests: ['watch_sports'] }), ['Cathedral Volleyball vs Sartell'],
+                   'a Watch sports pick has the game, and the bake sale waits (05)');
 });
 
 test("Event of the day: a day the job wrote nothing, a plain game is never the fallback but for its own people", async () => {
@@ -3391,6 +3405,7 @@ test('Event of the day: what you follow counts as one more shared Interest, a te
   await reset();
   const sale = await atPlace('Trunk show', FRIDAY, { start_time: '6 PM' });
   const other = await add('Fall fair', FRIDAY, { start_time: '6 PM', source_name: 'Fair board' });
+  await db.exec(`update public.club_events set image_url = 'https://x/a.jpg'`);
   await standouts(FRIDAY, [other, sale]);
   await signIn(ME);
   assert.deepEqual(await picks(NOON), FAIR, 'following nothing: the higher rank');

@@ -107,8 +107,8 @@ as $$
   ),
   -- Each part's Event that fits you best. One the morning didn't pick needs two things in common, or one you follow, and
   -- a photo. It is never routine business, a show that also ran in the 3 days before (the morning job's `first_day_only`),
-  -- or from a host you said Not interested to. Of those that fit you, one the app can draw goes first. A tie goes to the morning's picks by rank, then to importance and the
-  -- earlier start. Going doesn't move it.
+  -- or from a host you said Not interested to. One the app can't draw fits nobody. A tie goes to the morning's picks by
+  -- rank, then to importance and the earlier start. Going doesn't move it.
   mine as (
     select distinct on (s.part) s.* from fits s
     where s.rank is not null
@@ -121,7 +121,7 @@ as $$
                            join public.club_events h on h.id = n.item_id
                            where n.lowers and s.host <> ''
                              and s.host = coalesce(h.club_id::text, h.source_name, h.submitted_by::text, '')))
-    order by s.part, (s.fit > 0 and s.drawn) desc, s.fit desc, s.rank nulls last, s.importance desc, s.hour nulls last, s.id
+    order by s.part, case when s.drawn then s.fit else 0 end desc, s.rank nulls last, s.importance desc, s.hour nulls last, s.id
   ),
   -- The job wrote nothing today: the feed's top Event, never routine business (importance 1). One
   -- you're Going to comes first, since the feed lowers an Event you acted on and Going would
@@ -134,14 +134,15 @@ as $$
   ),
   -- Yours first (Jesse, 2026-12-24): the app shows the earliest pick, so while one that shares something with you is on or
   -- still to come, the parts' picks that share nothing wait. The app shows a poster once a day, so they are back once you
-  -- have seen yours: from half an hour after, so nothing changes in the visit you're on.
+  -- have seen yours: from half an hour after or your second look, so nothing changes in the visit you're on.
   picked as (
     select m.id, m.part, m.ordinality from mine m
     where m.fit > 0
        or not exists (select 1 from mine y cross join town
                       where y.fit > 0 and y.drawn
                         and not exists (select 1 from private.my_seen(p_now) v
-                                        where v.item_id = y.id and v.day = town.today and v.last_at < p_now - interval '30 minutes'))
+                                        where v.item_id = y.id and v.day = town.today
+                                          and (v.times > 1 or v.last_at < p_now - interval '30 minutes')))
     union all
     select f.id, f.part, f.ordinality from fallback f
   )
