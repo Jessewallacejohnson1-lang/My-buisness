@@ -17,7 +17,7 @@
 -- Stories: tests/delete_account.test.mjs.
 --
 -- Roll back: the previous copy of each function (clear_account_rows 20261122174712, get_my_going 20261103003807,
--- get_my_likes 20261130045411, town_calendar_events and get_calendar_order 20261222164908, feed_judge
+-- get_my_likes 20261225172301, town_calendar_events and get_calendar_order 20261222164908, feed_judge
 -- 20261225172125, the Town feed 20261224043937).
 
 -- From 20261122174712_admin_and_edit_group.sql.
@@ -74,7 +74,7 @@ as $$
   order by m.event_date, m.title, m.id
 $$;
 
--- From 20261130045411_one_news_card.sql; the one line that left out an Event with no author.
+-- From 20261225172301_comment_counts.sql; the one line that left out an Event with no author.
 create or replace function public.get_my_likes(p_from date, p_now timestamptz default now())
 returns table (card jsonb, news jsonb)
 language sql
@@ -102,7 +102,10 @@ as $$
              'created_at', n.shows_at, 'leaves_at', n.leaves_at,
              'place_picture', n.place_picture, 'description', n.blurb,
              'kind', 'news'::text, 'source_url', n.source_url,
-             'poster', n.poster,
+             -- Its comments as its sheet lists them, in get_community_stories' words: none sent at 0.
+             'poster', nullif(coalesce(n.poster, '{}'::jsonb)
+                              || jsonb_strip_nulls(jsonb_build_object('comments', nullif(private.comment_count(n.id), 0))),
+                              '{}'::jsonb),
              'heart_count', n.heart_count, 'hearted', n.hearted) as news
     from private.news_cards(array(select l.item_id from public.news_likes l where l.user_id = auth.uid()), p_now) n
   )
