@@ -104,3 +104,95 @@ test('only the edge function can call it', async () => {
   await assert.rejects(as('anon', null, `select public.clear_account_rows('${LEAVING}')`), /permission denied/);
   assert.equal((await events()).length, 7);
 });
+
+// An Owner's posts as their Place (BP app break-it 31): the business cancelled nothing, one person left the app. The
+// Place's Events still to come stay live, on every list a neighbour reads; the rest goes as the person's own does.
+const CAFE = 'own-cafe';
+const PAGE = id('c1');
+const [BINGO, QUIET_NIGHT, OLD_BINGO, PATIO, FAIR, OWN_PARTY] = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map(id);
+const CAFE_PHOTO = 'https://example.test/place-photos/own-cafe.webp';
+
+async function resetPlace() {
+  await db.exec(`delete from private.chat_reports; delete from public.club_events; delete from auth.users;
+    delete from public.place_photos; delete from public.places; delete from public.town_pages;
+    delete from vault.decrypted_secrets; delete from fake.calls;
+    insert into vault.decrypted_secrets values ('push_send_key', 'send-only-key');
+    insert into auth.users (id) values ('${LEAVING}'), ('${NEIGHBOR}');
+    insert into public.town_profiles (user_id, display_name) values ('${LEAVING}', 'Avery'), ('${NEIGHBOR}', 'Blake');
+    insert into public.places (id, name, lat, lon, family, primary_type, entry_id)
+      values ('${id('c2')}', 'Own Cafe', 45.56, -94.32, 'business', 'cafe', '${CAFE}');
+    insert into public.place_photos (entry_id, url, source_url, position, kind, status)
+      values ('${CAFE}', '${CAFE_PHOTO}', 'https://example.test/', 0, 'photo', 'live');
+    insert into public.town_pages (id, town, slug, name, kind, source_name)
+      values ('${PAGE}', 'st-joseph-mn', 'fair', 'Joetown Fair', 'Organizer', 'Joetown Fair');
+    insert into public.place_claims (user_id, kind, target, state, proof) values ('${LEAVING}', 'place', '${CAFE}', 'linked', 'jesse');
+    insert into public.club_events (id, title, status, kind, category, submitted_by, event_date, image_url, as_place, as_page) values
+      ('${BINGO}', 'Music Bingo', 'approved', 'event', 'other', '${LEAVING}', current_date + 7, '${PHOTO}', '${CAFE}', null),
+      ('${QUIET_NIGHT}', 'Quiet night', 'approved', 'event', 'other', '${LEAVING}', current_date + 8, '${PHOTO}', '${CAFE}', null),
+      ('${OLD_BINGO}', 'Last week''s Bingo', 'approved', 'event', 'other', '${LEAVING}', current_date - 7, '${PHOTO}', '${CAFE}', null),
+      ('${PATIO}', 'Dogs welcome on the patio', 'approved', 'post', 'other', '${LEAVING}', null, '${PHOTO}', '${CAFE}', null),
+      ('${FAIR}', 'Fair kickoff', 'approved', 'event', 'other', '${LEAVING}', current_date + 9, null, null, '${PAGE}'),
+      ('${OWN_PARTY}', 'Avery''s block party', 'approved', 'event', 'other', '${LEAVING}', current_date + 7, '${PHOTO}', null, null);
+    insert into public.event_rsvps (event_id, user_id) values
+      ('${BINGO}', '${LEAVING}'), ('${BINGO}', '${NEIGHBOR}'),
+      ('${OLD_BINGO}', '${NEIGHBOR}'), ('${OWN_PARTY}', '${NEIGHBOR}');
+    insert into public.event_likes (event_id, user_id) values ('${QUIET_NIGHT}', '${NEIGHBOR}');`);
+}
+
+/** What `fn` gives the neighbour, as the ids of its Event cards. */
+const reads = async (sql) => (await as('authenticated', NEIGHBOR, sql)).rows.map((r) => r.id);
+/** The neighbour's Going as whole cards: Music Bingo alone. */
+const cards = async () => (await as('authenticated', NEIGHBOR,
+  'select card from public.get_my_going(current_date, current_date + 30)')).rows.map((r) => r.card);
+const alerts = async () => (await db.query('select content from fake.calls')).rows.map((r) => JSON.parse(r.content).body);
+
+test("an Owner leaves: the Place's Events to come stay live with no author, a Going or none; the rest goes as their own does", async () => {
+  await resetPlace();
+  await clear();
+  await db.exec(`delete from auth.users where id = '${LEAVING}'`);
+  const left = await events();
+  assert.deepEqual(left.map((e) => e.id), [BINGO, QUIET_NIGHT, FAIR, OWN_PARTY].sort(),
+    'the Place\'s past Event and its post go, as the person\'s own do');
+  for (const e of left) {
+    assert.equal(e.submitted_by, null);
+    assert.equal(e.image_url, null, 'the photo file goes with the account');
+    assert.equal(e.cancelled, e.id === OWN_PARTY, 'only the person\'s own Event is Canceled');
+  }
+});
+
+test("nobody Going to the Place's Event is told it was canceled", async () => {
+  await resetPlace();
+  await clear();
+  await db.exec(`delete from auth.users where id = '${LEAVING}'`);
+  assert.deepEqual(await alerts(), ["Avery's block party is canceled."]);
+  const told = (await as('authenticated', NEIGHBOR, 'select card from public.get_my_changes()')).rows;
+  assert.deepEqual(told.map((r) => r.card.id), [OWN_PARTY]);
+});
+
+test("a neighbour still finds the Place's Events: Town feed, Going, Liked, the Calendar", async () => {
+  await resetPlace();
+  await clear();
+  await db.exec(`delete from auth.users where id = '${LEAVING}'`);
+  const kept = [BINGO, QUIET_NIGHT, FAIR].sort();
+  const feed = await reads(`select id from public.get_town_feed(now(), true) where kind = 'event'`);
+  assert.deepEqual(feed.filter((x) => kept.includes(x)).sort(), kept, 'the Town feed');
+  assert.deepEqual(await reads(`select card->>'id' as id from public.get_my_going(current_date, current_date + 30)`), [BINGO], 'Going');
+  assert.deepEqual(await reads(`select card->>'id' as id from public.get_my_likes(current_date) where card is not null`),
+    [QUIET_NIGHT], 'Liked');
+  const calendar = await reads(`select card->>'id' as id from public.get_town_calendar(now())`);
+  assert.deepEqual(calendar.filter((x) => kept.includes(x)).sort(), kept, 'the Calendar');
+  const order = await reads('select id from public.get_calendar_order(now())');
+  assert.deepEqual(order.filter((x) => kept.includes(x)).sort(), kept, 'the Calendar\'s order');
+  const [bingo] = await cards();
+  assert.equal(bingo.cancelled, false);
+  assert.equal(bingo.going_count, 1, 'the Owner\'s own Going left with them');
+});
+
+test("the kept Event's card shows the Place: its name on the host line and the Place's picture where the photo was", async () => {
+  await resetPlace();
+  await clear();
+  await db.exec(`delete from auth.users where id = '${LEAVING}'`);
+  const [card] = await cards();
+  assert.equal(card.host?.name, 'Own Cafe');
+  assert.equal(card.place_picture?.url, CAFE_PHOTO);
+});
