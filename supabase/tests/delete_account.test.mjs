@@ -135,13 +135,13 @@ async function resetPlace() {
       ('${OWN_PARTY}', 'Avery''s block party', 'approved', 'event', 'other', '${LEAVING}', current_date + 7, '${PHOTO}', null, null);
     insert into public.event_rsvps (event_id, user_id) values
       ('${BINGO}', '${LEAVING}'), ('${BINGO}', '${NEIGHBOR}'),
-      ('${OLD_BINGO}', '${NEIGHBOR}'), ('${OWN_PARTY}', '${NEIGHBOR}');
-    insert into public.event_likes (event_id, user_id) values ('${QUIET_NIGHT}', '${NEIGHBOR}');`);
+      ('${OLD_BINGO}', '${NEIGHBOR}'), ('${OWN_PARTY}', '${NEIGHBOR}'), ('${FAIR}', '${NEIGHBOR}');
+    insert into public.event_likes (event_id, user_id) values ('${QUIET_NIGHT}', '${NEIGHBOR}'), ('${FAIR}', '${NEIGHBOR}');`);
 }
 
 /** What `fn` gives the neighbour, as the ids of its Event cards. */
 const reads = async (sql) => (await as('authenticated', NEIGHBOR, sql)).rows.map((r) => r.id);
-/** The neighbour's Going as whole cards: Music Bingo alone. */
+/** The neighbour's Going as whole cards, Music Bingo first. */
 const cards = async () => (await as('authenticated', NEIGHBOR,
   'select card from public.get_my_going(current_date, current_date + 30)')).rows.map((r) => r.card);
 const alerts = async () => (await db.query('select content from fake.calls')).rows.map((r) => JSON.parse(r.content).body);
@@ -176,9 +176,9 @@ test("a neighbour still finds the Place's Events: Town feed, Going, Liked, the C
   const kept = [BINGO, QUIET_NIGHT, FAIR].sort();
   const feed = await reads(`select id from public.get_town_feed(now(), true) where kind = 'event'`);
   assert.deepEqual(feed.filter((x) => kept.includes(x)).sort(), kept, 'the Town feed');
-  assert.deepEqual(await reads(`select card->>'id' as id from public.get_my_going(current_date, current_date + 30)`), [BINGO], 'Going');
+  assert.deepEqual(await reads(`select card->>'id' as id from public.get_my_going(current_date, current_date + 30)`), [BINGO, FAIR], 'Going');
   assert.deepEqual(await reads(`select card->>'id' as id from public.get_my_likes(current_date) where card is not null`),
-    [QUIET_NIGHT], 'Liked');
+    [QUIET_NIGHT, FAIR], 'Liked');
   const calendar = await reads(`select card->>'id' as id from public.get_town_calendar(now())`);
   assert.deepEqual(calendar.filter((x) => kept.includes(x)).sort(), kept, 'the Calendar');
   const order = await reads('select id from public.get_calendar_order(now())');
@@ -205,12 +205,17 @@ test("the morning judge leaves the kept Event as it is: no author, and still not
     await db.exec(`discard plans; set role watch; set request.jwt.claims = '{"role": "watch"}'`);
     try {
       return (await db.query('select public.feed_judge($1) as said',
-        [JSON.stringify({ event_id: FAIR, title: 'Fair kickoff', read_as: 'abc', why: 'the post', ...verdict })])).rows[0].said;
+        [JSON.stringify({ title: 'x', read_as: 'abc', why: 'the post', ...verdict })])).rows[0].said;
     } finally { await db.exec('reset role; reset request.jwt.claims'); }
   };
-  // Nobody is Going to the Fair's kickoff and nobody Hearted it, so only its being the page's own keeps it.
-  assert.equal(await judge({ outcome: 'taken out', reason: 'other' }), 'left');
-  assert.equal(await judge({ outcome: 'fixed', fix: { title: 'Kickoff' } }), 'left');
-  const { rows } = await db.query(`select title, status from public.club_events where id = '${FAIR}'`);
-  assert.deepEqual(rows, [{ title: 'Fair kickoff', status: 'approved' }]);
+  // A fix is refused for a found Event only when it isn't one: the Place's, then the page's.
+  assert.equal(await judge({ event_id: BINGO, outcome: 'fixed', fix: { title: 'Bingo' } }), 'left');
+  assert.equal(await judge({ event_id: FAIR, outcome: 'fixed', fix: { title: 'Kickoff' } }), 'left');
+  // Nobody is Going to the quiet night, so only its being the Place's own keeps it from being taken out.
+  await db.exec('delete from public.event_likes');
+  assert.equal(await judge({ event_id: QUIET_NIGHT, outcome: 'taken out', reason: 'other' }), 'left');
+  const { rows } = await db.query(`select title, status from public.club_events where id = any($1) order by id`,
+    [[BINGO, QUIET_NIGHT, FAIR]]);
+  assert.deepEqual(rows, [{ title: 'Music Bingo', status: 'approved' }, { title: 'Quiet night', status: 'approved' },
+    { title: 'Fair kickoff', status: 'approved' }]);
 });
