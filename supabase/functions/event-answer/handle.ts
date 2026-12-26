@@ -39,15 +39,15 @@ export const tidy = (text: unknown) => typeof text === 'string' ? text.trim().re
 // `{ interests }`, empty when nothing was read.
 export async function handle(body: any, caller: string, admin: SupabaseClient, ask: Ask): Promise<{ status: number, body: unknown }> {
   const reply = (interests: string[], status = 200) => ({ status, body: { interests } })
-  const answer = tidy(body?.answer)
-  if (!answer || [...answer].length > LIMIT) return reply([], 400)
+  // Cut to the column's 60, counted as the database counts: an emoji the phone counts as one letter can be several.
+  const answer = [...tidy(body?.answer)].slice(0, LIMIT).join('').trim()
+  if (!answer) return reply([], 400)
 
-  // Only during onboarding, and once for each answer: the model is never asked twice for the same words, nor after
-  // onboarding ends. A neighbour who never finishes could still send new words each time; each is one short read.
-  const { data: row, error } = await admin.from('town_profiles').select('event_answer, onboarded_at').eq('user_id', caller).maybeSingle()
+  // Only during onboarding: the app sends each answer once, when the birthday page is left, and never after onboarding
+  // ends. A neighbour who never finishes could still send new words each time; each is one short read.
+  const { data: row, error } = await admin.from('town_profiles').select('onboarded_at').eq('user_id', caller).maybeSingle()
   if (error) return reply([], 502)
   if (row?.onboarded_at) return reply([], 403)
-  if (row?.event_answer === answer) return reply([])
   const { error: kept } = await admin.from('town_profiles').upsert({ user_id: caller, event_answer: answer }, { onConflict: 'user_id' })
   if (kept) return reply([], 502)
 

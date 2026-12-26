@@ -251,15 +251,15 @@ final class OnboardingStore {
     var eventAnswer: String {
         didSet { defaults.set(eventAnswer, forKey: Self.eventKey) }
     }
-    /// The words `readEvent` last took, so the same ones never go twice and a pick taken off on Interests stays off.
+    /// The words `readEvent` last read, so the same ones never go twice and a pick taken off on Interests stays off.
     private var eventSent: String? {
         didSet { defaults.set(eventSent, forKey: Self.eventSentKey) }
     }
     /// The event answer's read while it is out.
     private(set) var eventRead: Task<Void, Never>?
     /// The server's read of the event answer (`event-answer`, onboarding 74): the Interests it names, none when it
-    /// can't tell. A test run sends nothing.
-    var readEvent: (String) async -> [String] = { answer in
+    /// can't tell, nil when it gave no answer. A test run sends nothing.
+    var readEvent: (String) async -> [String]? = { answer in
         AuthStore.isTestRun ? [] : await ProfileAPI(.app).eventInterests(answer)
     }
     /// "Come back when you're 13" is up over the birthday step.
@@ -626,14 +626,19 @@ final class OnboardingStore {
 
     /// Leaving the birthday page at 13 or older (BP app onboarding 74; `next` stops an under-13 first, so nothing they
     /// type leaves the phone): the event answer goes to the server, once for its words, and the Interests it reads come
-    /// back picked while Interests is still ahead or up. A slow or failed read picks nothing. Under 18, no bars, as
-    /// their feed shows none (`picks`).
+    /// back picked while Interests is still ahead, so nothing changes under the neighbour's eyes. A slow read picks
+    /// nothing; one with no answer lets the same words go again next time. Under 18, no bars, as their feed shows none
+    /// (`picks`).
     private func sendEvent() {
         guard birthday != nil, let event, event != eventSent else { return }
         eventSent = event
         eventRead = Task { [readEvent] in
-            let read = Interests.onRows(Interests.migrate(await readEvent(event)))
-            guard !Task.isCancelled, !finished, step.rawValue <= OnboardingStep.interests.rawValue else { return }
+            guard let answer = await readEvent(event) else {
+                if !Task.isCancelled, eventSent == event { eventSent = nil }
+                return
+            }
+            let read = Interests.onRows(Interests.migrate(answer))
+            guard !Task.isCancelled, !finished, step.rawValue < OnboardingStep.interests.rawValue else { return }
             interests += read.filter { !interests.contains($0) && !(under18 && $0 == "bars") }
         }
     }

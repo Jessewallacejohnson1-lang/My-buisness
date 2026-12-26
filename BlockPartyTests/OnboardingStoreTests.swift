@@ -519,7 +519,7 @@ final class OnboardingStoreTests: XCTestCase {
         await teen.eventRead?.value
         XCTAssertEqual(teen.interests, ["outdoors", "games"])
 
-        // A slow read that lands once Interests is behind picks nothing the neighbour never saw.
+        // A slow read that lands once Interests is up picks nothing: nothing changes under the neighbour's eyes.
         defaults.removePersistentDomain(forName: "OnboardingStoreTests")
         var answer: CheckedContinuation<[String], Never>?
         let slow = OnboardingStore(defaults: defaults)
@@ -530,11 +530,27 @@ final class OnboardingStoreTests: XCTestCase {
         slow.birthday = day("1990-05-01")
         slow.next()
         slow.interests = ["coffee", "faith", "outdoors"]
-        while slow.step.rawValue <= OnboardingStep.interests.rawValue { slow.next() }
+        while slow.step != .interests { slow.next() }
         while answer == nil { await Task.yield() }
         answer?.resume(returning: ["live_music"])
         await slow.eventRead?.value
         XCTAssertEqual(slow.interests, ["coffee", "faith", "outdoors"])
+    }
+
+    func testAReadWithNoAnswerLetsTheSameWordsGoAgain() async {
+        var sends: [String] = []
+        var answers: [[String]?] = [nil, ["live_music"]]
+        let store = eventStore([])
+        store.readEvent = { sends.append($0); return answers.removeFirst() }
+        store.birthday = day("1990-05-01")
+        store.next()
+        await store.eventRead?.value
+        XCTAssertEqual(store.interests, [])
+        store.back()
+        store.next()
+        await store.eventRead?.value
+        XCTAssertEqual(sends, ["Joetown Rocks", "Joetown Rocks"], "no signal the first time: the words go again")
+        XCTAssertEqual(store.interests, ["live_music"])
     }
 
     // MARK: The kids page (BP app onboarding 75)

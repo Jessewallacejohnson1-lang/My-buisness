@@ -71,12 +71,13 @@ struct ProfileAPI {
     }
 
     /// The Interests the server reads in onboarding's event answer (`event-answer`, BP app onboarding 74), which also
-    /// keeps the words on your row; none when it can't tell, has read these words before, or gets no answer. Showing
-    /// samples, nothing goes out.
-    func eventInterests(_ answer: String) async -> [String] {
-        guard db.mode == .live, let data = try? await db.invoke("event-answer", ["answer": answer]) else { return [] }
+    /// keeps the words on your row; none when it can't tell, nil when it gives no answer (no signal, the server down).
+    /// Showing samples, nothing goes out.
+    func eventInterests(_ answer: String) async -> [String]? {
+        guard db.mode == .live else { return [] }
+        guard let data = try? await db.invoke("event-answer", ["answer": answer]) else { return nil }
         struct Answer: Decodable { let interests: [String] }
-        return (try? JSONDecoder().decode(Answer.self, from: data))?.interests ?? []
+        return (try? JSONDecoder().decode(Answer.self, from: data))?.interests
     }
 
     /// Whether a name, photo or bio of yours still waits for the two checks (`my_profile_edit_waits`): one that got

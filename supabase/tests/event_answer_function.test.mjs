@@ -73,13 +73,6 @@ test('an answer it can\'t read gives nothing, kept all the same', async () => {
   }
 });
 
-test('the same words twice ask the model once', async () => {
-  const model = fakeModel({ interests: ['live_music'] });
-  const out = await handle({ answer: 'Joetown Rocks' }, ME, fakeDb({ row: { event_answer: 'Joetown Rocks', onboarded_at: null } }), model.ask);
-  assert.deepEqual(out, { status: 200, body: { interests: [] } });
-  assert.equal(model.asked.length, 0);
-});
-
 test('after onboarding, no read', async () => {
   const model = fakeModel({ interests: ['live_music'] });
   const db = fakeDb({ row: { event_answer: null, onboarded_at: '2026-12-26T01:00:00Z' } });
@@ -89,15 +82,21 @@ test('after onboarding, no read', async () => {
   assert.ok(!db.calls.some((c) => c.upsert));
 });
 
-test('no words, too many or not words: refused, nothing kept, nothing asked', async () => {
-  for (const answer of ['', '   ', 'x'.repeat(LIMIT + 1), 42, undefined]) {
+test('no words or not words: refused, nothing kept, nothing asked', async () => {
+  for (const answer of ['', '   ', 42, undefined]) {
     const db = fakeDb();
     const model = fakeModel({ interests: ['live_music'] });
     const out = await handle({ answer }, ME, db, model.ask);
     assert.equal(out.status, 400);
     assert.equal(db.calls.length + model.asked.length, 0);
   }
-  assert.equal((await handle({ answer: 'é'.repeat(LIMIT) }, ME, fakeDb(), fakeModel({ interests: [] }).ask)).status, 200);
+});
+
+test('past 60, cut to the column\'s 60 as the database counts them', async () => {
+  const db = fakeDb();
+  const family = '👨‍👩‍👧';   // one letter on the phone, five here
+  assert.equal((await handle({ answer: 'x'.repeat(56) + family }, ME, db, fakeModel({ interests: [] }).ask)).status, 200);
+  assert.equal([...db.calls.find((c) => c.upsert).row.event_answer].length, LIMIT);
 });
 
 test('a database that fails keeps the model out', async () => {
