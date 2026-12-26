@@ -86,6 +86,9 @@ or its `docs/rules/` file and leaves here.
   Hygge brand: never use or mention them (Jesse).
 - 2026-09-27 — The tab bar copies Instagram's: icons only, all ink, the selected one filled;
   the You tab shows the neighbour's photo (Jesse).
+- 2026-12-26 — Words a person reads spell the app BlockParty, one word, an AI check's reason included (its rule
+  names the app, and the reason repeats it); a test in `moderate_post_function.test.mjs` fails on the two-word
+  spelling there. VoiceOver labels keep "Block Party" (Jesse, break-it 33's Check-in 2: "make sure it says BlockParty").
 - 2026-09-10 — The logo is the plain name: "BlockParty." (no space, trailing period), heavy
   rounded retro serif, black on bright yellow, no other mark. The app icon is a Robinhood-black (`#1B190C`, Jesse 2026-12-20) house with a
   chimney on the same yellow (2026-12-18, Jesse's Icon Composer file `BlockParty/AppIcon.icon`;

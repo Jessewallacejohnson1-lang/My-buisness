@@ -1,7 +1,7 @@
 //
 //  SearchPage.swift
-//  Block Party — the Search tab: "BlockParty." and a search field over, with nothing typed, the photo tiles
-//  that push each pill's page and what is around town (`SearchAtRest`, BP app five-tabs 04, backlog 89).
+//  Block Party — the Search tab: "BlockParty." and a search field over, with nothing typed, the map and the photo
+//  tiles that push each pill's page (`SearchAtRest`, BP app five-tabs 04, backlog 89, 137).
 //  Tapping the field shows the recent searches and the filter pills; typing shows results, Groups and
 //  neighbours too. A row's title ("Restaurants ›") opens the whole list, a logo
 //  opens its business (`BusinessPage`) and an Event its Event page.
@@ -241,10 +241,6 @@ struct SearchPage: View {
         .navigationDestination(for: GamesToday.self) { _ in
             GamesTodayPage().environment(model)
         }
-        // Browse by category's chips (backlog 76).
-        .navigationDestination(for: InterestPick.self) { pick in
-            InterestPage(pick: pick).environment(model)
-        }
         .visitTask { await model.load() }
         // The Town tab reads the feed; a launch straight onto Search reads it here.
         .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
@@ -301,7 +297,8 @@ struct SearchPage: View {
                             .padding(.leading, YouButtonMetric.side)
                             .padding(.bottom, SearchMetric.sportsTitleLift + (SearchMetric.sportsWordmark - YouButtonMetric.ring) / 2)
                     }
-                fieldRow
+                SearchField(head: head, words: $model.words, searching: model.searching, focused: $fieldFocused,
+                            submit: submit, cancel: cancel)
                     .padding(.top, SearchMetric.sportsFieldTop)
                 if mode != .rest {
                     chips
@@ -313,92 +310,7 @@ struct SearchPage: View {
         .padding(.bottom, SearchMetric.headBottom)
         // The pill row comes and goes with the content's own spring.
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1), value: mode == .rest)
-        // The page's own ground behind it, opaque down to its foot and fading over the rows under it
-        // (Instagram's top edge): drawn from the screen's top, so on Sports it is the same slice of the fade.
-        .background(alignment: .top) {
-            ground
-                .mask { SoftEdgeMask(scrolled: scrolled) }
-                .padding(.bottom, -SearchMetric.softEdge)
-                .ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-
-    /// The page's ground, from the top of the screen: on Sports its dark warm-grey fade (the mock's); on every other
-    /// pill the app's white (BP app backlog 44).
-    @ViewBuilder private var ground: some View {
-        if sports {
-            SportsFade()
-        } else {
-            Hue.paper
-        }
-    }
-
-    private var fieldRow: some View {
-        ZStack(alignment: .trailing) {
-            field
-                .padding(.trailing, model.searching ? SearchMetric.cancelReserve : 0)
-            Button { cancel() } label: {
-                Text("Cancel")
-                    .font(.sans(16))
-                    .foregroundStyle(Hue.ink)
-                    .frame(height: PageMetric.tapMin)
-                    .contentShape(Rectangle())
-            }
-                .buttonStyle(.press(.dim))
-                .opacity(model.searching ? 1 : 0)
-                .offset(x: model.searching ? 0 : SearchMetric.cancelSlide)
-                .allowsHitTesting(model.searching)
-                .accessibilityHidden(!model.searching)
-        }
-        .padding(.horizontal, SearchMetric.sportsSide)
-        .frame(height: SearchMetric.sportsFieldHeight)
-        .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 1), value: model.searching)
-    }
-
-    private var field: some View {
-        let head = head
-        let shape = Capsule(style: .continuous)
-        return HStack(spacing: 0) {
-            Image(systemName: "magnifyingglass")
-                .font(.glyph(SearchMetric.sportsFieldGlyph, weight: .medium))
-                .foregroundStyle(head.faint)
-                .frame(width: SearchMetric.fieldIcon, height: SearchMetric.fieldIcon)
-                .padding(.leading, SearchMetric.sportsFieldIconLead)
-                .padding(.trailing, SearchMetric.sportsFieldIconGap)
-                .accessibilityHidden(true)
-            TextField(head.prompt, text: $model.words, prompt: Text(head.prompt).foregroundStyle(head.faint))
-                .font(.sans(SearchMetric.sportsFieldGlyph))
-                .foregroundStyle(Hue.ink)
-                .focused($fieldFocused)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .onSubmit(submit)
-            if !model.words.isEmpty {
-                Button {
-                    model.words = ""
-                    fieldFocused = true
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(Hue.surface, Hue.searchClear)
-                        .font(.glyph(17))
-                        .frame(width: SearchMetric.clearSide, height: SearchMetric.clearSide)
-                        .contentShape(Rectangle().inset(by: (SearchMetric.clearSide - PageMetric.tapMin) / 2))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear")
-            }
-        }
-        .frame(height: SearchMetric.sportsFieldHeight)
-        // The whole pill takes the tap, not only the text line (Clear keeps its own).
-        .contentShape(shape)
-        .onTapGesture { fieldFocused = true }
-        // Sports' glass on every pill, ink at 7% (Jesse: "all the search bars have the glass effect the sports page
-        // do", search-titles Check-in 2).
-        .glassEffect(.regular.tint(Hue.ink.opacity(SearchMetric.sportsFieldGlass)), in: shape)
+        .searchHeaderGround(dark: sports, scrolled: scrolled)
     }
 
     private var chips: some View {
@@ -443,26 +355,11 @@ struct SearchPage: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    /// The header's ground: opaque to the header's foot, then the soft edge, raised by what `scrolled` has yet to come,
-    /// so at rest it ends at the header's foot and rides down with the page into its place, never a hard line.
-    private struct SoftEdgeMask: View {
-        let scrolled: BarTravel
-
-        var body: some View {
-            VStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black.opacity(SearchMetric.softEdgeHaze), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: SearchMetric.softEdge)
-            }
-            .offset(y: scrolled.points - SearchMetric.softEdge)
-        }
-    }
-
     // MARK: Content
 
     private var content: some View {
         ZStack {
-            ground.ignoresSafeArea()
+            SearchGround(dark: sports).ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     modeBody
@@ -473,8 +370,8 @@ struct SearchPage: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .scrollRun()
-            // At rest the tiles sit 7 pt under the field, inside the soft edge's reach: it comes in as they pass under
-            // it, so it never washes their tops on a still page. Written only while it changes.
+            // At rest the map sits 15 pt under the field, inside the soft edge's reach: it comes in as it passes under
+            // it, so it never washes its top on a still page. Written only while it changes.
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
                 let shown = mode == .rest ? min(max(y, 0), SearchMetric.softEdge) : SearchMetric.softEdge
                 if scrolled.points != shown { scrolled.points = shown }
@@ -510,27 +407,9 @@ struct SearchPage: View {
                 .transition(.opacity)
             }
         case .results(let chip):
-            // One list, best first, no section titles (search-helpful 03, Instagram's typed results).
-            let matches = model.matches(for: model.words, in: chip)
             // Less anyone you just blocked (ticket 04).
-            let people = book.visible(chip == .all ? model.people.state : .idle)
-            if matches.isEmpty && !people.hasRows {
-                // Nothing here yet: wait for the neighbours' answer and the pill's rows before saying so.
-                if people != .loading && !chip.resultKinds.contains(where: model.isLoading) && !model.findsMoreSoon(in: chip) {
-                    NoMatch(words: model.words.trimmingCharacters(in: .whitespacesAndNewlines),
-                            chips: model.nearby(in: chip),
-                            week: chip == .all || chip == .events ? model.thisWeek : []) { model.words = $0.lowercased() }
-                }
-            } else {
-                // While typing, the words are row 1: a tap, like the keyboard's Search key, puts the keyboard
-                // away on the results (Instagram's words row).
-                if fieldFocused {
-                    QueryRow(words: model.words.trimmingCharacters(in: .whitespacesAndNewlines), glyph: "magnifyingglass",
-                             removable: false) { submit() }
-                }
-                ForEach(matches) { ItemRow(item: $0) }
-                PeopleResults(state: people)
-            }
+            SearchResults(chip: chip, words: $model.words, typing: fieldFocused,
+                          people: book.visible(chip == .all ? model.people.state : .idle), submit: submit)
         }
     }
 
@@ -632,8 +511,6 @@ struct SearchPage: View {
 struct ShelfTitle: View {
     let title: String
     let shelf: SearchShelf?
-    /// The ›, real while a row loads; off for a row with no list of its own (`SearchAtRest`).
-    var chevron = true
     /// What it opens when its list is somewhere other than a pushed page: the Schools row's is the Sports chip.
     var tap: (() -> Void)? = nil
 
@@ -653,11 +530,9 @@ struct ShelfTitle: View {
         HStack(spacing: SearchMetric.titleGap) {
             Text(title)
                 .font(.displaySemi(17))
-            if chevron {
-                Image(systemName: "chevron.right")
-                    .font(.glyph(12, weight: .bold))
-                    .accessibilityHidden(true)
-            }
+            Image(systemName: "chevron.right")
+                .font(.glyph(12, weight: .bold))
+                .accessibilityHidden(true)
         }
         .foregroundStyle(Hue.ink)
         .padding(.top, SearchMetric.titleTop)
@@ -908,7 +783,7 @@ struct PhotoCard: View {
 /// arrive (BP app docs/plans/friends, ticket 02).
 /// Never saved to Recent: a neighbour's name and photo stay off the phone.
 /// Neighbours for the typed words, untitled after the one list (search-helpful 03).
-private struct PeopleResults: View {
+struct PeopleResults: View {
     let state: NeighborSearch.State
 
     var body: some View {
@@ -1114,7 +989,7 @@ struct ItemRow: View {
 }
 
 /// Words searched before: tapping one types them again.
-private struct QueryRow: View {
+struct QueryRow: View {
     let words: String
     /// Recent's clock, or the typed words' magnifier (search-helpful 03).
     var glyph = "clock"
@@ -1181,7 +1056,7 @@ private struct WordChips: View {
 
 /// Nothing matched: one short line, then what Block Party does have, the nearest words and this week's Events,
 /// so Search never ends on a blank page (search-helpful 03, the mock Jesse passed).
-private struct NoMatch: View {
+struct NoMatch: View {
     let words: String
     let chips: [String]
     let week: [SearchItem]

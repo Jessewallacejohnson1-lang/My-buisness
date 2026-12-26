@@ -3,8 +3,8 @@
 //  Block Party — what the Search tab holds: the Town's places from Supabase with their
 //  logos and the photos Block Party saved of them, the city's parks and trails, the neighbour's recent searches, the
 //  neighbours found by name (`NeighborSearch`), the Town's groups (`get_groups`), and the Town feed's
-//  Events (BP app five-tabs 04). With nothing typed it builds the resting page: the part of the
-//  day's row, New in St. Joseph and Around town (`SearchAtRest`).
+//  Events (BP app five-tabs 04). With nothing typed Search shows the map and the tiles (`SearchAtRest`), and each
+//  tile's page its own rows from here.
 //
 //  Reference: Jesse's Search mockup v7 (claude.ai/artifact/Vqb74LLMXipRV8uhpefTo9) and
 //  its five Figma frames, 2026-10-02. Row orders, names and labels follow the mockup.
@@ -615,7 +615,8 @@ final class SearchModel {
     /// reference-aware search (`TownSearch`): a row found only with a typo shows only when nothing on the pill
     /// matched without one. An Event's host and place, and a Group's place, find it below anything named. A school's
     /// activity is found by its own name, never its school's, counts for less, and sits after the schools named
-    /// (school-search 01), the closest match first, then its school's place in the row: Kennedy's first.
+    /// (school-search 01), the closest match first, then its school's place in the row: Kennedy's first. Sports holds only
+    /// the teams, no school or club, so there a team is found by its school's names too: "sartell" (backlog 137).
     func results(for words: String, in chip: SearchChip, now: Date = .now) -> [(kind: SearchItem.Kind, items: [SearchItem])] {
         ranked(words, in: chip, now: now).sections.map { ($0.kind, $0.hits.map(\.item)) }
     }
@@ -679,12 +680,20 @@ final class SearchModel {
         // words out, a row keeps the better of the words as typed and the words left ("Best Western").
         let tries: [(pick: Bool, words: [String])] = !picked ? [(false, read.took && !read.words.isEmpty ? [q, read.words] : [q])]
             : read.words.isEmpty ? [(true, [])] : [(true, [read.words]), (false, [q]), (false, [read.words])]
+        var schoolNames: [String: [String]] = [:]
+        if chip == .sports {
+            for school in schools where school.activity == nil {
+                if let id = school.team?.id { schoolNames[id] = [school.name] + school.keywords }
+            }
+        }
         var scored: [(hit: Hit, raw: Double)] = []
         for attempt in tries where scored.isEmpty {
             for item in searched where chip.resultKinds.contains(item.kind) {
                 guard let item = attempt.pick ? pick(item) : item else { continue }
+                if chip == .sports && (item.activity == nil || LocalSports.sport(of: item.name) == nil) { continue }
                 let found = [item.card?.hostName, item.card?.location, item.townGroup?.location].compactMap { $0 }
                 let extra = (item.activity == nil ? [item.sub ?? ""] : []) + found + item.alsoFinds
+                    + (item.team?.id.flatMap { schoolNames[$0] } ?? [])
                 // Picked with nothing else typed: Events soonest, all-day ones after the timed (as the resting row
                 // has them), and food and coffee before other places.
                 let raw = attempt.words.isEmpty

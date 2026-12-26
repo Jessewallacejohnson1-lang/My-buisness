@@ -407,8 +407,8 @@ struct PlaceEventsSection: View {
     }
 }
 
-/// Each day's title and its Events, the next ten and then "See all" (profile-left 05): a place's page under "Events", and
-/// an Interest's own page from Search's Browse by category (backlog 76).
+/// Each day's title and its Events, the next ten and then "See all" (profile-left 05): a place's page under
+/// "Events".
 struct PlaceEventList: View {
     let rows: [PlaceEventRow]
     let now: Date
