@@ -11,6 +11,7 @@
 --                                 `anon` is the app's own; a security-definer function's or the service role's is
 --                                 trusted (the admin's Remove, apply_profile_edit) and drops any waiting edit.
 --   private.park_profile          writes the waiting edit for the trigger (the app's roles can't touch the table).
+--   public.my_profile_edit_waits  the app asks at launch whether an edit of yours still waits.
 --   public.claim_profile_edit     moderate-post takes the waiting edit to read; {"limit": true} past 10 in 24 hours.
 --   public.apply_profile_edit     both yes: writes it, if it is still the one waiting.
 --   public.drop_profile_edit      a no: forgets it, if it is still the one waiting.
@@ -20,14 +21,13 @@
 -- A clear (no photo, no bio) goes through at once and takes that key out of the waiting edit. A photo link outside
 -- the person's own `avatars` folder is neither written nor kept (no reader shows one).
 --
--- Roll back: `drop trigger hold_profile_fields on public.town_profiles;` then drop the four functions and two tables
+-- Roll back: `drop trigger hold_profile_fields on public.town_profiles;` then drop the six functions and two tables
 -- here, and re-create "avatars_update_own" from 20260929000000_schema.sql:1627.
 -- Applied live only with Jesse's yes.
 
 create table private.profile_edits (
   user_id uuid primary key references auth.users (id) on delete cascade,
-  edit jsonb not null,
-  asked_at timestamptz not null default now()
+  edit jsonb not null
 );
 alter table private.profile_edits enable row level security;
 revoke all on private.profile_edits from public, anon, authenticated;
@@ -44,28 +44,27 @@ alter table private.profile_checks enable row level security;
 revoke all on private.profile_checks from public, anon, authenticated;
 
 -- The trigger's hand on the waiting edit: `p_set`'s keys are asked for, `p_clear`'s are asked for no more. A reading
--- under way is of an older edit from here on, so its yes writes nothing. With p_show, what the row shows now.
-create function private.park_profile(p_user uuid, p_set jsonb, p_clear text[], p_show boolean default false)
-returns table (display_name text, avatar_url text, bio text)
+-- under way is of an older edit from here on, so its yes writes nothing. Only your own edit is yours to ask for.
+create function private.park_profile(p_user uuid, p_set jsonb, p_clear text[])
+returns void
 language plpgsql
 volatile
 security definer
 set search_path = ''
 as $$
 begin
-  if p_set <> '{}'::jsonb or cardinality(p_clear) > 0 then
-    update private.profile_checks c set current = false where c.user_id = p_user and c.current;
-    insert into private.profile_edits as e (user_id, edit) values (p_user, p_set)
-    on conflict (user_id) do update set edit = (e.edit - p_clear) || excluded.edit, asked_at = now();
-    delete from private.profile_edits e where e.user_id = p_user and e.edit = '{}'::jsonb;
+  if p_set = '{}'::jsonb and cardinality(p_clear) = 0 then return; end if;
+  if p_set <> '{}'::jsonb and p_user is distinct from (select auth.uid()) then
+    raise exception 'only your own profile' using errcode = '42501';
   end if;
-  if p_show then
-    return query select p.display_name, p.avatar_url, p.bio from public.town_profiles p where p.user_id = p_user;
-  end if;
+  update private.profile_checks c set current = false where c.user_id = p_user and c.current;
+  insert into private.profile_edits as e (user_id, edit) values (p_user, p_set)
+  on conflict (user_id) do update set edit = (e.edit - p_clear) || excluded.edit;
+  delete from private.profile_edits e where e.user_id = p_user and e.edit = '{}'::jsonb;
 end;
 $$;
-revoke execute on function private.park_profile(uuid, jsonb, text[], boolean) from public;
-grant execute on function private.park_profile(uuid, jsonb, text[], boolean) to anon, authenticated;
+revoke execute on function private.park_profile(uuid, jsonb, text[]) from public;
+grant execute on function private.park_profile(uuid, jsonb, text[]) to anon, authenticated;
 
 create function private.hold_profile_fields()
 returns trigger
@@ -93,8 +92,8 @@ begin
   if tg_op = 'INSERT' then
     -- The app's upsert: what this puts in the new row is what `excluded` carries into its update, so a held field
     -- takes the value the row shows now (none, for a new row), never null over a shown one.
-    select s.display_name, s.avatar_url, s.bio into v_name, v_photo, v_bio
-    from private.park_profile(new.user_id, '{}'::jsonb, '{}', true) s;
+    select p.display_name, p.avatar_url, p.bio into v_name, v_photo, v_bio
+    from public.town_profiles p where p.user_id = new.user_id;
   else
     v_name := old.display_name; v_photo := old.avatar_url; v_bio := old.bio;
   end if;
@@ -143,6 +142,20 @@ $$;
 create trigger hold_profile_fields
 before insert or update on public.town_profiles
 for each row execute function private.hold_profile_fields();
+
+-- The app's question at each launch: does an edit of mine still wait? (A check that got no answer, another phone's
+-- save, an older build's.) Then it asks moderate-post to read it.
+create function public.my_profile_edit_waits()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from private.profile_edits e where e.user_id = (select auth.uid()))
+$$;
+revoke execute on function public.my_profile_edit_waits() from public, anon;
+grant execute on function public.my_profile_edit_waits() to authenticated;
 
 -- moderate-post's claim on a person's waiting edit: the edit with its reading's number, which apply and drop ask
 -- for; {"limit": true} when 10 were read in the last 24 hours; null with nothing waiting. The edit stays waiting, so

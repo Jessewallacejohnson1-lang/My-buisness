@@ -194,6 +194,7 @@ final class ProfileModel {
         guard auth.userId != account else { return }
         turn += 1
         account = auth.userId
+        checkOwed = false
         displayName = Interests.displayName(phone) ?? ""
         avatarUrl = nil
         interestIds = []
@@ -239,56 +240,46 @@ final class ProfileModel {
         if let photo { url = try await profiles.uploadPhoto(photo) }
         try await profiles.setNameAndPhoto(displayName: name, avatarUrl: url, bio: bio, interests: interests,
                                            first: first, last: last)
-        // The name, bio and photo wait for the two checks (BP app break-it 33). No answer: all of it goes again at
-        // the next launch, and Contacts' requests wait with it, since the server takes none without a name.
-        var refused: String?
-        if name != nil || url != nil || bio != nil {
-            switch await checked() {
-            case nil: break
-            case .refused(let why): refused = why
-            default: throw CheckWaits()
-            }
-        }
+        // The name, bio and photo wait for the two checks (BP app break-it 33). They reached the server either
+        // way, so they aren't sent again: with no answer yet, the next launch asks (`askWaitingCheck`).
+        var held: SaveProblem?
+        if name != nil || url != nil || bio != nil { held = await checked() }
         turn += 1   // and a read sent while it was out
         if !interests.isEmpty { interestIds = interests }
-        if let refused {
-            await unshow(why: refused, name: name != nil)
-            return
+        switch held {
+        case nil:
+            if let name { displayName = name }
+            if let bio { self.bio = bio }
+            if let url { avatarUrl = url }
+            keep()
+        case .refused(let why): await unshow(why: why, name: name != nil)
+        default: keep()
         }
-        if let name { displayName = name }
-        if let bio { self.bio = bio }
-        if let url { avatarUrl = url }
-        if !interests.isEmpty { interestIds = interests }
-        keep()
     }
 
     /// A quiet account has onboarding's bio to send but can't take one yet.
     private struct BioWaits: Error {}
-    /// The two checks gave no answer on onboarding's name, bio or photo.
-    private struct CheckWaits: Error {}
 
     // MARK: - The two checks (BP app break-it 33)
 
-    /// A save left a name, photo or bio waiting and the checks haven't answered: asked again at the next launch.
-    static let checkOwedKey = "bp.profileCheckOwed"
+    /// The checks haven't answered on what waits (no answer, or the day's limit): Contacts' requests wait with it,
+    /// since the server takes none from a person with no name.
+    private var checkOwed = false
     /// The checks' no to something saved outside Edit profile, kept till Edit profile shows it.
     static let heldReasonKey = "bp.profileHeldReason"
 
     /// Asks the two checks about what a save just left waiting; nil when it shows now. A quiet account's name
     /// stays its own on the phone, where only it sees it: the checks answer a real account, at its first launch.
     private func checked() async -> SaveProblem? {
-        phone.set(true, forKey: Self.checkOwedKey)
         guard canDescribe else { return nil }
-        switch await profiles.checkProfile() {
-        case .shown:
-            phone.removeObject(forKey: Self.checkOwedKey)
-            return nil
-        case .refused(let why):
-            phone.removeObject(forKey: Self.checkOwedKey)
-            return .refused(why)
-        case .limit: return .limit
-        case .noAnswer: return .unchecked
+        let problem: SaveProblem? = switch await profiles.checkProfile() {
+        case .shown: nil
+        case .refused(let why): .refused(why)
+        case .limit: .limit
+        case .noAnswer: .unchecked
         }
+        checkOwed = problem == .limit || problem == .unchecked
+        return problem
     }
 
     /// A no to something the phone already called yours (onboarding's answers, a quiet account's name): the phone
@@ -301,18 +292,16 @@ final class ProfileModel {
         _ = await read()
     }
 
-    /// A launch: the check a save still owes, asked again.
-    private func askOwedCheck() async {
-        guard phone.bool(forKey: Self.checkOwedKey), canDescribe else { return }
-        switch await profiles.checkProfile() {
-        case .shown:
-            phone.removeObject(forKey: Self.checkOwedKey)
+    /// A launch: an edit of yours that still waits is read now: a check that got no answer, a quiet account's name
+    /// now the account is real, or a save from another phone or an older build, which never asks.
+    private func askWaitingCheck() async {
+        guard canDescribe, await profiles.editWaits() else { return }
+        switch await checked() {
+        case nil:
             turn += 1
             _ = await read()
-        case .refused(let why):
-            phone.removeObject(forKey: Self.checkOwedKey)
-            await unshow(why: why, name: true)
-        case .limit, .noAnswer: break
+        case .refused(let why): await unshow(why: why, name: true)
+        default: break
         }
     }
 
@@ -358,9 +347,9 @@ final class ProfileModel {
         } else if onboardedAt != nil {
             onboarding.serverSaysFinished()
         }
+        await askWaitingCheck()
         // After the read, so a name typed in onboarding beats the one read before it saved.
         await sendAnswers(onboarding)
-        await askOwedCheck()
     }
 
     /// Signed out (`RootView`, with `OnboardingStore.reset()`): the next account's finish here waits
@@ -398,7 +387,8 @@ final class ProfileModel {
             try await saveAnswers(name: name, bio: bio, photo: photo, interests: onboarding.picks,
                                   first: onboarding.first, last: onboarding.last)
         }
-        guard auth.hasAccount else { return }
+        // Not while your name waits for its check or was turned down: they go once a name shows (break-it 33).
+        guard auth.hasAccount, !checkOwed, !displayName.isEmpty else { return }
         let community = CommunityAPI(supabase)
         await onboarding.sendRequests { _ = try await community.friendWrite(.add, $0) }
     }
@@ -421,7 +411,6 @@ final class ProfileModel {
         phone.removeObject(forKey: Interests.avatarKey)
         phone.removeObject(forKey: Interests.bioKey)
         phone.removeObject(forKey: Interests.legacyOnboardedKey)
-        phone.removeObject(forKey: checkOwedKey)
         phone.removeObject(forKey: heldReasonKey)
         phone.removeObject(forKey: OnboardingStore.interestsKey)   // picks from a flow this account finished
     }
@@ -461,6 +450,14 @@ final class ProfileModel {
             case .refused(let why): why
             case .unchecked: "Couldn't check that. Try again."
             case .limit: "You've hit today's limit."
+            }
+        }
+
+        /// The row's write went through and only the checks said no or nothing: Interests and follows are saved.
+        var afterTheWrite: Bool {
+            switch self {
+            case .signedOut, .other: false
+            case .refused, .unchecked, .limit: true
             }
         }
     }

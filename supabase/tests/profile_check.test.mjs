@@ -3,7 +3,7 @@
 // in this folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { realDatabase, people } from './fixture.mjs';
+import { realDatabase, people, adminClaims } from './fixture.mjs';
 import { signedIn } from './as.mjs';
 
 const db = await realDatabase();
@@ -89,12 +89,16 @@ test('a clear goes through at once and is asked for no more; a link outside your
   assert.equal(await waiting(ANA), undefined);
 });
 
-test("a trusted write shows at once and drops what waits; an anonymous account's name waits too", async () => {
+test("the admin's Remove shows at once and drops what waits; an anonymous account's name waits too", async () => {
   await upsert(ANA, { display_name: 'Something else' });
-  // As the admin's Remove does (settle_person_report, security definer): not the app's role.
-  await db.query(`update public.town_profiles set display_name = 'Neighbor' where user_id = $1`, [ANA]);
+  assert.equal((await as(ANA, 'select public.my_profile_edit_waits() as w'))[0].w, true);
+  assert.equal((await as(BEN, 'select public.my_profile_edit_waits() as w'))[0].w, false, "only your own");
+  // Remove in the Review queue (settle_person_report, security definer): not the app's role, so nothing is held.
+  await db.exec(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: BEN, ...JSON.parse(await adminClaims(db)) })}';`);
+  try { await db.query('select public.settle_person_report($1, true)', [ANA]); } finally { await db.exec('reset role; reset request.jwt.claims;'); }
   assert.equal((await shown(ANA)).display_name, 'Neighbor');
   assert.equal(await waiting(ANA), undefined);
+  assert.equal((await as(ANA, 'select public.my_profile_edit_waits() as w'))[0].w, false);
   await upsert(ANON, { display_name: 'Quiet One' }, { anonymous: true });
   assert.equal((await shown(ANON)).display_name, null);
   assert.deepEqual(await waiting(ANON), { display_name: 'Quiet One' });

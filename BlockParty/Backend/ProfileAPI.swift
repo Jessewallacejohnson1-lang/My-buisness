@@ -70,6 +70,13 @@ struct ProfileAPI {
         }
     }
 
+    /// Whether a name, photo or bio of yours still waits for the two checks (`my_profile_edit_waits`): one that got
+    /// no answer, or one saved on another phone or an older build. No answer reads as nothing waiting.
+    func editWaits() async -> Bool {
+        guard let data = try? await db.rpc("my_profile_edit_waits") else { return false }
+        return (try? JSONDecoder().decode(Bool.self, from: data)) ?? false
+    }
+
     /// Upsert the caller's profile. `onboarded` stamps `onboarded_at` so a
     /// reinstall/new device can skip onboarding. Idempotent (PK = user_id).
     /// Each field travels only when given, so one never read is never cleared (break-it 02); ""

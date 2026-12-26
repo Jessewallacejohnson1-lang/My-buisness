@@ -28,6 +28,11 @@ final class ProfileCheckTests: XCTestCase {
         server.answers["moderate-post"] = FakeServer.Answer(status: status, body: #"{"ok":\#(ok),"reason":"\#(reason)"}"#)
     }
 
+    /// What the launch's question hears: an edit of yours still waits, or none does.
+    private func waits(_ yes: Bool) { server.answers["rpc/my_profile_edit_waits"] = FakeServer.Answer(body: "\(yes)") }
+
+    private var saves: Int { server.requests.filter { $0.httpMethod == "POST" && $0.url!.path.hasSuffix("town_profiles") }.count }
+
     /// The paths asked, in order, after the version: `town_profiles`, `moderate-post`.
     private var asked: [String] { server.requests.map { $0.url!.path.components(separatedBy: "/v1/").last ?? "" } }
     private var checksAsked: Int { asked.filter { $0 == "moderate-post" }.count }
@@ -110,15 +115,17 @@ final class ProfileCheckTests: XCTestCase {
         XCTAssertEqual(checksAsked, 0)
 
         auth.isAnonymous = false
+        waits(true)
         await profile.arrived(OnboardingStore(defaults: phone))
         XCTAssertEqual(checksAsked, 1)
+        waits(false)
         await profile.arrived(OnboardingStore(defaults: phone))
-        XCTAssertEqual(checksAsked, 1, "answered: not asked again")
+        XCTAssertEqual(checksAsked, 1, "nothing waits: not asked again")
     }
 
-    /// A check that got no answer is asked again at the next launch; its no takes the name off the phone and
-    /// waits for Edit profile, which shows it once.
-    func testAnUnansweredCheckIsAskedAgainAtTheNextLaunch() async {
+    /// An edit that still waits (a check that got no answer, another phone's save, an older build's) is asked about
+    /// at each launch; its no takes the name off the phone and waits for Edit profile, which shows it once.
+    func testAWaitingEditIsAskedAboutAtTheNextLaunch() async {
         checks(502, ok: false)
         auth.isAnonymous = true
         let quiet = model()
@@ -126,6 +133,7 @@ final class ProfileCheckTests: XCTestCase {
         auth.isAnonymous = false
         let profile = model()
         XCTAssertEqual(profile.displayName, "Bad Name")
+        waits(true)
 
         await profile.arrived(OnboardingStore(defaults: phone))
         XCTAssertEqual(checksAsked, 1)
@@ -141,7 +149,8 @@ final class ProfileCheckTests: XCTestCase {
     }
 
     /// Onboarding's name and photo wait for the checks, and Contacts' requests wait for the name: with no answer
-    /// nothing is sent, and the next launch sends the answers again, then the requests.
+    /// none is sent, and the next launch asks the checks again, then sends the requests. The answers go once: a
+    /// name saved since is never written over by them.
     func testOnboardingsRequestsWaitForTheChecks() async {
         checks(502, ok: false)
         let onboarding = OnboardingStore(defaults: phone)
@@ -153,20 +162,26 @@ final class ProfileCheckTests: XCTestCase {
         await profile.finished(onboarding).value
         XCTAssertEqual(checksAsked, 1)
         XCTAssertEqual(onboarding.requests, ["neighbour-1"], "waiting for the name")
-        XCTAssertFalse(asked.contains { $0.hasPrefix("rpc/") && $0.contains("friend") })
+        XCTAssertFalse(asked.contains("rpc/send_friend_request"))
+        let sent = saves
 
         checks()
+        waits(true)
         await profile.arrived(onboarding)
+        XCTAssertEqual(checksAsked, 2)
+        XCTAssertEqual(saves, sent, "the answers went once")
+        XCTAssertTrue(asked.contains("rpc/send_friend_request"))
         XCTAssertEqual(onboarding.requests, [], "sent once the name shows")
         XCTAssertEqual(profile.displayName, "Avery Lund")
     }
 
-    /// A no to onboarding's name: the phone stops calling it yours, the answers aren't sent again, and Edit profile
-    /// has the reason.
+    /// A no to onboarding's name: the phone stops calling it yours, the answers aren't sent again, Contacts' requests
+    /// wait for a name that shows, and Edit profile has the reason.
     func testARefusedOnboardingNameLeavesThePhone() async {
         checks(ok: false, reason: Self.no)
         let onboarding = OnboardingStore(defaults: phone)
         onboarding.name = "Bad Name"
+        onboarding.toggleRequest("neighbour-1")
         onboarding.finish()
         let profile = model()
 
@@ -177,6 +192,12 @@ final class ProfileCheckTests: XCTestCase {
         XCTAssertEqual(checksAsked, 1)
         await profile.arrived(onboarding)
         XCTAssertEqual(checksAsked, 1, "the refused answers don't go again")
+        XCTAssertEqual(onboarding.requests, ["neighbour-1"], "kept for a name that shows")
         XCTAssertEqual(profile.takeHeldReason(), Self.no)
+
+        checks()
+        _ = await profile.save(name: "Avery Lund", image: nil, interests: [])
+        await profile.arrived(onboarding)
+        XCTAssertEqual(onboarding.requests, [], "sent now")
     }
 }
