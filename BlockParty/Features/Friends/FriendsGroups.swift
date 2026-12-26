@@ -234,7 +234,7 @@ struct GroupCardsList: View {
                     Text("No groups match \u{201C}\(words.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}")
                         .appleFont(17, weight: .semibold)
                         .foregroundStyle(Hue.ink)
-                    Text("Try another word, or start one with Start a group.")
+                    Text("Try another word, or start one.")
                         .appleFont(15)
                         .foregroundStyle(Hue.inkSecondary)
                 }

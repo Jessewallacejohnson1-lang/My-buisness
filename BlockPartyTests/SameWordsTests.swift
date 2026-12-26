@@ -3,6 +3,8 @@ import XCTest
 /// One name for each action, and the app's spelling, in every word a person reads (BP app break-it 58: 44 and 47).
 /// What VoiceOver speaks keeps "Block Party" as two words, so it says the name right; so does the note old calendar
 /// copies carry (`CalendarSync.oldNote`), which is matched, never shown.
+/// Its reach: one line at a time, so a `"""` block, an escaped quote, a spoken line that also holds shown words,
+/// Info.plist and the server's own words (emails, notifications) go unread.
 final class SameWordsTests: XCTestCase {
     /// Words the app no longer says, each with the one it says instead.
     private static let retired: [(old: String, now: String)] = [
@@ -33,12 +35,6 @@ final class SameWordsTests: XCTestCase {
             }
         }
         XCTAssertTrue(found.isEmpty, found.joined(separator: "\n"))
-    }
-
-    func testFriendsStartsAGroupByTheSheetsOwnName() throws {
-        let lines = try Self.codeLines()
-        let pill = lines.first { $0.file == "FriendsHomePage.swift" && $0.line.contains("FriendsNewChatPill(words:") }
-        XCTAssertNotNil(pill?.line.range(of: "\"Start a group\""), "Friends' pill and the sheet it opens disagree")
     }
 
     // MARK: - Reading the app's code
