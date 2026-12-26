@@ -197,7 +197,7 @@ final class EventCalendarModel {
     nonisolated static let friendsGoingDays = 21
     nonisolated static let friendsGoingLimit = 10
 
-    /// Events your friends are going to, for the Friends tab and Search: the Town feed's cards, then `friendGames`.
+    /// Events your friends are going to, for the Friends tab: the Town feed's cards, then `friendGames`.
     func friendsGoing(feed: [FeedCardItem], hides: FeedHides, now: Date) -> [DailyEvent] {
         Self.friendsGoing(feed + friendGames(without: feed, hides: hides, now: now), now: now)
     }
