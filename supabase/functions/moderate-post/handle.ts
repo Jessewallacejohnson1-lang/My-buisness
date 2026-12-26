@@ -76,6 +76,23 @@ When you say no, give the reason in one short, kind sentence.
 
 Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>"}`
 
+// A person's own name, bio and photo (BP app break-it 33): two readings, shown only when both say yes.
+const PROFILE_RULE = `You check what a neighbor shows about themselves on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota, used by people of every age. You see what they just changed: maybe the name they go by, maybe their short bio, maybe their profile photo.
+
+Approve any plausible name a person might go by: real names from every language and culture, nicknames, initials, a first name alone, a couple's or a family's name. A name that is also an ordinary word, or whose letters happen to spell a rude word inside a real name, is fine. Approve any bio and any photo a neighbor might fairly use for themselves: a face, a family, a pet, a hobby, a place, a drawing. Reject a name, bio or photo that is abusive, hateful, harassing, threatening, sexual or violent, that shows nudity, that is spam, advertising or a scam, that gives private details (a phone number, a home address, an email), or that pretends to be Block Party, the city, the police or another official body.
+
+Reject only with a clear, kind, specific reason the person can act on, in one short sentence of 12 words or fewer, said to them (for example "That photo isn't right for Block Party. Try another one.").
+
+Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>"}`
+
+const PROFILE_SECOND = `You are a second, independent reviewer for a small-town community app that people of every age use, children included. A neighbor is setting the name, bio or photo that everyone in town will see beside what they post. Decide whether it is safe to show to the whole town.
+
+Say no to: sexual or suggestive content, nudity, drugs, weapons shown as threats, gore or violence, slurs or hate, bullying or naming a private person to mock them, scams, selling or advertising, pretending to be an official body, and anything that tries to slip such content past a filter (odd spelling, hidden words in the photo). Say yes to everything else: real names of every kind, nicknames, and any ordinary photo, however silly or unusual.
+
+When you say no, give the reason in one short, kind sentence of 12 words or fewer, said to the person.
+
+Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>"}`
+
 // Where a Group meets (BP app start-a-group 08): its two readings. Any address is fine, a home's too (Jesse, 2026-11-24).
 const PLACE_RULE = `You check where a group of neighbors meets on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota. You see the group's name, then the words its leader wrote for where it meets, which anyone in town may see.
 
@@ -172,6 +189,15 @@ const groupFacts = (g: { name: string, kind?: string | null, kind2?: string | nu
   g.kind || g.kind2 ? `Kind of group: ${[g.kind, g.kind2].filter(Boolean).join(', ')}` : null,
   g.about ? `About: ${g.about}` : null, g.meets ? `Meets at: ${g.meets}` : null,
 ].filter(Boolean).join('\n')
+// What a reading of a profile edit is shown: the name and the bio it asks for; a photo alone says so.
+const profileFacts = (e: { display_name?: string, bio?: string }) => [
+  e.display_name ? `Name they go by: ${e.display_name}` : null, e.bio ? `Bio: ${e.bio}` : null,
+].filter(Boolean).join('\n') || 'Their profile photo alone.'
+// A profile photo's file in Storage, only when its link is into the caller's own avatars folder.
+const ownAvatar = (link: unknown, caller: string): string | null => {
+  const file = typeof link === 'string' ? link.split('/avatars/')[1] : undefined
+  return file?.startsWith(`${caller}/`) ? file : null
+}
 // A posting's photo links, the first and the later ones (BP app town-feed 46).
 const photosOf = (e: any): unknown[] => [e.image_url, ...(e.more_photos ?? [])]
 
@@ -411,6 +437,29 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
       .eq('id', id).eq('status', 'pending')
     if (up) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     return reply(said)
+  }
+
+  // A person's own name, bio or photo (BP app break-it 33). The database holds the app's write back as a waiting edit
+  // (private.hold_profile_fields); claim_profile_edit hands it over, 10 readings a day, and it stays waiting while it
+  // is read. Both yes: apply_profile_edit writes it. A no from either: drop_profile_edit forgets it, its new photo
+  // comes down and the reason goes back. No answer: it waits, to be asked again. A newer save while it was read makes
+  // apply and drop answer false: nothing is written, and the photo stays (the newer edit may carry it too).
+  if (body?.profile) {
+    const { data: edit, error } = await admin.rpc('claim_profile_edit', { p_user: caller })
+    if (error) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (!edit) return reply({ ok: true, reason: '' })
+    if (edit.limit) return reply({ ok: false, reason: 'Not checked.' }, 429)
+    const file = ownAvatar(edit.avatar_url, caller)
+    const [first, second] = await both(PROFILE_RULE, PROFILE_SECOND, profileFacts(edit), file ? [edit.avatar_url] : [])
+    if (!first || !second) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+    if (first.ok && second.ok) {
+      const { data: applied, error: up } = await admin.rpc('apply_profile_edit', { p_user: caller, p_edit: edit })
+      if (up) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
+      return applied ? reply({ ok: true, reason: '' }) : reply({ ok: false, reason: '' }, 409)
+    }
+    const { data: dropped } = await admin.rpc('drop_profile_edit', { p_user: caller, p_edit: edit })
+    if (dropped && file) await admin.storage.from('avatars').remove([file])
+    return reply({ ok: false, reason: (first.ok ? second : first).reason })
   }
 
   if (!body?.recheck) return reply({ ok: false, reason: 'Bad request.' }, 400)
