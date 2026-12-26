@@ -89,6 +89,8 @@ struct EditProfileView: View {
             if name.isEmpty { name = model.displayName }
             if interests.isEmpty { interests = model.interestIds }
             if bio.isEmpty { bio = model.bio }
+            // The two checks' no to onboarding's name or photo (BP app break-it 33), on the failed-save line, once.
+            if let why = model.takeHeldReason() { saveProblem = .refused(why) }
             #if DEBUG
             // `-profile-adjust photo`: Adjust on a bundled photo as if just picked; AXe can't reach Apple's picker.
             if LaunchFlags.value(.profileAdjust) != nil, adjustingPhoto == nil {

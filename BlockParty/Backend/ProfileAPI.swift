@@ -40,6 +40,36 @@ struct ProfileAPI {
         return try await db.upload(bucket: "avatars", path: path, data, type: "image/jpeg").absoluteString
     }
 
+    /// What the two checks said of your waiting name, photo or bio (BP app break-it 33).
+    enum Check: Equatable {
+        /// Both said yes: it shows now.
+        case shown
+        /// One said no, in words for you: it is forgotten, and what showed before stays.
+        case refused(String)
+        /// 10 were checked in the last day: it waits.
+        case limit
+        /// No answer (no signal, the checks down, a newer save outran this one): it waits.
+        case noAnswer
+    }
+
+    /// Asks the two checks to read what your last save left waiting (`moderate-post` `profile`): the server holds a
+    /// new name, photo or bio back from everyone till both say yes. Showing samples, nothing waits.
+    func checkProfile() async -> Check {
+        guard db.mode == .live else { return .shown }
+        struct Answer: Decodable { let ok: Bool; let reason: String? }
+        do {
+            let answer = try JSONDecoder().decode(Answer.self, from: await db.invoke("moderate-post", ["profile": true]))
+            if answer.ok { return .shown }
+            let words = answer.reason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            // A no without words still says something (as `CommentsAPI.declineWords`).
+            return .refused(words.isEmpty ? "That can't be shown as it is." : words)
+        } catch let error as SupabaseError where error.status == 429 {
+            return .limit
+        } catch {
+            return .noAnswer
+        }
+    }
+
     /// Upsert the caller's profile. `onboarded` stamps `onboarded_at` so a
     /// reinstall/new device can skip onboarding. Idempotent (PK = user_id).
     /// Each field travels only when given, so one never read is never cleared (break-it 02); ""
