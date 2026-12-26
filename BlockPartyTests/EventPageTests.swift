@@ -765,7 +765,7 @@ final class EventPageTests: XCTestCase {
         item.allDay = true
         XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Thu, Nov 19", "all day: the day alone")
         item.endAt = Town.midnight("2026-11-26")
-        XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Thu, Nov 19 · until Wednesday, November 25")
+        XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Thu, Nov 19, until Wednesday, November 25")
         item.eventDate = "2027-06-01"
         item.endAt = nil
         XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Tue, Jun 1, 2027", "the year past six months off")

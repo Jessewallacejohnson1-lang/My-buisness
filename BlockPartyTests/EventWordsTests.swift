@@ -120,14 +120,12 @@ final class EventWordsTests: XCTestCase {
         XCTAssertEqual(plain(when("2026-11-14", "7 PM").listLine(now)), "Today · 7 PM",
                        "an earlier day reads as today; each list says Now or Until first")
 
-        // Every list that shows it reads the form: Search's rows and tiles, the Plan bubble, Friends' cards, Daily's
-        // poster and the hello drop's rows.
+        // Every list that shows it reads the form: Search's rows and tiles, Friends' cards and Daily's poster.
         var item = card(time: "7 PM")
         item.eventDate = "2026-11-16"
         let e = event(item), form = e.ownWhen
         XCTAssertEqual(SearchItem.when(item, now: now), form.listLine(now))
         XCTAssertEqual(SearchModel.eventLine(now: now)(e), form.listLine(now))
-        XCTAssertEqual(SearchModel.eventLine(now: now, dates: false)(e), form.listLine(now, far: .weekday))
         XCTAssertEqual(FriendsChatWords.when(e, now: now), form.listLine(now, far: .dateAlone))
         XCTAssertEqual(e.dayLine(now: now), form.listLine(now, far: .weekday, wholeDay: true))
         XCTAssertEqual(plain(form.listLine(now)), "Tomorrow · 7 PM")

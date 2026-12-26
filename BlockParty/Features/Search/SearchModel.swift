@@ -1028,17 +1028,17 @@ final class SearchModel {
     /// called off, soonest first, each opening its Event page. Under the Events pill they sit in
     /// Today, This week and Later.
     /// An Event's time on Search: "Now" while it's on (a long Event's part on too, as its Town card), another day's
-    /// "Tomorrow · 7 PM", "Fri · 7 PM", from 7 days out its date, "Jan 14 · 4 PM", as the results rows (`SearchItem.day`; BP app break-it 30),
-    /// else today's "7 PM", "In 20 min" (BP app happening-now 07) or "All day". `dates: false` keeps the weekday
-    /// however far off, for the Plan bubble, whose 66 pt can't hold "Dec 31 · 5 PM" (BP app break-it 57).
+    /// "Tomorrow · 7 PM", "Fri · 7 PM", from 7 days out its date, "Jan 14 · 4 PM", as the results rows
+    /// (`EventWhen.listLine`; BP app break-it 30 and 43), else today's "7 PM", "In 20 min" (BP app happening-now 07)
+    /// or "All day".
     /// One that began on an earlier day and isn't on says how long it runs, "Until Thu", never its first day's
     /// "2 PM" (first-look 05), as the results rows (`when`).
-    static func eventLine(now: Date, dates: Bool = true) -> (DailyEvent) -> String {
+    static func eventLine(now: Date) -> (DailyEvent) -> String {
         { event in
             let row = event.row(now)
             if case .stillOn = row, let words = row.words { return words.text }
             guard Town.days(from: now, to: event.starts) > 0 else { return event.startTime(now: now) }
-            return event.ownWhen.listLine(now, far: dates ? .date : .weekday)
+            return event.ownWhen.listLine(now)
         }
     }
 

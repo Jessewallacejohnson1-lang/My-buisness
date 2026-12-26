@@ -1004,9 +1004,9 @@ final class SearchModelTests: XCTestCase {
     /// 7 days out, so "Thu" is never read as this Thursday (BP app break-it 30). A day with no clock is the same word.
     func testFarOffEventsSayTheirDate() {
         let now = at(3, 10)   // Tue Nov 3
-        func line(_ day: String, time: String? = nil, dates: Bool = true) -> String? {
+        func line(_ day: String, time: String? = nil) -> String? {
             YouCalendar.event(from: card("E", day: day, time: time, allDay: time == nil))
-                .map(SearchModel.eventLine(now: now, dates: dates))
+                .map(SearchModel.eventLine(now: now))
         }
         // The list form's table is EventWordsTests' (BP app codebase-health-5 13); here, that a card reads it.
         XCTAssertEqual(line("2026-11-04", time: "7 PM"), "Tomorrow · 7 PM")
@@ -1016,8 +1016,6 @@ final class SearchModelTests: XCTestCase {
             let when = EventWhen(date: day, time: nil, endAt: nil)!
             XCTAssertEqual(line(day), SearchItem.day(when, now: now))
         }
-        XCTAssertEqual(line("2026-12-01", time: "4 PM", dates: false), "Tue · 4 PM",
-                       "the Plan bubble is too narrow for the date: it keeps the weekday (BP app break-it 57)")
     }
 
     // MARK: Search everything (BP app search-helpful 07)
