@@ -166,7 +166,6 @@ struct PageRead<Content: View, Loading: View>: View {
     let failed: Bool
     let retry: () async -> Void
     var empty: PageNote? = nil
-    var fills = true
     @ViewBuilder var loading: () -> Loading
     @ViewBuilder var content: () -> Content
 
@@ -175,13 +174,9 @@ struct PageRead<Content: View, Loading: View>: View {
         switch show {
         case .shown: content()
         case .loading: loading()
-        case .failed: note(.failed(retry: retry))
-        case .empty: if let empty { note(empty) }
+        case .failed: PageNote.failed(retry: retry).fillsPage()
+        case .empty: empty?.fillsPage()
         }
-    }
-
-    @ViewBuilder private func note(_ note: PageNote) -> some View {
-        if fills { note.fillsPage() } else { note.padding(.vertical, PageNoteMetric.inline) }
     }
 }
 
@@ -193,7 +188,7 @@ nonisolated enum PageNoteMetric {
     static let pill: CGFloat = 44
     static let pillSide: CGFloat = 22
     static let side: CGFloat = 24
-    /// A note that cannot fill its page (inside a section that keeps its place): this above and below.
+    /// A note that cannot fill its page (the Insights page, the review queue): this above it.
     static let inline: CGFloat = 48
     /// The line on a page on glass: its white at this strength.
     static let glassLine: Double = 0.75
