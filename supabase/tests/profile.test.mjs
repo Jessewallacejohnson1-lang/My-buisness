@@ -99,6 +99,10 @@ test('groups in the order they joined, the bio trimmed, the cover only from thei
     ($1, $3, now() - interval '1 day'), ($2, $3, now())`, [BOOKS, LIONS, BEN]);
   await as(BEN, `update public.town_profiles set bio = '  Coach at the rink.  ', cover_url = $1 where user_id = $2`,
     [`${PHOTOS}${BEN}/cover-1.jpg`, BEN]);
+  // A bio waits for its two readings before anyone sees it (BP app break-it 33, profile_check.test.mjs).
+  assert.equal((await profile(ANA, BEN)).bio, null);
+  const edit = (await as('service', 'select public.claim_profile_edit($1) as e', [BEN]))[0].e;
+  await as('service', 'select public.apply_profile_edit($1, $2)', [BEN, edit]);
   let row = await profile(ANA, BEN);
   assert.deepEqual(row.group_ids, [BOOKS, LIONS]);
   assert.equal(row.bio, 'Coach at the rink.');

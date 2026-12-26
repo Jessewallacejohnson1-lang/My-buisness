@@ -12,7 +12,12 @@ import XCTest
 @MainActor
 final class YourProfileTests: XCTestCase {
     private lazy var auth = FakeTokenProvider(userId: "a")
-    private lazy var server = FakeServer()
+    /// The two checks on a new name, photo or bio say yes here; `ProfileCheckTests` has their other answers.
+    private lazy var server = {
+        let server = FakeServer()
+        server.answers["moderate-post"] = FakeServer.Answer(body: #"{"ok":true,"reason":""}"#)
+        return server
+    }()
     private lazy var phone: UserDefaults = {
         let name = "YourProfileTests.\(UUID().uuidString)"
         addTeardownBlock { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
@@ -62,7 +67,7 @@ final class YourProfileTests: XCTestCase {
         let problem = await profile.save(name: "Avery Lund", image: photo(), interests: ["coffee"])
 
         XCTAssertNil(problem)
-        XCTAssertEqual(server.requests.map(\.httpMethod), ["POST", "POST"], "the upload and the save")
+        XCTAssertEqual(server.requests.map(\.httpMethod), ["POST", "POST", "POST"], "the upload, the save and its check")
         XCTAssertEqual(reads, 0, "no read")
         XCTAssertTrue(profile.avatarUrl?.contains("/avatars/a/avatar-") == true, "\(profile.avatarUrl ?? "nil")")
 
