@@ -88,7 +88,8 @@ enum TownSearch {
                 // No mid-word substring (that let "art" match "party"); only a bounded typo: one wrong
                 // letter up to 7 letters, two from 8 ("hiking" is not "diving", "meeting" not "heating").
                 let allow = q.count >= 8 ? 2 : (q.count >= 4 ? 1 : 0)
-                if allow > 0 && abs(q.count - t.count) <= allow {
+                // Never "and", which every "&" reads as: "band" is no typo of Swim & Dive.
+                if allow > 0 && t != "and" && abs(q.count - t.count) <= allow {
                     let d = levenshtein(q, t)
                     if d <= allow { s = 50 - Double(d) * 12 }
                 }

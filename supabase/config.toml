@@ -14,6 +14,10 @@ verify_jwt = false
 [functions.town-files]
 verify_jwt = false
 
+# pg_cron's call once a night carries no login; the database alone says what goes (functions/sweep-photos/index.ts).
+[functions.sweep-photos]
+verify_jwt = false
+
 # Only the server sends, with the project's secret key or the send-only key, neither a login: functions/send-push/index.ts
 # checks them.
 [functions.send-push]

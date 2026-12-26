@@ -5,6 +5,11 @@
 //  press notifications"). A picture blown up, blurred and darkened fills the page, and what sits on it turns white
 //  and frosted. A neighbour's Profile takes their photo; Notifications the newest row's picture.
 //
+//  The glass in your color (BP app backlog 133, Jesse 2026-12-24: "it has like that glass frost list of that color when
+//  you press like notifications or you go into your profile or other people's profile"): a color picked in onboarding
+//  or Edit profile takes the picture's place, as a dark fall of it. Notifications and your own Profile wear yours, a
+//  neighbour's Profile theirs. No color: the picture, as before, and your own Profile stays white.
+//
 //  A page puts `.environment(\.pageGlass, …)` on itself and draws `GlassGround` under everything; the shared parts
 //  it holds (`RelationButtons`' row buttons, `BackButton`, `FriendsTitleBar`, `Avatar`'s ring, the top circles) read
 //  it and change their look. Nil, the default, is the app's white page.
@@ -19,8 +24,22 @@ struct PageGlass: Equatable {
     /// A picture's 1 pt white ring.
     let ring: Double
 
+    /// The color the ground falls from (backlog 133); nil on a picture or Block Party's fixed colour.
+    var color: OnboardingColor? = nil
+
     static let profile = PageGlass(sub: 0.72, ring: 0.18)
     static let notifications = PageGlass(sub: 0.66, ring: 0.16)
+
+    /// This glass on `color`'s fall.
+    func wearing(_ color: OnboardingColor?) -> PageGlass {
+        var glass = self
+        glass.color = color
+        return glass
+    }
+
+    /// What a part cut out of the ground shows (the gap inside the picked day's ring, a number on a white disc): the
+    /// ground's colour about where the Calendar sits, the fall's middle stop.
+    var gap: Color { color.map { GlassMetric.fallStops($0.hue)[1] } ?? Hue.glassGroundMid }
 
     var ink: Color { Hue.glassInk }
     var subInk: Color { Hue.glassInk.opacity(sub) }
@@ -50,6 +69,22 @@ enum GlassMetric {
     /// A date tile, a Group's square, a round icon disc and a loading block: white at 14%.
     static let tile: Double = 0.14
 
+    /// A picked color's fall (backlog 133), the mock's CSS: the color mixed in OKLab 46% into near-black at the top,
+    /// 30% at 45% of the way and 15% at the foot, on the same 165° line as Block Party's fixed colour.
+    static func fall(_ color: Color) -> LinearGradient {
+        let stops = fallStops(color)
+        return LinearGradient(stops: [.init(color: stops[0], location: 0), .init(color: stops[1], location: 0.45),
+                                      .init(color: stops[2], location: 1)],
+                              startPoint: UnitPoint(x: 0.19, y: -0.02), endPoint: UnitPoint(x: 0.81, y: 1.02))
+    }
+
+    /// The fall's three colours, top to foot.
+    static func fallStops(_ color: Color) -> [Color] {
+        [Hue.glassFallTop.mix(with: color, by: 0.46, in: .perceptual),
+         Hue.glassFallBase.mix(with: color, by: 0.30, in: .perceptual),
+         Hue.glassFallBase.mix(with: color, by: 0.15, in: .perceptual)]
+    }
+
     /// Block Party's fixed colour, where there's no picture: the mock's 165° fall (CSS's angle, its line reaching the
     /// corners on a 402 × 874 pt screen), violet through blue at 45% to night blue.
     static var ground: LinearGradient {
@@ -65,11 +100,13 @@ extension EnvironmentValues {
     @Entry var pageGlass: PageGlass? = nil
 }
 
-/// The ground of a page on glass, to the screen's edges, still while the page scrolls: `picture` blown up, blurred,
-/// stronger in colour and darkened; Block Party's fixed colour until it lands, or with none. A picture that lands
-/// later fades in over the colour, or over the picture before it, which stays until then.
+/// The ground of a page on glass, to the screen's edges, still while the page scrolls: a picked `color`'s fall, else
+/// `picture` blown up, blurred, stronger in colour and darkened; Block Party's fixed colour until either lands, or with
+/// neither. A picture that lands later fades in over the colour, or over the picture before it, which stays until
+/// then; a color fades in over all of them.
 struct GlassGround: View {
     let picture: URL?
+    var color: OnboardingColor? = nil
     /// The picture that has landed: a new one fades in over it.
     @State private var landed: URL?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -84,7 +121,9 @@ struct GlassGround: View {
                         .opacity(landed == picture ? 1 : 0)
                         .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: landed)
                 }
+                if let color { GlassMetric.fall(color.hue).transition(.opacity) }
             }
+            .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: color)
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipped()
         }
@@ -107,14 +146,25 @@ extension View {
     /// The ground again over the page, under the clock alone: iOS inks the clock by what lies over a page, not by its
     /// background (onboarding's sky drawn behind went black, onboarding 67), so the band turns it white. The page's
     /// own rows pass under it, as Notifications' rows pass under its bar.
-    func glassClockBand(_ picture: URL?) -> some View {
+    func glassClockBand(_ picture: URL?, color: OnboardingColor? = nil) -> some View {
         overlay {
             // Read over the whole screen, so the proxy holds the clock's band as its top inset.
             GeometryReader { proxy in
-                GlassGround(picture: picture)
+                GlassGround(picture: picture, color: color)
                     .mask(alignment: .top) { Rectangle().frame(height: proxy.safeAreaInsets.top) }
             }
             .ignoresSafeArea()
         }
     }
+}
+
+/// The colours a part drawn on both white and glass takes (backlog 133: your own Profile's Calendar, Agenda and rows,
+/// which had only white): ink and grey words, a grey fill, a hairline.
+extension Optional where Wrapped == PageGlass {
+    var words: Color { self?.ink ?? Hue.ink }
+    var greyWords: Color { self?.subInk ?? Hue.inkSecondary }
+    /// `Hue.fill` on white; a date tile's frost on glass.
+    var tile: Color { self == nil ? Hue.fill : Hue.glassInk.opacity(GlassMetric.tile) }
+    /// `Hue.hairline` on white; a card's rim on glass.
+    var rule: Color { self == nil ? Hue.hairline : Hue.glassInk.opacity(GlassMetric.cardRim) }
 }

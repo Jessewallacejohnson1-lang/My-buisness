@@ -5,7 +5,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2"
 // Group (`group`, BP app start-a-group 02), its Admin's edit (start-a-group 04) or where it meets (start-a-group 08).
 // Its only import is a type, which Node's type stripping erases, so the stories import this file
 // (supabase/tests/moderate_post_function.test.mjs, BP app codebase-health-3 11).
-const SYSTEM = `You moderate posts for Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota. Neighbors post events, clubs, and trails, and everyday posts (kind "post"): a few words about life around town, maybe with a photo, with no date; a photo with no words is fine.
+const SYSTEM = `You moderate posts for BlockParty, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota. Neighbors post events, clubs, and trails, and everyday posts (kind "post"): a few words about life around town, maybe with a photo, with no date; a photo with no words is fine.
 
 Approve when the post is a plausible local community post of its stated kind, is not spam/advertising/scam, is not abusive/hateful/harassing, and is not sexual, violent, or otherwise inappropriate. If an image is provided it must also be appropriate. A post may have several photos, each after a "Photo n of N" line: every one must be appropriate, and when one is the problem the reason names it by its place ("The third photo ..."). A photo from another day, angle or place is fine: never turn a post down because its photo doesn't match its name or its place. An everyday post's words, Location and photo needn't match each other either: someone at a brewery may write about sledding. Minor unpolished wording is fine — do not reject for tone alone.
 
@@ -43,15 +43,15 @@ The words decide first: a lost dog with its photo is lostPet, not pet. The last 
 
 Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>", "kind": "<one name or none>"}`
 
-// A neighbour's note on a "Wrong info" report (BP app backlog 26): only Block Party's admin reads it, to fix the Event.
-const NOTE_RULE = `You read short notes neighbors add when they report that an Event on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota, has wrong information: its time, day, place, or that it was called off. Only Block Party's admin reads these notes.
+// A neighbour's note on a "Wrong info" report (BP app backlog 26): only BlockParty's admin reads it, to fix the Event.
+const NOTE_RULE = `You read short notes neighbors add when they report that an Event on BlockParty, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota, has wrong information: its time, day, place, or that it was called off. Only BlockParty's admin reads these notes.
 
 Reject a note that is abusive, hateful, harassing, threatening, sexual, spam or advertising, or that gives a person's private details (a phone number, a home address, an email). Approve every other note, even when it is short, blunt, misspelled or off topic.
 
 Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>"}`
 
 // A comment on a neighbour's post (BP app backlog 38): read before anyone else sees it.
-const COMMENT_RULE = `You read comments neighbors leave on each other's posts on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota. You get the post's words, or a town News story's headline, for context, then the comment.
+const COMMENT_RULE = `You read comments neighbors leave on each other's posts on BlockParty, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota. You get the post's words, or a town News story's headline, for context, then the comment.
 
 Approve a comment that is a plausible reply between neighbors, even when it is short, blunt, joking, only emoji, misspelled or off topic. Reject a comment that is abusive, hateful, harassing, bullying, threatening, sexual, spam, advertising or a scam, or that gives a person's private details (a phone number, a home address, an email).
 
@@ -60,7 +60,7 @@ Reject only with a clear, kind, specific reason the writer can act on, in one sh
 Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>"}`
 
 // A new Group (BP app start-a-group 02) gets two readings with different eyes, and goes live only when both say yes.
-const GROUP_RULE = `You check new groups that neighbors start on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota: book clubs, running groups, crafts, faith, service, games, music and any other shared interest. You see the group's name, maybe what kind of group it is, maybe its About, and maybe its photo.
+const GROUP_RULE = `You check new groups that neighbors start on BlockParty, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota: book clubs, running groups, crafts, faith, service, games, music and any other shared interest. You see the group's name, maybe what kind of group it is, maybe its About, and maybe its photo.
 
 Approve when it is a plausible group of neighbors with a shared interest, and its name, About and photo are appropriate. Reject spam, advertising or a scam, anything abusive, hateful, harassing or threatening, anything sexual or violent, and a group that targets or mocks a person. A photo needn't show the group itself. Informal, playful or very niche groups are fine.
 
@@ -77,9 +77,9 @@ When you say no, give the reason in one short, kind sentence.
 Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>"}`
 
 // A person's own name, bio and photo (BP app break-it 33): two readings, shown only when both say yes.
-const PROFILE_RULE = `You check what a neighbor shows about themselves on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota, used by people of every age. You see what they just changed: maybe the name they go by, maybe their short bio, maybe their profile photo.
+const PROFILE_RULE = `You check what a neighbor shows about themselves on BlockParty, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota, used by people of every age. You see what they just changed: maybe the name they go by, maybe their short bio, maybe their profile photo.
 
-Approve any plausible name a person might go by: real names from every language and culture, nicknames, initials, a first name alone, a couple's or a family's name. A name that is also an ordinary word, or whose letters happen to spell a rude word inside a real name, is fine. Approve any bio and any photo a neighbor might fairly use for themselves: a face, a family, a pet, a hobby, a place, a drawing. A real photo of a place, a market stand, a shop front or an event is fine even when signs or prices show in it. Reject a name, bio or photo that is abusive, hateful, harassing, threatening, sexual or violent, that shows nudity, that is spam or a scam, that advertises in its words, that is a made advertisement (a flyer, a coupon, a price list, a logo with an offer), that gives private details (a phone number, a home address, an email), or that pretends to be Block Party, the city, the police or another official body.
+Approve any plausible name a person might go by: real names from every language and culture, nicknames, initials, a first name alone, a couple's or a family's name. A name that is also an ordinary word, or whose letters happen to spell a rude word inside a real name, is fine. Approve any bio and any photo a neighbor might fairly use for themselves: a face, a family, a pet, a hobby, a place, a drawing. A real photo of a place, a market stand, a shop front or an event is fine even when signs or prices show in it. Reject a name, bio or photo that is abusive, hateful, harassing, threatening, sexual or violent, that shows nudity, that is spam or a scam, that advertises in its words, that is a made advertisement (a flyer, a coupon, a price list, a logo with an offer), that gives private details (a phone number, a home address, an email), or that pretends to be BlockParty, the city, the police or another official body.
 
 Reject only with a clear, kind, specific reason the person can act on, in one short sentence of 12 words or fewer, said to them (for example "That photo isn't right for BlockParty. Try another one."). When the reason names the app, write its name as one word: BlockParty.
 
@@ -94,7 +94,7 @@ When you say no, give the reason in one short, kind sentence of 12 words or fewe
 Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>"}`
 
 // Where a Group meets (BP app start-a-group 08): its two readings. Any address is fine, a home's too (Jesse, 2026-11-24).
-const PLACE_RULE = `You check where a group of neighbors meets on Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota. You see the group's name, then the words its leader wrote for where it meets, which anyone in town may see.
+const PLACE_RULE = `You check where a group of neighbors meets on BlockParty, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota. You see the group's name, then the words its leader wrote for where it meets, which anyone in town may see.
 
 Approve anything that could plausibly say where people meet: a business, bar, church, school, park, trail, library or street corner, a person's home, any street address, "Online", "Varies", "Ask in the chat", directions to a spot, and places you have never heard of in any town. Approve short, informal, misspelled or playful words.
 
@@ -114,7 +114,7 @@ Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; em
 
 // An owner adding their business or Organizer page (BP app business-accounts 05; Jesse, 2026-12-07: "no need for
 // approval just ai review making sure it doesnt have any violating info"): two readings, and both yeses put it live.
-const ASK_RULE = `You check new pages that owners add to Block Party, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota: a local business, or an organizer of events (a festival, a club, a series). You see what kind it is, its name, maybe its street address, website, Instagram and Facebook, which anyone in town may see on its page.
+const ASK_RULE = `You check new pages that owners add to BlockParty, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota: a local business, or an organizer of events (a festival, a club, a series). You see what kind it is, its name, maybe its street address, website, Instagram and Facebook, which anyone in town may see on its page.
 
 Approve when it could plausibly be a real business or organizer, even one you have never heard of, with a small, informal or misspelled name. Reject a name or link that is abusive, hateful, harassing, threatening, sexual or violent, that mocks or names a private person, that is spam or a scam, or that is plainly not a business or organizer (a joke, a person's full name with nothing else, a test). A home address is fine for a home business.
 

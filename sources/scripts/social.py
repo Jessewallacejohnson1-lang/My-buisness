@@ -520,11 +520,12 @@ def put_task(tasks, name, actor, body):
     return api("POST", "/actor-tasks", {"actId": actor, "name": name, **body})["data"]["id"]
 
 
-def setup():
+def setup(now=None):
     """The tasks and schedules as the list has them. The first setup with the weekly days starts them where
     the last weekly check left off (days_began); a busy or weekly task or schedule the list no longer has is
-    deleted, never one whose runs no check has read yet."""
-    root, now = find_root(), datetime.now(timezone.utc)
+    deleted, never one whose runs no check has read yet. `now` is the selftest's: its day decides whose Events tab
+    is read (every Facebook page's in a quarter's first week)."""
+    root, now = find_root(), now or datetime.now(timezone.utc)
     if not days_began():
         began = last_read("weekly") or now
         api("PUT", f"/key-value-stores/{_store_id()}/records/days-began", {"at": began.isoformat()})
@@ -1880,7 +1881,9 @@ def setup_alone():
             g.update(api=apify, find_root=lambda *a: root, load=lambda root: ([], []), read_missed=dict, search_pages=list,
                      rereads=lambda db, today: [])
             with contextlib.redirect_stdout(io.StringIO()):
-                setup()
+                # A fixed day, outside a quarter's first week: on the real clock this failed from Dec 26, 2026, 3 PM,
+                # when Saturday's next read became Jan 2 and JT's Events tab joined Saturday's tasks.
+                setup(datetime(2026, 11, 12, 18, tzinfo=timezone.utc))
     finally:
         g.update(saved)
     weekly = {n: [a["actorTaskId"] for a in s["actions"]] for n, s in schedules.items() if n.startswith("bp-weekly-")}

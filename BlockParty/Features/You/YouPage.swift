@@ -154,6 +154,8 @@ struct YouPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.tabOnScreen) private var tabOnScreen
+    /// Your Profile on your color's glass (BP app backlog 133): the Calendar's words, rule and handle go white.
+    @Environment(\.pageGlass) private var glass
     /// The day the Agenda shows; nil is today.
     @State private var picked: Date?
     @Namespace private var ring
@@ -236,12 +238,12 @@ struct YouPage: View {
                 ForEach(days.prefix(7), id: \.self) { weekday in
                     Text(Town.format(weekday, "EEE"))
                         .font(.sansMedium(13))
-                        .foregroundStyle(Hue.inkSecondary)
+                        .foregroundStyle(glass.greyWords)
                         .frame(maxWidth: .infinity)
                 }
             }
             .accessibilityHidden(true)
-            Hue.hairline
+            glass.rule
                 .frame(height: 1)
                 .padding(.horizontal, -YouMetric.ruleOutset)
                 .padding(.top, YouMetric.weekdayToRule)
@@ -259,7 +261,7 @@ struct YouPage: View {
                         YouDay(date: date, month: YouCalendar.month(on: date, first: days.first),
                                events: events, isToday: date == today,
                                isPast: date < today, isPicked: date == day, ring: ring,
-                               dayFill: Hue.onboardingField)
+                               dayFill: glass == nil ? Hue.onboardingField : glass.tile)
                     }
                     .buttonStyle(.press(.squish))
                     .opacity(othersHidden && other ? 0 : 1)
@@ -288,7 +290,7 @@ struct YouPage: View {
         let open = openness >= 0.5
         let down = handleDown || pullStart != nil
         return Capsule()
-            .fill(down ? Hue.inkSecondary : Hue.edge)
+            .fill(down ? glass.greyWords : glass == nil ? Hue.edge : Hue.glassInk.opacity(GlassMetric.circleRim))
             .frame(width: YouMetric.handleWidth, height: YouMetric.handleHeight)
             .scaleEffect(down ? YouMetric.handlePressedScale : 1)
             .animation(Press.animation(down: down, reduceMotion: reduceMotion), value: down)
@@ -487,6 +489,12 @@ struct YouDay: View {
     var bare = false
     /// The plans count's sizes.
     var marks = YouDayMarks.calendar
+    /// On your color's glass (BP app backlog 133): white where it was ink, and what was the page's white shows the
+    /// ground's colour (`PageGlass.gap`).
+    @Environment(\.pageGlass) private var glass
+    private var ink: Color { glass.words }
+    /// The page's colour: `gapColor` on white.
+    private var gap: Color { glass?.gap ?? gapColor }
 
     var body: some View {
         // The first Event with a photo, so a day whose first has none still shows one (the plan's review).
@@ -512,7 +520,7 @@ struct YouDay: View {
             } else if bare {
                 EmptyView()
             } else if isToday {
-                Hue.ink
+                ink
             } else if disc {
                 // White on the Event calendar's grey fade, with a hairline (mock round 4).
                 Circle().fill(Hue.surface).overlay { Circle().strokeBorder(Hue.hairline, lineWidth: 0.5) }
@@ -536,15 +544,15 @@ struct YouDay: View {
         .overlay {
             if isPicked {
                 Circle()
-                    .strokeBorder(gapColor, lineWidth: YouMetric.ring + YouMetric.ringGap)
-                    .overlay { Circle().strokeBorder(Hue.ink, lineWidth: YouMetric.ring) }
+                    .strokeBorder(gap, lineWidth: YouMetric.ring + YouMetric.ringGap)
+                    .overlay { Circle().strokeBorder(ink, lineWidth: YouMetric.ring) }
                     .matchedGeometryEffect(id: "ring", in: ring)
             }
         }
         .overlay(alignment: .bottom) {
             if isToday && !isPicked && !events.isEmpty {
                 Circle()
-                    .fill(Hue.ink)
+                    .fill(ink)
                     .frame(width: YouMetric.todayDot, height: YouMetric.todayDot)
                     .offset(y: YouMetric.todayDotDrop)
             }
@@ -555,12 +563,12 @@ struct YouDay: View {
                 Text("\(events.count)")
                     .appleFont(marks.digits, weight: .bold)
                     .monospacedDigit()
-                    .foregroundStyle(Hue.paper)
+                    .foregroundStyle(glass == nil ? Hue.paper : gap)
                     .padding(.horizontal, YouMetric.countEdge)
                     .frame(minWidth: marks.count, minHeight: marks.count)
-                    .background(Capsule().fill(Hue.ink))
+                    .background(Capsule().fill(ink))
                     .padding(marks.rim)
-                    .background(Capsule().fill(gapColor))
+                    .background(Capsule().fill(gap))
                     .offset(marks.offset)
             }
         }
@@ -569,9 +577,9 @@ struct YouDay: View {
 
     private func numberInk(photo: Bool) -> Color {
         if photo { return .white }
-        if !events.isEmpty { return Hue.ink }
-        if bare { return isPicked ? Hue.ink : Hue.inkSecondary }
-        return isToday ? Hue.paper : Hue.inkSecondary
+        if !events.isEmpty { return ink }
+        if bare { return isPicked ? ink : glass.greyWords }
+        return isToday ? (glass == nil ? Hue.paper : gap) : glass.greyWords
     }
 }
 
@@ -599,13 +607,15 @@ struct YouComingUp: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let agenda = GroupAgenda.shared
     private typealias Sizes = GroupPage.Metric
+    /// On your color's glass (BP app backlog 133): white words, frosted fills.
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // A working word, the Group page's own; Jesse approved it on the mock (2026-11-13).
             Text("Coming up")
                 .font(.displaySemi(17))
-                .foregroundStyle(Hue.ink)
+                .foregroundStyle(glass.words)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, Sizes.sectionTop)
             ForEach(gatherings) { gathering in
@@ -627,23 +637,23 @@ struct YouComingUp: View {
                     VStack(spacing: 0) {
                         Text(tile.month)
                             .font(.apple(11, weight: .semibold))
-                            .foregroundStyle(Hue.inkSecondary)
+                            .foregroundStyle(glass.greyWords)
                         Text(tile.day)
                             .font(.apple(20, weight: .semibold))
-                            .foregroundStyle(Hue.ink)
+                            .foregroundStyle(glass.words)
                             .monospacedDigit()
                     }
                     .frame(width: Sizes.tile, height: Sizes.tile)
-                    .background(Hue.fill, in: RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
+                    .background(glass.tile, in: RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
                     // The line says the day; the Group page hides its tile the same way.
                     .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: ProfileMetric.rowText) {
                         Text(meeting.what)
                             .font(.apple(15, weight: .semibold))
-                            .foregroundStyle(Hue.ink)
+                            .foregroundStyle(glass.words)
                         Text(Self.line(meeting, group: group))
                             .font(.apple(13))
-                            .foregroundStyle(Hue.inkSecondary)
+                            .foregroundStyle(glass.greyWords)
                     }
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -605,6 +605,25 @@ struct SuggestionRow: View {
     }
 }
 
+/// The X on a suggestion: hides them for good, and they're never told.
+private struct RemoveSuggestionButton: View {
+    let person: Neighbor
+    @Environment(FriendsBook.self) private var book
+
+    var body: some View {
+        Button { book.hide(person) } label: {
+            Image(systemName: "xmark")
+                .font(.glyph(FriendsMetric.x, weight: .semibold))
+                .foregroundStyle(Hue.inkSecondary)
+                .frame(width: FriendsMetric.xTarget, height: FriendsMetric.xTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.squish))
+        // `suggest-remove-vo`
+        .accessibilityLabel("Remove suggestion, \(person.displayName)")
+    }
+}
+
 /// Facebook's ••• on a friend: opens the friend sheet (ticket 04).
 struct MoreButton: View {
     let person: Neighbor
@@ -869,9 +888,10 @@ struct NeighborPage: View {
             // Where you stand fades in and Message makes room for it.
             .animation(Motion.smooth, value: settled)
         }
-        // Their photo, blurred, under the whole page: Luma's glass (BP app backlog 92). Every hold on a black clock is let
-        // go, as on a school's page (Town takes its own back), so the clock goes white over the glass (`glassClockBand`).
-        .environment(\.pageGlass, .profile)
+        // Their color's fall (backlog 133), else their photo blurred, under the whole page: Luma's glass (BP app backlog
+        // 92). Every hold on a black clock is let go, as on a school's page (Town takes its own back), so the clock goes
+        // white over the glass (`glassClockBand`).
+        .environment(\.pageGlass, .profile.wearing(extras?.color.flatMap(OnboardingColor.init(rawValue:))))
         .onAppear { AppearanceStore.shared.releaseClock() }
         // Blocked: back to where you came from, as on Facebook, once the sheet is down (ticket 04).
         .onChange(of: book.relation(neighbor) == .blocked && !book.menuOnScreen) { _, gone in
@@ -906,7 +926,8 @@ struct NeighborPage: View {
             groups: (extras?.groupIds ?? []).compactMap { byId[$0] },
             going: shared.map { ProfileFace.nextPlans($0, now: now) },
             linkedin: extras?.linkedinUrl.flatMap(URL.init(string:)),
-            now: now)
+            now: now,
+            groundWaits: !extrasAnswered && book.hasAccount())
     }
 
     /// The page's `get_profile` is out: a real account asked and nothing has come back. The quiet

@@ -67,6 +67,10 @@ nonisolated enum LaunchFlags {
         /// `-birthday <yyyy-mm-dd>` (with `-town-samples`) answers your own row with that birthday, so Invite friends and
         /// Messages send the line for that Age (BP app friends 27).
         case birthday = "-birthday"
+        /// `-glass-color <name>` (with `-town-samples`) answers your own row with that color (one of onboarding's nine,
+        /// lowercase), and every sample neighbour's `get_profile` with pink, so the glass in your color shows (BP app
+        /// backlog 133).
+        case glassColor = "-glass-color"
         /// `-daily-samples` puts samples in place of the day's live reads, for design work: three sample Events of the
         /// day (each day of the week gets them, for the Town poster and the You Agenda), the Friends tab's Friends are
         /// going (three Events with invented friends) and the friends' faces under its week. Without it only what is
@@ -378,9 +382,8 @@ nonisolated enum LaunchFlags {
         /// inside `TownView`'s scroll under `TownBar`: it reads `get_town_feed` (the Town's approved Events, found ones
         /// included, in the database's order) in DEBUG as in release, so with none to show it shows the empty state.
         /// `friends` opens the Friends tab, its week on top (five-tabs 17). `search` opens Search, whose places load
-        /// signed out too, with the public key: with nothing typed under All it shows the day's row, the Schools'
-        /// crests (school-search 01, read signed out too), New in St. Joseph and Around town (five-tabs 04), from the
-        /// Town feed's real Events (read there when Search opens first) and the places; groups are the Town's real ones
+        /// signed out too, with the public key: with nothing typed it shows the map, with the Town feed's real Events
+        /// (read there when Search opens first), and the five tiles; groups are the Town's real ones
         /// (`get_groups`, read signed out too), found by typing under All, and a group's result opens its Group page,
         /// whose Join group follows the samples and offline flags (under `-town-samples` it writes nowhere); typed
         /// words find real neighbours, or the sample ones under `-town-samples`, and the schools and their activities,
@@ -475,9 +478,9 @@ nonisolated enum LaunchFlags {
         /// public Events from `get_town_calendar`, or You's invented ones under `-town-samples` (BP app five-tabs 10).
         /// With `-search-focus` or `-search-words` it picks that pill over the recents or results instead.
         case searchChip = "-search-chip"
-        /// `-search-no-friends-going` (with `-open-tab search` and `-town-samples`) gives All's friends row no friend
-        /// Going, so it shows Suggested for you, the sample neighbours' cards (BP app backlog 75).
-        case searchNoFriendsGoing = "-search-no-friends-going"
+        /// `-search-tile-words <text>` (with `-search-chip`) opens that tile's page with those words typed in its own
+        /// field, on what they find there (BP app backlog 137).
+        case searchTileWords = "-search-tile-words"
         /// `-search-focus` (with `-open-tab search`) opens Search on the recents, as after a tap on the field
         /// (`-search-words` opens that way too).
         case searchFocus = "-search-focus"

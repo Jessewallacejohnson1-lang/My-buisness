@@ -7,6 +7,13 @@ import assert from 'node:assert/strict';
 import { handle, inTown } from '../functions/moderate-post/handle.ts';
 
 const ME = 'user-1';
+
+// The app's name is one word (BP app GLOSSARY, BlockParty.): a check's reason repeats the name its rule gives it.
+test("no check's rule spells the app's name as two words", async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../functions/moderate-post/handle.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /Block Party/);
+});
 const PHOTO = (file) => `https://db.example/storage/v1/object/public/event-images/${file}`;
 
 // The database: each rpc's answer by name ({ data, error }), each table's row for .single() (only the columns asked

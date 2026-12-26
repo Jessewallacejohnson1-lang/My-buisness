@@ -448,6 +448,10 @@ nonisolated enum Hue {
     static let glassGroundTop  = Color(hex: 0x3B2A6E)
     static let glassGroundMid  = Color(hex: 0x2A2F66)
     static let glassGroundFoot = Color(hex: 0x1C2447)
+    /// The near-blacks a picked color falls into on the glass in your color (BP app backlog 133, the mock's CSS,
+    /// `references/typed-welcome/mock.html`, its third phone): at the top, and from the middle down.
+    static let glassFallTop    = Color(hex: 0x05050A)
+    static let glassFallBase   = Color(hex: 0x080812)
     static let glassMonth      = Color(hex: 0xFFA79C)
     /// An `@` name or `#` tag in a post on glass (backlog 71, the mock's pale blue): Instagram's blue goes dark there.
     static let glassLink       = Color(hex: 0x9FD3EC)
@@ -492,16 +496,6 @@ nonisolated enum Hue {
     static let priceTag      = Color(light: 0x2E9E4B, dark: 0x5CCB78)
     static let priceTagWash  = Color(light: 0xEAF6EC, dark: 0x1D3323)
     static let weekday       = Color(light: 0x9A9A96, dark: 0x77756F)
-    /// Search's Browse by category chips (BP app backlog 76): Luma's seven icon colours, sampled from its Browse by
-    /// Category (Jesse, 2026-12-21: "ink icons same colors as lumas"), shared by the twelve Interest circles. This row
-    /// only, an exception to yellow and black.
-    static let categoryRed    = Color(hex: 0xB65447)
-    static let categoryYellow = Color(hex: 0xDDAE44)
-    static let categoryPink   = Color(hex: 0xCB7999)
-    static let categoryTeal   = Color(hex: 0x83AEAE)
-    static let categoryOlive  = Color(hex: 0x889257)
-    static let categoryAmber  = Color(hex: 0xAD8246)
-    static let categoryGreen  = Color(hex: 0x718E37)
     /// A small card's clock and pin, Luma's light grey (town-feed 87). Dark value is the agent's pick, unchecked.
     static let rowGlyph      = Color(light: 0xC2C2C2, dark: 0x5E5D58)
     /// A small card's green tags (Going, the price), Luma's measured green on its wash. Dark values are the agent's pick, unchecked.

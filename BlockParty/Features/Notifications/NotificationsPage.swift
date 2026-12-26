@@ -76,6 +76,8 @@ struct PostRoute: Hashable {
 struct NotificationsPage: View {
     /// The session's hello pill, whose read of what you follow the "added" rows' pictures take.
     let pill: HelloPill
+    /// Yours, for the color the glass wears (BP app backlog 133): with none, the newest row's picture.
+    var profile: ProfileModel? = nil
     @Environment(Notices.self) private var notices
     /// For an Event from something you follow: its card, while the feed has it (hello-drop 07).
     @Environment(TownFeed.self) private var townFeed
@@ -103,9 +105,12 @@ struct NotificationsPage: View {
     var body: some View {
         let now = Date()
         let sections = sections(now: now)
-        let ground = BellRow.ground(sections.flatMap(\.rows), now: now, town: townFeed.events)
+        let color = profile?.color
+        // No picture till your row is read either: a color landing then would fade over it (the review).
+        let ground = color == nil && profile?.loaded != false
+            ? BellRow.ground(sections.flatMap(\.rows), now: now, town: townFeed.events) : nil
         ZStack(alignment: .top) {
-            GlassGround(picture: ground)
+            GlassGround(picture: ground, color: color)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     // Empty, the bar's small title says it, as the Reference's does.
@@ -170,7 +175,7 @@ struct NotificationsPage: View {
             FriendsTitleBar(title: "Notifications", titleUnder: titleUnder, alwaysTitle: isEmpty)
                 .accessibilitySortPriority(1)
         }
-        .glassClockBand(ground)
+        .glassClockBand(ground, color: color)
         // Nothing yet: the Reference's bell and one line, once the read has answered; never over
         // what the phone kept.
         .overlay {
@@ -186,11 +191,13 @@ struct NotificationsPage: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .environment(\.pageGlass, look)
+        .environment(\.pageGlass, look.wearing(profile?.color))
         // A white clock over the glass, as on a neighbour's page (BP app backlog 92): Town's black-clock hold let go.
         .onAppear { AppearanceStore.shared.releaseClock() }
         // Read on every visit; once drawn, the bell's dot goes. What the phone kept is drawn at
         // once, so the pill never says it after this, even offline.
+        // Your color, when the launch's read of your row hasn't landed (as Your code's page asks).
+        .task { if let profile, !profile.loaded { await profile.read() } }
         .task {
             if looking { inbox.toldAll() }
             await notices.refresh()

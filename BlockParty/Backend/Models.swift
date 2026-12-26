@@ -1068,6 +1068,8 @@ struct TownProfile: Decodable {
     var linkedinUrl: String? = nil
     /// Your birthday, private to you ("2001-10-24"): nil for none, or when the read didn't carry it.
     var birthday: String? = nil
+    /// The color you picked (onboarding 73), by its lowercase name: nil for none, or when the read didn't carry it.
+    var color: String? = nil
 }
 
 /// A profile's page beyond its name and photo (`get_profile`): the bio, how many
@@ -1086,4 +1088,7 @@ struct ProfileExtras: Decodable, Equatable {
     var followers: Int? = nil
     /// Their LinkedIn (BP app friends 10): yours, or theirs when you both picked Business & networking.
     var linkedinUrl: String? = nil
+    /// The color they picked (onboarding 73), which their Profile's glass wears (BP app backlog 133): nil for none, or
+    /// from a `get_profile` without it.
+    var color: String? = nil
 }

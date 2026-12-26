@@ -500,7 +500,7 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(bank.flatMap(\.items).map(\.name), ["Bank of Saint Joseph"])
         XCTAssertEqual(model.results(for: "bamd", in: .all).flatMap(\.items).map(\.name), ["Band"],
                        "nothing matched without a typo, so the typo shows")
-        XCTAssertEqual(model.results(for: "bank", in: .sports).flatMap(\.items).map(\.name), ["Band"],
+        XCTAssertEqual(model.results(for: "bank", in: .schools).flatMap(\.items).map(\.name), ["Band"],
                        "a pill weighs only its own kinds")
     }
 
@@ -822,21 +822,26 @@ final class SearchModelTests: XCTestCase {
         XCTAssertNil(LocalSports.sport(of: "Skills USA"), "a sport word counts whole, never a word's start")
     }
 
-    /// Typing on the Sports chip finds what All finds of the schools, by the same match (school-search 01), and
-    /// nothing else: a business named alike stays under All.
-    func testSearchInsideSportsFindsSchoolsAndActivities() {
+    /// Typing on Sports finds teams, by their sport or their school's names, and nothing else (backlog 137): no school,
+    /// no club, no business named alike. Schools finds the schools.
+    func testSearchInsideSportsFindsOnlyTeams() {
         let model = SearchModel(supabase: supabase, defaults: defaults)
         model.show([poi("stjoe-eagles-nest", "Eagles Nest", .business, "store", logo: logo())])
         model.show(schools: [school("apollo", "Apollo", "Apollo High School", nickname: "Eagles"),
                              school("kennedy", "Kennedy", "Kennedy Community School", nickname: "Colts")],
                    activities: [SchoolActivity(id: "a1", teamId: "apollo", name: "Volleyball (girls)"),
+                                SchoolActivity(id: "a2", teamId: "apollo", name: "Band"),
+                                SchoolActivity(id: "k2", teamId: "kennedy", name: "Swim & Dive"),
                                 SchoolActivity(id: "k1", teamId: "kennedy", name: "Girls Volleyball 7-8")])
         let sports = { (words: String) in model.results(for: words, in: .sports) }
         XCTAssertEqual(sports("volleyball").map(\.kind), [.school], "one list, no headings")
         XCTAssertEqual(sports("volleyball").first?.items.map(\.name), ["Volleyball (girls)", "Girls Volleyball 7-8"])
         XCTAssertEqual(sports("volleyball").first?.items.last?.activity, FollowTarget(type: .activity, id: "k1"),
                        "its star follows the activity")
-        XCTAssertEqual(sports("eagles").first?.items.map(\.name), ["Apollo High School"], "not the Eagles Nest")
+        XCTAssertEqual(sports("eagles").first?.items.map(\.id), ["a:a1"], "Apollo's team; not its band, nor the Eagles Nest")
+        XCTAssertEqual(sports("apollo volleyball").first?.items.map(\.id), ["a:a1"])
+        XCTAssertTrue(sports("band").isEmpty, "a club; nor is it a typo of the and in Swim & Dive")
+        XCTAssertEqual(model.results(for: "eagles", in: .schools).first?.items.map(\.name), ["Apollo High School"])
         XCTAssertEqual(model.results(for: "eagles", in: .all).map(\.kind), [.school, .business])
     }
 

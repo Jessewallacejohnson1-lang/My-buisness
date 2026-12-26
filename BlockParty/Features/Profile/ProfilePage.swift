@@ -43,6 +43,9 @@ struct ProfileFace {
     var linkedin: URL?
     /// The time the Going rows' "Now" and start times are read at.
     var now = Date()
+    /// A neighbour's color isn't known yet (`get_profile` is out): the glass keeps Block Party's fixed colour, so their
+    /// photo never shows only to give way to their color (BP app backlog 133).
+    var groundWaits = false
 
     /// The counts' parts, "24 friends", "9 following", "3 followers": three numbers at most, the
     /// same on every Profile (Jesse, 2026-11-17, BP app references/followers-count). A zero shows, as
@@ -239,7 +242,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var switchName: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// A neighbour's page on glass, their photo blurred under it (BP app backlog 92); nil on your own white one.
+    /// A page on glass (BP app backlog 92): a neighbour's, their color's fall or their photo blurred under it; yours
+    /// once you picked a color (backlog 133). Nil on your own white one.
     @Environment(\.pageGlass) private var glass
     /// What you took out or deleted, which leaves the Posts too.
     @Environment(TownFeed.self) private var feed: TownFeed?
@@ -262,7 +266,11 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     private var ink: Color { glass?.ink ?? Hue.ink }
     private var sub: Color { glass?.subInk ?? Hue.inkSecondary }
     /// A date tile's and a Group's square.
-    private var tileFill: Color { glass == nil ? Hue.fill : Hue.glassInk.opacity(GlassMetric.tile) }
+    private var tileFill: Color { glass.tile }
+    /// The photo under the glass: none while a color is the ground, or may yet be.
+    private var groundPicture: URL? {
+        glass?.color != nil || face.groundWaits ? nil : face.avatarUrl.flatMap(URL.init(string:))
+    }
 
     private typealias Event = EventPage.Metric
     private typealias Sizes = GroupPage.Metric
@@ -349,13 +357,13 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: face.shape)
         }
         .background {
-            if glass != nil {
-                GlassGround(picture: face.avatarUrl.flatMap(URL.init(string:)))
+            if let glass {
+                GlassGround(picture: groundPicture, color: glass.color)
             } else {
                 Hue.paper.ignoresSafeArea()
             }
         }
-        .modifier(ClockBand(on: glass != nil, picture: face.avatarUrl.flatMap(URL.init(string:))))
+        .modifier(ClockBand(on: glass != nil, picture: groundPicture, color: glass?.color))
         // Outside the scroll, so the buttons stay put; read first by VoiceOver, as they sit. The
         // circles' tops at the safe area's, 16 pt from the sides; their tap boxes reach 1 pt past.
         .overlay(alignment: .top) {
@@ -419,7 +427,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 Button(action: edit) {
                     Label("Add bio", systemImage: "plus")
                         .font(.apple(15, weight: .semibold))
-                        .foregroundStyle(Hue.inkSecondary)
+                        .foregroundStyle(sub)
                         .frame(minHeight: PageMetric.tapMin)
                         .contentShape(Rectangle())
                 }
@@ -446,7 +454,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                     withAnimation(reduceMotion ? nil : Motion.smooth) { tab = item }
                 } label: {
                     tabGlyph(item)
-                        .foregroundStyle(tab == item ? Hue.ink : Hue.inkSecondary)
+                        .foregroundStyle(tab == item ? ink : sub)
                         .frame(maxWidth: .infinity, minHeight: ProfileMetric.tabHeight)
                         .contentShape(Rectangle())
                 }
@@ -454,7 +462,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 // Outside the press, so the line holds still while the glyph squishes.
                 .overlay(alignment: .bottom) {
                     if tab == item {
-                        Hue.ink
+                        ink
                             .frame(height: ProfileMetric.tabLine)
                             .matchedGeometryEffect(id: "line", in: tabLine)
                     }
@@ -463,7 +471,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 .accessibilityAddTraits(tab == item ? .isSelected : [])
             }
         }
-        .background(alignment: .bottom) { Hue.hairline.frame(height: ProfileMetric.tabRule) }
+        .background(alignment: .bottom) { glass.rule.frame(height: ProfileMetric.tabRule) }
         .padding(.horizontal, -ProfileMetric.pictureSide)
         .padding(.top, ProfileMetric.tabsTop)
     }
@@ -935,8 +943,9 @@ struct ProfileGlassCircle<Glyph: View>: View {
 private struct ClockBand: ViewModifier {
     let on: Bool
     let picture: URL?
+    let color: OnboardingColor?
 
     func body(content: Content) -> some View {
-        if on { content.glassClockBand(picture) } else { content }
+        if on { content.glassClockBand(picture, color: color) } else { content }
     }
 }
