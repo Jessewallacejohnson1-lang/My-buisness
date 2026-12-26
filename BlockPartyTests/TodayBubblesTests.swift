@@ -110,11 +110,11 @@ final class TodayBubblesTests: XCTestCase {
     /// The map card's time line says another day's day, never "Today, 7 PM" for next week.
     func testTheMapCardSaysAnotherDaysDay() {
         let ten = { (day: String) in Town.midnight(day)!.addingTimeInterval(22 * 3600) }
-        XCTAssertEqual(MapEventCard.timeLine(on("2026-11-15", endAt: ten("2026-11-15")), now: sunday), "Sun, Nov 15 · 7 – 10 PM")
-        XCTAssertEqual(MapEventCard.timeLine(on("2026-11-09"), now: sunday), "Tomorrow · 7 PM")
-        XCTAssertEqual(MapEventCard.timeLine(on("2026-11-20", nil), now: sunday), "Fri, Nov 20 · all day")
+        XCTAssertEqual(MapEventCard.timeLine(on("2026-11-15", endAt: ten("2026-11-15")), now: sunday), "Sun, Nov 15, 7 – 10 PM")
+        XCTAssertEqual(MapEventCard.timeLine(on("2026-11-09"), now: sunday), "Tomorrow, 7 PM")
+        XCTAssertEqual(MapEventCard.timeLine(on("2026-11-20", nil), now: sunday), "Fri, Nov 20, all day")
         XCTAssertEqual(MapEventCard.timeLine(exhibition, now: sunday), "Until Dec 15")
-        XCTAssertEqual(MapEventCard.timeLine(on("2026-11-08", endAt: ten("2026-11-08")), now: sunday), "Tonight · 7 – 10 PM",
+        XCTAssertEqual(MapEventCard.timeLine(on("2026-11-08", endAt: ten("2026-11-08")), now: sunday), "Tonight, 7 – 10 PM",
                        "today's as before")
     }
 
