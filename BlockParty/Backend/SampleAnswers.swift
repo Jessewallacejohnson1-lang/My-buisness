@@ -71,8 +71,9 @@ enum SampleAnswers {
         // Your own row, only to carry a birthday, so the invite's words can be seen for each age (friends 27), or a
         // color, so your glass wears it (backlog 133).
         case "town_profiles" where LaunchFlags.value(.birthday) != nil || LaunchFlags.value(.glassColor) != nil:
-            [["user_id": you ?? "", "interests": [] as [Any], "birthday": LaunchFlags.value(.birthday) ?? NSNull(),
-              "color": LaunchFlags.value(.glassColor) ?? NSNull()]]
+            [["user_id": you ?? "", "interests": [] as [Any],
+              "birthday": LaunchFlags.value(.birthday).map { $0 as Any } ?? NSNull(),
+              "color": LaunchFlags.value(.glassColor).map { $0 as Any } ?? NSNull()]]
         // Your Going to Business & networking Events, two of them, so Add your LinkedIn is offered (onboarding-fixes 08).
         case "event_rsvps" where query.contains("club_events"): [["event_id": "you-sample-6"], ["event_id": "you-sample-7"]]
         case "rpc/town_page": TownPageModel.sampleRow(args["p_slug"] as? String == "city" ? .city : .town, now: now)
@@ -211,7 +212,7 @@ enum SampleAnswers {
         return ["bio": "Dad of two. Coach at the rink in winter.", "friends": 12, "group_ids": groups,
                 "both_going": neighbor?.relation == .friends ? ["you-sample-6", "you-sample-7"] : [],
                 "following": 6, "followers": 4, "linkedin_url": "https://www.linkedin.com/in/sample-neighbor/",
-                "color": LaunchFlags.value(.glassColor) == nil ? NSNull() : "pink"]
+                "color": LaunchFlags.value(.glassColor) == nil ? NSNull() as Any : "pink"]
     }
 
     /// A Profile's posts (backlog 71), under `-town-posts`: the two sample posts as that person's own, yours as Jesse's
