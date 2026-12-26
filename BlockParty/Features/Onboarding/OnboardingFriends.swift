@@ -27,12 +27,13 @@ private enum AskMetric {
 }
 
 /// Step 6, in the Big art look on white (onboarding 51): Jesse's market drawing heads the step and
-/// follows a drag a little; under it "Bring your friends to the" over the logo, and the line. The flow
-/// lays Next and Not now under it; Apple's prompt carries the privacy words.
+/// follows a drag a little; under it "Bring your friends to the" over the logo, and the line. The words type first,
+/// centred, then the drawing and the line come in (onboarding 76). The flow lays Next and Not now under it; Apple's
+/// prompt carries the privacy words.
 struct OnboardingFriendsAsk: View {
+    @Binding var typed: Bool
     @AccessibilityFocusState.Binding var focused: Bool
 
-    @State private var shown = false
     @State private var pull: CGSize = .zero
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var textSize
@@ -52,11 +53,15 @@ struct OnboardingFriendsAsk: View {
             }
         }
         .ignoresSafeArea(.container)
-        .onAppear { shown = true }
     }
 
-    /// Full width, top first; it rises in, follows a drag a third of the way and springs back, and its
-    /// foot fades into the canvas.
+    /// The question, the logo on its own line under it, as the step drew it before.
+    private static let script = TypedScript.timed([TypedScript.Paragraph(lines: [
+        TypedScript.Line(words: "Bring your friends to the"), TypedScript.Line(words: "", logo: true),
+    ])], lead: TypedScript.lead)
+
+    /// Full width, top first; it comes in once the words have typed, follows a drag a third of the way and springs
+    /// back, and its foot fades into the canvas.
     private func drawing(width: CGFloat, height: CGFloat) -> some View {
         Image(decorative: "FriendsMarket")
             .resizable()
@@ -79,45 +84,29 @@ struct OnboardingFriendsAsk: View {
                 .onEnded { _ in
                     withAnimation(reduceMotion ? nil : .spring(response: 0.52, dampingFraction: 0.6)) { pull = .zero }
                 })
-            .scaleEffect(shown || reduceMotion ? 1 : 0.97, anchor: .top)
-            .offset(y: shown || reduceMotion ? 0 : 24)
-            .opacity(shown ? 1 : 0)
-            .animation(rise(delay: 0.06, duration: 0.62), value: shown)
+            .typedRest(typed)
             .padding(.top, AskMetric.artTop)
             .accessibilityHidden(true)
     }
 
     private var words: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 4) {
-                Text("Bring your friends to the")
-                    .appleFont(21, weight: .semibold)
-                    .kerning(-0.3)
-                BlockPartyWordmark(height: AskMetric.logo)
-            }
-            .foregroundStyle(Hue.ink)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Bring your friends to BlockParty")
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityFocused($focused)
+            TypedWords(script: Self.script, spoken: "Bring your friends to BlockParty", color: Hue.ink, alignment: .center,
+                       logo: AskMetric.logo, typed: $typed, focused: $focused)
             Text("Connect and share events with friends.")
                 .font(.apple(15))
                 .lineSpacing(3)
                 .foregroundStyle(Hue.bigArtWords)
                 .padding(.top, 10)
+                .typedRest(typed)
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-        .offset(y: shown || reduceMotion ? 0 : 14)
-        .opacity(shown ? 1 : 0)
-        .animation(rise(delay: 0.24, duration: 0.46), value: shown)
+        // Large text grows the words, never under Next.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private func clamp(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat { min(max(value, low), high) }
-
-    private func rise(delay: Double, duration: Double) -> Animation {
-        reduceMotion ? .easeOut(duration: 0.2) : Motion.outQuint(duration).delay(delay)
-    }
 }
 
 /// Mock v8's people rows (`.crow`, `.get`).
@@ -135,6 +124,8 @@ private enum RowMetric {
 struct OnboardingContactsList<Heading: View>: View {
     let model: ContactsMatch
     let requests: [String]
+    /// The question has typed: the search and the rows come in (BP app onboarding 76).
+    var typed = true
     let toggle: (String) -> Void
     @ViewBuilder let heading: Heading
 
@@ -152,7 +143,7 @@ struct OnboardingContactsList<Heading: View>: View {
                 heading
                 // Mock v8's 16 pt and the `.pin`'s 12 over the box, outside the pin so it holds the box at the top.
                 if searchable { Color.clear.frame(height: 28) }
-                Section { rows } header: { if searchable { search } }
+                Section { rows.typedRest(typed) } header: { if searchable { search.typedRest(typed) } }
             }
             .padding(.horizontal, FollowGridMetric.gutter)
             .padding(.top, FollowGridMetric.headingTop - FollowGridMetric.scrollTop)
@@ -238,7 +229,7 @@ struct OnboardingContactsList<Heading: View>: View {
             }
         }
         .buttonStyle(.press(.row))
-        .rise(shown, delay: 0.12 + 0.03 * Double(min(index, 11)), by: 8, duration: 0.32)
+        .rise(shown && typed, delay: 0.12 + 0.03 * Double(min(index, 11)), by: 8, duration: 0.32)
         .accessibilityLabel(person.displayName)
         .accessibilityValue(on ? "Picked" : "Not picked")
         .accessibilityHint("Sends a friend request when you tap the button below")
@@ -269,7 +260,7 @@ struct OnboardingContactsList<Heading: View>: View {
             .buttonStyle(.press(.squish))
             .accessibilityLabel("\(done ? "Invited" : "Invite") \(contact.name)")
         }
-        .rise(shown, delay: 0.12 + 0.03 * Double(min(index, 11)), by: 8, duration: 0.32)
+        .rise(shown && typed, delay: 0.12 + 0.03 * Double(min(index, 11)), by: 8, duration: 0.32)
     }
 
     private func section(_ title: String) -> some View {

@@ -973,10 +973,15 @@ private struct MatchMark: View {
 /// business-accounts 03). On white, the question in Apple's font bold over the Town's logos sliding by in rows (Jesse,
 /// 2026-12-22, business-accounts 29, mock v4). Yes and No thanks are `OnboardingFlow`'s. Larger text scrolls it.
 struct BusinessAsk: View {
+    /// The question has typed: its line and the logos come in (BP app onboarding 76).
+    @Binding var typed: Bool
     @AccessibilityFocusState.Binding var focused: Bool
 
-    /// The question's top, from the screen's (mock v4's `.words`).
+    /// The question's top, from the screen's (mock v4's `.words`), 32 pt in, at the left as every sign-up page's
+    /// (onboarding 76).
     static let wordsTop: CGFloat = 150
+    static let wordsSide: CGFloat = 32
+    static let question = "Would you like to sign up for a business or organization account?"
     /// Yes over No thanks, 12 pt apart, No thanks 38 pt above the bottom edge: 4 over the home indicator's 34.
     static let gap: CGFloat = 12
     static let footLift: CGFloat = 4
@@ -998,6 +1003,7 @@ struct BusinessAsk: View {
                 QuestionLogoRows()
                     .frame(minHeight: Self.bandFloor, maxHeight: Self.bandHeight)
                     .padding(.bottom, Self.bandGap)
+                    .typedRest(typed)
             }
             ScrollView { words }
                 .scrollIndicators(.hidden)
@@ -1006,23 +1012,21 @@ struct BusinessAsk: View {
         .ignoresSafeArea(.container, edges: .top)
     }
 
+    /// The question types itself as on every sign-up page, then its line comes in, 8 pt under it (the mock's `.s`).
     private var words: some View {
-        VStack(spacing: 12) {
-            Text("Would you like to sign up for a business or organization account?")
-                .businessTitle()
-                .foregroundStyle(Hue.ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($focused)
+        VStack(alignment: .leading, spacing: 8) {
+            TypedWords(script: TypedScript.timed(TypedScript.question(Self.question), lead: TypedScript.lead),
+                       spoken: Self.question, color: Hue.ink, typed: $typed, focused: $focused)
             Text("Find its page and post as it.")
                 .font(.apple(16))
+                .lineHeight(.multiple(factor: 22.0 / 16))
                 .foregroundStyle(Hue.inkSecondary)
-                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .typedRest(typed)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 28)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, Self.wordsSide)
         .padding(.top, Self.wordsTop)
     }
 }

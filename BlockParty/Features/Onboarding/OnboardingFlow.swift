@@ -16,8 +16,9 @@ import SwiftUI
 /// The flow's steps in order. Phone and its texted code (SPEC steps 2 and 3) are not among them: they make the
 /// account, as Log in does, on a screen over the Welcome that a relaunch never reopens (onboarding 17). The typed
 /// pages come first (BP app onboarding 73): `greeting`, the typed welcome, which asks nothing; `name`, the one name
-/// shown; `color`; `event`; `gender`; `birthday`; `kids`, which under 18 never meets (onboarding 75). Then the tap
-/// steps, the photo first.
+/// shown; `color`; `event`; `gender`; `birthday`; `kids`, which under 18 never meets (onboarding 75); `photo`, typed
+/// on black since onboarding 76. Then the tap steps, each typing its question first (onboarding 76); the business page
+/// comes over Schools, just before the friends steps, for 18 and up.
 enum OnboardingStep: Int, CaseIterable {
     /// `facebook`: after an Apple, Google or email sign-up, the offer to link Facebook, which fills the steps after it;
     /// `facebookFriends`: the Facebook friends already here. Either is skipped when it has nothing to do (BP app friends
@@ -27,20 +28,27 @@ enum OnboardingStep: Int, CaseIterable {
     /// The ask before Apple's alerts question, the last step on every way to Done (BP app notifications 05).
     case alerts
 
-    /// The dashes start at Interests: the typed pages, the business page and the Photo step have none (onboarding 73).
+    /// The dashes start at Interests: the typed pages and the Photo step have none (onboarding 73); the business page
+    /// has one since it sits among the dashed steps (onboarding 76).
     static let firstDashed: OnboardingStep = .interests
 
     /// The dashes show on this step.
     var dashed: Bool { rawValue >= Self.firstDashed.rawValue }
 
-    /// The Photo step: plain white, and its top row level with Skip (onboarding 57).
-    var profilePart: Bool { self == .photo }
-
-    /// A typed page: black, white letters typed out, Next 16 pt in and 58 pt up (onboarding 73).
+    /// A typed page: black, white letters typed out, Next 16 pt in and 58 pt up (onboarding 73); Photo too (76).
     var typed: Bool {
         switch self {
-        case .greeting, .name, .color, .event, .gender, .birthday, .kids: true
+        case .greeting, .name, .color, .event, .gender, .birthday, .kids, .photo: true
         default: false
+        }
+    }
+
+    /// A tap step that types its question as the typed pages do, then brings the rest of the page, its pill too
+    /// (onboarding 76). The Facebook steps, which wait for Meta, keep their look.
+    var typesQuestion: Bool {
+        switch self {
+        case .interests, .follow, .schools, .friends, .contacts, .alerts: true
+        default: typed
         }
     }
 
@@ -56,11 +64,11 @@ enum OnboardingStep: Int, CaseIterable {
         case .color:     "Pick a color."
         case .event:     "What’s an event you love going to?"
         case .gender:    "What’s your gender?"
-        case .photo:     "Add a profile picture"
+        case .photo:     "Add a profile pic so friends can find you."
         case .birthday:  "When’s your birthday?"
         case .kids:      "Do you have kids?"
         case .interests: "What do you love doing?"
-        case .follow:    "Follow 3 or more places\nyou like."
+        case .follow:    "Follow places around town."
         case .schools:   "Follow any schools?"
         case .friends:   "Find your friends"
         case .contacts:  "Friends on BlockParty"
@@ -105,14 +113,15 @@ enum OnboardingStep: Int, CaseIterable {
 
 /// Which onboarding screen is up, as one value (BP app codebase-health-3 15): a step, Log in or Create account
 /// (and Forgot password's steps) over the Welcome, "Come back when you're 13" over Birthday, or the business page over
-/// the kids page (onboarding 75).
+/// Schools (onboarding 76; over the kids page before).
 /// Phone and its code are the flow view's own cover over the Welcome or Log in, not one of these.
 enum OnboardingScreen: Hashable {
     case step(OnboardingStep)
     case account(OnboardingAccount)
     case tooYoung
-    /// "Would you like to sign up for a business or organization account?", a page of its own after the kids page for
-    /// 18 and up, built like Instagram's Switch to professional (BP app launch-ready 27; after Birthday until onboarding 75).
+    /// "Would you like to sign up for a business or organization account?", a page of its own after Schools for 18 and
+    /// up, built like Instagram's Switch to professional (BP app launch-ready 27; Jesse, 2026-12-25: "move the buisness
+    /// organiztion to the one right before add friends", onboarding 76).
     case business
 
     /// The step, with nothing over it.
@@ -120,18 +129,31 @@ enum OnboardingScreen: Hashable {
         if case .step(let step) = self { step } else { nil }
     }
 
-    /// Interests' and Follow 3's deep backdrop, Follow 3's night, the Photo step's look, the typed pages' black and
-    /// the dashes: the step's, none on the account screens, Under 13 or the business page.
+    /// Interests' and Follow 3's deep backdrop, Follow 3's night, the typed pages' black and the dashes: the step's,
+    /// none on the account screens or Under 13; the business page has its dash among the steps round it (onboarding 76).
     var deep: Bool { step?.deep ?? false }
     var night: Bool { step?.night ?? false }
-    var profilePart: Bool { step?.profilePart ?? false }
     var typed: Bool { step?.typed ?? false }
-    var dashes: Bool { step?.dashed == true }
+    var dashes: Bool { step?.dashed == true || self == .business }
 
-    /// Plain white: Log in, Create account and the like, the Photo step and the business page (BP app
-    /// launch-ready 30; Hinge's grey fade before, onboarding 57, launch-ready 25 and 26).
+    /// The question types itself first and the rest comes after: the typed pages, and from the photo to notifications
+    /// the business page and every tap step (onboarding 76).
+    var types: Bool { step?.typesQuestion ?? false || self == .business }
+
+    /// The buttons wear the picked color here: from "pick a color" on, the business page and Under 13 too (onboarding
+    /// 76). Before it (the account screens, the welcome, the name) they stay BP yellow.
+    var colored: Bool {
+        switch self {
+        case .step(let step): step.rawValue >= OnboardingStep.color.rawValue
+        case .tooYoung, .business: true
+        case .account: false
+        }
+    }
+
+    /// Plain white: Log in, Create account and the like, and the business page (BP app launch-ready 30; the Photo step
+    /// too until onboarding 76).
     var white: Bool {
-        if case .account = self { true } else { profilePart || self == .business }
+        if case .account = self { true } else { self == .business }
     }
 
     /// The colour at the top on a Big art step, and Under 13's grey; the account screens have none.
@@ -268,8 +290,8 @@ final class OnboardingStore {
     /// Contacts' Add friend picks (ticket 23), people's ids in the order made. Kept on the phone: the
     /// server refuses a request from an account with no name, and the name waits here until the flow
     /// is done, so they go up after it (`sendRequests`).
-    /// The business page after the kids page is up: "Would you like to sign up for a business or organization
-    /// account?" (Jesse, 2026-12-06, business-accounts 03; a page since BP app launch-ready 27).
+    /// The business page over Schools is up: "Would you like to sign up for a business or organization account?"
+    /// (Jesse, 2026-12-06, business-accounts 03; a page since BP app launch-ready 27; after Schools since onboarding 76).
     private(set) var askingBusiness = false
     /// It was answered this time through, so Back then Next doesn't ask again.
     private var businessAnswered = false
@@ -431,9 +453,14 @@ final class OnboardingStore {
 
     /// The dashed steps this person will see, one dash each (a skipped one has none).
     private var dashedSteps: [OnboardingStep] { OnboardingStep.allCases.filter { $0.dashed && !skips($0) } }
-    var barTotal: Int { dashedSteps.count }
+    /// 18 and up meet the business page, which has a dash after Schools' (onboarding 76): seven dashes, six under 18.
+    private var adult: Bool { birthday.map { OnboardingAge.years(from: $0, to: .now) >= 18 } ?? false }
+    var barTotal: Int { dashedSteps.count + (adult ? 1 : 0) }
     /// 1 to `barTotal` from Interests on; 0 before it, where no dashes show.
-    var barIndex: Int { dashedSteps.filter { $0.rawValue <= step.rawValue }.count }
+    var barIndex: Int {
+        let pastBusiness = adult && (askingBusiness || step.rawValue > OnboardingStep.schools.rawValue)
+        return dashedSteps.filter { $0.rawValue <= step.rawValue }.count + (pastBusiness ? 1 : 0)
+    }
 
     /// The name shown, as typed on "What should we call you?", trimmed and at most 80 letters; nil while it holds
     /// nothing but spaces.
@@ -571,9 +598,9 @@ final class OnboardingStore {
         // 18 and up are asked once whether they run a business or an organization, on a page of its own (Jesse,
         // 2026-12-06: "on signup a pop up question asks if you would like to setup a organizer or buisness account";
         // 2026-12-07: "18 and up get asked if your under you can create in the app"). An Owner is still 13 or
-        // older: 13 to 17 claim a page from the app (BP app launch-ready 27). It follows the kids page, the last typed
-        // page, which only 18 and up meet (onboarding 75).
-        if step == .kids, !businessAnswered, let birthday, OnboardingAge.years(from: birthday, to: now) >= 18 {
+        // older: 13 to 17 claim a page from the app (BP app launch-ready 27). It follows Schools, right before the
+        // friends steps (Jesse, 2026-12-25, onboarding 76).
+        if step == .schools, !businessAnswered, let birthday, OnboardingAge.years(from: birthday, to: now) >= 18 {
             forward = true
             askingBusiness = true
             return
@@ -593,7 +620,7 @@ final class OnboardingStore {
             defaults.removeObject(forKey: Self.setupKey)
             businessAnswered = false
             askingBusiness = true
-            return move(to: .kids, forward: false)
+            return move(to: .schools, forward: false)
         }
         guard step != firstQuestion,
               let before = OnboardingStep.allCases.last(where: { $0.rawValue < step.rawValue && !skips($0) }) else { return }
@@ -606,7 +633,7 @@ final class OnboardingStore {
         tooYoung = false
     }
 
-    /// Back from the business page to the kids page, unanswered: Next asks again.
+    /// Back from the business page to Schools, unanswered: Next asks again.
     func notBusiness() {
         forward = false
         askingBusiness = false
@@ -665,9 +692,9 @@ final class OnboardingStore {
     /// account (signed out, or the server turned its token down), so the next account starts from
     /// the beginning. Every answer is dropped, then every `onboarding.` key the device kept, and the
     /// tabs' last look, so the next account isn't taken for an install from before onboarding.
-    /// The business page's answer. Yes: the account goes in and the business setup opens there, finding its Place or
-    /// Organizer page, so the questions that tailor a neighbour's feeds are skipped. No thanks: on as a
-    /// neighbour, as before.
+    /// The business page's answer. Yes: past the friends steps to the alerts ask, then the account goes in and the
+    /// business setup opens there, finding its Place or Organizer page. No thanks: on to the friends steps, as a
+    /// neighbour (onboarding 76).
     func answerBusiness(_ yes: Bool, now: Date = .now) {
         guard askingBusiness else { return }
         askingBusiness = false
@@ -847,10 +874,17 @@ struct OnboardingFlow: View {
     /// A typed page's line has the keyboard. Every move drops it first, so the keyboard slides down and the
     /// pill rides it, rather than the keyboard vanishing under the step change.
     @FocusState private var naming: NameBox?
-    /// The typed page whose words have typed: its answer shows, and Next, the keyboard or the wheel come in
-    /// (onboarding 73). The screen, not a flag, so a move to the next page starts it unanswered with no frame between.
+    /// The page whose question has typed: its answer or the rest of the page shows, and Next, the keyboard or the
+    /// wheel come in (onboarding 73, 76). The screen, not a flag, so a move to the next page starts it unanswered with
+    /// no frame between.
     @State private var typedFor: OnboardingScreen?
     private var typedOver: Bool { typedFor == screen }
+    /// The page is all there: its question has typed, or it is a page that types nothing.
+    private var shown: Bool { !screen.types || typedOver }
+    /// The `typed` a page's words set once they have typed, for `screen` only.
+    private func typedBinding(_ screen: OnboardingScreen) -> Binding<Bool> {
+        Binding(get: { typedFor == screen }, set: { typedFor = $0 ? screen : nil })
+    }
     /// The keyboard's top edge on screen, nil while it is down. The Next pill sits 12 pt over it, measured, not
     /// carried by the keyboard's safe area: on iOS 27 that left the pill under the keyboard (onboarding-fixes 09).
     @State private var keyboardTop: CGFloat?
@@ -964,6 +998,9 @@ struct OnboardingFlow: View {
     private var ownScheme: ColorScheme {
         AppearanceStore.shared.choice.colorScheme ?? AppearanceStore.shared.phoneScheme
     }
+
+    /// The top row's top: 44 pt tall from 54 pt down (mock v8), Skip level with it on the Photo step.
+    private static let rowTop: CGFloat = 54
 
     /// Out-quint over 0.34 s, the mock's question slide.
     private static let slideTime = 0.34
@@ -1107,6 +1144,20 @@ struct OnboardingFlow: View {
                     .zIndex(screen.typed ? 1 : 0)
             }
 
+            // While a tap step types its question, a tap anywhere shows the page whole (onboarding 76); the typed pages
+            // take theirs themselves.
+            if screen.types && !screen.typed && !typedOver {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { [screen] in
+                        guard sliding.open() else { return }
+                        withAnimation(.easeOut(duration: TypedScript.skip)) { typedFor = screen }
+                    }
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+                    .zIndex(1.5)
+            }
+
             HStack(spacing: 4) {
                 OnboardingBackChevron(color: screen.deep || screen.typed ? .white : Hue.ink, action: go { flow.back() })
                     // Not while Log in or Create account waits on the server: its answer moves on.
@@ -1121,27 +1172,28 @@ struct OnboardingFlow: View {
                     .opacity(screen.dashes ? 1 : 0)
                     .accessibilityHidden(!screen.dashes)
             }
-            // Mock v8's top row: 44 pt tall from 54 pt down, the chevron at 6, the line 20 from the right. On the
-            // Photo step it comes down level with Skip, the Reference's spot (onboarding 57).
+            // Mock v8's top row: 44 pt tall from 54 pt down, the chevron at 6, the line 20 from the right; the Photo step's
+            // Skip level with it (onboarding 76).
             .frame(height: 44)
             .padding(.leading, 6)
             .padding(.trailing, FollowGridMetric.gutter)
-            .padding(.top, screen.profilePart ? ProfilePicStep.rowTop : 54)
+            .padding(.top, Self.rowTop)
             .ignoresSafeArea(.container)
             // Over a typed page, which takes a tap anywhere.
             .zIndex(2)
 
-            if store.step == .follow || store.step == .schools { foot(night: true).transition(.opacity) }
-            if store.step == .contacts { foot(night: false).transition(.opacity) }
+            if screen == .step(.follow) || screen == .step(.schools) { foot(night: true).transition(.opacity) }
+            if screen == .step(.contacts) { foot(night: false).transition(.opacity) }
 
-            // The Photo step's Skip pill, top right (onboarding 57): on without a photo.
-            if screen == .step(.photo) {
+            // The Photo step's Skip pill, top right (onboarding 57), level with the chevron: on without a photo, once
+            // the question has typed (onboarding 76).
+            if screen == .step(.photo) && typedOver {
                 OnboardingSkipPill(action: once(go { [store] in store.next() }))
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, ProfilePicStep.nextSide)
-                    .padding(.top, ProfilePicStep.rowTop)
+                    .padding(.top, Self.rowTop)
                     .ignoresSafeArea(.container)
-                    .transition(.opacity)
+                    .transition(reduceMotion ? .opacity : .offset(y: TypedMetric.rise).combined(with: .opacity))
             }
         }
         .overlay(alignment: .bottom) {
@@ -1239,27 +1291,28 @@ struct OnboardingFlow: View {
             case .tooYoung:
                 OnboardingTooYoung(focused: $questionFocused)
             case .business:
-                BusinessAsk(focused: $questionFocused)
+                BusinessAsk(typed: typedBinding(.business), focused: $questionFocused)
             case .step(let step) where step.typed:
-                // The typed pages: the welcome, then five questions (onboarding 73).
+                // The typed pages: the welcome, then six questions (onboarding 73), and the photo (76).
                 typedPage(step)
-            case .step(.photo):
-                OnboardingPhotoStep(store: store, headingFocused: $questionFocused, ask: askPhoto)
             case .step(.follow):
                 // Follow 3's question scrolls away with its grid (onboarding 26); Spotify's look (50).
                 OnboardingFollowGrid(suggestions: suggestions, interests: store.interests,
                                      under18: store.under18, follows: store.follows,
-                                     focused: $questionFocused, toggle: { toggleFollow($0) })
+                                     typed: typedBinding(.step(.follow)), focused: $questionFocused,
+                                     toggle: { toggleFollow($0) })
             case .step(.schools):
                 // The Town's schools in Follow 3's circles; one opens its activities to star (onboarding 61).
                 OnboardingSchoolsGrid(suggestions: suggestions, follows: store.follows,
-                                      focused: $questionFocused, toggle: { toggleFollow($0) })
+                                      typed: typedBinding(.step(.schools)), focused: $questionFocused,
+                                      toggle: { toggleFollow($0) })
             case .step(.interests):
                 // 12 photo circles on the deep backdrop (onboarding 48, 61; friends 10).
                 InterestCircles(picked: Binding(get: { store.interests }, set: { store.interests = $0 }),
                                 bursting: bursting,
                                 done: go { [store] in if store.step == .interests { store.next() } },
                                 bottomClear: bottomClear,
+                                typed: typedBinding(.step(.interests)),
                                 focused: $questionFocused)
             case .step(.facebook):
                 // Friends' faces with Facebook's badge over the ask (friends 09, mock v1); Next links Facebook.
@@ -1271,18 +1324,29 @@ struct OnboardingFlow: View {
                     .ignoresSafeArea(.container)
             case .step(.friends):
                 // Jesse's market drawing over the ask (onboarding 51), no icon circle.
-                OnboardingFriendsAsk(focused: $questionFocused)
+                OnboardingFriendsAsk(typed: typedBinding(.step(.friends)), focused: $questionFocused)
             case .step(.alerts):
-                // The yellow bell and the ask, where Instagram's sign-up puts them (notifications 05).
-                OnboardingAlertsAsk(focused: $questionFocused)
+                // The yellow bell under the ask (notifications 05).
+                OnboardingAlertsAsk(typed: typedBinding(.step(.alerts)), focused: $questionFocused)
             case .step(.contacts):
-                // Contacts' question scrolls away with its search and rows, as Interests' does (onboarding 37).
-                OnboardingContactsList(model: contacts, requests: store.requests,
+                // Contacts' question scrolls away with its search and rows, as Interests' does (onboarding 37); it
+                // types, then the icon circle, its line and the rows come in (onboarding 76).
+                OnboardingContactsList(model: contacts, requests: store.requests, typed: typedOver,
                                        toggle: { [store] in store.toggleRequest($0) }) {
                     VStack(alignment: .leading, spacing: 0) {
-                        heading
+                        OnboardingIconCircle(symbol: OnboardingStep.contacts.symbol)
+                            .typedRest(typedOver)
+                        let words = firstHere ? "You're one of the first here" : OnboardingStep.contacts.question
+                        TypedWords(script: TypedScript.timed(TypedScript.question(words), lead: TypedScript.lead),
+                                   spoken: words, color: Hue.ink, typed: typedBinding(.step(.contacts)),
+                                   focused: $questionFocused)
+                            .id(words)
+                            .padding(.top, TypedMetric.headingGap)
                         // Only while there's someone to pick: nobody here leaves the Invite list alone.
-                        if peopleHere { OnboardingSubline("Pick who to add. They get a friend request.") }
+                        if peopleHere {
+                            OnboardingSubline("Pick who to add. They get a friend request.")
+                                .typedRest(typedOver)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -1329,6 +1393,9 @@ struct OnboardingFlow: View {
         }
     }
 
+    /// The color picked on "pick a color", which the buttons and the picked answers wear (onboarding 76).
+    private var picked: OnboardingColor? { store.color.flatMap(OnboardingColor.init(rawValue:)) }
+
     /// A typed page: its words, then what the person answers with, which comes in once the words have typed.
     private func typedPage(_ step: OnboardingStep) -> some View {
         let welcome = step == .greeting
@@ -1355,13 +1422,18 @@ struct OnboardingFlow: View {
                                 caret: caret, box: .event, typing: $naming, typed: typedOver,
                                 submit: go { [store] in store.next() })
             case .gender:
-                TypedGenderPills(pick: Binding(get: { store.gender }, set: { store.gender = $0 }))
+                TypedGenderPills(pick: Binding(get: { store.gender }, set: { store.gender = $0 }), color: picked)
             case .kids:
                 TypedGenderPills(options: TypedGenderPills.yesNo,
                                  pick: Binding(get: { store.kids.map { $0 ? "yes" : "no" } },
-                                               set: { store.kids = $0.map { $0 == "yes" } }))
+                                               set: { store.kids = $0.map { $0 == "yes" } }),
+                                 color: picked)
             case .birthday:
                 TypedBirthdayLine(date: store.birthday, now: .now)
+            case .photo:
+                // October's grey face, centred under the question (onboarding 76, the mock's).
+                OnboardingProfilePhoto(store: store, ask: askPhoto)
+                    .frame(maxWidth: .infinity)
             default:
                 EmptyView()
             }
@@ -1410,32 +1482,40 @@ struct OnboardingFlow: View {
 
     /// The Next pill, 84 pt from the bottom with a fixed 44 pt slot under it, or 12 pt above an
     /// open keyboard or the wheel (the slot hides then), 20 pt in from each side (mock v8). On the typed pages
-    /// it is 16 pt in from each side, 58 pt from the bottom, with no slot, and comes in only once the page's words
-    /// have typed: put in the tree then, not dimmed, since glass ignores opacity (onboarding 73, swift-traps).
-    /// Apple's yellow glass on every step (launch-ready 30).
+    /// it is 16 pt in from each side, 58 pt from the bottom, with no slot. On every page that types its question it
+    /// comes in only once the question has typed, with what's in its slot: put in the tree then, not dimmed, since
+    /// glass ignores opacity (onboarding 73, 76, swift-traps). Apple's glass on every step (launch-ready 30), in the
+    /// picked color from "pick a color" on, BP yellow before it or with none (onboarding 76).
     private var bottom: some View {
         let next = store.nextBar(form: form, suggestions: suggestions)
         let typedPart = screen.typed
         let onWheel = wheelUp
         // The business question's two pills, 12 pt apart (business-accounts 29, mock v4).
         let business = screen == .business
+        let color = screen.colored ? picked : nil
+        let rise: AnyTransition = reduceMotion ? .opacity : .offset(y: TypedMetric.rise).combined(with: .opacity)
         return VStack(spacing: business ? BusinessAsk.gap : 6) {
             // The Facebook step's link spins on its pill and shakes it on a no, as the Welcome's pills do.
             let linking = screen == .step(.facebook)
-            // Add photo, 12 pt over Next till a photo is in (onboarding 71, Jesse's pick A); Next holds its spot.
-            if screen == .step(.photo) && store.photo == nil {
-                OnboardingAddPhotoPill { askPhoto += 1 }
-                    .padding(.bottom, 6)
-                    .transition(.opacity)
+            if shown {
+                // The Photo step's one button: Add photo in Next's spot till a photo is in, then Next (onboarding 76).
+                if screen == .step(.photo) && store.photo == nil {
+                    OnboardingAddPhotoPill(color: color) { askPhoto += 1 }
+                        .transition(rise)
+                } else {
+                    OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
+                                      busy: linking && form.asking == .facebook || flow.closing,
+                                      refused: (linking ? form.facebookRefusals : 0) + flow.closeFailures,
+                                      sliding: sliding, glass: true, color: color, action: act(next.action))
+                        .transition(rise)
+                }
             }
-            if !typedPart || typedOver {
-                OnboardingNextBar(title: next.title, count: next.count, allowed: next.allowed,
-                                  busy: linking && form.asking == .facebook || flow.closing,
-                                  refused: (linking ? form.facebookRefusals : 0) + flow.closeFailures,
-                                  sliding: sliding, glass: true, blue: business, action: act(next.action))
-                    .transition(reduceMotion ? .opacity : .offset(y: TypedMetric.rise).combined(with: .opacity))
+            if !keyboardUp && !onWheel && !typedPart {
+                // Its room is kept while the question types, so Next never moves.
+                ZStack { if shown { slot.transition(rise) } }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: business ? OnboardingNextBar.height : 44)
             }
-            if !keyboardUp && !onWheel && !typedPart { slot.frame(height: business ? OnboardingNextBar.height : 44) }
         }
         .animation(reduceMotion ? nil : Motion.outQuint(TypedMetric.riseTime), value: typedOver)
         // A typed page's words stop growing at xxLarge, so its pill's word does too.

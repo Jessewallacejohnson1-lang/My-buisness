@@ -32,6 +32,8 @@ struct OnboardingSchoolsGrid: View {
     /// nil while reading; empty when the read failed.
     let suggestions: [FollowSuggestion]?
     let follows: [FollowTarget]
+    /// The question has typed: the crests come in, one after another (BP app onboarding 76).
+    @Binding var typed: Bool
     @AccessibilityFocusState.Binding var focused: Bool
     /// Follow or unfollow a school, or star an activity.
     let toggle: (FollowTarget) -> Void
@@ -71,16 +73,12 @@ struct OnboardingSchoolsGrid: View {
                             uniquingKeysWith: { a, _ in a })
     }
 
-    /// Follow 3's question, on one line.
+    /// Follow 3's question, typed as on every sign-up page (BP app onboarding 76).
     private var heading: some View {
-        Text(OnboardingStep.schools.question)
-            .appleFont(31, weight: .bold)
-            .tracking(FollowCircleMetric.titleTracking)
-            .foregroundStyle(Color.white)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityFocused($focused)
-            .padding(.top, 1 + FollowCircleMetric.titleLead / 2)
+        TypedWords(script: TypedScript.timed(TypedScript.question(OnboardingStep.schools.question), lead: TypedScript.lead),
+                   spoken: OnboardingStep.schools.question, typed: $typed, focused: $focused)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .padding(.top, FollowCircleMetric.titleTop)
             .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
@@ -88,8 +86,9 @@ struct OnboardingSchoolsGrid: View {
         let shown = suggestions.map { FollowSuggestions.schoolsStep($0) } ?? []
         if !shown.isEmpty {
             LazyVGrid(columns: FollowCircleMetric.columns(side), alignment: .leading, spacing: FollowCircleMetric.rowGap) {
-                ForEach(shown) { school in
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, school in
                     FollowCircle(suggestion: school, on: on(school), side: side, opens: opens(school), dark: true) { tap(school) }
+                        .typedEntrance(typed, index: index)
                 }
             }
         } else if suggestions != nil {
@@ -97,9 +96,10 @@ struct OnboardingSchoolsGrid: View {
                 .font(.apple(15))
                 .foregroundStyle(Hue.deepOffWords)
                 .padding(.top, 4)
+                .typedRest(typed)
         } else {
             LazyVGrid(columns: FollowCircleMetric.columns(side), alignment: .leading, spacing: FollowCircleMetric.rowGap) {
-                ForEach(0..<9, id: \.self) { _ in FollowCircleSkeleton(side: side) }
+                ForEach(0..<9, id: \.self) { index in FollowCircleSkeleton(side: side).typedEntrance(typed, index: index) }
             }
         }
     }

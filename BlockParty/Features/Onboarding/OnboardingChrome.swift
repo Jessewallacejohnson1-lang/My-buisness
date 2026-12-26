@@ -222,6 +222,20 @@ struct OnboardingProgressBar: View {
 
 /// What sits over a question in Luma's look: a 52 pt grey circle holding a small grey SF Symbol where
 /// the wordmark used to sit, then the question 18 pt under it, 24 pt semibold on a 30 pt line, and what goes under it.
+/// Luma's 52 pt grey circle with a small SF Symbol, over a step's question (onboarding 34).
+struct OnboardingIconCircle: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.glyph(24, weight: .regular))
+            .foregroundStyle(Hue.onboardingIcon)
+            .frame(width: OnboardingHeadingRow.height, height: OnboardingHeadingRow.height)
+            .background(Hue.onboardingField, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
 struct OnboardingHeading<Below: View>: View {
     /// nil on Log in, whose Google pill takes the circle's room (onboarding 39).
     let symbol: String?
@@ -245,12 +259,7 @@ struct OnboardingHeading<Below: View>: View {
                     .frame(height: OnboardingHeadingRow.height)
                     .accessibilityHidden(true)   // like the circle it replaces: the title is the heading
             } else if let symbol {
-                Image(systemName: symbol)
-                    .font(.glyph(24, weight: .regular))
-                    .foregroundStyle(Hue.onboardingIcon)
-                    .frame(width: OnboardingHeadingRow.height, height: OnboardingHeadingRow.height)
-                    .background(Hue.onboardingField, in: Circle())
-                    .accessibilityHidden(true)
+                OnboardingIconCircle(symbol: symbol)
             }
             if moves {
                 block
@@ -403,15 +412,21 @@ struct OnboardingNextBar: View {
     var sliding = SlideLock()
     /// Onboarding's yellow glass.
     var glass = false
-    /// The glass in light blue with white words, at 35% until it can go on: the business question's Yes (BP app
+    /// The glass in light blue with white words, at 35% until it can go on: Business setup's (BP app
     /// business-accounts 29).
     var blue = false
+    /// Onboarding's glass in the color picked on "pick a color", from that page to Done (BP app onboarding 76); BP
+    /// yellow with none.
+    var color: OnboardingColor?
     let action: () -> Void
 
     private var tint: Color {
         if blue { return Hue.businessBlue }
-        return allowed ? Hue.brandDisc : Hue.nextButter
+        return allowed ? color?.hue ?? Hue.brandDisc : OnboardingColor.waiting(color)
     }
+
+    /// The words: white on the blue and on the four deep colors, ink on the rest.
+    private var ink: Color { blue ? Hue.businessBlueInk : OnboardingColor.words(color) }
 
     static let height: CGFloat = 48
 
@@ -454,10 +469,10 @@ struct OnboardingNextBar: View {
         } label: {
             if glass {
                 // The glass draws round its label with its own margins: the label fills the width, and as much of the
-                // 48 pt as those margins leave. Ink on either yellow (white on it is 1.26:1).
+                // 48 pt as those margins leave. Ink on either yellow (white on it is 1.26:1), white on the deep colors.
                 words
                     .frame(maxWidth: .infinity, minHeight: Self.height - Self.glassMargins)
-                    .foregroundStyle(blue ? Hue.businessBlueInk : Hue.onBrandDisc)
+                    .foregroundStyle(ink)
                     .background { if blue { BlueSheen().padding(.vertical, -Self.glassMargins / 2).padding(.horizontal, -Self.glassSide) } }
             } else {
                 words
@@ -470,7 +485,7 @@ struct OnboardingNextBar: View {
     private var words: some View {
         ZStack {
             if busy {
-                ProgressView().tint(blue ? Hue.businessBlueInk : glass ? Hue.onBrandDisc : allowed ? Hue.surface : Hue.nextOffWords)
+                ProgressView().tint(glass ? ink : allowed ? Hue.surface : Hue.nextOffWords)
             } else {
                 Text(title)
                     .lineLimit(1)
@@ -738,18 +753,19 @@ struct OnboardingLink: View {
 }
 
 /// The Photo step's Skip (onboarding 57, `references/profile-pic-tip/SPEC.md`): a 35 pt pill with a thin ring on the
-/// grey fade, 17 pt medium, in a 44 pt target; it squishes under the finger.
+/// black page (onboarding 76), 17 pt medium, in a 44 pt target; it squishes under the finger.
 struct OnboardingSkipPill: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
+            // White on the black Photo page (BP app onboarding 76, the mock's `.skip`).
             Text("Skip")
                 .font(.apple(17, weight: .medium))
-                .foregroundStyle(Hue.hingeInk)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 14)
                 .frame(minHeight: ProfilePicStep.skipHeight)
-                .background(Hue.hingeWhite.opacity(0.14), in: Capsule())
-                .overlay { Capsule().strokeBorder(Hue.hingeInk.opacity(0.28), lineWidth: 1) }
+                .background(.white.opacity(0.14), in: Capsule())
+                .overlay { Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.5) }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }

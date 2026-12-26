@@ -1,6 +1,6 @@
 //
 //  OnboardingFollow.swift
-//  Block Party — "Follow 3 or more places you like.", onboarding's step 8 (BP app onboarding 22, 26, 50): Spotify's
+//  Block Party — "Follow places around town." (BP app onboarding 76; "Follow 3 or more places you like." before), onboarding's step 8 (BP app onboarding 22, 26, 50): Spotify's
 //  "Choose 3 or more artists" grid of the Town's Places and pages in rows of 3, on a night sky (measures in
 //  BP app `references/follow-spotify/SPEC.md`). The ones with a spot in line (`follow_spot`) lead, further up when they
 //  fit the interests just picked; then the rest that fit, busiest first. Following one pulls places like it up to just below the screen, so nothing in sight moves (BP app backlog 63). The picks wait on the phone (`OnboardingStore.follows`) and go up once a signed-up account can
@@ -316,6 +316,8 @@ struct OnboardingFollowGrid: View {
     let interests: [String]
     let under18: Bool
     let follows: [FollowTarget]
+    /// The question has typed: the search and the circles come in, one after another (BP app onboarding 76).
+    @Binding var typed: Bool
     @AccessibilityFocusState.Binding var focused: Bool
     let toggle: (FollowTarget) -> Void
 
@@ -345,6 +347,7 @@ struct OnboardingFollowGrid: View {
                     VStack(alignment: .leading, spacing: 0) {
                         heading
                         FollowSearchField(query: $query)
+                            .typedRest(typed)
                             .opacity(pinned ? 0 : 1)
                             .onGeometryChange(for: CGFloat.self) {
                                 max($0.frame(in: .named(Self.space)).minY, FollowGridMetric.scrollTop - 16)
@@ -399,17 +402,12 @@ struct OnboardingFollowGrid: View {
         }
     }
 
-    /// Spotify's question: two lines of 31 pt bold, 38.3 pt apart.
+    /// The question, typed as on every sign-up page (BP app onboarding 76), 10 pt over the search.
     private var heading: some View {
-        Text(OnboardingStep.follow.question)
-            .appleFont(31, weight: .bold)
-            .tracking(FollowCircleMetric.titleTracking)
-            .lineSpacing(FollowCircleMetric.titleLead)
-            .foregroundStyle(Color.white)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityFocused($focused)
-            .padding(.top, 1 + FollowCircleMetric.titleLead / 2)
+        TypedWords(script: TypedScript.timed(TypedScript.question(OnboardingStep.follow.question), lead: TypedScript.lead),
+                   spoken: OnboardingStep.follow.question, typed: $typed, focused: $focused)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .padding(.top, FollowCircleMetric.titleTop)
             .frame(maxWidth: .infinity, minHeight: FollowCircleMetric.heading, alignment: .topLeading)
     }
 
@@ -426,8 +424,9 @@ struct OnboardingFollowGrid: View {
                     .padding(.top, 4)
             }
             LazyVGrid(columns: FollowCircleMetric.columns(side), alignment: .leading, spacing: FollowCircleMetric.rowGap) {
-                ForEach(shown) { s in
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, s in
                     FollowCircle(suggestion: s, on: follows.contains(s.target), side: side) { follow(s) }
+                        .typedEntrance(typed, index: index)
                 }
             }
         } else if suggestions != nil {
@@ -436,9 +435,10 @@ struct OnboardingFollowGrid: View {
                 .font(.apple(15))
                 .foregroundStyle(Hue.deepOffWords)
                 .padding(.top, 4)
+                .typedRest(typed)
         } else {
             LazyVGrid(columns: FollowCircleMetric.columns(side), alignment: .leading, spacing: FollowCircleMetric.rowGap) {
-                ForEach(0..<9, id: \.self) { _ in FollowCircleSkeleton(side: side) }
+                ForEach(0..<9, id: \.self) { index in FollowCircleSkeleton(side: side).typedEntrance(typed, index: index) }
             }
         }
     }
@@ -458,12 +458,10 @@ struct OnboardingFollowGrid: View {
 enum FollowCircleMetric {
     static let margin: CGFloat = 16
     static let gap: CGFloat = 17
-    /// The question's block, down to the search box.
-    static let heading: CGFloat = 88
-    /// SF's line at 31 pt is 37: the rest of Spotify's 38.3.
-    static let titleLead: CGFloat = 1.3
-    /// The mock's width: 321 pt for the first line.
-    static let titleTracking: CGFloat = -0.7
+    /// The question's block, down to the search box: its top 1 pt under the scroll's, one 34 pt line, 10 over the
+    /// search (BP app onboarding 76, the mock's `.roll-y` and `.find`).
+    static let titleTop: CGFloat = 1
+    static let heading: CGFloat = titleTop + TypedMetric.line + 10
     static let search: CGFloat = 44
     static let gridGap: CGFloat = 28
     static let check: CGFloat = 33

@@ -171,6 +171,16 @@ nonisolated enum TypedMetric {
     /// The page's fade: the picked color at 17%, rising from 35% down the screen to the bottom.
     static let fadeFrom: CGFloat = 0.35
     static let fadeStrength = 0.17
+    /// Find your friends' logo, 210 pt wide, 4 pt under its line.
+    static let logoTop: CGFloat = 4
+    /// Contacts' question, 18 pt under its icon circle (Luma's, onboarding 34).
+    static let headingGap: CGFloat = 18
+    /// Circles and crests under a tap step's typed question: from 70%, 40 ms apart, each over 0.46 s; the 15th and on
+    /// come with the 14th (BP app onboarding 76, the mock's).
+    static let entranceFrom: CGFloat = 0.7
+    static let entranceTime = 0.46
+    static let entranceGap = 0.04
+    static let entranceLast = 14
 }
 
 /// The nine colors "pick a color" offers, saved by name (`town_profiles.color`). BP yellow first; the rest are colors
@@ -196,6 +206,19 @@ enum OnboardingColor: String, CaseIterable {
 
     /// The fade and the caret on every typed page: the pick, or BP yellow with none.
     static func tint(_ pick: String?) -> Color { pick.flatMap(OnboardingColor.init(rawValue:))?.hue ?? Hue.brandDisc }
+
+    /// White words on the four deep colors, ink on the rest (BP app onboarding 76): white on Blue is 2.9 to 1, as the
+    /// business page's blue Yes was; the other three 3.7 or more.
+    var whiteWords: Bool { [.red, .pink, .violet, .blue].contains(self) }
+
+    /// The words on a button in `pick`: ink with none.
+    static func words(_ pick: OnboardingColor?) -> Color { pick?.whiteWords == true ? .white : Hue.onBrandDisc }
+
+    /// A button in `pick` that can't go on yet: the color mixed 45% into white; butter for BP yellow or none, as before.
+    static func waiting(_ pick: OnboardingColor?) -> Color {
+        guard let pick, pick != .yellow else { return Hue.nextButter }
+        return pick.hue.mix(with: .white, by: 0.55)
+    }
 }
 
 /// Draws a line's letters each at its own strength, so the line is laid out whole before its first letter shows and no
@@ -253,21 +276,22 @@ private struct LogoWipe: ViewModifier, Animatable {
     }
 }
 
-/// One typed page: its words typed out, then `answer` under them, one empty line down.
-struct OnboardingTypedPage<Answer: View>: View {
+/// A page's words typed out a letter at a time with a soft tick for each, then `typed` set, `answerAfter` past the
+/// last letter; shown whole at once once `typed` is (a tap, Reduce Motion, VoiceOver). The typed pages' words, and
+/// every tap step's question from the photo to notifications (BP app onboarding 76).
+struct TypedWords: View {
     let script: TypedScript.Timed
     /// What VoiceOver reads for the words.
     let spoken: String
-    /// A phone under 700 pt tall: the words start higher.
-    var short = false
-    /// The typing is over, by itself or by a tap: the answer shows, and the flow brings Next.
+    var color: Color = .white
+    var alignment: HorizontalAlignment = .leading
+    /// The logo's height: the words' capitals inline, Find your friends' 210 pt wide on its own line.
+    var logo: CGFloat = TypedMetric.logo
     @Binding var typed: Bool
     @AccessibilityFocusState.Binding var focused: Bool
-    @ViewBuilder let answer: Answer
 
     /// Seconds since the page came, run by one linear animation; the letters read their strength off it.
     @State private var clock = 0.0
-    @State private var came = Date.now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
@@ -282,43 +306,25 @@ struct OnboardingTypedPage<Answer: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: TypedMetric.line) {
-            VStack(alignment: .leading, spacing: TypedMetric.line) {
-                ForEach(Array(script.paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(paragraph.lines.enumerated()), id: \.offset) { _, line in row(line) }
-                        if let source = paragraph.source {
-                            TypedSmallLine(source)
-                                .textRenderer(TypedLetters(start: paragraph.sourceAt, clock: clock, all: all, step: 0,
-                                                           fade: TypedMetric.sourceFade))
-                                .padding(.top, TypedMetric.sourceGap)
-                        }
+        VStack(alignment: alignment, spacing: TypedMetric.line) {
+            ForEach(Array(script.paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                VStack(alignment: alignment, spacing: 0) {
+                    ForEach(Array(paragraph.lines.enumerated()), id: \.offset) { _, line in row(line) }
+                    if let source = paragraph.source {
+                        TypedSmallLine(source)
+                            .textRenderer(TypedLetters(start: paragraph.sourceAt, clock: clock, all: all, step: 0,
+                                                       fade: TypedMetric.sourceFade))
+                            .padding(.top, TypedMetric.sourceGap)
                     }
                 }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(spoken)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityFocused($focused)
-            answer
-                .opacity(typed ? 1 : 0)
-                .animation(reduceMotion ? nil : .easeOut(duration: TypedMetric.riseTime), value: typed)
-                .offset(y: typed || reduceMotion ? 0 : TypedMetric.rise)
-                .animation(reduceMotion ? nil : Motion.outQuint(TypedMetric.riseTime), value: typed)
-                .allowsHitTesting(typed)
-                .accessibilityHidden(!typed)
         }
-        .typedWords()
-        .padding(.horizontal, TypedMetric.side)
-        .padding(.top, short ? TypedMetric.shortTop : TypedMetric.top)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .contentShape(Rectangle())
-        .onTapGesture { skip() }
-        .ignoresSafeArea(.container)
-        // The words hold their spot as the keyboard comes; only Next rides it.
-        .ignoresSafeArea(.keyboard)
-        // Large text grows the words, never under Next (an iPhone SE at the largest sizes).
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .typedWords(color)
+        .multilineTextAlignment(alignment == .center ? .center : .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityFocused($focused)
         // A relaunch that resumes here types once the launch over it has gone.
         .task(id: LaunchStage.shared.finished) { if LaunchStage.shared.finished { await type() } }
     }
@@ -326,10 +332,15 @@ struct OnboardingTypedPage<Answer: View>: View {
     @ViewBuilder private func row(_ line: TypedScript.Line) -> some View {
         let words = Text(line.words)
             .textRenderer(TypedLetters(start: line.start, clock: clock, all: all))
-        if line.logo {
+        if line.logo && line.words.isEmpty {
+            // The logo on a line of its own (Find your friends), as wide as the step drew it before.
+            BlockPartyWordmark(height: logo)
+                .modifier(LogoWipe(start: line.logoStart, clock: clock, all: all))
+                .padding(.top, TypedMetric.logoTop)
+        } else if line.logo {
             HStack(alignment: .firstTextBaseline, spacing: TypedMetric.logoGap) {
                 words
-                BlockPartyWordmark(height: TypedMetric.logo)
+                BlockPartyWordmark(height: logo)
                     .alignmentGuide(.firstTextBaseline) { $0.height * TypedMetric.logoBaseline }
                     .modifier(LogoWipe(start: line.logoStart, clock: clock, all: all))
             }
@@ -338,7 +349,7 @@ struct OnboardingTypedPage<Answer: View>: View {
         }
     }
 
-    /// Runs the clock and ticks once for each letter, then shows the answer.
+    /// Runs the clock and ticks once for each letter, then shows what comes after the words.
     private func type() async {
         guard !typed else { return }
         guard !atOnce else { typed = true; return }
@@ -353,6 +364,40 @@ struct OnboardingTypedPage<Answer: View>: View {
         try? await Task.sleep(until: began + .seconds(script.answer), clock: .continuous)
         if !Task.isCancelled { typed = true }
     }
+}
+
+/// One typed page: its words typed out, then `answer` under them, one empty line down.
+struct OnboardingTypedPage<Answer: View>: View {
+    let script: TypedScript.Timed
+    /// What VoiceOver reads for the words.
+    let spoken: String
+    /// A phone under 700 pt tall: the words start higher.
+    var short = false
+    /// The typing is over, by itself or by a tap: the answer shows, and the flow brings Next.
+    @Binding var typed: Bool
+    @AccessibilityFocusState.Binding var focused: Bool
+    @ViewBuilder let answer: Answer
+
+    @State private var came = Date.now
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: TypedMetric.line) {
+            TypedWords(script: script, spoken: spoken, typed: $typed, focused: $focused)
+            answer
+                .typedRest(typed)
+        }
+        .typedWords()
+        .padding(.horizontal, TypedMetric.side)
+        .padding(.top, short ? TypedMetric.shortTop : TypedMetric.top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .contentShape(Rectangle())
+        .onTapGesture { skip() }
+        .ignoresSafeArea(.container)
+        // The words hold their spot as the keyboard comes; only Next rides it.
+        .ignoresSafeArea(.keyboard)
+        // Large text grows the words, never under Next (an iPhone SE at the largest sizes).
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
 
     /// A tap anywhere: every word now, over a short fade, and the answer. Not while the page before is still leaving,
     /// so Next's second tap skips nothing.
@@ -363,12 +408,51 @@ struct OnboardingTypedPage<Answer: View>: View {
 }
 
 extension View {
-    /// The typed pages' letters: white Inter Tight SemiBold 26 on a 34 pt line, -1% tracking.
-    func typedWords() -> some View {
+    /// What comes after the typed words: in 8 pt up over 0.4 s once they have typed, taking no tap before.
+    func typedRest(_ typed: Bool) -> some View { modifier(TypedRest(typed: typed)) }
+
+    /// A circle or crest under typed words: in from 70% one after another, 40 ms apart, each over 0.46 s, once the
+    /// words have typed (BP app onboarding 76, the mock's).
+    func typedEntrance(_ typed: Bool, index: Int) -> some View { modifier(TypedEntrance(typed: typed, index: index)) }
+}
+
+private struct TypedRest: ViewModifier {
+    let typed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(typed ? 1 : 0)
+            .animation(reduceMotion ? nil : .easeOut(duration: TypedMetric.riseTime), value: typed)
+            .offset(y: typed || reduceMotion ? 0 : TypedMetric.rise)
+            .animation(reduceMotion ? nil : Motion.outQuint(TypedMetric.riseTime), value: typed)
+            .allowsHitTesting(typed)
+            .accessibilityHidden(!typed)
+    }
+}
+
+private struct TypedEntrance: ViewModifier {
+    let typed: Bool
+    let index: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(typed ? 1 : 0)
+            .scaleEffect(typed || reduceMotion ? 1 : TypedMetric.entranceFrom)
+            .animation(reduceMotion ? nil : Motion.outQuint(TypedMetric.entranceTime)
+                .delay(Double(min(index, TypedMetric.entranceLast)) * TypedMetric.entranceGap), value: typed)
+            .allowsHitTesting(typed)
+    }
+}
+
+extension View {
+    /// The typed pages' letters: white Inter Tight SemiBold 26 on a 34 pt line, -1% tracking; ink on a white step.
+    func typedWords(_ color: Color = .white) -> some View {
         font(.displaySemi(TypedMetric.size))
             .tracking(-TypedMetric.size / 100)
             .lineHeight(.multiple(factor: TypedMetric.line / TypedMetric.size))
-            .foregroundStyle(.white)
+            .foregroundStyle(color)
     }
 }
 
@@ -486,6 +570,8 @@ struct TypedColorGrid: View {
 struct TypedGenderPills: View {
     var options = Self.genders
     @Binding var pick: String?
+    /// The picked color, which the picked answer wears (BP app onboarding 76); white with none.
+    var color: OnboardingColor?
 
     static let genders = [(value: "female", label: "Female"), (value: "male", label: "Male"),
                           (value: "nonbinary", label: "Nonbinary"), (value: "other", label: "Not listed")]
@@ -516,16 +602,19 @@ struct TypedGenderPills: View {
                 .tracking(-TypedMetric.pillWords / 100)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)   // the largest text sizes, in a half-width pill
-                .foregroundStyle(on ? Hue.onBrandDisc : .white)
+                .foregroundStyle(on ? OnboardingColor.words(color) : .white)
                 .frame(maxWidth: .infinity, minHeight: TypedMetric.pill)
-                .background(.white.opacity(on ? 1 : 0.06), in: Capsule())
-                .overlay { Capsule().strokeBorder(.white.opacity(on ? 1 : 0.28), lineWidth: 1) }
+                .background(on ? fill : .white.opacity(0.06), in: Capsule())
+                .overlay { Capsule().strokeBorder(on ? fill : .white.opacity(0.28), lineWidth: 1) }
                 .contentShape(Capsule())
                 .animation(.easeOut(duration: 0.18), value: on)
         }
         .buttonStyle(.press(.squish, haptic: true))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
+
+    /// The picked answer's fill: the color, white with none.
+    private var fill: Color { color?.hue ?? .white }
 }
 
 /// Birthday: the date on an underlined line in the question's letters, grey "Your birthday" until Apple's wheel
