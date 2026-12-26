@@ -79,9 +79,9 @@ final class GlassColorTests: XCTestCase {
     }
 
     func testANeighboursColorComesWithTheirProfile() throws {
-        let extras = try Supabase.decode(Data(#"[{"friends":3,"color":"pink"}]"#.utf8), as: [ProfileExtras].self)
+        let extras = try Supabase.decode(Data(#"[{"friends":3,"group_ids":[],"both_going":[],"color":"pink"}]"#.utf8), as: [ProfileExtras].self)
         XCTAssertEqual(extras.first?.color, "pink")
-        let older = try Supabase.decode(Data(#"[{"friends":3}]"#.utf8), as: [ProfileExtras].self)
+        let older = try Supabase.decode(Data(#"[{"friends":3,"group_ids":[],"both_going":[]}]"#.utf8), as: [ProfileExtras].self)
         XCTAssertNil(older.first?.color, "a get_profile from before still reads")
     }
 
