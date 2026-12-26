@@ -48,12 +48,9 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		EBBFA6F22FF473FB00A2EDB1 /* BlockParty */ = {
+		919E9E99D32D4820AE7C0B38 /* BlockPartyUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				7C79C482F8A34E9F90AD1C30 /* Exceptions for "BlockParty" folder in "BlockParty" target */,
-			);
-			path = BlockParty;
+			path = BlockPartyUITests;
 			sourceTree = "<group>";
 		};
 		ACD2E3D2D1824E44B4BBC1BC /* BlockPartyTests */ = {
@@ -61,9 +58,12 @@
 			path = BlockPartyTests;
 			sourceTree = "<group>";
 		};
-		919E9E99D32D4820AE7C0B38 /* BlockPartyUITests */ = {
+		EBBFA6F22FF473FB00A2EDB1 /* BlockParty */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = BlockPartyUITests;
+			exceptions = (
+				7C79C482F8A34E9F90AD1C30 /* Exceptions for "BlockParty" folder in "BlockParty" target */,
+			);
+			path = BlockParty;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */

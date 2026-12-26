@@ -231,7 +231,7 @@ struct GroupCardsList: View {
             } else if found.groups.isEmpty, found.programs.isEmpty,
                       !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 VStack(spacing: 4) {
-                    Text("No Groups match \u{201C}\(words.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}")
+                    Text("No groups match \u{201C}\(words.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}")
                         .appleFont(17, weight: .semibold)
                         .foregroundStyle(Hue.ink)
                     Text("Try another word, or start one with Create group.")

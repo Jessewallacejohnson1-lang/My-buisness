@@ -37,10 +37,10 @@ final class FriendsTabTurnsUITests: XCTestCase {
         let groups = app.buttons["Groups"]
         XCTAssertTrue(groups.waitForExistence(timeout: 10), "your Profile didn't open")
         groups.tap()
-        let find = app.buttons["Find Groups"]
+        let find = app.buttons["Find groups"]
         XCTAssertTrue(find.waitForExistence(timeout: 10))
         find.tap()
-        XCTAssertTrue(app.buttons["Create group"].waitForExistence(timeout: 10), "Find Groups didn't land on Groups")
+        XCTAssertTrue(app.buttons["Start a group"].waitForExistence(timeout: 10), "Find groups didn't land on Groups")
         // Past the visit's read: still Groups, still the dot.
         XCTAssertFalse(app.buttons["2 friend requests"].waitForExistence(timeout: 3), "the tab left the page asked for")
         XCTAssertTrue(app.buttons["Friends, new friend request"].exists, "the dot cleared with the request never shown")
