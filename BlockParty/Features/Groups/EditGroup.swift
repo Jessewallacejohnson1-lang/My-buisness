@@ -133,6 +133,8 @@ struct EditGroupSheet: View {
     @State private var draft: EditGroupDraft
     /// The members but you, longest in first; nil until read.
     @State private var members: [GroupMember]?
+    /// The members' last read failed (break-it 15).
+    @State private var membersFailed = false
     @State private var image: UIImage?
     @State private var pick: PhotosPickerItem?
     @State private var adjusting: UIImage?
@@ -196,7 +198,7 @@ struct EditGroupSheet: View {
                     case .about: AboutEditor(about: $draft.about)
                     case .kind: GroupKindPage(kinds: $draft.kinds, own: ownKinds)
                     case .pick: PickMembersPage(members: members ?? [], picked: $draft.editors)
-                    case .admin: HandOverPage(group: group, members: members) { handOver() }
+                    case .admin: HandOverPage(group: group, members: members, failed: membersFailed, retry: load) { handOver() }
                     }
                 }
                 // The Kind page hides the bar, which turns the swipe back off.
@@ -375,7 +377,8 @@ struct EditGroupSheet: View {
         }
         #endif
         let api = CommunityAPI(.app)
-        guard let read = try? await api.groupMembers(group.id) else { return }
+        guard let read = try? await api.groupMembers(group.id) else { membersFailed = members == nil; return }
+        membersFailed = false
         members = read.map { GroupMember(person: $0.person) }
         let picked = Set(read.filter(\.editor).map(\.person.id))
         // Picks read after a change was made still count as where it started.
@@ -497,6 +500,8 @@ private struct PickMembersPage: View {
 private struct HandOverPage: View {
     let group: TownGroup
     let members: [GroupMember]?
+    let failed: Bool
+    let retry: () async -> Void
     let done: () -> Void
 
     @State private var asking: GroupMember?
@@ -521,6 +526,8 @@ private struct HandOverPage: View {
                             }
                         }
                     }
+                } else if failed {
+                    SectionFailedLine(side: 0, retry: retry)
                 } else {
                     LoadingRows()
                 }

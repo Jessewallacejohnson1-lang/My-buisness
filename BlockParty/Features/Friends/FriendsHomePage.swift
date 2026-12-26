@@ -142,7 +142,8 @@ struct FriendsHomePage: View {
                     case .chats: ChatsList()
                     case .going:
                         TimelineView(.everyMinute) { context in
-                            GoingChatsList(going: GoingSection.events(model: you, actions: actions, now: context.date)) {
+                            GoingChatsList(going: GoingSection.events(model: you, actions: actions, now: context.date),
+                                           failed: you.failed, retry: { await you.refresh() }) {
                                 shell.open(.calendar(DailyWeek.days(from: DailyClock.now(Date()))[0].start))
                             }
                         }
@@ -167,6 +168,8 @@ struct FriendsHomePage: View {
                            value: groups.mine.map(\.id) + ["|"] + groups.open.map(\.id))
             }
             .scrollDismissesKeyboard(.immediately)
+            // Pull down on any pill reads it again (break-it 20, 35).
+            .refreshable { await refresh(shownPill) }
             .scrollRun()
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), FriendsMetric.edgeFade)
@@ -296,12 +299,26 @@ struct FriendsHomePage: View {
         .offset(y: -gone)
     }
 
+    /// A pill pulled down: what it shows, read again.
+    private func refresh(_ pill: FriendsPill) async {
+        switch pill {
+        case .friends: await book.refresh()
+        case .groups, .program, .starred: _ = await townGroups.read(fresh: true)
+        case .going:
+            async let going: Void = you.refresh()
+            await chats.refresh()
+            await going
+        case .chats: await chats.refresh()
+        case .community: await community.read()
+        }
+    }
+
     /// The Friends page under the faces row, in one list keyed by person, so a confirmed request slides down into
     /// Your friends. Nothing with no real account (a DEBUG run).
     @ViewBuilder private func home(going: [DailyEvent]) -> some View {
         if book.hasAccount() {
             if !book.loaded {
-                if book.failed { FailedLine() } else { LoadingRows() }
+                if book.failed { PageNote.failed(retry: book.refresh).fillsPage() } else { LoadingRows() }
             }
             let list = book.loaded ? pageRows(going: going) : []
             ForEach(Array(list.enumerated()), id: \.element.id) { index, row in

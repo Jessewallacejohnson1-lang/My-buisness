@@ -649,6 +649,9 @@ struct GoingChatEntry: Identifiable, Equatable {
 struct GoingChatsList: View {
     /// Your Going still to come (`GoingSection.events`); nil while it's read.
     let going: [DailyEvent]?
+    /// Your Going's read failed with nothing kept (break-it 20), and how to read it again.
+    var failed = false
+    var retry: () async -> Void = {}
     /// Find Events opens the Event calendar on today.
     let findEvents: () -> Void
     @Environment(ChatBook.self) private var chats
@@ -663,7 +666,10 @@ struct GoingChatsList: View {
         let m = FriendsCardMetric.self
         let entries = GoingChatEntry.entries(listed: chats.messages, going: going ?? [], open: open)
         VStack(spacing: m.cardGap) {
-            if entries.isEmpty, going == nil || (chats.chats == nil && !chats.failed) {
+            if entries.isEmpty, going == nil, failed {
+                PageNote.failed(retry: retry)
+                    .fillsPage()
+            } else if entries.isEmpty, going == nil || (chats.chats == nil && !chats.failed) {
                 ForEach(0..<m.skeletons, id: \.self) { _ in
                     SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
                 }

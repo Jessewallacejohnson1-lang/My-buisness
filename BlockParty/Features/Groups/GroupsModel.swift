@@ -14,6 +14,8 @@ final class GroupsModel {
     /// The Town's Groups, each saying whether you're in it (`get_groups`), nil until the first read lands. An Admin's
     /// change is laid over it at once.
     private(set) var all: [TownGroup]?
+    /// The last read failed; a list already read stays (break-it 20).
+    private(set) var failed = false
     /// The private Groups you asked to join. A tap flips at once and turns back, with a shake, when the server says no.
     private(set) var asked: Set<String> = []
     private(set) var askFailures: [String: Int] = [:]
@@ -120,8 +122,12 @@ final class GroupsModel {
         // Two callers sharing a read land it once: the first back lands it, the rest just get the list.
         let first = reading?.task == task
         if first { reading = nil }
-        guard sent == turn, case .success(let list) = result else { return nil }
+        guard sent == turn, case .success(let list) = result else {
+            if sent == turn, first, !Task.isCancelled { failed = true }
+            return nil
+        }
         guard first else { return list }
+        failed = false
         if all != list {
             all = list
             onChange?(list)
@@ -138,6 +144,7 @@ final class GroupsModel {
         account += 1
         reading = nil
         all = nil
+        failed = false
         kept = [:]
         asked = []
         askFailures = [:]
