@@ -448,6 +448,10 @@ nonisolated enum Hue {
     static let glassGroundTop  = Color(hex: 0x3B2A6E)
     static let glassGroundMid  = Color(hex: 0x2A2F66)
     static let glassGroundFoot = Color(hex: 0x1C2447)
+    /// The near-blacks a picked color falls into on the glass in your color (BP app backlog 133, the mock's CSS,
+    /// `references/typed-welcome/mock.html`, its third phone): at the top, and from the middle down.
+    static let glassFallTop    = Color(hex: 0x05050A)
+    static let glassFallBase   = Color(hex: 0x080812)
     static let glassMonth      = Color(hex: 0xFFA79C)
     /// An `@` name or `#` tag in a post on glass (backlog 71, the mock's pale blue): Instagram's blue goes dark there.
     static let glassLink       = Color(hex: 0x9FD3EC)

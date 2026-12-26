@@ -23,6 +23,8 @@ private enum Metric {
 struct AddLinkedInRow: View {
     let add: () -> Void
     let hide: () -> Void
+    /// On your color's glass (BP app backlog 133): white words, frosted fills.
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         HStack(spacing: Metric.gap) {
@@ -35,11 +37,11 @@ struct AddLinkedInRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Add your LinkedIn")
                     .font(.sansSemibold(16))
-                    .foregroundStyle(Hue.ink)
+                    .foregroundStyle(glass.words)
                 // The mock's 14 pt, between Apple's steps: `.sans(14)` snaps to 15 and cut the line short.
                 Text("For neighbors into networking")
                     .appleFont(14)
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(glass.greyWords)
             }
             .lineLimit(1)
             // Its column takes the room left, so the gap to Add stays 12 pt (a Spacer added a second gap).
@@ -48,10 +50,10 @@ struct AddLinkedInRow: View {
             Button(action: add) {
                 Text("Add")
                     .font(.displaySemi(15))
-                    .foregroundStyle(Hue.surface)
+                    .foregroundStyle(glass == nil ? Hue.surface : Hue.ink)
                     .padding(.horizontal, Metric.pillSide)
                     .frame(height: Metric.pill)
-                    .background(Hue.ink, in: Capsule())
+                    .background(glass.words, in: Capsule())
                     .frame(minHeight: PageMetric.tapMin)
                     .contentShape(Rectangle())
             }
@@ -60,7 +62,7 @@ struct AddLinkedInRow: View {
             Button(action: hide) {
                 Image(systemName: "xmark")
                     .font(.glyph(15))
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(glass.greyWords)
                     .frame(width: Metric.close, height: Metric.close)
                     .frame(minWidth: PageMetric.tapMin, minHeight: PageMetric.tapMin)
                     .contentShape(Rectangle())

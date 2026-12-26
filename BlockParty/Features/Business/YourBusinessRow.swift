@@ -17,6 +17,8 @@ struct YourBusinessRow: View {
     @Environment(SearchModel.self) private var search
     @Environment(OwnerModel.self) private var owner
     @Environment(Opener.self) private var opener
+    /// On your color's glass (BP app backlog 133): white words, frosted fills.
+    @Environment(\.pageGlass) private var glass
 
     private var item: SearchItem? { mine.flatMap { m in m.kind == "page" ? nil : search.items.first { $0.entryId == m.target } } }
     private var name: String { item?.name ?? mine?.name ?? asked ?? "Your business" }
@@ -51,27 +53,28 @@ struct YourBusinessRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .background(glass == nil ? Hue.surface : Hue.glassInk.opacity(GlassMetric.card),
+                    in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .padding(.top, 18)
     }
 
     private var label: some View {
         HStack(spacing: 12) {
             // Its Town card's mark, not Search's logo, which some Places lack (business-accounts 15); a request's letter.
-            HostMarkDisc(picture: mine?.face, name: name, size: Self.logo, ringColor: Hue.paper)
+            HostMarkDisc(picture: mine?.face, name: name, size: Self.logo, ringColor: glass?.gap ?? Hue.paper)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name)
                     .font(.sansSemibold(16))
-                    .foregroundStyle(Hue.ink)
+                    .foregroundStyle(glass.words)
                 // While Jesse checks, the clock and the words under the name: a pill beside it cut the name.
                 if mine?.state == .linked {
                     Text("Your business")
                         .font(.sans(14))
-                        .foregroundStyle(Hue.inkSecondary)
+                        .foregroundStyle(glass.greyWords)
                 } else {
                     HStack(spacing: 4) { Image(systemName: "clock"); Text("Waiting for approval") }
                         .font(.sans(14))
-                        .foregroundStyle(Hue.inkSecondary)
+                        .foregroundStyle(glass.greyWords)
                 }
             }
             .lineLimit(1)
@@ -85,12 +88,12 @@ struct YourBusinessRow: View {
     private func pill(@ViewBuilder _ content: () -> some View) -> some View {
         HStack(spacing: 5) { content() }
             .font(.sansSemibold(14))
-            .foregroundStyle(Hue.surface)
+            .foregroundStyle(glass == nil ? Hue.surface : Hue.ink)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 12)
             .frame(minHeight: 32)
-            .background(Hue.ink, in: Capsule())
+            .background(glass.words, in: Capsule())
     }
 
     /// The logo's disc, Instagram's strip height less its padding.

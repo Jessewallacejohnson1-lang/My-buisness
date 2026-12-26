@@ -28,6 +28,9 @@ final class ProfileModel {
     var bio = ""
     /// Your LinkedIn profile link (BP app friends 10), from your row; nil when you have none.
     var linkedin: String?
+    /// The color you picked in onboarding or Edit profile (onboarding 73), which your Profile and Notifications wear
+    /// (BP app backlog 133); nil for none, and until your row is read.
+    var color: OnboardingColor?
     /// Your row has been read for this account, so `linkedin` and `interestIds` are the server's.
     private(set) var rowRead = false
     /// How many Business & networking Events you're Going to or went to (BP app onboarding-fixes 08): 0 till read.
@@ -162,6 +165,7 @@ final class ProfileModel {
         sinceLabel = ProfileModel.since(from: row.onboardedAt ?? row.createdAt)
         bio = row.bio ?? ""
         linkedin = row.linkedinUrl
+        color = row.color.flatMap(OnboardingColor.init(rawValue:))
         FriendsInvite.accountBirthday = row.birthday.flatMap { try? OnboardingAge.day.parse($0) }
         rowRead = true
         plansToFriends = row.plansToFriends ?? true
@@ -204,6 +208,7 @@ final class ProfileModel {
         isAdmin = false
         bio = ""
         linkedin = nil
+        color = nil
         FriendsInvite.accountBirthday = nil
         rowRead = false
         networkingGoing = 0
@@ -371,6 +376,7 @@ final class ProfileModel {
             keep()
         }
         if let day = onboarding.birthday { FriendsInvite.accountBirthday = day }
+        if let picked = onboarding.color { color = OnboardingColor(rawValue: picked) }
         onboarding.birthday = nil
         onboarding.gender = nil
         onboarding.color = nil
@@ -466,8 +472,10 @@ final class ProfileModel {
     /// what's shown travels, and a photo only when one was picked: a Save before your row was read
     /// (offline, a slow signal) never clears the photo, bio, name or Interests it hadn't read yet (break-it 02).
     func save(name: String, image: UIImage?, interests: [String],
-              bio: String? = nil) async -> SaveProblem? {
+              bio: String? = nil, color: OnboardingColor?? = nil) async -> SaveProblem? {
         turn += 1
+        // Only a color other than yours travels (BP app backlog 133); none clears it.
+        let newColor: OnboardingColor?? = color.flatMap { $0 == self.color ? nil : .some($0) }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let newName = trimmed == displayName ? nil : trimmed
         let newInterests = interests == interestIds ? nil : interests
@@ -479,7 +487,7 @@ final class ProfileModel {
             // profile that silently dropped the avatar the user chose.
             if let image, let data = Self.avatarJPEG(image) { newUrl = try await profiles.uploadPhoto(data) }
             try await profiles.upsert(displayName: newName, avatarUrl: newUrl, interests: newInterests,
-                                      onboarded: false, bio: newBio)
+                                      onboarded: false, bio: newBio, color: newColor)
         } catch {
             Log.network("Profile.save: \(error)")
             return SaveProblem.of(error)
@@ -496,6 +504,8 @@ final class ProfileModel {
         if let newName, shown || newName.isEmpty { displayName = newName }
         if let newUrl, shown { avatarUrl = newUrl }
         if let newInterests { interestIds = newInterests }
+        // A color waits for no check: nobody's words are in it.
+        if let newColor { self.color = newColor }
         if let newBio, shown || newBio.isEmpty { self.bio = newBio }
         keep()
         return held
