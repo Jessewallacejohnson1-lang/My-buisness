@@ -10,8 +10,11 @@ import SwiftUI
 
 /// Mock v5's measures at 402 pt.
 private enum Metric {
-    /// The question's top, and the grid's, from the top of the screen.
-    static let headingTop: CGFloat = 110
+    /// The question's top, and the grid's, from the top of the screen; the question 28 pt in at the left, 20 from the
+    /// right (BP app onboarding 76, the mock's `.sky .head`).
+    static let headingTop: CGFloat = 104
+    static let headingLeft: CGFloat = 28
+    static let headingRight: CGFloat = 20
     static let gridTop: CGFloat = 186
     static let side: CGFloat = 24
     static let circle: CGFloat = 92
@@ -38,6 +41,8 @@ struct InterestCircles: View {
     let done: () -> Void
     /// What the step keeps clear under the grid: the Next pill and its slot.
     let bottomClear: CGFloat
+    /// The question has typed: its line and the circles come in, one after another (BP app onboarding 76).
+    @Binding var typed: Bool
     @AccessibilityFocusState.Binding var focused: Bool
 
     @State private var burst = InterestBurst.rest
@@ -73,29 +78,28 @@ struct InterestCircles: View {
         .onChange(of: bursting) { _, now in if now { play() } }
     }
 
-    /// Two lines of 26 pt: the question and its line, both 18 pt medium, white, centred.
-    private static let lineHeight: CGFloat = 26
-    /// SF's line at 18 pt is 21.5: the rest of the mock's 26.
-    private static let lineLead: CGFloat = lineHeight - 21.5
-    private var headingHeight: CGFloat { Self.lineHeight * 2 }
+    /// The question typed on its 34 pt line, then its line, Apple's 15 on 20 pt, 4 under it (the mock's).
+    private static let lineGap: CGFloat = 4
+    private static let lineSize: CGFloat = 15
+    private static let lineRows: CGFloat = 20
+    private var headingHeight: CGFloat { TypedMetric.line + Self.lineGap + Self.lineRows }
 
     private var heading: some View {
-        VStack(spacing: 0) {
-            Text(OnboardingStep.interests.question)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($focused)
-                .padding(.vertical, Self.lineLead / 2)
+        VStack(alignment: .leading, spacing: Self.lineGap) {
+            TypedWords(script: TypedScript.timed(TypedScript.question(OnboardingStep.interests.question), lead: TypedScript.lead),
+                       spoken: OnboardingStep.interests.question, typed: $typed, focused: $focused)
             Text("You can change these later in your profile")
-                .padding(.vertical, Self.lineLead / 2)
+                .font(.apple(Self.lineSize))
+                .lineHeight(.multiple(factor: Self.lineRows / Self.lineSize))
+                .foregroundStyle(Color.white.opacity(0.88))
+                .typedRest(typed)
         }
-        .appleFont(18, weight: .medium)
-        .lineSpacing(Self.lineLead)
-        .foregroundStyle(Color.white)
         .daySkyShadow()
-        .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-        .frame(minHeight: headingHeight)
-        .padding(.horizontal, FollowGridMetric.gutter)
+        .frame(maxWidth: .infinity, minHeight: headingHeight, alignment: .topLeading)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.leading, Metric.headingLeft)
+        .padding(.trailing, Metric.headingRight)
         .opacity(burst == .rest ? 1 : 0)
     }
 
@@ -108,6 +112,7 @@ struct InterestCircles: View {
         return ZStack {
             ForEach(Array(Interests.circles.enumerated()), id: \.element.id) { index, circle in
                 self.cell(circle, index: index, rows: rows)
+                    .typedEntrance(typed, index: index)
                     .frame(width: column, height: cell)
                     .position(x: (CGFloat(index % 3) + 0.5) * column + shift(index),
                               y: CGFloat(index / 3) * Metric.pitch + cell / 2)

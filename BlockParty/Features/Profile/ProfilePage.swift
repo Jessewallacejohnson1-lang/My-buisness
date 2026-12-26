@@ -303,8 +303,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                         case .groups:
                             if let findGroups, face.groups.isEmpty {
                                 // Liked's empty line and Find button, then Start a group and Groups to join.
-                                emptyLine("No Groups yet")
-                                FindButton(title: "Find Groups", action: findGroups)
+                                emptyLine("No groups yet")
+                                FindButton(title: "Find groups", action: findGroups)
                                     .padding(.horizontal, YouMetric.findSide - ProfileMetric.pictureSide)
                                     .padding(.top, AgendaMetric.findAbove)
                                 groupsCard(top: YouMetric.emptyLine)

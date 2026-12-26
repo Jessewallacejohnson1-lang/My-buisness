@@ -513,23 +513,29 @@ private struct HandOverPage: View {
             Section {
                 LabeledContent("You", value: "Admin")
             }
-            Section("Make a member the Admin") {
-                if let members {
-                    if members.isEmpty {
-                        Text("No other members yet.").foregroundStyle(Hue.inkSecondary)
-                    }
-                    ForEach(members) { member in
-                        Button { asking = member } label: {
-                            HStack(spacing: 12) {
-                                Avatar(avatarUrl: member.person.avatarUrl, size: InviteMetric.face, outlined: true)
-                                Text(member.person.displayName).foregroundStyle(Hue.ink).lineLimit(1)
+            if members == nil, failed {
+                // No members to pick from: the whole note, under your row (Jesse, 2026-12-26).
+                PageNote.failed(retry: retry)
+                    .padding(.top, PageNoteMetric.inline)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+            } else {
+                Section("Make a member the Admin") {
+                    if let members {
+                        if members.isEmpty {
+                            Text("No other members yet.").foregroundStyle(Hue.inkSecondary)
+                        }
+                        ForEach(members) { member in
+                            Button { asking = member } label: {
+                                HStack(spacing: 12) {
+                                    Avatar(avatarUrl: member.person.avatarUrl, size: InviteMetric.face, outlined: true)
+                                    Text(member.person.displayName).foregroundStyle(Hue.ink).lineLimit(1)
+                                }
                             }
                         }
+                    } else {
+                        LoadingRows()
                     }
-                } else if failed {
-                    SectionFailedLine(side: 0, retry: retry)
-                } else {
-                    LoadingRows()
                 }
             }
         }

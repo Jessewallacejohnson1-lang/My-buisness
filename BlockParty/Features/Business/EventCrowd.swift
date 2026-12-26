@@ -3,7 +3,7 @@
 //  Block Party — "Your Event drew N" (BP app docs/plans/business-accounts, ticket 28): once an Event is over, the
 //  Place or Organizer page that put it on hears its Going count on the hello pill, once, and on the bell for 7 days. A
 //  town record or the page's own record says so, with confetti in its logo's colours. Only the page's owner hears it;
-//  neighbours who were Going get nothing (backlog 82). The server picks the Events and the records
+//  neighbors who were Going get nothing (backlog 82). The server picks the Events and the records
 //  (`my_event_crowds`); the words come from the shuffled decks in `references/event-attendance-pill/lines.md`.
 //
 
@@ -43,12 +43,12 @@ extension HelloItem.Crowd {
     static let least = 10
 
     /// The bell's row: "**Rocktoberfest** set the Joetown record: 212 Going.", "**Fish Fry** was your biggest Event yet:
-    /// 148 Going.", "64 neighbours were Going to **Trivia Night**." (the mock's rows).
+    /// 148 Going.", "64 neighbors were Going to **Trivia Night**." (the mock's rows).
     var row: (lead: String?, words: String) {
         switch record {
         case .town: (nil, "set the \(Town.townPage) record: \(going) Going.")
         case .place: (nil, "was your biggest Event yet: \(going) Going.")
-        case nil: ("\(going) neighbours were Going to", ".")
+        case nil: ("\(going) neighbors were Going to", ".")
         }
     }
 }
@@ -68,22 +68,22 @@ enum CrowdLines {
         switch deck {
         case .town: ["Most Going ever in {town}: {n}", "{event} set the {town} record: {n} Going",
                      "Biggest crowd ever on BlockParty. in {town}: {n}", "{n} Going. No Event in {town} has had more!",
-                     "{town} has never seen a crowd like it: {n} Going", "Record! {n} neighbours Going to {event}"]
+                     "{town} has never seen a crowd like it: {n} Going", "Record! {n} neighbors Going to {event}"]
         case .place: ["Your biggest Event yet: {n} Going", "New {place} record: {n} Going", "{event} beat your best: {n} Going",
                       "Most Going you've ever had: {n}", "{n} Going. That's a {place} record!",
                       "Your best crowd yet: {n} Going to {event}"]
-        case .plain: ["{n} neighbours were Going to {event}", "{event} drew {n} neighbours",
+        case .plain: ["{n} neighbors were Going to {event}", "{event} drew {n} neighbors",
                       "That's a crowd: {n} Going to {event}", "{event}: {n} Going. Thanks for hosting!",
-                      "{n} in {town} were Going to {event}", "{n} neighbours Going. Nice work!"]
-        case .music: ["{n} Going for the music at {event}", "{n} neighbours Going to hear {event}"]
+                      "{n} in {town} were Going to {event}", "{n} neighbors Going. Nice work!"]
+        case .music: ["{n} Going for the music at {event}", "{n} neighbors Going to hear {event}"]
         case .game: ["{n} Going to cheer at {event}", "{n} fans Going to {event}"]
-        case .food: ["{n} Going to eat at {event}. Hope there was plenty!", "{n} hungry neighbours Going to {event}"]
-        case .market: ["{n} Going to shop {event}", "{n} neighbours Going to {event}. Busy tables!"]
-        case .church: ["{n} Going to {event}. Thanks for opening your doors", "{n} neighbours Going to {event}"]
+        case .food: ["{n} Going to eat at {event}. Hope there was plenty!", "{n} hungry neighbors Going to {event}"]
+        case .market: ["{n} Going to shop {event}", "{n} neighbors Going to {event}. Busy tables!"]
+        case .church: ["{n} Going to {event}. Thanks for opening your doors", "{n} neighbors Going to {event}"]
         case .trivia: ["{n} Going to {event}. Who won?", "{n} brains Going to {event}"]
         case .kids: ["{n} Going to {event}. Hope the kids had a blast!", "{n} Going to {event}, little ones too"]
-        case .fundraiser: ["{n} Going to {event}, all for a good cause", "{n} neighbours Going to help at {event}"]
-        case .learn: ["{n} Going to learn at {event}", "{n} curious neighbours Going to {event}"]
+        case .fundraiser: ["{n} Going to {event}, all for a good cause", "{n} neighbors Going to help at {event}"]
+        case .learn: ["{n} Going to learn at {event}", "{n} curious neighbors Going to {event}"]
         case .festival: ["{n} Going to {event}. What a day for {town}!", "{n} Going. {town} showed up!"]
         case .race: ["{n} Going to run {event}", "{n} at the start line for {event}"]
         }

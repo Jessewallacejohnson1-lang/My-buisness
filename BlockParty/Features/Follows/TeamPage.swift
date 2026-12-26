@@ -315,10 +315,8 @@ struct TeamPage: View {
                 quiet(PageNoteCopy.nothingPlanned)
             }
         } else if model.failed {
-            SectionFailedLine(side: SchoolMetric.rowPad, ink: Hue.nameOnDark, lineInk: Hue.nameOnDark.opacity(0.6)) {
-                await model.load(actions)
-            }
-            .padding(.vertical, SchoolMetric.gap)
+            PageNote.failedOnDark { await model.load(actions) }
+                .padding(.vertical, PageNoteMetric.inline)
         } else {
             SchoolFeedSkeleton()
                 .transition(.opacity)

@@ -1,100 +1,26 @@
 //
 //  OnboardingProfile.swift
-//  Block Party — onboarding's Photo step in October's look with today's parts (BP app onboarding 66, Jesse 2026-12-13:
-//  "yes, this one, but update it for today"; mock `references/name-photo-today/`). The BlockParty. name top left, a
-//  big question under it and October's grey face for the photo, at the mock's spots. The answers live in
-//  `OnboardingStore`; `OnboardingFlow` owns the white backdrop, the back chevron, Skip and the yellow glass Next.
-//  The name is asked on a typed page now (`OnboardingTyped`, BP app onboarding 73).
-//  Bio left onboarding (it stays in Edit profile); one typed before then still saves.
+//  Block Party — onboarding's Photo step: a typed page on black since BP app onboarding 76 (Jesse, 2026-12-25: "same
+//  for pfp one. write a note before like add a profile pic so friends can find you"; mock
+//  `references/onboarding-flow/mock.html`). Its question types, then October's grey face comes in under it, centred,
+//  and Add photo in Next's spot, which turns into Next once a photo is in; Skip stays at the top right.
+//  `OnboardingFlow` owns the black, the question (`OnboardingTypedPage`), the chevron, Skip and the pill; the answers
+//  live in `OnboardingStore`. Bio left onboarding (it stays in Edit profile); one typed before then still saves.
 //
 
 import SwiftUI
 import PhotosUI
 
-/// The mock's spots, in points from the screen's top (`references/name-photo-today/index.html`, its CSS).
-enum NamePhotoStep {
-    static let side: CGFloat = 28
-    static let wordmarkTop: CGFloat = 138
-    static let wordmarkWidth: CGFloat = 158
-    static let questionTop: CGFloat = 196
-    static let questionLine: CGFloat = 36
-    /// The Photo step's line, its top at 240, and the 170 pt face, its top at 330.
-    static let lineTop: CGFloat = 240
-    static let lineHeight: CGFloat = 20
-    static let faceTop: CGFloat = 330
-}
-
 /// Which typed page's line has the keyboard: the name shown, or the event.
 enum NameBox: Hashable { case shown, event }
 
-/// The Photo step's top row and Next (onboarding 57; kept by onboarding 66).
+/// The Photo step's Skip and Adjust's Done (onboarding 57).
 enum ProfilePicStep {
-    /// The top row (back and Skip) comes down so its middle is Skip's, 94.5 pt down.
-    static let rowTop: CGFloat = 72.5
     static let skipHeight: CGFloat = 35
-    /// Skip sits 16 pt in from the right. Next is every tap step's since onboarding 73 (20 pt in, 84 pt up);
-    /// Adjust's Done keeps the old spot, 58 pt over the screen's bottom (the home indicator's 34 under it).
+    /// Skip sits 16 pt in from the right. Adjust's Done, as a typed page's Next, 58 pt over the screen's bottom (the
+    /// home indicator's 34 under it).
     static let nextSide: CGFloat = 16
     static let nextLift: CGFloat = 58 - 34
-}
-
-/// The BlockParty. name over the step's question, both at the left (onboarding 66).
-private struct NamePhotoHeader: View {
-    let step: OnboardingStep
-    @AccessibilityFocusState.Binding var focused: Bool
-
-    var body: some View {
-        let mark = NamePhotoStep.wordmarkWidth / BlockPartyWordmark.aspect
-        VStack(alignment: .leading, spacing: 0) {
-            BlockPartyWordmark(height: mark)
-                .foregroundStyle(Hue.ink)
-                .accessibilityHidden(true)
-            Text(step.question)
-                .appleFont(30, weight: .bold)
-                .tracking(-0.5)
-                .foregroundStyle(Hue.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: NamePhotoStep.questionLine, alignment: .leading)
-                .padding(.top, NamePhotoStep.questionTop - NamePhotoStep.wordmarkTop - mark)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($focused)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, NamePhotoStep.wordmarkTop)
-    }
-}
-
-/// "Add a profile picture" and its line over October's grey face (onboarding 66).
-struct OnboardingPhotoStep: View {
-    @Bindable var store: OnboardingStore
-    @AccessibilityFocusState.Binding var headingFocused: Bool
-    /// Bumped by Add photo over Next: the circle's tap (onboarding 71).
-    var ask = 0
-
-    var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                NamePhotoHeader(step: .photo, focused: $headingFocused)
-                Text("So friends know it's you.")
-                    .appleFont(15)
-                    .foregroundStyle(Hue.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: NamePhotoStep.lineHeight, alignment: .top)
-                    .padding(.top, NamePhotoStep.lineTop - NamePhotoStep.questionTop - NamePhotoStep.questionLine)
-            }
-            .padding(.horizontal, NamePhotoStep.side)
-            OnboardingProfilePhoto(store: store, ask: ask)
-                .padding(.top, NamePhotoStep.faceTop - NamePhotoStep.lineTop - NamePhotoStep.lineHeight)
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea(.container, edges: .top)
-        // Laid out as if the Name step's keyboard were already gone, so the circle arrives in its spot
-        // and only the pill rides down with the keyboard (it crossed the circle on the way).
-        .ignoresSafeArea(.keyboard)
-        // Large text grows the title and the line, never under Skip or Next (an iPhone SE at the largest sizes).
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-    }
 }
 
 /// October's grey face, 170 pt (onboarding 66): the app's blank picture while empty, shimmering while a picked photo
@@ -191,9 +117,11 @@ struct OnboardingProfilePhoto: View {
     }
 }
 
-/// Add photo, right over the Photo step's Next (onboarding 71; Instagram's Add picture over Skip): Next's own glass in
-/// Continue with Facebook's blue, white words, the circle's light haptic (Apple's glass gives none of its own).
+/// Add photo, in the Photo step's Next spot till a photo is in (onboarding 76; Instagram's Add picture): Next's own glass
+/// in the picked color, its words white or ink as Next's (BP yellow with none), the circle's light haptic (Apple's glass
+/// gives none of its own).
 struct OnboardingAddPhotoPill: View {
+    var color: OnboardingColor?
     let action: () -> Void
 
     var body: some View {
@@ -202,11 +130,11 @@ struct OnboardingAddPhotoPill: View {
                 .font(.apple(17, weight: .semibold))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: OnboardingNextBar.height - OnboardingNextBar.glassMargins)
-                .foregroundStyle(Hue.welcomeGlassInk)
+                .foregroundStyle(OnboardingColor.words(color))
         }
         .buttonStyle(.glassProminent)
         .buttonBorderShape(.capsule)
-        .tint(Hue.facebookGlass)
+        .tint(color?.hue ?? Hue.brandDisc)
         .accessibilityIdentifier("onboarding-add-photo")
     }
 }

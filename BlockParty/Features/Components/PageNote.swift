@@ -107,6 +107,15 @@ struct PageNote: View {
                  action: retry, retries: retries)
     }
 
+    /// The same on a school's dark page, in its own white.
+    static func failedOnDark(retry: @escaping () async -> Void) -> PageNote {
+        var note = failed(retry: retry)
+        note.tint = Hue.nameOnDark
+        note.lineInk = Hue.nameOnDark.opacity(0.6)
+        note.onTint = Hue.ink
+        return note
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             Text(title)

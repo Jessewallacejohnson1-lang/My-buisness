@@ -55,6 +55,7 @@ const RULES = {
   group: /^You check new groups/, 'group second': /^You are a second.*wants to start a group/s,
   place: /^You check where a group/, 'place second': /^You are a second.*wrote where it meets/s,
   ask: /^You check new pages/, 'ask second': /^You are a second.*added a page/s,
+  profile: /^You check what a neighbor shows about themselves/, 'profile second': /^You are a second.*beside what they post/s,
 };
 const SETTINGS = { model: 'claude-haiku-5-5', max_tokens: 1024, output_config: { effort: 'low' } };
 
@@ -534,3 +535,60 @@ test('a pin in another town is no pin: the ask waits', () => {
   assert.equal(inTown([45.5579, -94.1632], 'st-joseph-mn'), false, 'St. Cloud, 12 km east');
   assert.equal(inTown([45.5647, -94.3183], 'elsewhere-mn'), false, 'a town with no middle known');
 });
+
+// A person's own name, bio and photo (BP app break-it 33): the edit the database holds back, read by two readings.
+const AVATAR = (file) => `https://db.example/storage/v1/object/public/avatars/${file}`;
+const PROFILE = { display_name: 'Nell Park', bio: 'Fiddle player.', avatar_url: AVATAR('user-1/avatar-9.jpg'), check: 7 };
+const profile = (edit, answers, rpc = {}) => send({ profile: true }, {
+  rpc: { claim_profile_edit: { data: edit, error: null }, ...rpc }, answers,
+});
+const profileRead = { says: ['Name they go by: Nell Park\nBio: Fiddle player.', AVATAR('user-1/avatar-9.jpg')] };
+
+test('a profile edit, both yes: it is written; both readings saw the name, the bio and the photo', async () => {
+  const r = await profile(PROFILE, [yes, yes], { apply_profile_edit: { data: true, error: null } });
+  assert.deepEqual(r, {
+    status: 200, answer: { ok: true, reason: '' },
+    calls: [{ rpc: 'claim_profile_edit', args: { p_user: ME } },
+            { rpc: 'apply_profile_edit', args: { p_user: ME, p_edit: PROFILE } }],
+    asked: [{ rule: 'profile', ...profileRead }, { rule: 'profile second', ...profileRead }],
+  });
+});
+
+test('a profile edit, a no from either reading: it is forgotten, its new photo comes down, the reason goes back', async () => {
+  for (const answers of [[no('That name has a word we do not allow.'), yes], [yes, no('That name has a word we do not allow.')]]) {
+    const r = await profile(PROFILE, answers, { drop_profile_edit: { data: true, error: null } });
+    assert.deepEqual(shape(r), [200, { ok: false, reason: 'That name has a word we do not allow.' },
+                                ['claim_profile_edit', 'drop_profile_edit', ['user-1/avatar-9.jpg']]]);
+    assert.equal(r.calls[2].bucket, 'avatars');
+  }
+  // A newer save came while it was read: the photo may be the newer edit's too, so it stays.
+  const late = await profile(PROFILE, [no('No.'), no('No.')], { drop_profile_edit: { data: false, error: null } });
+  assert.deepEqual(shape(late), [200, { ok: false, reason: 'No.' }, ['claim_profile_edit', 'drop_profile_edit']]);
+});
+
+test('a profile edit: no answer leaves it waiting; nothing waiting and the limit ask no model', async () => {
+  for (const answers of [[busy(), yes], [yes, refused()], [offline(), rambled()]]) {
+    assert.deepEqual(shape(await profile(PROFILE, answers)),
+                     [502, { ok: false, reason: 'Could not auto-check.' }, ['claim_profile_edit']]);
+  }
+  assert.deepEqual(shape(await profile(null, [])), [200, { ok: true, reason: '' }, ['claim_profile_edit']]);
+  assert.deepEqual(shape(await profile({ limit: true }, [])), [429, { ok: false, reason: 'Not checked.' }, ['claim_profile_edit']]);
+  const down = await send({ profile: true }, { rpc: { claim_profile_edit: { data: null, error: { message: 'down' } } } });
+  assert.deepEqual(shape(down), [502, { ok: false, reason: 'Could not auto-check.' }, ['claim_profile_edit']]);
+  // Both yes, but a newer save came: nothing was written, so the app is told to ask again.
+  const late = await profile(PROFILE, [yes, yes], { apply_profile_edit: { data: false, error: null } });
+  assert.deepEqual(shape(late), [409, { ok: false, reason: '' }, ['claim_profile_edit', 'apply_profile_edit']]);
+});
+
+test("a profile edit: a name alone is read with no photo; a photo outside the caller's own folder is never read or taken down", async () => {
+  const name = await profile({ display_name: 'Nell', check: 8 }, [yes, yes], { apply_profile_edit: { data: true, error: null } });
+  assert.deepEqual(name.asked.map((a) => a.says), [['Name they go by: Nell'], ['Name they go by: Nell']]);
+  const photo = await profile({ avatar_url: AVATAR('user-1/avatar-2.jpg'), check: 9 }, [no('That photo is not okay here.'), yes],
+                              { drop_profile_edit: { data: true, error: null } });
+  assert.deepEqual(photo.asked[0].says, ['Their profile photo alone.', AVATAR('user-1/avatar-2.jpg')]);
+  const other = await profile({ display_name: 'Nell', avatar_url: AVATAR('user-2/avatar-1.jpg'), check: 10 }, [no('No.'), no('No.')],
+                              { drop_profile_edit: { data: true, error: null } });
+  assert.deepEqual(other.asked.map((a) => a.says), [['Name they go by: Nell'], ['Name they go by: Nell']]);
+  assert.deepEqual(shape(other), [200, { ok: false, reason: 'No.' }, ['claim_profile_edit', 'drop_profile_edit']]);
+});
+

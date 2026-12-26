@@ -655,8 +655,9 @@ private struct TownPageLists: View {
                 ForEach(page.boards) { TownBoardRow(board: $0, city: page.name) }
             }
         } else if model.failed.contains(model.shown) {
-            SectionFailedLine(side: 0) { await model.load(actions) }
-                .padding(.top, TownPageMetric.sectionTop)
+            // Nothing under the cover loaded: the whole note (Jesse, 2026-12-26).
+            PageNote.failed { await model.load(actions) }
+                .padding(.top, PageNoteMetric.inline)
         } else {
             TownPageSection(title: asPlace ? "Events" : "Coming up")
             TownRowsLoading()
@@ -859,8 +860,8 @@ struct TownBoardPage: View {
                 ForEach(meetings) { TownEventRow(event: $0) }
             }
         } else if failed {
-            SectionFailedLine(side: 0) { await load() }
-                .padding(.top, TownPageMetric.sectionTop)
+            PageNote.failed { await load() }
+                .padding(.top, PageNoteMetric.inline)
         } else {
             TownPageSection(title: "Coming up")
             TownRowsLoading()

@@ -251,7 +251,7 @@ struct GroupCardsList: View {
                 }
             } else if found.groups.isEmpty, found.programs.isEmpty,
                       !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                PageNote(title: PageNoteCopy.noResults(words), line: "Try another word, or start one with Create group.")
+                PageNote(title: PageNoteCopy.noResults(words), line: "Try another word, or start one.")
                     .padding(.top, m.noneTop - m.listTop)
             }
             if !found.programs.isEmpty {

@@ -529,9 +529,8 @@ struct TeamSeasonPage: View {
                         }
                         .transition(.opacity)
                     } else if model.failed {
-                        SectionFailedLine(side: SchoolMetric.rowPad, ink: Hue.nameOnDark,
-                                          lineInk: Hue.nameOnDark.opacity(0.6)) { await model.load() }
-                            .padding(.top, SchoolMetric.gap)
+                        PageNote.failedOnDark { await model.load() }
+                            .padding(.top, PageNoteMetric.inline)
                     } else {
                         SchoolRowsSkeleton(icon: false)
                     }

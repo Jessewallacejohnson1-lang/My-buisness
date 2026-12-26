@@ -721,7 +721,7 @@ struct TownCardHold: ViewModifier {
         }
         // Nowhere to show it (Online, or no spot and no place line): no row.
         if let event, let viewOnMap, EventMapRoute.route(event) != nil {
-            Button("View on Map", systemImage: "map") { viewOnMap.open(event) }
+            Button("View on map", systemImage: "map") { viewOnMap.open(event) }
         }
     }
 

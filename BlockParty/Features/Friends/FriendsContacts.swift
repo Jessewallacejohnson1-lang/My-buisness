@@ -277,7 +277,7 @@ struct FriendsContactsPage: View {
         case .off:
             PageNote(title: "Contacts are off",
                      line: "Allow BlockParty to see your contacts to find neighbors you already know.",
-                     button: "Allow in Settings") {
+                     button: "Open Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
             .padding(.top, FriendsMetric.contactsNoteTop)

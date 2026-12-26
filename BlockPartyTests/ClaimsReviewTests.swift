@@ -158,7 +158,7 @@ final class ClaimsReviewTests: XCTestCase {
 
         // The server's own notes in the owner's words; an agent's as written.
         XCTAssertEqual(ClaimAPI.why("someone runs it"), "This business already has an owner.")
-        XCTAssertEqual(ClaimAPI.why("already here"), "It's already in Block Party.")
+        XCTAssertEqual(ClaimAPI.why("already here"), "It's already in BlockParty.")
         XCTAssertNil(ClaimAPI.why("  "))
 
         let item = HelloItem(what: .request(read[0]), at: read[0].at)

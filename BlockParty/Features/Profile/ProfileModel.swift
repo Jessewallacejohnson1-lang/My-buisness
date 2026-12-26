@@ -194,6 +194,7 @@ final class ProfileModel {
         guard auth.userId != account else { return }
         turn += 1
         account = auth.userId
+        checkOwed = false
         displayName = Interests.displayName(phone) ?? ""
         avatarUrl = nil
         interestIds = []
@@ -239,16 +240,76 @@ final class ProfileModel {
         if let photo { url = try await profiles.uploadPhoto(photo) }
         try await profiles.setNameAndPhoto(displayName: name, avatarUrl: url, bio: bio, interests: interests,
                                            first: first, last: last)
+        // The name, bio and photo wait for the two checks (BP app break-it 33). They reached the server either
+        // way, so they aren't sent again: with no answer yet, the next launch asks (`askWaitingCheck`).
+        var held: SaveProblem?
+        if name != nil || url != nil || bio != nil { held = await checked() }
         turn += 1   // and a read sent while it was out
-        if let name { displayName = name }
-        if let bio { self.bio = bio }
-        if let url { avatarUrl = url }
         if !interests.isEmpty { interestIds = interests }
-        keep()
+        switch held {
+        case nil:
+            if let name { displayName = name }
+            if let bio { self.bio = bio }
+            if let url { avatarUrl = url }
+            keep()
+        case .refused(let why): await unshow(why: why, name: name != nil)
+        default: keep()
+        }
     }
 
     /// A quiet account has onboarding's bio to send but can't take one yet.
     private struct BioWaits: Error {}
+
+    // MARK: - The two checks (BP app break-it 33)
+
+    /// The checks haven't answered on what waits (no answer, or the day's limit): Contacts' requests wait with it,
+    /// since the server takes none from a person with no name.
+    private var checkOwed = false
+    /// The checks' no to something saved outside Edit profile, kept till Edit profile shows it.
+    static let heldReasonKey = "bp.profileHeldReason"
+
+    /// Asks the two checks about what a save just left waiting; nil when it shows now. A quiet account's name
+    /// stays its own on the phone, where only it sees it: the checks answer a real account, at its first launch.
+    private func checked() async -> SaveProblem? {
+        guard canDescribe else { return nil }
+        let problem: SaveProblem? = switch await profiles.checkProfile() {
+        case .shown: nil
+        case .refused(let why): .refused(why)
+        case .limit: .limit
+        case .noAnswer: .unchecked
+        }
+        checkOwed = problem == .limit || problem == .unchecked
+        return problem
+    }
+
+    /// A no to something the phone already called yours (onboarding's answers, a quiet account's name): the phone
+    /// goes back to what your row shows, and Edit profile says why when it next opens.
+    private func unshow(why: String, name: Bool) async {
+        phone.set(why, forKey: Self.heldReasonKey)
+        if name { displayName = "" }
+        keep()
+        turn += 1
+        _ = await read()
+    }
+
+    /// A launch: an edit of yours that still waits is read now: a check that got no answer, a quiet account's name
+    /// now the account is real, or a save from another phone or an older build, which never asks.
+    private func askWaitingCheck() async {
+        guard canDescribe, await profiles.editWaits() else { return }
+        switch await checked() {
+        case nil:
+            turn += 1
+            _ = await read()
+        case .refused(let why): await unshow(why: why, name: true)
+        default: break
+        }
+    }
+
+    /// The reason Edit profile owes you, once.
+    func takeHeldReason() -> String? {
+        defer { phone.removeObject(forKey: Self.heldReasonKey) }
+        return phone.string(forKey: Self.heldReasonKey)
+    }
 
     // MARK: - Onboarding's hand-off (BP app codebase-health-2 10)
 
@@ -286,6 +347,7 @@ final class ProfileModel {
         } else if onboardedAt != nil {
             onboarding.serverSaysFinished()
         }
+        await askWaitingCheck()
         // After the read, so a name typed in onboarding beats the one read before it saved.
         await sendAnswers(onboarding)
     }
@@ -325,7 +387,8 @@ final class ProfileModel {
             try await saveAnswers(name: name, bio: bio, photo: photo, interests: onboarding.picks,
                                   first: onboarding.first, last: onboarding.last)
         }
-        guard auth.hasAccount else { return }
+        // Not while your name waits for its check or was turned down: they go once a name shows (break-it 33).
+        guard auth.hasAccount, !checkOwed, !displayName.isEmpty else { return }
         let community = CommunityAPI(supabase)
         await onboarding.sendRequests { _ = try await community.friendWrite(.add, $0) }
     }
@@ -348,6 +411,7 @@ final class ProfileModel {
         phone.removeObject(forKey: Interests.avatarKey)
         phone.removeObject(forKey: Interests.bioKey)
         phone.removeObject(forKey: Interests.legacyOnboardedKey)
+        phone.removeObject(forKey: heldReasonKey)
         phone.removeObject(forKey: OnboardingStore.interestsKey)   // picks from a flow this account finished
     }
 
@@ -366,6 +430,12 @@ final class ProfileModel {
         case signedOut
         /// Anything else: no signal, the server down, or its no.
         case other
+        /// The two checks' no to the new name, photo or bio, in their words (BP app break-it 33).
+        case refused(String)
+        /// The checks gave no answer: it waits, and Save asks again.
+        case unchecked
+        /// 10 were checked in the last day.
+        case limit
 
         /// The save's own error, sorted. A 401 is the session, whoever said it: the app's own
         /// "Your session ended" before anything is sent, or the server's.
@@ -377,6 +447,17 @@ final class ProfileModel {
             switch self {
             case .signedOut: "Couldn't save. Log in and try again."
             case .other: "Couldn't save your profile. Check your connection and try again."
+            case .refused(let why): why
+            case .unchecked: "Couldn't check that. Try again."
+            case .limit: "You've hit today's limit."
+            }
+        }
+
+        /// The row's write went through and only the checks said no or nothing: Interests and follows are saved.
+        var afterTheWrite: Bool {
+            switch self {
+            case .signedOut, .other: false
+            case .refused, .unchecked, .limit: true
             }
         }
     }
@@ -404,14 +485,20 @@ final class ProfileModel {
             return SaveProblem.of(error)
         }
 
-        // Commit only after the server accepted the write; a read sent while it was out never lands.
+        // A new name, photo or bio waits for the two checks before anyone sees it (BP app break-it 33), and Save
+        // waits with it. Interests, and a name or bio taken off, wait for nothing.
+        var held: SaveProblem?
+        if newName?.isEmpty == false || newUrl != nil || newBio?.isEmpty == false { held = await checked() }
+
+        // Commit only what the server shows; a read sent while it was out never lands.
         turn += 1
-        if let newName { displayName = newName }
-        if let newUrl { avatarUrl = newUrl }
+        let shown = held == nil
+        if let newName, shown || newName.isEmpty { displayName = newName }
+        if let newUrl, shown { avatarUrl = newUrl }
         if let newInterests { interestIds = newInterests }
-        if let newBio { self.bio = newBio }
+        if let newBio, shown || newBio.isEmpty { self.bio = newBio }
         keep()
-        return nil
+        return held
     }
 
     /// The name shown stops at onboarding's 80 letters for the first and last name.

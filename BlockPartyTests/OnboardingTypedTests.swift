@@ -121,17 +121,46 @@ final class OnboardingTypedTests: XCTestCase {
         XCTAssertNil(defaults.string(forKey: OnboardingStore.eventKey))
     }
 
-    func testABusinessYesGoesInBeforeThePhotoStep() {
+    /// The business page sits after Schools (Jesse, 2026-12-25: "move the buisness organiztion to the one right
+    /// before add friends"); its Yes goes in past the friends steps (onboarding 76).
+    func testABusinessYesAfterSchoolsGoesInPastTheFriendsSteps() {
         let store = OnboardingStore(defaults: defaults)
         store.alertsAnswered = true
         while store.step != .birthday { store.next() }
         store.birthday = OnboardingAge.calendar.date(from: DateComponents(year: 1990, month: 5, day: 1))
-        store.next()
-        XCTAssertEqual(store.step, .kids, "the kids page comes before the business page (onboarding 75)")
-        store.next()
+        var steps: [OnboardingStep] = []
+        while !store.askingBusiness { store.next(); steps.append(store.step) }
+        XCTAssertEqual(steps, [.kids, .photo, .interests, .follow, .schools, .schools])
         XCTAssertEqual(store.screen, .business)
         store.answerBusiness(true)
-        XCTAssertTrue(store.finished, "a business sign-up is not asked for a picture")
-        XCTAssertEqual(store.step, .kids)
+        XCTAssertTrue(store.finished, "no friends steps for a business sign-up")
+        XCTAssertEqual(store.step, .schools)
+    }
+
+    /// The buttons wear the color picked from "pick a color" on; before it, and with none, BP yellow (onboarding 76).
+    func testTheButtonsWearThePickedColorFromTheColorPageOn() {
+        XCTAssertFalse(OnboardingScreen.step(.name).colored)
+        XCTAssertFalse(OnboardingScreen.account(.create).colored)
+        for screen in [OnboardingScreen.step(.color), .step(.photo), .step(.interests), .step(.alerts), .business, .tooYoung] {
+            XCTAssertTrue(screen.colored, "\(screen)")
+        }
+        XCTAssertEqual(OnboardingColor.allCases.filter(\.whiteWords), [.red, .pink, .violet, .blue],
+                       "white words on the four deep colors, ink on the rest")
+        XCTAssertEqual(OnboardingColor.words(nil), Hue.onBrandDisc)
+        XCTAssertEqual(OnboardingColor.words(.blue), .white)
+        XCTAssertEqual(OnboardingColor.waiting(nil), Hue.nextButter, "no color: butter until it can go on, as before")
+        XCTAssertEqual(OnboardingColor.waiting(.yellow), Hue.nextButter)
+        XCTAssertNotEqual(OnboardingColor.waiting(.red), OnboardingColor.red.hue, "the color mixed into white")
+    }
+
+    /// Every page from the photo to notifications types its question first; the Facebook steps keep their look.
+    func testEveryPageFromThePhotoToNotificationsTypesItsQuestion() {
+        for step in [OnboardingStep.photo, .interests, .follow, .schools, .friends, .contacts, .alerts] {
+            XCTAssertTrue(OnboardingScreen.step(step).types, "\(step)")
+        }
+        XCTAssertTrue(OnboardingScreen.business.types)
+        XCTAssertFalse(OnboardingScreen.step(.facebook).types)
+        XCTAssertFalse(OnboardingScreen.account(.create).types)
+        XCTAssertEqual(OnboardingStep.follow.question, "Follow places around town.", "Jesse's words, 2026-12-25")
     }
 }

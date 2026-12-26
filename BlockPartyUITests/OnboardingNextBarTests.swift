@@ -24,7 +24,7 @@ final class OnboardingNextBarTests: XCTestCase {
     /// The progress bar, by what VoiceOver reads on it.
     /// The dashes' "Step n of 6": they start at Interests (BP app onboarding 73).
     private func bar(_ app: XCUIApplication, _ step: Int) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Step \(step) of 6")).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Step \(step) of 7")).firstMatch
     }
 
     /// The bar's frame once it has held still for 0.3 s (the keyboard leaving carries it down).
@@ -100,15 +100,15 @@ final class OnboardingNextBarTests: XCTestCase {
         yes.tap()
         XCTAssertTrue(next.wait(for: \.label, toEqual: "Next", timeout: 3), "the kids page's pill says \(next.label)")
         next.tap()
-        // An adult's one question after the kids page (business-accounts 03): No thanks goes on as a neighbour.
-        let no = app.buttons["No thanks"]
-        XCTAssertTrue(no.waitForExistence(timeout: 3), "no business pop-up after an adult's kids page")
-        no.tap()
-        // Photo (onboarding 57, 73): every tap step's pill in every tap step's spot, faded until a photo is in; Skip
-        // goes on without one.
-        XCTAssertTrue(app.buttons["Add a photo"].waitForExistence(timeout: 3), "never reached the photo step")
+        // Photo, typed on black since onboarding 76: one button, Add photo, in the typed pages' pill spot; Skip goes
+        // on without a photo. The business page waits for Schools.
+        let addPhoto = app.buttons["onboarding-add-photo"]
+        XCTAssertTrue(addPhoto.waitForExistence(timeout: 3), "never reached the photo step")
+        XCTAssertFalse(app.buttons["No thanks"].exists, "the business page came before the photo (onboarding 76)")
         XCTAssertFalse(bar(app, 1).exists, "dashes on the photo step")
-        let photo = resting(next)
+        XCTAssertFalse(next.exists, "Next and Add photo both on the photo step")
+        let photo = resting(addPhoto)
+        XCTAssertEqual(photo.width, riding.width, accuracy: 0.5, "the photo step's pill isn't the typed pages'")
         XCTAssertGreaterThan(photo.maxY, riding.maxY, "the pill didn't ride the keyboard on the name page")
         XCTAssertLessThan(wheel.maxY, photo.maxY, "the pill didn't ride above the wheel on Birthday")
         app.buttons["Skip"].tap()
@@ -116,9 +116,10 @@ final class OnboardingNextBarTests: XCTestCase {
         let home = resting(next)
         XCTAssertEqual(home.height, 48, accuracy: 0.5)   // Luma's flat pill (onboarding 34)
         XCTAssertEqual(home.width, app.frame.width - 40, accuracy: 0.5, "not every step's pill, 20 pt in from each side")
-        XCTAssertEqual(photo, home, "the Photo step's pill isn't every step's in every step's spot")
 
-        // Interests (dash 1) to Contacts (dash 5): four moves, the frame read after each.
+        // Interests (dash 1) to Contacts (dash 6), past the business page (dash 4): four moves, the frame read after
+        // each.
+        let reached = [1: 2, 2: 3, 3: 5, 4: 6]
         for step in 1...4 {
             switch step {
             case 1:
@@ -154,21 +155,26 @@ final class OnboardingNextBarTests: XCTestCase {
                 XCTAssertTrue(next.wait(for: \.label, toEqual: "Next", timeout: 3), "Next bar says \(next.label)")
                 next.tap()
             case 3:
-                // Schools goes on with nothing followed (onboarding 61).
+                // Schools goes on with nothing followed (onboarding 61), to an adult's business page with its dash
+                // (onboarding 76, business-accounts 03): No thanks goes on as a neighbour, to Find your friends.
                 XCTAssertTrue(next.wait(for: \.label, toEqual: "Skip", timeout: 3), "Next bar says \(next.label)")
                 next.tap()
+                let no = app.buttons["No thanks"]
+                XCTAssertTrue(no.waitForExistence(timeout: 3), "no business page after an adult's Schools")
+                XCTAssertTrue(bar(app, 4).exists, "the business page's dash")
+                no.tap()
             case 4:
                 next.tap()
-                ContactsPrompt.allow { bar(app, 5).exists }
+                ContactsPrompt.allow { bar(app, 6).exists }
             default:
                 next.tap()
             }
-            XCTAssertTrue(bar(app, step + 1).waitForExistence(timeout: 3), "never reached step \(step)")
+            XCTAssertTrue(bar(app, reached[step]!).waitForExistence(timeout: 3), "never got past step \(step)")
             XCTAssertEqual(settled(next, at: home), home, "Next bar moved on step \(step)")
         }
 
         app.buttons["Back"].tap()
-        XCTAssertTrue(bar(app, 4).waitForExistence(timeout: 3))
+        XCTAssertTrue(bar(app, 5).waitForExistence(timeout: 3))
         XCTAssertEqual(next.frame, home, "Next bar moved going back")
     }
 }

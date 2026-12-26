@@ -168,7 +168,7 @@ extension ClaimAPI {
     static func why(_ note: String?) -> String? {
         guard let note = note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty else { return nil }
         return switch note {
-        case "already here": "It's already in Block Party."
+        case "already here": "It's already in BlockParty."
         case "someone runs it": "This business already has an owner."
         case "the owner runs another page": "You already run a business page."
         case "the owner was turned down there": "We couldn't confirm you run it."

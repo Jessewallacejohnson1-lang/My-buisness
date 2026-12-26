@@ -85,10 +85,17 @@ struct EditProfileView: View {
         }
         .background(Hue.paper.ignoresSafeArea())
         .presentationDetents([.large])
+        // Save waits for the two checks' answer (break-it 33): the sheet stays to show it, as Edit group's does.
+        .interactiveDismissDisabled(saving)
         .onAppear {
             if name.isEmpty { name = model.displayName }
             if interests.isEmpty { interests = model.interestIds }
             if bio.isEmpty { bio = model.bio }
+            // The two checks' no to onboarding's name or photo (BP app break-it 33), on the failed-save line, once.
+            if let why = model.takeHeldReason() {
+                saveProblem = .refused(why)
+                AccessibilityNotification.Announcement(why).post()
+            }
             #if DEBUG
             // `-profile-adjust photo`: Adjust on a bundled photo as if just picked; AXe can't reach Apple's picker.
             if LaunchFlags.value(.profileAdjust) != nil, adjustingPhoto == nil {
@@ -149,7 +156,7 @@ struct EditProfileView: View {
         ZStack {
             Text("Edit profile").font(.displaySemi(17)).foregroundStyle(Hue.ink)
             HStack {
-                Button { Haptics.light(); dismiss() } label: {
+                Button { guard !saving else { return }; Haptics.light(); dismiss() } label: {
                     Text("Cancel").font(.sans(16)).foregroundStyle(Hue.inkSecondary)
                         .contentShape(TapArea())
                 }
@@ -183,6 +190,12 @@ struct EditProfileView: View {
                     let problem = await model.save(name: name, image: image, interests: interests,
                                                    bio: model.canDescribe ? bio : nil)
                     saving = false
+                    // The schools go with the Interests: saved whenever the row's write went through.
+                    if problem?.afterTheWrite ?? true {
+                        for (target, follow) in heldFollows where actions.follow(target).isFollowing != follow {
+                            actions.toggleFollow(target)
+                        }
+                    }
                     if let problem {
                         Haptics.error()
                         withAnimation(.easeOut(duration: 0.2)) { saveProblem = problem }
@@ -190,9 +203,6 @@ struct EditProfileView: View {
                         AccessibilityNotification.Announcement(problem.line).post()
                     } else {
                         Haptics.success()
-                        for (target, follow) in heldFollows where actions.follow(target).isFollowing != follow {
-                            actions.toggleFollow(target)
-                        }
                         dismiss()
                     }
                 }

@@ -42,10 +42,11 @@ for (const bucket of ['avatars', 'event-images']) {
   });
 }
 
-test('avatars: you can replace your own photo', async () => {
+// A link that was checked must keep showing the picture that was read (BP app break-it 33): every upload has its own name.
+test('avatars: nobody writes over a photo, their own included', async () => {
   const mine = `${ANA}/new.jpg`;
   const replace = `update storage.objects set bucket_id = 'avatars' where bucket_id = 'avatars' and name = $1 returning name`;
-  assert.deepEqual(await as('authenticated', ANA, replace, [mine]), [mine]);
+  assert.deepEqual(await as('authenticated', ANA, replace, [mine]), []);
 });
 
 test('event-images: you can delete your own post\'s photo, and only your own', async () => {
