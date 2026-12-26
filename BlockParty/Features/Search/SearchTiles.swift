@@ -257,7 +257,8 @@ private struct SearchFieldPage: View {
                         SearchResults(chip: chip, words: $words, typing: fieldFocused, submit: submit)
                             .padding(.top, SearchMetric.tileResultsTop)
                     } else {
-                        content
+                        // The discs count their 24 pt from the header's foot, not the field's.
+                        content.padding(.top, chip.isDark ? SearchMetric.headBottom : 0)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
