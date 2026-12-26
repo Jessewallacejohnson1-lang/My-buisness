@@ -33,7 +33,7 @@ struct Neighbor: Identifiable, Hashable, Codable {
     var similarEvents: Bool? = nil
     var id: String { userId }
 
-    /// "Sam" of "Sam Rivera", for the friend sheet's words.
+    /// "Sam" of "Sam Rivera", for the friend menu's words.
     var firstName: String { displayName.split(separator: " ").first.map(String.init) ?? displayName }
 
     /// "Neighbor since October 2026", as the neighbour's own Profile says it.

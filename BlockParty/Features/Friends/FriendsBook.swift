@@ -2,7 +2,7 @@
 //  FriendsBook.swift
 //  Block Party — friend requests and friends (BP app docs/plans/friends, tickets 03 and 04):
 //  the Friends tab's sections, the dot on the Friends tab, where you stand with each
-//  person, which one button shows on every row and page, the friend sheet (Unfriend, Block)
+//  person, which one button shows on every row and page, the friend menu (Unfriend, Block)
 //  and Profile's Blocked list. Someone you block drops out of every list at once.
 //
 //  The shell holds it, as it holds `RealLifeActions`, so a row and a person's page agree.
@@ -73,13 +73,19 @@ final class FriendsBook {
     private var visiting = false
     /// Said in an alert, then cleared by it.
     var problem: Problem?
-    /// The person whose friend sheet is up (ticket 04).
-    var menu: Neighbor?
-    /// The friend sheet is on screen, closing included: a page waits for it to go before it
-    /// goes back after a block, so the two never slide at once.
-    var menuOnScreen = false
-    /// Just reported from their sheet: the thanks note at the bottom, with Block, until it goes (BP app launch-ready 38).
+    /// Unfriend or Block picked in someone's ••• menu, asked once in Apple's alert on the app's root (BP app break-it 49).
+    var asking: Question?
+    /// Report picked in someone's ••• menu: its reasons up, on the app's root.
+    var reporting: Neighbor?
+    /// Just reported from their menu: the thanks note at the bottom, with Block, until it goes (BP app launch-ready 38).
     var thanked: Neighbor?
+
+    /// A question from the friend menu: which, and about whom.
+    struct Question: Identifiable, Equatable {
+        let action: Action
+        let person: Neighbor
+        var id: String { person.id }
+    }
     /// Profile's Blocked list as the last read gave it.
     private(set) var blockedRead: [Neighbor] = []
     private(set) var blockedLoaded = false
@@ -219,7 +225,7 @@ final class FriendsBook {
         blockedRead.filter { relation($0) == .blocked }
     }
 
-    /// The friend sheet's rows: Unfriend and Block for a friend, Block for anyone else.
+    /// The friend menu's rows: Unfriend and Block for a friend, Block for anyone else.
     static func menuChoices(for relation: Neighbor.Relation) -> [Action] {
         relation == .friends ? [.unfriend, .block] : [.block]
     }

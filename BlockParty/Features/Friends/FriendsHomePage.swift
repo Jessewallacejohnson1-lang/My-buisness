@@ -624,19 +624,19 @@ private struct RemoveSuggestionButton: View {
     }
 }
 
-/// Facebook's ••• on a friend: opens the friend sheet (ticket 04).
+/// Facebook's ••• on a friend: drops the friend menu (BP app break-it 49).
 struct MoreButton: View {
     let person: Neighbor
-    @Environment(FriendsBook.self) private var book
 
     var body: some View {
-        Button { book.menu = person } label: {
+        Menu { FriendMenu(person: person) } label: {
             Image(systemName: "ellipsis")
                 .font(.glyph(17, weight: .bold))
                 .foregroundStyle(Hue.ink)
                 .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
                 .contentShape(Rectangle())
         }
+        .menuStyle(.button)
         .buttonStyle(.press(.dim))
         .accessibilityLabel("More options, \(person.displayName)")
     }
@@ -712,8 +712,8 @@ struct NewDot: View {
 }
 
 /// The one button that follows where you two stand (ticket 03): Add friend; Request sent
-/// with Cancel; Confirm and Delete when they asked you; Friends, which opens the friend
-/// sheet (ticket 04). Facebook's shape, black for blue (Jesse, 2026-10-13). On a row the
+/// with Cancel; Confirm and Delete when they asked you; Friends, which drops the friend
+/// menu (break-it 49). Facebook's shape, black for blue (Jesse, 2026-10-13). On a row the
 /// buttons fill the row; a person's page has them in its row of equal buttons under the bio, beside Message
 /// (BP app you-tab 15).
 struct RelationButtons: View {
@@ -747,9 +747,13 @@ struct RelationButtons: View {
                 }
             case .friends:
                 // `friends-button`: on a person's page Instagram's "Following ⌄", in our word.
-                face("Friends", ink: false, icon: side ? nil : "checkmark", chevron: side, hint: "More options") {
-                    book.menu = person
+                Menu { FriendMenu(person: person) } label: {
+                    Self.rowLabel("Friends", ink: false, icon: side ? nil : "checkmark", chevron: side)
                 }
+                .menuStyle(.button)
+                .buttonStyle(.press(.squish))
+                .accessibilityLabel("Friends, \(person.displayName)")
+                .accessibilityHint("More options")
             case .blocked:
                 EmptyView()
             }
@@ -769,23 +773,26 @@ struct RelationButtons: View {
     /// page's row (you-tab 15). `chevron`: Instagram's ⌄ after the words, for a button that opens a menu.
     static func rowButton(_ title: String, ink: Bool, icon: String? = nil, chevron: Bool = false, label: String,
                           hint: String = "", action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: FriendsMetric.iconGap) {
-                if let icon { Image(systemName: icon).font(.glyph(13, weight: .bold)) }
-                Text(title)
-                if chevron { Image(systemName: "chevron.down").font(.glyph(12, weight: .bold)) }
-            }
-                .font(.displaySemi(15))
-                .lineLimit(1)
-                .padding(.horizontal, FriendsMetric.buttonPad)
-                .frame(maxWidth: .infinity, minHeight: FriendsMetric.button)
-                .modifier(RowButtonLook(ink: ink))
-                // 36pt drawn, 44pt to the finger.
-                .contentShape(Rectangle().inset(by: (FriendsMetric.button - PageMetric.tapMin) / 2))
+        Button(action: action) { rowLabel(title, ink: ink, icon: icon, chevron: chevron) }
+            .buttonStyle(.press(.squish))
+            .accessibilityLabel(label)
+            .accessibilityHint(hint)
+    }
+
+    /// A row button's look, also a menu's label (Friends ⌄ drops the friend menu, BP app break-it 49).
+    static func rowLabel(_ title: String, ink: Bool, icon: String? = nil, chevron: Bool = false) -> some View {
+        HStack(spacing: FriendsMetric.iconGap) {
+            if let icon { Image(systemName: icon).font(.glyph(13, weight: .bold)) }
+            Text(title)
+            if chevron { Image(systemName: "chevron.down").font(.glyph(12, weight: .bold)) }
         }
-        .buttonStyle(.press(.squish))
-        .accessibilityLabel(label)
-        .accessibilityHint(hint)
+            .font(.displaySemi(15))
+            .lineLimit(1)
+            .padding(.horizontal, FriendsMetric.buttonPad)
+            .frame(maxWidth: .infinity, minHeight: FriendsMetric.button)
+            .modifier(RowButtonLook(ink: ink))
+            // 36pt drawn, 44pt to the finger.
+            .contentShape(Rectangle().inset(by: (FriendsMetric.button - PageMetric.tapMin) / 2))
     }
 
     private func tap(_ action: FriendsBook.Action) {
@@ -865,8 +872,12 @@ struct NeighborPage: View {
                 HStack(spacing: ProfileMetric.glassBoxGap) {
                     ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: true) { dismiss() }
                     Spacer(minLength: 0)
-                    ProfileGlassButton(glyph: Image(systemName: "ellipsis"),
-                                       label: "More options, \(neighbor.displayName)", flat: true) { book.menu = neighbor }
+                    Menu { FriendMenu(person: neighbor) } label: {
+                        ProfileGlassCircle(glyph: Image(systemName: "ellipsis"), flat: true)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.press(.squish))
+                    .accessibilityLabel("More options, \(neighbor.displayName)")
                 }
             } row: {
                 // Where you stand fades in once it is read (`settled`); its room is kept meanwhile, so Message
@@ -893,8 +904,8 @@ struct NeighborPage: View {
         // white over the glass (`glassClockBand`).
         .environment(\.pageGlass, .profile.wearing(extras?.color.flatMap(OnboardingColor.init(rawValue:))))
         .onAppear { AppearanceStore.shared.releaseClock() }
-        // Blocked: back to where you came from, as on Facebook, once the sheet is down (ticket 04).
-        .onChange(of: book.relation(neighbor) == .blocked && !book.menuOnScreen) { _, gone in
+        // Blocked: back to where you came from, as on Facebook (ticket 04).
+        .onChange(of: book.relation(neighbor) == .blocked) { _, gone in
             if gone { dismiss() }
         }
         .onAppear { book.screenOpened() }
@@ -903,7 +914,7 @@ struct NeighborPage: View {
     }
 
     private var follow: FollowTarget { FollowTarget(type: .profile, id: neighbor.id) }
-    /// Whether you follow them, as their ••• sheet's row says it (`FriendMenu`).
+    /// Whether you follow them, as their ••• menu's row says it (`FriendMenu`).
     private var following: Bool { actions.follow(follow, unread: true).isFollowing }
 
     /// A friend's shared plans come from your own three weeks of Going, so the rows are yours.
