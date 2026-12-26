@@ -25,24 +25,26 @@ struct GroupJoinRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Joined, on a Group that asks before you leave (`TownGroup.asksToLeave`).
     @State private var leaving = false
+    /// On your color's glass (BP app backlog 133): white words, frosted fills.
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         let member = actions.member(group)
         HStack(spacing: FriendsMetric.avatarGap) {
             NavigationLink(value: group) {
                 HStack(spacing: FriendsMetric.avatarGap) {
-                    Hue.fill
+                    glass.tile
                         .overlay { YouGroupPicture(group: group, placePhoto: true) }
                         .frame(width: tile, height: tile)
                         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
                     VStack(alignment: .leading, spacing: FriendsMetric.lineGap) {
                         Text(group.name)
                             .font(font)
-                            .foregroundStyle(Hue.ink)
+                            .foregroundStyle(glass.words)
                         if let line = Self.line(group, members: member.count, now: Date()) {
                             Text(line)
                                 .font(.sans(13))
-                                .foregroundStyle(Hue.inkSecondary)
+                                .foregroundStyle(glass.greyWords)
                         }
                     }
                     .lineLimit(1)

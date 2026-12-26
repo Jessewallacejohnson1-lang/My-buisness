@@ -183,6 +183,8 @@ struct AgendaList: View {
     var openGroup: (TownGroup) -> Void = { _ in }
     /// An empty list's way out (you-tab 16): Find Events under the line, and under the day's card when one shows.
     var find: (() -> Void)? = nil
+    /// On your color's glass (BP app backlog 133): white words, frosted fills.
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         if let events {
@@ -192,7 +194,7 @@ struct AgendaList: View {
                 VStack(spacing: AgendaMetric.rowGap) {
                     Text(empty)
                         .font(.sans(15))
-                        .foregroundStyle(Hue.inkSecondary)
+                        .foregroundStyle(glass.greyWords)
                         .frame(maxWidth: .infinity)
                         .padding(.top, alone ? YouMetric.emptyLine : AgendaMetric.lineAboveNext)
                         .padding(.bottom, alone ? (find == nil ? YouMetric.emptyLine : 0) : AgendaMetric.lineBelowNext)
@@ -340,6 +342,8 @@ private struct AgendaCard: View {
     var tag: String? = nil
     var room: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// On your color's glass (BP app backlog 133): white words, frosted fills.
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         if let game = AgendaGameCard.game(of: event) {
@@ -354,7 +358,7 @@ private struct AgendaCard: View {
         let started = event.isNow(now)
         let card = RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
         return HStack(alignment: .top, spacing: AgendaMetric.textGap) {
-            Hue.fill
+            glass.tile
                 .frame(width: AgendaMetric.photo, height: AgendaMetric.photo)
                 .overlay {
                     PhotoOr(event.photo) { if let group = event.group { YouGroupPicture(group: group) } }
@@ -371,14 +375,14 @@ private struct AgendaCard: View {
                         HStack(spacing: AgendaMetric.tagGap) {
                             Text(when.text)
                                 .font(.sans(13))
-                                .foregroundStyle(Hue.inkSecondary)
+                                .foregroundStyle(glass.greyWords)
                             if let tag {
                                 Text(tag)
                                     .font(.sansSemibold(12))
-                                    .foregroundStyle(Hue.inkSecondary)
+                                    .foregroundStyle(glass.greyWords)
                                     .padding(.horizontal, AgendaMetric.tagSide)
                                     .padding(.vertical, AgendaMetric.tagTop)
-                                    .background(Capsule().fill(Hue.fill))
+                                    .background(Capsule().fill(glass.tile))
                             }
                         }
                         .padding(.trailing, room)
@@ -394,7 +398,7 @@ private struct AgendaCard: View {
                         if let place = event.item.location { Text(place) }
                     }
                     .font(.sans(13))
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(glass.greyWords)
                     .padding(.trailing, AgendaMetric.arrowRoom)
                     .transition(.opacity)
                 }
@@ -406,13 +410,13 @@ private struct AgendaCard: View {
                 // Centred on the photo, as far in from the card's edge as the faces.
                 Text(pill)
                     .font(.sansSemibold(13))
-                    .foregroundStyle(Hue.ink)
+                    .foregroundStyle(glass.words)
                     .lineLimit(1)
                     .fixedSize()
                     .padding(.horizontal, AgendaMetric.pillSide)
                     // Grows with a larger text size rather than spilling out.
                     .frame(minHeight: AgendaMetric.pill)
-                    .background(Capsule().fill(Hue.fill))
+                    .background(Capsule().fill(glass.tile))
                     .frame(height: AgendaMetric.photo)
                     .padding(.trailing, AgendaMetric.textGap - AgendaMetric.photoInset)
             }
@@ -421,7 +425,7 @@ private struct AgendaCard: View {
         .overlay(alignment: .trailing) {
             Image(systemName: "chevron.right")
                 .font(.sansSemibold(13))
-                .foregroundStyle(Hue.inkSecondary)
+                .foregroundStyle(glass.greyWords)
                 .padding(.trailing, AgendaMetric.textGap)
                 .opacity(open ? 1 : 0)
                 .scaleEffect(open ? 1 : 0.6)
@@ -429,7 +433,7 @@ private struct AgendaCard: View {
         .overlay(alignment: .trailing) {
             // A read that brings other friends fades the faces over, never pops them.
             if !friends.isEmpty {
-                FriendFaces(friends: friends, ring: Hue.surface)
+                FriendFaces(friends: friends, ring: glass?.gap ?? Hue.surface)
                     .id(friends)
                     .transition(.opacity)
                     .padding(.trailing, AgendaMetric.textGap)
@@ -441,9 +445,15 @@ private struct AgendaCard: View {
         // inside the card while it grows to reach them.
         .clipShape(card)
         .background {
-            card.fill(Hue.surface)
-                .modifier(CardShadow())
-                .overlay { card.strokeBorder(Hue.hairline, lineWidth: 0.5) }
+            if glass == nil {
+                card.fill(Hue.surface)
+                    .modifier(CardShadow())
+                    .overlay { card.strokeBorder(Hue.hairline, lineWidth: 0.5) }
+            } else {
+                // Frosted on glass, as a neighbour's Going card: white at 10%, a white rim at 18%, no lift.
+                card.fill(Hue.glassInk.opacity(GlassMetric.card))
+                    .overlay { card.strokeBorder(Hue.glassInk.opacity(GlassMetric.cardRim), lineWidth: 0.5) }
+            }
         }
         .contentShape(card)
         .accessibilityElement(children: .ignore)
@@ -494,7 +504,7 @@ private struct AgendaCard: View {
     /// the cut one while its frame grows down from the first line. It always leaves the
     /// arrow its room, so no width changes mid-spring and the words never reflow.
     private var title: some View {
-        let text = Text(event.item.title).font(.sansSemibold(15)).foregroundStyle(Hue.ink)
+        let text = Text(event.item.title).font(.sansSemibold(15)).foregroundStyle(glass.words)
         return ZStack(alignment: .topLeading) {
             text.lineLimit(1).padding(.trailing, facesRoom).opacity(open ? 0 : 1)
             text.fixedSize(horizontal: false, vertical: true)
@@ -564,6 +574,8 @@ private struct GroupCardMenu: ViewModifier {
 struct FindButton: View {
     let title: String
     let action: () -> Void
+    /// On your color's glass (BP app backlog 133): white words, frosted fills.
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         Button {
@@ -572,10 +584,10 @@ struct FindButton: View {
         } label: {
             Text(title)
                 .font(.displaySemi(15))
-                .foregroundStyle(Hue.surface)
+                .foregroundStyle(glass == nil ? Hue.surface : Hue.ink)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: AgendaMetric.findHeight)
-                .background(Hue.ink, in: Capsule())
+                .background(glass.words, in: Capsule())
                 // 42 pt drawn, 44 pt to the finger.
                 .contentShape(Rectangle().inset(by: (AgendaMetric.findHeight - PageMetric.tapMin) / 2))
         }

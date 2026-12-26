@@ -67,6 +67,10 @@ nonisolated enum LaunchFlags {
         /// `-birthday <yyyy-mm-dd>` (with `-town-samples`) answers your own row with that birthday, so Invite friends and
         /// Messages send the line for that Age (BP app friends 27).
         case birthday = "-birthday"
+        /// `-glass-color <name>` (with `-town-samples`) answers your own row with that color (one of onboarding's nine,
+        /// lowercase), and every sample neighbour's `get_profile` with pink, so the glass in your color shows (BP app
+        /// backlog 133).
+        case glassColor = "-glass-color"
         /// `-daily-samples` puts samples in place of the day's live reads, for design work: three sample Events of the
         /// day (each day of the week gets them, for the Town poster and the You Agenda), the Friends tab's Friends are
         /// going (three Events with invented friends) and the friends' faces under its week. Without it only what is

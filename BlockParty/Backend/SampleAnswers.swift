@@ -68,9 +68,11 @@ enum SampleAnswers {
         case "rpc/follow_card": [followCard(type: args["p_type"] as? String, id: args["p_id"] as? String)]
         case "rpc/get_profile": [profile(user, you: you)]
         case "rpc/get_person_posts": personPosts(user, you: you, now: now)
-        // Your own row, only to carry a birthday, so the invite's words can be seen for each age (friends 27).
-        case "town_profiles" where LaunchFlags.value(.birthday) != nil:
-            [["user_id": you ?? "", "interests": [] as [Any], "birthday": LaunchFlags.value(.birthday) ?? ""]]
+        // Your own row, only to carry a birthday, so the invite's words can be seen for each age (friends 27), or a
+        // color, so your glass wears it (backlog 133).
+        case "town_profiles" where LaunchFlags.value(.birthday) != nil || LaunchFlags.value(.glassColor) != nil:
+            [["user_id": you ?? "", "interests": [] as [Any], "birthday": LaunchFlags.value(.birthday) ?? NSNull(),
+              "color": LaunchFlags.value(.glassColor) ?? NSNull()]]
         // Your Going to Business & networking Events, two of them, so Add your LinkedIn is offered (onboarding-fixes 08).
         case "event_rsvps" where query.contains("club_events"): [["event_id": "you-sample-6"], ["event_id": "you-sample-7"]]
         case "rpc/town_page": TownPageModel.sampleRow(args["p_slug"] as? String == "city" ? .city : .town, now: now)
@@ -208,7 +210,8 @@ enum SampleAnswers {
             as? [[String: Any]] ?? []).prefix(2).compactMap { $0["id"] }
         return ["bio": "Dad of two. Coach at the rink in winter.", "friends": 12, "group_ids": groups,
                 "both_going": neighbor?.relation == .friends ? ["you-sample-6", "you-sample-7"] : [],
-                "following": 6, "followers": 4, "linkedin_url": "https://www.linkedin.com/in/sample-neighbor/"]
+                "following": 6, "followers": 4, "linkedin_url": "https://www.linkedin.com/in/sample-neighbor/",
+                "color": LaunchFlags.value(.glassColor) == nil ? NSNull() : "pink"]
     }
 
     /// A Profile's posts (backlog 71), under `-town-posts`: the two sample posts as that person's own, yours as Jesse's

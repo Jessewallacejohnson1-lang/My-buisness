@@ -99,7 +99,7 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: FollowingRoute.self) { _ in FollowingPage().modifier(ShellPage(session: session)) }
             // The bell's page (school-activities 04), and an Event from it, which isn't counted as a Town feed open.
             .navigationDestination(for: NotificationsRoute.self) { _ in
-                NotificationsPage(pill: session.helloPill).timesOpen("bell").modifier(ShellPage(session: session))
+                NotificationsPage(pill: session.helloPill, profile: session.profile).timesOpen("bell").modifier(ShellPage(session: session))
             }
             // A Search tile's page (backlog 89).
             .navigationDestination(for: SearchChip.self) { SearchTilePage(chip: $0).modifier(ShellPage(session: session)) }

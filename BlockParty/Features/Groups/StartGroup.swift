@@ -61,6 +61,8 @@ struct StartGroupRow: View {
     var corner = FriendsMetric.groupTileRadius
     var font = Font.sansSemibold(17)
     let action: () -> Void
+    /// On your color's glass (BP app backlog 133): white words, frosted fills.
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         Button {
@@ -70,16 +72,16 @@ struct StartGroupRow: View {
             HStack(spacing: FriendsMetric.avatarGap) {
                 Image(systemName: "plus")
                     .font(.glyph(22, weight: .medium))
-                    .foregroundStyle(Hue.ink)
+                    .foregroundStyle(glass.words)
                     .frame(width: tile, height: tile)
-                    .background(Hue.fill, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
+                    .background(glass.tile, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
                 Text("Start a group")
                     .font(font)
-                    .foregroundStyle(Hue.ink)
+                    .foregroundStyle(glass.words)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.glyph(15, weight: .semibold))
-                    .foregroundStyle(Hue.inkSecondary)
+                    .foregroundStyle(glass.greyWords)
             }
             .contentShape(Rectangle())
         }

@@ -18,7 +18,7 @@ struct ProfileAPI {
     /// select to the caller, so no explicit user_id filter is needed.
     func getMyProfile() async throws -> TownProfile? {
         let rows: [TownProfile] = try Supabase.decode(await db.rest("town_profiles", [
-            ("select", "user_id,display_name,avatar_url,interests,onboarded_at,plans_to_friends,plans_to_neighbors,suggest_me,bio,created_at,linkedin_url,birthday"),
+            ("select", "user_id,display_name,avatar_url,interests,onboarded_at,plans_to_friends,plans_to_neighbors,suggest_me,bio,created_at,linkedin_url,birthday,color"),
             ("limit", "1"),
         ]))
         return rows.first
@@ -81,10 +81,11 @@ struct ProfileAPI {
     /// reinstall/new device can skip onboarding. Idempotent (PK = user_id).
     /// Each field travels only when given, so one never read is never cleared (break-it 02); ""
     /// clears a name or a bio. An anonymous account may not set a bio, so its Edit profile leaves
-    /// it out. A cover never travels (profile-left 01): the one stored stays as it is.
+    /// it out. A cover never travels (profile-left 01): the one stored stays as it is. `color`, Edit profile's (BP app
+    /// backlog 133): left out it stays, `.some(nil)` clears it.
     func upsert(displayName: String?, avatarUrl: String?,
                 interests: [String]?, onboarded: Bool,
-                bio: String? = nil) async throws {
+                bio: String? = nil, color: OnboardingColor?? = nil) async throws {
         let uid = try db.userID
 
         let now = DateHelpers.timestampString(Date())
@@ -95,6 +96,7 @@ struct ProfileAPI {
         if let avatarUrl { b["avatar_url"] = avatarUrl }
         if onboarded { b["onboarded_at"] = now }
         if let bio { b["bio"] = bio.isEmpty ? NSNull() : bio }
+        if let color { b["color"] = color?.rawValue ?? NSNull() }
 
         try await db.rest("town_profiles", method: "POST", [("on_conflict", "user_id")], body: b,
                           prefer: "resolution=merge-duplicates,return=minimal")

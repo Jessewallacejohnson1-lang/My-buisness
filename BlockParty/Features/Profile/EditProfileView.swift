@@ -24,6 +24,8 @@ struct EditProfileView: View {
     @State private var heldFollows: [FollowTarget: Bool] = [:]
     @State private var pick: PhotosPickerItem?
     @State private var bio = ""
+    /// Your color (BP app backlog 133), saved with the rest; nil for none.
+    @State private var color: OnboardingColor?
     @FocusState private var nameFocused: Bool
     @FocusState private var bioFocused: Bool
     /// A photo just picked, in Adjust before it lands (backlog 32), in the profile photo's shape.
@@ -72,6 +74,7 @@ struct EditProfileView: View {
                         .padding(.top, 8)
                     nameField
                     if model.canDescribe { bioField }
+                    colorField
                     interestsSection
                     // Only while it's offered: your Business & networking pick, or two of its Events (friends 10,
                     // onboarding-fixes 08).
@@ -91,6 +94,7 @@ struct EditProfileView: View {
             if name.isEmpty { name = model.displayName }
             if interests.isEmpty { interests = model.interestIds }
             if bio.isEmpty { bio = model.bio }
+            if color == nil { color = model.color }
             // The two checks' no to onboarding's name or photo (BP app break-it 33), on the failed-save line, once.
             if let why = model.takeHeldReason() {
                 saveProblem = .refused(why)
@@ -108,6 +112,7 @@ struct EditProfileView: View {
         .onChange(of: model.displayName) { old, new in if name == old { name = new } }
         .onChange(of: model.interestIds) { old, new in if interests == old { interests = new } }
         .onChange(of: model.bio) { old, new in if bio == old { bio = new } }
+        .onChange(of: model.color) { old, new in if color == old { color = new } }
         .onChange(of: pick) { _, item in
             guard let item else { return }
             Task {
@@ -188,7 +193,7 @@ struct EditProfileView: View {
                 saving = true
                 Task {
                     let problem = await model.save(name: name, image: image, interests: interests,
-                                                   bio: model.canDescribe ? bio : nil)
+                                                   bio: model.canDescribe ? bio : nil, color: .some(color))
                     saving = false
                     // The schools go with the Interests: saved whenever the row's write went through.
                     if problem?.afterTheWrite ?? true {
@@ -293,6 +298,39 @@ struct EditProfileView: View {
             Text("\(ProfileModel.bioLength(bio))/\(ProfileModel.bioLimit)")
                 .font(.sans(12)).foregroundStyle(Hue.inkSecondary).monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    /// Your color, onboarding's nine (BP app backlog 133: Jesse, "yes to all 3"): one row across the sheet, the picked
+    /// one ringed in ink; a second tap takes it off. Your Profile and Notifications wear it, and neighbours see it on
+    /// your Profile.
+    private var colorField: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Color").font(.mono(11)).tracking(1.5).foregroundStyle(Hue.inkSecondary)
+            HStack(spacing: 0) {
+                ForEach(OnboardingColor.allCases, id: \.self) { option in
+                    let on = color == option
+                    Button {
+                        Haptics.selection()
+                        color = on ? nil : option
+                    } label: {
+                        Circle()
+                            .fill(option.hue)
+                            .frame(width: ColorRowMetric.circle, height: ColorRowMetric.circle)
+                            .overlay {
+                                Circle()
+                                    .strokeBorder(Hue.ink.opacity(on ? 1 : 0), lineWidth: ColorRowMetric.ring)
+                                    .padding(-(ColorRowMetric.ring + ColorRowMetric.ringGap))
+                            }
+                            .animation(.easeOut(duration: 0.2), value: on)
+                            .frame(maxWidth: .infinity, minHeight: PageMetric.tapMin)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press(.squish))
+                    .accessibilityLabel(option.label)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
         }
     }
 
@@ -421,4 +459,12 @@ private struct InterestsSheet: View {
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(count == 0)
     }
+}
+
+/// Edit profile's color row (BP app backlog 133), picked: nine circles fit one row of the sheet's 354 pt, each column
+/// 39 pt wide, its ring 2 pt clear of the circle.
+private enum ColorRowMetric {
+    static let circle: CGFloat = 30
+    static let ring: CGFloat = 2
+    static let ringGap: CGFloat = 2
 }

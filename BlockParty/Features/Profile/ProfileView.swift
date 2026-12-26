@@ -125,6 +125,12 @@ struct ProfileView: View {
         switchName: { Haptics.selection(); switching = true }
         // On every visit, and for another account while it is open (`AppSession` has cleared the last one's).
         .visitTask(id: auth.accountKey) { await model.load() }
+        // On your color's glass once you picked one (BP app backlog 133), white with none; the clock goes white over
+        // it, as on a neighbour's page (Town takes its black hold back).
+        .environment(\.pageGlass, model.color.map { PageGlass.profile.wearing($0) })
+        .onChange(of: model.color != nil, initial: true) { _, glass in
+            if glass { AppearanceStore.shared.releaseClock() }
+        }
         // A value on the shell's stack, as every page is, so Following's page pushes over it (codebase-health-3
         // 06): pushed by `isPresented`, a page on the stack went under it. Its rows and sheets are this view's, so its
         // page is made here.
