@@ -15,12 +15,13 @@ const ROUNDS = 20
 
 /** Lists and removes until the list is empty. `list` reads the next files nothing names; `remove` takes one
  *  bucket's names off Storage and answers how many went. A round that removes nothing stops the run, so a file
- *  Storage won't give up never spins it. */
+ *  Storage won't give up never spins it; `stuck` is how many it left, and the job fails on it (the list is oldest
+ *  first, so those files would lead every night's list). */
 export async function sweep(
   list: () => Promise<File[]>,
   remove: (bucket: string, names: string[]) => Promise<number>,
-): Promise<{ removed: number }> {
-  let removed = 0
+): Promise<{ removed: number; stuck: number }> {
+  let removed = 0, stuck = 0
   for (let round = 0; round < ROUNDS; round++) {
     const files = await list()
     if (!files.length) break
@@ -29,9 +30,9 @@ export async function sweep(
       gone += await remove(bucket, files.filter((f) => f.bucket === bucket).map((f) => f.name))
     }
     removed += gone
-    if (!gone) break
+    if (!gone) { stuck = files.length; break }
   }
-  return { removed }
+  return { removed, stuck }
 }
 
 // Only where Deno runs it: the tests import this file in Node (supabase/tests/sweep_photos_function.test.mjs).
@@ -53,8 +54,8 @@ if (typeof Deno !== "undefined") Deno.serve(async () => {
       async () => (await call("POST", "/rest/v1/rpc/unused_photos", {})) as File[],
       async (bucket, names) => ((await call("DELETE", `/storage/v1/object/${bucket}`, { prefixes: names })) as unknown[]).length,
     )
-    console.log("[sweep-photos] removed", did.removed)
-    return Response.json(did)
+    console.log("[sweep-photos]", JSON.stringify(did))
+    return Response.json(did, { status: did.stuck ? 502 : 200 })
   } catch (e) {
     console.error("[sweep-photos]", e instanceof Error ? e.message : String(e))
     return Response.json({ error: "failed" }, { status: 502 })

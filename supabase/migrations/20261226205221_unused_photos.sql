@@ -14,7 +14,8 @@
 -- The limits sit above any honest day (Start group, Edit group and Edit place show no words for a refused upload):
 -- avatars 30 (10 checked profile saves a day, and an Owner's page), event-images 500 (a repeating Event copies its
 -- photo to each date, 93 at most), chat-photos 300. A file the person deleted leaves the count: the limit is on files
--- kept, which is what hosting needs.
+-- kept, which is what hosting needs. Uploads sent at the same moment are each counted before the others land, so a
+-- burst can pass the limit by as many as were in flight: a few files, not a way around it.
 -- 48 hours, not 24: a send tried again after a failure does not upload its photo a second time.
 
 -- 1. The day's limit. Uploads go only to the caller's own folder (each bucket's own rule), so the folder is the count.
@@ -40,8 +41,8 @@ create policy "a day's photos have a limit" on storage.objects
 
 -- 2. What nothing names. `said` is every text that can hold a file's link or path: a new column that can must join
 -- it, or the sweep removes its files (supabase/tests/unused_photos.test.mjs has one story for each kind of row). A
--- jsonb column gives every string in it, so a new key needs no change here. A reading that is over names nothing; a
--- rejected post names nothing, as its own delete rule has it (private.event_image_shown).
+-- jsonb column gives every string in it, so a new key needs no change here. A reading that is over names nothing. A
+-- post or Event names its photos whatever its status: one taken out can be put back, and must come back whole.
 -- In public because the edge function calls it as an rpc; only the service key may.
 create function public.unused_photos(p_limit int default 500)
 returns table (bucket text, name text)
@@ -54,9 +55,9 @@ as $$
     select avatar_url as s from public.town_profiles
     union all select cover_url from public.town_profiles
     union all select avatar_url from private.person_reports
-    union all select image_url from public.club_events where status <> 'rejected'
-    union all select share_card_url from public.club_events where status <> 'rejected'
-    union all select unnest(more_photos) from public.club_events where status <> 'rejected'
+    union all select image_url from public.club_events
+    union all select share_card_url from public.club_events
+    union all select unnest(more_photos) from public.club_events
     union all select image_url from public.clubs
     union all select image_url from public.board_items
     union all select image_url from public.spotlights

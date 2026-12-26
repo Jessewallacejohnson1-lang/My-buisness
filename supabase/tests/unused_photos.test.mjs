@@ -104,6 +104,11 @@ test('a post, an Event, a Group and its waiting edit, and a chat message each ke
                   values ($1, $2, gen_random_uuid(), 'photo', $3)`, [chat, ANA, `${ANA}/message.jpg`]);
   await db.query(`insert into private.chat_reports (kind, photo_path, reason) values ('photo', $1, 'scam')`,
     [`${ANA}/reported.jpg`]);
+  // A post taken out keeps its photo: put back, it comes back whole.
+  await file('event-images', `${ANA}/taken-out.jpg`);
+  named.push(`event-images/${ANA}/taken-out.jpg`);
+  await db.query(`insert into public.club_events (title, kind, status, submitted_by, image_url)
+                  values ('Yard games', 'post', 'rejected', $1, $2)`, [ANA, link('event-images', `${ANA}/taken-out.jpg`)]);
   const list = await unused();
   for (const f of named) assert.ok(!list.includes(f), f);
   assert.ok(list.includes(`event-images/${ANA}/stray-post.jpg`), 'the stray ones are still listed');
