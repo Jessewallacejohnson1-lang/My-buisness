@@ -77,7 +77,7 @@ final class InsightsTests: XCTestCase {
         let event = Insights.Item(id: "x", kind: "event", title: "Shop Small Market", day: "2026-11-28", time: "1:00 PM",
                                   image: nil, views: 1, viewsAll: 11, peopleAll: 2, hearts: 0, comments: 0, shares: 0,
                                   going: 0, opens: 2)
-        XCTAssertEqual(InsightsWords.when(event), "Sat, Nov 28, 1 PM")
+        XCTAssertEqual(InsightsWords.when(event), "Sat, Nov 28 · 1 PM")
         XCTAssertEqual(InsightsWords.day("2026-11-28"), "Nov 28")
         XCTAssertEqual(InsightsWords.busiest([2, 1, 1, 3, 6, 8, 9, 7]), "6 to 9 PM")
         XCTAssertEqual(InsightsWords.busiest([0, 0, 0, 0, 0, 0, 0, 5]), "9 PM to 12 AM")

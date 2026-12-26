@@ -745,7 +745,7 @@ final class EventPageTests: XCTestCase {
         item.eventDate = "2026-11-19"
         item.startTime = "6 PM"
         item.endAt = nov19.addingTimeInterval(20 * 3600)
-        XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Thu, Nov 19, 6 – 8 PM")
+        XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Thu, Nov 19 · 6 – 8 PM")
         XCTAssertEqual(EventPage.dateLine(item, now: now)?.spoken, "Thu, Nov 19, 6 to 8 PM")
 
         var repeating = event(imageUrl: nil)
@@ -753,19 +753,19 @@ final class EventPageTests: XCTestCase {
         var sunday = FeedCardItem(repeating)
         sunday.eventDate = "2026-11-08"
         sunday.startTime = "9 AM"
-        XCTAssertEqual(EventPage.dateLine(sunday, now: now)?.oneLine, "Sun, Nov 8, 9 AM · Every Sunday")
+        XCTAssertEqual(EventPage.dateLine(sunday, now: now)?.oneLine, "Sun, Nov 8 · 9 AM · Every Sunday")
         sunday.startTime = nil
         sunday.allDay = true
-        XCTAssertEqual(EventPage.dateLine(sunday, now: now)?.oneLine, "Sun, Nov 8, Every Sunday", "no hours: the day, then the repeat")
+        XCTAssertEqual(EventPage.dateLine(sunday, now: now)?.oneLine, "Sun, Nov 8 · Every Sunday", "no hours: the day, then the repeat")
 
         item.startTime = "after dark"
         item.endAt = nil
-        XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Thu, Nov 19, after dark", "as written")
+        XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Thu, Nov 19 · after dark", "as written")
         item.startTime = nil
         item.allDay = true
         XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Thu, Nov 19", "all day: the day alone")
         item.endAt = Town.midnight("2026-11-26")
-        XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Thu, Nov 19, until Wednesday, November 25")
+        XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Thu, Nov 19 · until Wednesday, November 25")
         item.eventDate = "2027-06-01"
         item.endAt = nil
         XCTAssertEqual(EventPage.dateLine(item, now: now)?.oneLine, "Tue, Jun 1, 2027", "the year past six months off")

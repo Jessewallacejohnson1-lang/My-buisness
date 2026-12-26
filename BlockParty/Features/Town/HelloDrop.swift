@@ -81,8 +81,7 @@ enum HelloDrop {
                 }
             }
             let when = Town.day(event.starts) == Town.day(now) ? event.startTime(now: now)
-                : event.timed ? "\(Town.format(event.starts, "EEE")) \(Town.clock(event.starts))"
-                : Town.format(event.starts, "EEEE")
+                : event.ownWhen.listLine(now, far: .weekday, wholeDay: true)
             let place = [event.item.location, event.item.hostMark.name].compactMap { $0 }.first { !$0.isEmpty }
             line = [when, place].compactMap { $0 }.joined(separator: " · ")
         }

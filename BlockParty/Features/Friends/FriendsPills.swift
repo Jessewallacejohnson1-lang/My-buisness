@@ -416,17 +416,14 @@ struct OneFace<Face: View>: View {
 
 /// What a card says of a chat: its words and its faces, worked out once so both pills and VoiceOver read the same.
 enum FriendsChatWords {
-    /// An Event's day and time as the cards say it: "Today 7 PM", "Sat 7 PM", a week or more away "Dec 20", "Now"
-    /// while it's on.
+    /// An Event's day and time as the cards say it, the list form (`EventWhen.listLine`): "Tonight · 7 PM",
+    /// "Tomorrow · 7 PM", "Sat · 7 PM", a week or more away "Dec 20", "Now" while it's on.
     static func when(_ event: DailyEvent, now: Date) -> String {
-        let row = event.row(now), days = Town.days(from: now, to: event.starts)
+        let row = event.row(now)
         if case .on = row { return FeedWhenLine.now.text }
-        // Within the hour, "In 20 min" says it whole; past midnight its day says it, "Mon 12:15 AM".
-        if case .soon(let soon) = row, days <= 0 { return soon.text }
-        if days >= 7 { return Town.format(event.starts, "MMM d") }
-        let day = days <= 0 ? "Today" : Town.format(event.starts, "EEE")
-        guard event.timed else { return day }
-        return "\(day) \(Town.clock(event.starts))"
+        // Within the hour, "In 20 min" says it whole; past midnight its day says it, "Tomorrow · 12:15 AM".
+        if case .soon(let soon) = row, Town.days(from: now, to: event.starts) <= 0 { return soon.text }
+        return event.ownWhen.listLine(now, far: .dateAlone)
     }
 
     /// An Event's going faces, friends first, each once, and how many more are going than the heap shows.

@@ -116,15 +116,13 @@ struct SearchItem: Identifiable, Hashable {
     /// Fewer Going than this says nothing on a row: "1 Going" is no reason to look (picked).
     static let goingShown = 3
 
-    /// An Event's when on its row: "Now", "In 20 min", "Today 10 AM", "Tonight 7 PM", "Tomorrow 6:30 PM",
-    /// "Thu 6:30 PM", "Nov 28, 7 PM"; the day alone when it has no time. One that began before today and isn't a
-    /// real happening says how long it runs, "Until Sat", as the map's bubble (Jesse, 2026-12-01, codebase-health-3 09).
+    /// An Event's when on its row: "Now", "In 20 min", else the list form (`EventWhen.listLine`), "Tonight · 7 PM",
+    /// "Thu · 6:30 PM", "Nov 28 · 7 PM"; nil once it's past. One that began before today and isn't a real happening
+    /// says how long it runs, "Until Sat", as the map's bubble (Jesse, 2026-12-01, codebase-health-3 09).
     static func when(_ card: FeedCardItem, now: Date) -> String? {
         guard let row = card.row(at: now) else { return nil }
         guard case .later(let when) = row else { return row.words?.text }
-        guard let day = day(when, now: now) else { return nil }
-        guard when.timed else { return day }
-        return day + (day.contains(where: \.isNumber) ? ", " : " ") + Town.clock(when.start)
+        return Town.days(from: now, to: when.start) < 0 ? nil : when.listLine(now)
     }
 
     /// A place's hours on its row, Google Maps' words: "Open till 11 AM", "Closes soon · 9 PM", "Open 24 hours",
@@ -153,12 +151,7 @@ struct SearchItem: Identifiable, Hashable {
     /// An event's day from `now`, as the mock says it: "Today" ("Tonight" from 5 PM), "Tomorrow", the weekday within
     /// the week ("Fri"), else the date ("Nov 20"); nil once it's past.
     static func day(_ when: EventWhen, now: Date) -> String? {
-        switch Town.days(from: now, to: when.start) {
-        case ..<0: nil
-        case 0, 1: when.dayWord(now)
-        case 2..<7: Town.format(when.start, "EEE")
-        default: Town.format(when.start, "MMMd")
-        }
+        Town.days(from: now, to: when.start) < 0 ? nil : when.listDay(now)
     }
 
     /// A school's id by its team's uuid: its crest on the row and its disc on Sports are one recent.
@@ -1026,7 +1019,7 @@ final class SearchModel {
     /// called off, soonest first, each opening its Event page. Under the Events pill they sit in
     /// Today, This week and Later.
     /// An Event's time on Search: "Now" while it's on (a long Event's part on too, as its Town card), another day's
-    /// "Fri · 7 PM", from 7 days out its date, "Jan 14 · 4 PM", as the results rows (`SearchItem.day`; BP app break-it 30),
+    /// "Tomorrow · 7 PM", "Fri · 7 PM", from 7 days out its date, "Jan 14 · 4 PM", as the results rows (`SearchItem.day`; BP app break-it 30),
     /// else today's "7 PM", "In 20 min" (BP app happening-now 07) or "All day". `dates: false` keeps the weekday
     /// however far off, for the Plan bubble, whose 66 pt can't hold "Dec 31 · 5 PM" (BP app break-it 57).
     /// One that began on an earlier day and isn't on says how long it runs, "Until Thu", never its first day's
@@ -1035,10 +1028,8 @@ final class SearchModel {
         { event in
             let row = event.row(now)
             if case .stillOn = row, let words = row.words { return words.text }
-            let days = Town.days(from: now, to: event.starts)
-            guard days > 0 else { return event.startTime(now: now) }
-            let day = Town.format(event.starts, days < 7 || !dates ? "EEE" : "MMMd")
-            return event.timed ? "\(day) · \(Town.clock(event.starts))" : day
+            guard Town.days(from: now, to: event.starts) > 0 else { return event.startTime(now: now) }
+            return event.ownWhen.listLine(now, far: dates ? .date : .weekday)
         }
     }
 

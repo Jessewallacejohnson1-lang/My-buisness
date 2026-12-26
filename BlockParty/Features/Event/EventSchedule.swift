@@ -23,8 +23,9 @@ enum EventSchedule {
         let past: Bool
         let mark: Mark?
 
-        /// "Thu 3 PM", in the Town's time.
-        var time: String { "\(Town.format(part.start, "EEE")) \(Town.clock(part.start))" }
+        /// "Thu · 3 PM", in the Town's time: a part's weekday, never "Today" on every row of one day; the dot as every
+        /// list's (Jesse's pick A on BP app break-it 43).
+        var time: String { "\(Town.format(part.start, "EEE")) · \(Town.clock(part.start))" }
 
         /// "Thursday 3 PM, Artist talk, starts in 20 minutes": one element per row for VoiceOver.
         var spoken: String {

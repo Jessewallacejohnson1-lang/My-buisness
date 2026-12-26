@@ -124,7 +124,7 @@ final class DailyWeekTests: XCTestCase {
         // Foundation puts a narrow no-break space before AM and PM.
         func line(_ event: DailyEvent) -> String? { event.dayLine(now: wednesday)?.replacingOccurrences(of: "\u{202F}", with: " ") }
         XCTAssertNil(line(at(0, 19)), "today's says Tonight · 7 PM, as on Town")
-        XCTAssertEqual(line(at(1, 9.5)), "Thu · 9:30 AM", "tomorrow is named by its day too")
+        XCTAssertEqual(line(at(1, 9.5)), "Tomorrow · 9:30 AM", "tomorrow is Tomorrow, as on every list (break-it 43)")
         XCTAssertEqual(line(at(3, 16)), "Sat · 4 PM")
         var allDay = at(3, 0)
         allDay.timed = false

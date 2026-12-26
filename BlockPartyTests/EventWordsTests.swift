@@ -92,6 +92,47 @@ final class EventWordsTests: XCTestCase {
                           "beside the next plan's pill, which already says how far off")
     }
 
+    /// The list form (BP app break-it 43, Jesse's pick A): a dot between the day and the time, and "Tomorrow" for
+    /// tomorrow, on every list; a day a week or more away as each list's room allows.
+    func testTheListFormIsOne() {
+        let now = at(10)   // Sun Nov 15, 10 AM
+        func when(_ day: String, _ time: String?) -> EventWhen { EventWhen(date: day, time: time, endAt: nil)! }
+        let table: [(day: String, time: String?, date: String, dateAlone: String, weekday: String)] = [
+            ("2026-11-15", "11 AM", "Today · 11 AM", "Today · 11 AM", "Today · 11 AM"),
+            ("2026-11-15", "7 PM", "Tonight · 7 PM", "Tonight · 7 PM", "Tonight · 7 PM"),
+            ("2026-11-16", "7 PM", "Tomorrow · 7 PM", "Tomorrow · 7 PM", "Tomorrow · 7 PM"),
+            ("2026-11-18", "6:30 PM", "Wed · 6:30 PM", "Wed · 6:30 PM", "Wed · 6:30 PM"),
+            ("2026-11-21", "4 PM", "Sat · 4 PM", "Sat · 4 PM", "Sat · 4 PM"),
+            ("2026-11-22", "4 PM", "Nov 22 · 4 PM", "Nov 22", "Sun · 4 PM"),
+            ("2026-11-16", nil, "Tomorrow", "Tomorrow", "Tomorrow"),
+            ("2026-11-18", nil, "Wed", "Wed", "Wed"),
+            ("2026-12-15", nil, "Dec 15", "Dec 15", "Tue"),
+        ]
+        for row in table {
+            let w = when(row.day, row.time)
+            XCTAssertEqual(plain(w.listLine(now)), row.date, "\(row.day) \(row.time ?? "untimed")")
+            XCTAssertEqual(plain(w.listLine(now, far: .dateAlone)), row.dateAlone, "\(row.day) \(row.time ?? "untimed")")
+            XCTAssertEqual(plain(w.listLine(now, far: .weekday)), row.weekday, "\(row.day) \(row.time ?? "untimed")")
+        }
+        XCTAssertEqual(when("2026-11-18", nil).listLine(now, far: .weekday, wholeDay: true), "Wednesday",
+                       "Daily's poster writes an untimed day in full")
+        XCTAssertEqual(when("2026-11-16", nil).listLine(now, far: .weekday, wholeDay: true), "Tomorrow")
+        XCTAssertEqual(plain(when("2026-11-14", "7 PM").listLine(now)), "Today · 7 PM",
+                       "an earlier day reads as today; each list says Now or Until first")
+
+        // Every list that shows it reads the form: Search's rows and tiles, the Plan bubble, Friends' cards, Daily's
+        // poster and the hello drop's rows.
+        var item = card(time: "7 PM")
+        item.eventDate = "2026-11-16"
+        let e = event(item), form = e.ownWhen
+        XCTAssertEqual(SearchItem.when(item, now: now), form.listLine(now))
+        XCTAssertEqual(SearchModel.eventLine(now: now)(e), form.listLine(now))
+        XCTAssertEqual(SearchModel.eventLine(now: now, dates: false)(e), form.listLine(now, far: .weekday))
+        XCTAssertEqual(FriendsChatWords.when(e, now: now), form.listLine(now, far: .dateAlone))
+        XCTAssertEqual(e.dayLine(now: now), form.listLine(now, far: .weekday, wholeDay: true))
+        XCTAssertEqual(plain(form.listLine(now)), "Tomorrow · 7 PM")
+    }
+
     /// The dated form: a City board's next meeting and a Group's get-together say a day alike.
     func testTheDatedFormIsOne() {
         XCTAssertEqual(plain(EventWhen.dated(date: "2026-10-28", time: "6 PM")), "Wed, Oct 28 · 6 PM")
@@ -121,7 +162,7 @@ final class EventWordsTests: XCTestCase {
         XCTAssertEqual(event(card()).row(moment), .on(game: false, until: nil), "an Event that isn't a game")
         var late = card("Late show", time: "12:15 AM")
         late.eventDate = "2026-11-16"
-        XCTAssertEqual(plain(FriendsChatWords.when(event(late), now: at(23, 30))), "Mon 12:15 AM",
+        XCTAssertEqual(plain(FriendsChatWords.when(event(late), now: at(23, 30))), "Tomorrow · 12:15 AM",
                        "a chat card never counts down past midnight")
     }
 

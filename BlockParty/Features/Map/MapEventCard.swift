@@ -294,21 +294,21 @@ struct MapEventCard: View {
         return (bold, String(line.dropFirst(bold.count)))
     }
 
-    /// "Tonight, 7 – 10 PM", "Today, 10 AM – 9 PM", "Tonight, 7 PM" with no end given,
-    /// "Today, all day"; another day's by its day, "Sun, Nov 15, 7 PM", and one that began before
-    /// today and is still on, "Until Dec 15", as its bubble's tag (inside-cards 19).
+    /// "Tonight · 7 – 10 PM", "Today · 10 AM – 9 PM", "Tonight · 7 PM" with no end given,
+    /// "Today · all day"; another day's by its day, "Sun, Nov 15 · 7 PM" (a dot by Jesse's pick A on BP app
+    /// break-it 43), and one that began before today and is still on, "Until Dec 15", as its bubble's tag (inside-cards 19).
     static func timeLine(_ item: FeedCardItem, now: Date) -> String {
         guard let when = item.when else { return item.shareTime ?? "Today" }
         if let until = item.row(at: now, when: when).until { return until }
-        let day = when.dayWord(now) ?? Town.format(when.start, "EEEMMMd")
-        guard when.timed else { return "\(day), all day" }
+        let day = when.dayWord(now) ?? EventWhen.date(when.start, now: now)
+        guard when.timed else { return "\(day) · all day" }
         let start = Town.clock(when.start)
-        guard let endAt = item.endAt, endAt > when.start else { return "\(day), \(start)" }
+        guard let endAt = item.endAt, endAt > when.start else { return "\(day) · \(start)" }
         let end = Town.clock(endAt)
         for meridiem in [" AM", " PM"] where start.hasSuffix(meridiem) && end.hasSuffix(meridiem) {
-            return "\(day), \(start.dropLast(meridiem.count)) – \(end)"
+            return "\(day) · \(start.dropLast(meridiem.count)) – \(end)"
         }
-        return "\(day), \(start) – \(end)"
+        return "\(day) · \(start) – \(end)"
     }
 
     // MARK: Touch
