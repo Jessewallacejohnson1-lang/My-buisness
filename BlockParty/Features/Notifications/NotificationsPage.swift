@@ -196,6 +196,8 @@ struct NotificationsPage: View {
         .onAppear { AppearanceStore.shared.releaseClock() }
         // Read on every visit; once drawn, the bell's dot goes. What the phone kept is drawn at
         // once, so the pill never says it after this, even offline.
+        // Your color, when the launch's read of your row hasn't landed (as Your code's page asks).
+        .task { if let profile, !profile.loaded { await profile.read() } }
         .task {
             if looking { inbox.toldAll() }
             await notices.refresh()
