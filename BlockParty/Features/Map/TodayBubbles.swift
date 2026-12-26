@@ -104,7 +104,7 @@ enum TodayBubbleRules {
     static func dayTag(_ event: FeedCardItem, now: Date) -> String? {
         guard let when = event.when, Town.days(from: now, to: when.start) != 0 else { return nil }
         if let until = event.row(at: now, when: when).until { return until }
-        return when.dayWord(now) ?? EventWhen.date(when.start, now: now)
+        return when.dayWord(now) ?? Town.format(when.start, "EEEMMMd")
     }
 
     /// Everyone Going to any of a spot's events, each once, in the card's order. The Town feed
