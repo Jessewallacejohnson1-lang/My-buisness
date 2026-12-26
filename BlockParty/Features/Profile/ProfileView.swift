@@ -382,7 +382,7 @@ struct ProfileView: View {
                 SettingsDivider()
                 // Your Going in your iPhone Calendar (ticket 05): Apple's switch, on while iOS is asked; a refusal
                 // flips it back, then shakes it. Todoist's and Grab's words (Mobbin, 2026-10-12).
-                SettingsSwitchRow(icon: SettingsIcon(symbol: "calendar", tint: Hue.settingsOrange), title: "Sync to Calendar",
+                SettingsSwitchRow(icon: SettingsIcon(symbol: "calendar", tint: Hue.settingsOrange), title: "Sync to calendar",
                                   isOn: calendarSync.asking ? nil : calendarSync.isOn, failures: calendarSync.refusals) { on in
                     if on { Task { await calendarSync.turnOn() } } else { calendarSync.turnOff() }
                 }
@@ -399,15 +399,19 @@ struct ProfileView: View {
                 }
             }
             if calendarSync.refused {
-                // Words picked from popular apps' calendar sync screens (Jesse, 2026-10-12:
-                // "just use recommended words"). A tap opens the app's Settings, as
-                // Notifications does.
+                // The line says what is off, the button where it goes, as Contacts and Notifications (BP app
+                // break-it 58). A tap opens the app's Settings.
                 Button { openSystemSettings() } label: {
-                    Text("Calendar access is off. Turn it on in Settings.")
-                        .font(.sans(13))
-                        .foregroundStyle(Hue.inkSecondary)
-                        .frame(minHeight: 44)
-                        .padding(.leading, SettingsMetric.lead)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Calendar access is off.")
+                            .foregroundStyle(Hue.inkSecondary)
+                        Text("Open Settings")
+                            .font(.sansSemibold(13))
+                            .foregroundStyle(Hue.link)
+                    }
+                    .font(.sans(13))
+                    .frame(minHeight: 44)
+                    .padding(.leading, SettingsMetric.lead)
                 }
                 .buttonStyle(.press(.squish))
             }

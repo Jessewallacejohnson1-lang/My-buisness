@@ -110,7 +110,7 @@ struct AlertsOffRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Notifications are off for BlockParty.")
                         .foregroundStyle(Hue.ink)
-                    Text(asked ? "Turn on in iPhone Settings" : "Turn on")
+                    Text(asked ? "Open Settings" : "Turn on")
                         .font(.sansSemibold(14))
                         .foregroundStyle(Hue.link)
                 }

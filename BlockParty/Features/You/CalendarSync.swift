@@ -110,7 +110,7 @@ final class CalendarSync {
             refusals += 1
             Haptics.error()
             // The shake and the buzz are silent to VoiceOver; this says it.
-            AccessibilityNotification.Announcement("Calendar access is off. Turn it on in Settings.").post()
+            AccessibilityNotification.Announcement("Calendar access is off. Open Settings to turn it on.").post()
             return
         }
         asking = false
