@@ -599,6 +599,25 @@ struct SuggestionRow: View {
     }
 }
 
+/// The X on a suggestion: hides them for good, and they're never told.
+private struct RemoveSuggestionButton: View {
+    let person: Neighbor
+    @Environment(FriendsBook.self) private var book
+
+    var body: some View {
+        Button { book.hide(person) } label: {
+            Image(systemName: "xmark")
+                .font(.glyph(FriendsMetric.x, weight: .semibold))
+                .foregroundStyle(Hue.inkSecondary)
+                .frame(width: FriendsMetric.xTarget, height: FriendsMetric.xTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.squish))
+        // `suggest-remove-vo`
+        .accessibilityLabel("Remove suggestion, \(person.displayName)")
+    }
+}
+
 /// Facebook's ••• on a friend: opens the friend sheet (ticket 04).
 struct MoreButton: View {
     let person: Neighbor
