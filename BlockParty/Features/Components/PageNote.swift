@@ -134,18 +134,23 @@ extension View {
 /// One part of a page that is otherwise fine did not load: one grey line, with Try again at its right.
 struct SectionFailedLine: View {
     var side: CGFloat = PageNoteMetric.side
+    /// On a coloured page, its own ink.
+    var ink: Color = Hue.ink
+    var lineInk: Color = Hue.inkSecondary
+    /// Onboarding's words are all Apple's (taste/onboarding.md).
+    var buttonFont: Font = .displaySemi(15)
     let retry: () async -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: PageNoteMetric.lineGap) {
             Text(FeedStateCopy.retryMessage)
                 .font(.sans(15))
-                .foregroundStyle(Hue.inkSecondary)
+                .foregroundStyle(lineInk)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button(FeedStateCopy.retryAction) { Task { await retry() } }
-                .font(.displaySemi(15))
-                .foregroundStyle(Hue.ink)
+                .font(buttonFont)
+                .foregroundStyle(ink)
                 .buttonStyle(.press(.dim))
                 .contentShape(TapArea())
         }

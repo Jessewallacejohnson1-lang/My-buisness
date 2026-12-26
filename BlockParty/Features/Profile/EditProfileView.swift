@@ -116,7 +116,7 @@ struct EditProfileView: View {
         .sheet(isPresented: $showInterests) {
             InterestsSheet(picked: $interests, schools: schools,
                            isFollowing: { isFollowing($0) }, toggleFollow: { toggleFollow($0) },
-                           schoolsOpened: { readSchools() })
+                           schoolsOpened: { readSchools() }, retrySchools: { schools = nil; await loadSchools() })
                 .task { if schools == nil { await loadSchools() } }
         }
         .sheet(isPresented: $connectingLinkedIn) {
@@ -373,6 +373,7 @@ private struct InterestsSheet: View {
     let isFollowing: (FollowTarget) -> Bool
     let toggleFollow: (FollowTarget) -> Void
     let schoolsOpened: () -> Void
+    let retrySchools: () async -> Void
     @Environment(\.dismiss) private var dismiss
 
     private var count: Int {
@@ -387,7 +388,8 @@ private struct InterestsSheet: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 18)
             // Onboarding's white card on its grey canvas, one look for both (Jesse, 2026-11-09).
-            InterestRows(picked: $picked, schools: schools, isFollowing: isFollowing, toggleFollow: toggleFollow,
+            InterestRows(picked: $picked, schools: schools, retrySchools: retrySchools,
+                         isFollowing: isFollowing, toggleFollow: toggleFollow,
                          schoolsOpened: schoolsOpened, bottomInset: 120) {
                 EmptyView()
             }

@@ -312,10 +312,13 @@ struct TeamPage: View {
                 ForEach(past) { card($0, now: now, order: order) }
             }
             if coming.isEmpty && past.isEmpty {
-                quiet("No events yet")
+                quiet(PageNoteCopy.nothingPlanned)
             }
         } else if model.failed {
-            quiet(SchoolEvents.tryAgain)
+            SectionFailedLine(side: SchoolMetric.rowPad, ink: Hue.nameOnDark, lineInk: Hue.nameOnDark.opacity(0.6)) {
+                await model.load(actions)
+            }
+            .padding(.vertical, SchoolMetric.gap)
         } else {
             SchoolFeedSkeleton()
                 .transition(.opacity)

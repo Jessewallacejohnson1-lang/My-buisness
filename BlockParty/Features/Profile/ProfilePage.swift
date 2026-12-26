@@ -506,7 +506,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     @ViewBuilder private func postList(_ posts: PostsRead, top: CGFloat) -> some View {
         let shown = posts.shown(feed)
         if shown.isEmpty && posts.failed {
-            emptyLine("Couldn't load")
+            SectionFailedLine(side: 0, ink: ink, lineInk: sub) { await posts.load() }
+                .padding(.top, ProfileMetric.tabsToPage + YouMetric.emptyLine)
         } else {
             PostRows(posts: shown, spacing: glass == nil ? TownFeedMetric.cardGap : ProfileMetric.postGap)
                 .environment(\.postsOf, posts.person)

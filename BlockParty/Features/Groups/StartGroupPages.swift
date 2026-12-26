@@ -451,10 +451,7 @@ struct InviteFriendsView: View {
                     if !book.loaded {
                         // Friends still on their way, or their read failed: say so, and read again on a tap.
                         if book.failed {
-                            Button("Couldn't load your friends. Try again") { Task { await book.refresh() } }
-                                .font(.sans(15))
-                                .foregroundStyle(Hue.inkSecondary)
-                                .padding(.horizontal, Metric.words)
+                            SectionFailedLine(side: Metric.words, retry: book.refresh)
                                 .padding(.top, 12)
                         } else {
                             // Loading is a skeleton (LoadingGuardTests): three rows in the card's own shape.

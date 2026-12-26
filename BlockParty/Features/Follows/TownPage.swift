@@ -625,6 +625,7 @@ private struct TownPageHeader: View {
 /// Coming up, and the City's boards; their rows' shapes while the page reads.
 private struct TownPageLists: View {
     let model: TownPageModel
+    @Environment(RealLifeActions.self) private var actions
     /// A Place page's "Events" under a hairline (07's screen 8), not "Coming up".
     var asPlace = false
 
@@ -654,9 +655,7 @@ private struct TownPageLists: View {
                 ForEach(page.boards) { TownBoardRow(board: $0, city: page.name) }
             }
         } else if model.failed.contains(model.shown) {
-            Text(FeedStateCopy.retryMessage)
-                .font(.sans(15))
-                .foregroundStyle(Hue.inkSecondary)
+            SectionFailedLine(side: 0) { await model.load(actions) }
                 .padding(.top, TownPageMetric.sectionTop)
         } else {
             TownPageSection(title: asPlace ? "Events" : "Coming up")
@@ -860,9 +859,7 @@ struct TownBoardPage: View {
                 ForEach(meetings) { TownEventRow(event: $0) }
             }
         } else if failed {
-            Text(FeedStateCopy.retryMessage)
-                .font(.sans(15))
-                .foregroundStyle(Hue.inkSecondary)
+            SectionFailedLine(side: 0) { await load() }
                 .padding(.top, TownPageMetric.sectionTop)
         } else {
             TownPageSection(title: "Coming up")

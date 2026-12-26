@@ -529,7 +529,7 @@ struct SearchPage: View {
                              removable: false) { submit() }
                 }
                 ForEach(matches) { ItemRow(item: $0) }
-                PeopleResults(state: people)
+                PeopleResults(state: people) { model.people.search(model.words) }
             }
         }
     }
@@ -910,6 +910,8 @@ struct PhotoCard: View {
 /// Neighbours for the typed words, untitled after the one list (search-helpful 03).
 private struct PeopleResults: View {
     let state: NeighborSearch.State
+    /// The same words asked again.
+    let again: () -> Void
 
     var body: some View {
         switch state {
@@ -919,12 +921,7 @@ private struct PeopleResults: View {
                 ResultRow(person: person, face: SearchMetric.avatar, nameFont: .sansSemibold(14))
             }
         case .failed:
-            // The Town feed's words for a read that failed, as on the Friends page.
-            Text(FeedStateCopy.retryMessage)
-                .font(.sans(13))
-                .foregroundStyle(Hue.inkSecondary)
-                .padding(.horizontal, SearchMetric.side)
-                .frame(height: SearchMetric.row)
+            SectionFailedLine(side: SearchMetric.side) { again() }
         default:
             EmptyView()
         }

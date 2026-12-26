@@ -32,6 +32,8 @@ struct OnboardingSchoolsGrid: View {
     /// nil while reading; empty when the read failed.
     let suggestions: [FollowSuggestion]?
     let follows: [FollowTarget]
+    /// The suggestions read again.
+    var retry: () async -> Void = {}
     @AccessibilityFocusState.Binding var focused: Bool
     /// Follow or unfollow a school, or star an activity.
     let toggle: (FollowTarget) -> Void
@@ -93,9 +95,7 @@ struct OnboardingSchoolsGrid: View {
                 }
             }
         } else if suggestions != nil {
-            Text(FeedStateCopy.retryMessage)
-                .font(.apple(15))
-                .foregroundStyle(Hue.deepOffWords)
+            SectionFailedLine(side: 0, ink: Hue.nameOnDark, lineInk: Hue.deepOffWords, buttonFont: .apple(15, weight: .semibold)) { await retry() }
                 .padding(.top, 4)
         } else {
             LazyVGrid(columns: FollowCircleMetric.columns(side), alignment: .leading, spacing: FollowCircleMetric.rowGap) {
@@ -168,6 +168,7 @@ private struct SchoolPickSheet: View {
 
     private func load() async {
         guard let read = try? await CommunityAPI(.app).teamPage(school.target.id) else { return failed = true }
+        failed = false
         profile = read
     }
 
@@ -234,13 +235,8 @@ private struct SchoolPickSheet: View {
             .padding(.top, SchoolMetric.gap)
             .transition(.opacity)
         } else if failed {
-            Text(FeedStateCopy.retryMessage)
-                .font(.sans(15))
-                .foregroundStyle(Hue.nameOnDark.opacity(0.6))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
-                .schoolCard()
+            SectionFailedLine(side: SchoolMetric.rowPad, ink: Hue.nameOnDark, lineInk: Hue.nameOnDark.opacity(0.6),
+                              buttonFont: .apple(15, weight: .semibold)) { await load() }
                 .padding(.top, SchoolMetric.gap)
         } else {
             SchoolRowsSkeleton(icon: false)

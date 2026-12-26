@@ -314,6 +314,8 @@ struct OnboardingFollowGrid: View {
     /// nil while reading; empty when the read failed.
     let suggestions: [FollowSuggestion]?
     let interests: [String]
+    /// The suggestions read again.
+    var retry: () async -> Void = {}
     let under18: Bool
     let follows: [FollowTarget]
     @AccessibilityFocusState.Binding var focused: Bool
@@ -431,10 +433,7 @@ struct OnboardingFollowGrid: View {
                 }
             }
         } else if suggestions != nil {
-            // The Town feed's words for a read that failed.
-            Text(FeedStateCopy.retryMessage)
-                .font(.apple(15))
-                .foregroundStyle(Hue.deepOffWords)
+            SectionFailedLine(side: 0, ink: Hue.nameOnDark, lineInk: Hue.deepOffWords, buttonFont: .apple(15, weight: .semibold)) { await retry() }
                 .padding(.top, 4)
         } else {
             LazyVGrid(columns: FollowCircleMetric.columns(side), alignment: .leading, spacing: FollowCircleMetric.rowGap) {

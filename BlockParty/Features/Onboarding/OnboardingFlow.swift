@@ -1247,12 +1247,12 @@ struct OnboardingFlow: View {
                 OnboardingPhotoStep(store: store, headingFocused: $questionFocused, ask: askPhoto)
             case .step(.follow):
                 // Follow 3's question scrolls away with its grid (onboarding 26); Spotify's look (50).
-                OnboardingFollowGrid(suggestions: suggestions, interests: store.interests,
+                OnboardingFollowGrid(suggestions: suggestions, interests: store.interests, retry: readSuggestions,
                                      under18: store.under18, follows: store.follows,
                                      focused: $questionFocused, toggle: { toggleFollow($0) })
             case .step(.schools):
                 // The Town's schools in Follow 3's circles; one opens its activities to star (onboarding 61).
-                OnboardingSchoolsGrid(suggestions: suggestions, follows: store.follows,
+                OnboardingSchoolsGrid(suggestions: suggestions, follows: store.follows, retry: readSuggestions,
                                       focused: $questionFocused, toggle: { toggleFollow($0) })
             case .step(.interests):
                 // 12 photo circles on the deep backdrop (onboarding 48, 61; friends 10).
