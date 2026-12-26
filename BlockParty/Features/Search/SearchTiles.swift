@@ -1,36 +1,39 @@
 //
 //  SearchTiles.swift
 //  Block Party — Search's photo tiles (BP app backlog 89): with nothing typed, the pills' five pages as photo tiles
-//  under the map (BP app backlog 130), as Nextdoor's Search has them, the Event calendar standing two rows tall at the left. A tile's
-//  photo fills it and fades from its foot into its own dark, its word at the foot's left; each tile wears one of its
-//  photos a day, all five changing at the town's midnight. A tap pushes that pill's page (`SearchTilePage`), the
-//  app's back-arrow page with no field and no pills.
+//  under the map (backlog 130), as Nextdoor's Search has them, the Event calendar standing two rows tall at the left.
+//  A tile's photo fills it and fades from its foot into its own dark, its word at the foot's left; each tile wears one
+//  of its photos a day, all five changing at the town's midnight. A tap pushes that pill's page (`SearchTilePage`): the
+//  back arrow, that pill's own search field (backlog 137) and what it holds.
 //
 //  Reference: Nextdoor's Search (BP app `references/search-tiles/ref-nextdoor.jpg`); the mock Jesse passed,
-//  `references/search-tiles/mock.html#e` (round 8, "yes to all add to build list", 2026-12-20).
+//  `references/search-tiles/mock.html#e` (round 8, "yes to all add to build list", 2026-12-20); half as tall again, and
+//  the pages' field, from `references/search-only-tiles/` ("yes to all", 2026-12-25).
 //
 
 import SwiftUI
 
 nonisolated extension SearchMetric {
-    /// The first of the map and the tiles 15 pt under the field, 16 between them, as the mock measures (its CSS's
-    /// 7 pt is from the foot of a header picture that runs 8 pt past the field). The map is first (BP app backlog 130).
-    static let tilesTop: CGFloat = 15
-    static let tilesMapGap: CGFloat = 16
-    /// Two across, 10 pt apart; a short tile 72 pt tall, the Event calendar two rows and the gap (154).
+    /// Under the map (BP app backlog 130).
+    static let tilesTop: CGFloat = 16
+    /// Two across, 10 pt apart; a short tile 108 pt tall, the Event calendar two rows and the gap (226): half as tall
+    /// again as backlog 89's 72 and 154, the width being full already (backlog 137; Jesse: "about 50% larger").
     static let tileGap: CGFloat = 10
-    static let tile: CGFloat = 72
+    static let tile: CGFloat = 108
     static let tallTile: CGFloat = tile * 2 + tileGap
-    /// The word: 14 pt in, 12 from the right, 10 pt off the foot (12 on the tall tile), 16 pt (18 on the tall tile),
-    /// Nextdoor's size, measured.
+    /// The word: 14 pt in, 12 from the right, 12 pt off the foot (14 on the tall tile), 20 pt (22 on the tall tile).
     static let tileWordLead: CGFloat = 14
     static let tileWordTrail: CGFloat = 12
-    static let tileWordFoot: CGFloat = 10
-    static let tallTileWordFoot: CGFloat = 12
-    static let tileWord: CGFloat = 16
-    static let tallTileWord: CGFloat = 18
+    static let tileWordFoot: CGFloat = 12
+    static let tallTileWordFoot: CGFloat = 14
+    static let tileWord: CGFloat = 20
+    static let tallTileWord: CGFloat = 22
     /// From the header's foot to the content at rest: the field's foot, with no pills under it.
     static let fieldFoot: CGFloat = sportsTitle + sportsFieldTop + sportsFieldHeight
+    /// A tile's page: its field under the back arrow's bar, on the very spot Search's own field has.
+    static let tileFieldTop: CGFloat = sportsTitle + sportsFieldTop - PageMetric.bar
+    /// Under that field, the first of the rows the typed words find.
+    static let tileResultsTop: CGFloat = 14
 }
 
 /// A tile's photos, one a day, and how each sits in its tile.
@@ -108,7 +111,6 @@ struct SearchTiles: View {
             }
         }
         .padding(.horizontal, SearchMetric.side)
-        // 15 under the field with no map; under the map, its 1 pt foot makes the 16 (`NowMapFrame.foot`).
         .padding(.top, SearchMetric.tilesTop)
     }
 
@@ -149,10 +151,10 @@ private struct PhotoTile: View {
         .accessibilityLabel(chip.title)
     }
 
-    /// The mock's fade: on a short tile the photo's dark at the foot, 66% a third of the way up, gone by 80%; on the
+    /// The mock's fade: on a short tile the photo's dark at the foot, 66% at 30% of the way up, gone by 70%; on the
     /// tall one 70% a fifth of the way up, gone by half.
     private var fade: [Gradient.Stop] {
-        let (mid, at, gone) = tall ? (0.7, 0.2, 0.52) : (0.66, 0.36, 0.8)
+        let (mid, at, gone) = tall ? (0.7, 0.2, 0.52) : (0.66, 0.3, 0.7)
         return [.init(color: foot, location: 0), .init(color: foot.opacity(mid), location: at),
                 .init(color: foot.opacity(0), location: gone)]
     }
@@ -180,33 +182,111 @@ private struct FocusedPhoto: View {
 
 // MARK: - The page a tile opens
 
-/// A tile's page, pushed from the right as every page is: the app's top bar with the tile's word and the back arrow, no
-/// field, no pills, and under it what that pill showed in place before the tiles. Sports and Schools stay dark.
+/// A tile's page, pushed from the right as every page is: the app's top bar with the tile's word and the back arrow,
+/// that pill's search field under it, staying while the page scrolls (backlog 137), and what the pill holds. Typed
+/// words find only what is under that pill; Cancel puts the page back. Sports and Schools stay dark. The Event
+/// calendar has its own search.
 struct SearchTilePage: View {
     let chip: SearchChip
-    @State private var tilt = PhoneTilt()
-    @Environment(SearchModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        if chip == .calendar {
-            EventCalendarPage(title: chip.title)
-        } else {
-            ZStack(alignment: .top) {
-                Hue.paper.ignoresSafeArea()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) { content }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, PageMetric.bar)
-                        .padding(.bottom, SearchMetric.tabBarClearance)
-                }
-                PageBar(title: chip.title) { dismiss() }
-            }
-            .environment(\.colorScheme, chip.isDark ? .dark : scheme)
-            .following(tilt)
-            .toolbar(.hidden, for: .navigationBar)
+        if chip == .calendar { EventCalendarPage(title: chip.title) } else { SearchFieldPage(chip: chip) }
+    }
+}
+
+private struct SearchFieldPage: View {
+    let chip: SearchChip
+    /// This page's own words: Search's stay as they were.
+    @State private var words = ""
+    @State private var searching = false
+    @FocusState private var fieldFocused: Bool
+    @State private var tilt = PhoneTilt()
+    /// How far the page has scrolled under its header, up to the soft edge's height, as Search's.
+    @State private var scrolled = BarTravel()
+    @Environment(SearchModel.self) private var model
+    @Environment(Opener.self) private var opener
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var typed: Bool { !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            SearchGround(dark: chip.isDark).ignoresSafeArea()
+            page
+            header
         }
+        .environment(\.colorScheme, chip.isDark ? .dark : scheme)
+        .following(tilt)
+        .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: fieldFocused) { _, focused in
+            if focused { searching = true }
+        }
+        // A page pushed over this one takes the keyboard down with it.
+        .onChange(of: opener.path.count) { fieldFocused = false }
+        #if DEBUG
+        .onAppear {
+            guard let debug = LaunchFlags.value(.searchTileWords), words.isEmpty else { return }
+            words = debug
+            searching = true
+        }
+        #endif
+    }
+
+    private var header: some View {
+        VStack(spacing: 0) {
+            // The header's one ground is behind both.
+            PageBar(title: chip.title, ground: .clear) { dismiss() }
+            SearchField(head: .of(chip), words: $words, searching: searching, focused: $fieldFocused,
+                        submit: submit, cancel: cancel)
+                .padding(.top, SearchMetric.tileFieldTop)
+        }
+        .padding(.bottom, SearchMetric.headBottom)
+        // The header keeps its own touches: a logo that has slid under it takes none.
+        .background { Color.clear.contentShape(Rectangle()) }
+        .searchHeaderGround(dark: chip.isDark, scrolled: scrolled)
+    }
+
+    private var page: some View {
+        // Its own stack, so the page the words replace leaves and comes back as Search's does.
+        ZStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if typed {
+                        SearchResults(chip: chip, words: $words, typing: fieldFocused, submit: submit)
+                            .padding(.top, SearchMetric.tileResultsTop)
+                    } else {
+                        content
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, SearchMetric.fieldFoot)
+                .padding(.bottom, SearchMetric.tabBarClearance)
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+                let shown = min(max(y, 0), SearchMetric.softEdge)
+                if scrolled.points != shown { scrolled.points = shown }
+            }
+            .id(typed)
+            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: SearchMetric.enterRise)),
+                                    removal: .identity))
+        }
+        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1), value: typed)
+        .onChange(of: typed) { scrolled.points = 0 }
+    }
+
+    private func submit() {
+        let said = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !said.isEmpty { model.remember(SearchModel.queryID(said)) }
+        fieldFocused = false
+    }
+
+    private func cancel() {
+        searching = false
+        words = ""
+        fieldFocused = false
     }
 
     @ViewBuilder private var content: some View {

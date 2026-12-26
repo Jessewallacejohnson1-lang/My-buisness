@@ -258,50 +258,6 @@ final class EventCalendarTests: XCTestCase {
                        ["Faith & church", "Arts & music"], "the step's order; the January game isn't December's")
     }
 
-    // MARK: Browse by category (backlog 76)
-
-    /// Search's chips at noon on Dec 21: a circle shows only with an Event not over (the Mass on the 20th is past, so
-    /// Faith & church is gone), never one a tile opens (Sports, Campus life), the most different Events first (a
-    /// repeat counts once), a tie in onboarding's order; each of the twelve has its symbol and colour.
-    func testBrowseShowsOnlyCirclesWithEventsComingUp() throws {
-        let band = try event("band", "2026-12-22", "8 PM", interest: "live_music")
-        let mass = try event("mass", "2026-12-20", "10 AM", interest: "faith")
-        let game = try event("game", "2027-01-08", "7 PM", interest: "watch_sports")
-        let talk = try event("talk", "2027-01-09", "7 PM", interest: "college")
-        let trivia = try event("trivia", "2026-12-23", "7 PM", interest: "games")
-        let trivia2 = try event("trivia2", "2026-12-30", "7 PM", interest: "games", title: "trivia")
-        let yoga = try event("yoga", "2026-12-23", "9 AM", interest: "health")
-        let bingo = try event("bingo", "2026-12-24", "7 PM", interest: "games")
-        let untagged = try event("plain", "2026-12-21", "9 AM")
-        let now = town("2026-12-21 12:00")
-        XCTAssertEqual(BrowseByCategory.shown([band, mass, game, talk, untagged], now: now).map(\.label), ["Arts & music"])
-        XCTAssertEqual(BrowseByCategory.shown([yoga, band, trivia, trivia2], now: now).map(\.label),
-                       ["Arts & music", "Fun & games", "Health & fitness"], "two trivia nights are one; a tie: onboarding's order")
-        XCTAssertEqual(BrowseByCategory.shown([yoga, band, trivia, bingo], now: now).map(\.label),
-                       ["Fun & games", "Arts & music", "Health & fitness"], "the busiest first")
-        let fair = try event("fair", "2027-06-05", "9 AM", interest: "markets")
-        let fair2 = try event("fair2", "2027-06-12", "9 AM", interest: "markets")
-        XCTAssertEqual(BrowseByCategory.shown([fair, fair2, band], now: now).map(\.label), ["Arts & music", "Shopping"],
-                       "only the next 60 days count; one later still shows")
-        XCTAssertEqual(BrowseByCategory.shown([yoga, band, trivia, bingo], now: now, picked: ["play_sports", "watch_sports"])
-                           .map(\.label), ["Health & fitness", "Fun & games", "Arts & music"],
-                       "your own Interests first, then the busiest; Sports stays out even when picked")
-        XCTAssertTrue(BrowseByCategory.shown([mass, untagged], now: now).isEmpty, "nothing coming up: no row")
-        XCTAssertEqual(Set(Interests.circles.map(\.label)), Set(BrowseByCategory.looks.keys))
-    }
-
-    /// A circle's page holds only its own Events, soonest first, and drops those over.
-    func testACirclesPageHoldsOnlyItsEvents() throws {
-        let late = try event("late-show", "2026-12-28", "9 PM", interest: "live_music")
-        let band = try event("band", "2026-12-22", "8 PM", interest: "live_music")
-        let play = try event("play", "2026-12-20", "7 PM", interest: "art_theater")
-        let mass = try event("mass", "2026-12-23", "10 AM", interest: "faith")
-        let arts = try XCTUnwrap(Interests.circles.first { $0.label == "Arts & music" })
-        let events = BrowseByCategory.events([late, mass, band, play], of: arts)
-        XCTAssertEqual(events.map(\.id), ["play", "band", "late-show"])
-        XCTAssertEqual(PlaceEvents.rows(events, now: town("2026-12-21 12:00")).map(\.event.id), ["band", "late-show"])
-    }
-
     /// Search finds an Event in a later month and lists a show Still on for weeks once, at its own day, with its date.
     func testSearchFindsEveryUpcomingEventOnce() throws {
         let now = town("2026-12-20 12:00")

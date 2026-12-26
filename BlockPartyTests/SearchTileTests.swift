@@ -47,6 +47,20 @@ final class SearchTileTests: XCTestCase {
         XCTAssertNotNil(SearchTile.photo(.events, on: town(2025, 6, 1, 12)))
     }
 
+    /// Every photo fills its tile at 3 pixels a point on a 402 pt phone, two tiles across, so none is drawn enlarged
+    /// (Jesse, 2026-12-20: "make sure all the photos are high resolution").
+    func testEveryPhotoIsBigEnoughForItsTile() throws {
+        let width = (402 - 2 * SearchMetric.side - SearchMetric.tileGap) / 2
+        for chip in SearchChip.allCases {
+            for photo in SearchTile.photos(chip) {
+                let image = try XCTUnwrap(UIImage(named: "search-tile-\(photo.name).jpg")?.cgImage, photo.name)
+                XCTAssertGreaterThanOrEqual(CGFloat(image.width), width * 3, photo.name)
+                XCTAssertGreaterThanOrEqual(CGFloat(image.height),
+                                            (chip == .calendar ? SearchMetric.tallTile : SearchMetric.tile) * 3, photo.name)
+            }
+        }
+    }
+
     /// Every photo is in the app, and has its foot colour.
     func testEveryPhotoIsBundledWithItsColour() {
         for chip in SearchChip.allCases {
