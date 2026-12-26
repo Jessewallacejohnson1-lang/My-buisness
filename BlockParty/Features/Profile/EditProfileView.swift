@@ -301,7 +301,8 @@ struct EditProfileView: View {
         }
     }
 
-    /// Your color, onboarding's nine (BP app backlog 133: Jesse, "yes to all 3"): one row across the sheet, the picked
+    /// Your color, onboarding's nine (BP app backlog 133: Jesse, "yes to all 3"): one row across the whole sheet, so each
+    /// circle's column is 44 pt or more, the picked
     /// one ringed in ink; a second tap takes it off. Your Profile and Notifications wear it, and neighbours see it on
     /// your Profile.
     private var colorField: some View {
@@ -331,6 +332,8 @@ struct EditProfileView: View {
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
+            // Out past the sheet's 24 pt sides: nine columns of a 402 pt screen are 44.7 pt each.
+            .padding(.horizontal, -ColorRowMetric.sheetSide)
         }
     }
 
@@ -461,9 +464,11 @@ private struct InterestsSheet: View {
     }
 }
 
-/// Edit profile's color row (BP app backlog 133), picked: nine circles fit one row of the sheet's 354 pt, each column
-/// 39 pt wide, its ring 2 pt clear of the circle.
+/// Edit profile's color row (BP app backlog 133), picked: nine circles across the screen, each column 44 pt or more,
+/// its ring 2 pt clear of the circle.
 private enum ColorRowMetric {
+    /// The sheet's own side padding, which the row runs past.
+    static let sheetSide: CGFloat = 24
     static let circle: CGFloat = 30
     static let ring: CGFloat = 2
     static let ringGap: CGFloat = 2

@@ -106,7 +106,9 @@ struct NotificationsPage: View {
         let now = Date()
         let sections = sections(now: now)
         let color = profile?.color
-        let ground = color == nil ? BellRow.ground(sections.flatMap(\.rows), now: now, town: townFeed.events) : nil
+        // No picture till your row is read either: a color landing then would fade over it (the review).
+        let ground = color == nil && profile?.loaded != false
+            ? BellRow.ground(sections.flatMap(\.rows), now: now, town: townFeed.events) : nil
         ZStack(alignment: .top) {
             GlassGround(picture: ground, color: color)
             ScrollView {
