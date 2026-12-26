@@ -511,7 +511,7 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(sends.count, 2)
     }
 
-    func testAReadPicksOnlyWhatTheCirclesShowAndNothingOnceInterestsIsBehind() async {
+    func testAReadPicksOnlyWhatTheCirclesShowAndNothingOnceInterestsIsUp() async {
         // Unknown ids, a school age no circle shows, an old id mapped over; an under-18 gets no bars.
         let teen = eventStore(["concerts", "high_school", "trails_hiking", "bars", "games"])
         teen.birthday = Calendar.current.date(byAdding: .year, value: -15, to: .now)
