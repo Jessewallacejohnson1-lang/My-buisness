@@ -378,9 +378,8 @@ nonisolated enum LaunchFlags {
         /// inside `TownView`'s scroll under `TownBar`: it reads `get_town_feed` (the Town's approved Events, found ones
         /// included, in the database's order) in DEBUG as in release, so with none to show it shows the empty state.
         /// `friends` opens the Friends tab, its week on top (five-tabs 17). `search` opens Search, whose places load
-        /// signed out too, with the public key: with nothing typed under All it shows the day's row, the Schools'
-        /// crests (school-search 01, read signed out too), New in St. Joseph and Around town (five-tabs 04), from the
-        /// Town feed's real Events (read there when Search opens first) and the places; groups are the Town's real ones
+        /// signed out too, with the public key: with nothing typed it shows the map, with the Town feed's real Events
+        /// (read there when Search opens first), and the five tiles; groups are the Town's real ones
         /// (`get_groups`, read signed out too), found by typing under All, and a group's result opens its Group page,
         /// whose Join group follows the samples and offline flags (under `-town-samples` it writes nowhere); typed
         /// words find real neighbours, or the sample ones under `-town-samples`, and the schools and their activities,

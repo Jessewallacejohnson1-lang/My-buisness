@@ -139,9 +139,12 @@ struct SearchResults: View {
     var body: some View {
         let matches = model.matches(for: words, in: chip)
         let said = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        if matches.isEmpty && !people.hasRows {
+        if matches.isEmpty && !people.hasRows && chip.resultKinds.contains(where: model.isLoading) {
+            // The page's own rows are still being read: their shapes, never an empty page.
+            ResultRowsSkeleton()
+        } else if matches.isEmpty && !people.hasRows {
             // Nothing here yet: wait for the neighbours' answer and the pill's rows before saying so.
-            if people != .loading && !chip.resultKinds.contains(where: model.isLoading) && !model.findsMoreSoon(in: chip) {
+            if people != .loading && !model.findsMoreSoon(in: chip) {
                 NoMatch(words: said, chips: model.nearby(in: chip),
                         week: chip == .all || chip == .events ? model.thisWeek : []) { words = $0.lowercased() }
             }
@@ -154,5 +157,27 @@ struct SearchResults: View {
             ForEach(matches) { ItemRow(item: $0) }
             PeopleResults(state: people)
         }
+    }
+}
+
+/// The results' rows while what they come from is read: the avatar and two lines, at the row's size.
+private struct ResultRowsSkeleton: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<6, id: \.self) { _ in
+                HStack(spacing: SearchMetric.rowGap) {
+                    SkeletonCircle(diameter: SearchMetric.avatar)
+                    VStack(spacing: 8) {
+                        SkeletonLine(widthFraction: 0.5)
+                        SkeletonLine(widthFraction: 0.3)
+                    }
+                }
+                .frame(height: SearchMetric.row)
+            }
+        }
+        .padding(.horizontal, SearchMetric.side)
+        .shimmering()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading")
     }
 }

@@ -125,6 +125,7 @@ private struct PhotoTile: View {
     let chip: SearchChip
     let photo: SearchTile.Photo?
     let tall: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var foot: Color { photo.flatMap { Hue.searchTileFoot[$0.name] } ?? Hue.poster }
 
@@ -137,7 +138,10 @@ private struct PhotoTile: View {
                 Text(chip.title)
                     .font(.tileWord(tall ? SearchMetric.tallTileWord : SearchMetric.tileWord))
                     .foregroundStyle(.white)
-                    .lineLimit(2)
+                    // "Event calendar" fills its tile to the point on a 393 pt phone, so a narrower one shrinks it a
+                    // little; large text takes its second line.
+                    .lineLimit(typeSize > .large ? 2 : 1)
+                    .minimumScaleFactor(0.9)
                     .padding(.leading, SearchMetric.tileWordLead)
                     .padding(.trailing, SearchMetric.tileWordTrail)
                     .padding(.bottom, tall ? SearchMetric.tallTileWordFoot : SearchMetric.tileWordFoot)
@@ -215,7 +219,8 @@ private struct SearchFieldPage: View {
         ZStack(alignment: .top) {
             SearchGround(dark: chip.isDark).ignoresSafeArea()
             page
-            header
+            // Read before the page it lies over: Back, then the field.
+            header.accessibilitySortPriority(1)
         }
         .environment(\.colorScheme, chip.isDark ? .dark : scheme)
         .following(tilt)
