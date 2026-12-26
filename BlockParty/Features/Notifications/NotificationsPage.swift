@@ -182,7 +182,7 @@ struct NotificationsPage: View {
                 // Couldn't load, in the glass's own white.
                 PageNote(title: PageNoteCopy.failedTitle, line: FeedStateCopy.retryMessage, button: FeedStateCopy.retryAction,
                          action: { await notices.refresh() }, tint: Hue.glassInk,
-                         lineInk: Hue.glassInk.opacity(PageNoteMetric.glassLine), onTint: Hue.ink, retries: true)
+                         lineInk: Hue.glassInk.opacity(GlassMetric.bio), onTint: Hue.ink, retries: true)
             }
         }
         .toolbar(.hidden, for: .navigationBar)

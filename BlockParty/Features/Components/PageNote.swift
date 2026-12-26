@@ -152,11 +152,13 @@ extension View {
 
 /// One part of a page that is otherwise fine did not load: one grey line, with Try again at its right.
 struct SectionFailedLine: View {
-    var side: CGFloat = PageNoteMetric.side
+    /// Main's grey line's own side (`FailedLine`, `FriendsMetric.side`).
+    var side: CGFloat = FriendsMetric.side
     /// On a coloured page, its own ink.
     var ink: Color = Hue.ink
     var lineInk: Color = Hue.inkSecondary
-    /// Onboarding's words are all Apple's (taste/onboarding.md).
+    /// The line's own 15 pt (main's `FailedLine`), in Inter Tight as every button word (taste.md 2026-11-02);
+    /// onboarding's words are all Apple's (taste/onboarding.md).
     var buttonFont: Font = .displaySemi(15)
     let retry: () async -> Void
 
@@ -206,9 +208,8 @@ nonisolated enum PageNoteMetric {
     /// The pill: 44 pt high, 22 pt each side of its word.
     static let pill: CGFloat = 44
     static let pillSide: CGFloat = 22
-    static let side: CGFloat = 24
-    /// A note that cannot fill its page (the Insights page, the review queue): this above it.
-    static let inline: CGFloat = 48
-    /// The line on a page on glass: its white at this strength.
-    static let glassLine: Double = 0.75
+    /// The mock's `.state`: 28 pt each side.
+    static let side: CGFloat = 28
+    /// A note that cannot fill its page (the Insights page, the review queue): this above it, the mock's `.state` top.
+    static let inline: CGFloat = 44
 }

@@ -514,13 +514,14 @@ struct SearchPage: View {
             let matches = model.matches(for: model.words, in: chip)
             // Less anyone you just blocked (ticket 04).
             let people = book.visible(chip == .all ? model.people.state : .idle)
-            if matches.isEmpty && !people.hasRows {
+            if matches.isEmpty, case .failed = people {
+                // Nothing found and the neighbours' read failed: the whole page's Couldn't load, as every tab
+                // (BP app codebase-health-5 08).
+                PageNote.failed { model.people.search(model.words) }
+                    .fillsPage()
+            } else if matches.isEmpty && !people.hasRows {
                 // Nothing here yet: wait for the neighbours' answer and the pill's rows before saying so.
-                if case .failed = people {
-                    // The neighbours' read failed: say so, never No results (BP app codebase-health-5 08).
-                    SectionFailedLine(side: SearchMetric.side) { model.people.search(model.words) }
-                } else if people != .loading && !chip.resultKinds.contains(where: model.isLoading)
-                            && !model.findsMoreSoon(in: chip) {
+                if people != .loading && !chip.resultKinds.contains(where: model.isLoading) && !model.findsMoreSoon(in: chip) {
                     NoMatch(words: model.words.trimmingCharacters(in: .whitespacesAndNewlines),
                             chips: model.nearby(in: chip),
                             week: chip == .all || chip == .events ? model.thisWeek : []) { model.words = $0.lowercased() }
