@@ -18,24 +18,11 @@ struct MutedPage: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if let muted = feed.hides.muted {
-                    ForEach(muted) { row($0) }
-                } else if feed.hides.mutedFailed {
-                    FailedLine()
-                } else {
-                    ForEach(0..<FriendsMetric.loadingRows, id: \.self) { _ in
-                        HStack(spacing: FriendsMetric.avatarGap) {
-                            SkeletonBlock(cornerRadius: FriendsMetric.neighborFace / 2)
-                                .frame(width: FriendsMetric.neighborFace, height: FriendsMetric.neighborFace)
-                            SkeletonBlock(cornerRadius: FriendsMetric.loadingLine / 2)
-                                .frame(width: FriendsMetric.loadingName, height: FriendsMetric.loadingLine)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, FriendsMetric.side)
-                        .frame(height: FriendsMetric.row)
-                        .shimmering()
-                        .accessibilityHidden(true)
-                    }
+                PageRead(kept: feed.hides.muted.map { !$0.isEmpty }, failed: feed.hides.mutedFailed,
+                         retry: { await feed.hides.refreshMuted() }, empty: PageNote(title: "You haven't muted anyone")) {
+                    LoadingRows()
+                } content: {
+                    ForEach(feed.hides.muted ?? []) { row($0) }
                 }
             }
             .padding(.top, FriendsMetric.resultsTop)
@@ -45,12 +32,6 @@ struct MutedPage: View {
         .refreshable { await feed.hides.refreshMuted() }
         // `muted-row`
         .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Muted") { dismiss() } }
-        .overlay {
-            if feed.hides.muted?.isEmpty == true {
-                ContentUnavailableView("You haven't muted anyone", systemImage: "speaker.slash")
-                    .allowsHitTesting(false)
-            }
-        }
         .background(Hue.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await feed.hides.refreshMuted() }

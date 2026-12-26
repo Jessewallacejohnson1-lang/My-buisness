@@ -40,8 +40,9 @@ struct SearchAtRest: View {
                 SearchNowMap(now: TodayBubbleClock.now(context.date))
                 SearchTiles(now: context.date)
                 if townFeed.failed && townFeed.entries == nil {
-                    // Nothing read and the read failed: the Town feed's words, until the next visit reads again.
-                    FailedLine()
+                    // Nothing read and the read failed: the quiet line, reading again by itself.
+                    SectionFailedLine { await townFeed.refresh() }
+                        .padding(.top, FriendsMetric.noteTop)
                 } else {
                     OpeningFriends(now: now, loading: loading)
                     // Popular above For you (backlog 130); it still leaves out the Events For you shows.

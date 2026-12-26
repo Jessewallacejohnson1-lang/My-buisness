@@ -125,8 +125,8 @@ struct TodayPage: View {
                 let events = Self.events(calendar.days, now: context.date)
                 LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
                     if events == nil, calendar.failed {
-                        FeedUnavailableBody(title: "Today's Events didn't load") { Task { await calendar.load() } }
-                            .padding(.top, 72)
+                        PageNote.failed { await calendar.load() }
+                            .fillsPage()
                     } else if events == nil {
                         // The rows' shape while the read is out, as the feed's skeleton, never a spinner.
                         ForEach(0..<3, id: \.self) { _ in

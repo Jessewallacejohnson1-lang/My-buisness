@@ -219,7 +219,7 @@ struct AgendaList: View {
                 AgendaCards(events: events, now: now, withDay: withDay, faces: faces, open: open, openGroup: openGroup)
             }
         } else if failed {
-            FeedRetryButton(action: retry)
+            SectionFailedLine(side: 0) { retry() }
         } else {
             VStack(spacing: AgendaMetric.rowGap) {
                 ForEach(0..<YouMetric.skeletonCards, id: \.self) { _ in

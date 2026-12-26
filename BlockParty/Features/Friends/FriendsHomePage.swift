@@ -467,17 +467,6 @@ struct FriendsHomePage: View {
     }
 }
 
-/// The Town feed's words for a read that failed.
-struct FailedLine: View {
-    var body: some View {
-        Text("Check your connection and try again.")
-            .font(.sans(15))
-            .foregroundStyle(Hue.inkSecondary)
-            .padding(.horizontal, FriendsMetric.side)
-            .padding(.top, FriendsMetric.noteTop)
-    }
-}
-
 /// Nothing read yet: the rows' own shape, shimmering.
 struct LoadingRows: View {
     var body: some View {

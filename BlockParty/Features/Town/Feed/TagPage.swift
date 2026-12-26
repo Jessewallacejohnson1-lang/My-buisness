@@ -39,13 +39,11 @@ struct TagPage: View {
             // Drawn last so it sits over the posts, read first so Back comes first.
             FriendsTitleBar(title: "#" + tag, titleUnder: true).accessibilitySortPriority(1)
         }
-        // A read that failed with nothing to show: the Town feed's words for it. Nothing while it reads (no spinner on
+        // A read that failed with nothing to show: Couldn't load, in the middle. Nothing while it reads (no spinner on
         // content), and an empty answer stays blank under the title.
         .overlay {
             if posts.failed && shown.isEmpty {
-                ContentUnavailableView("Couldn't load", systemImage: "number",
-                                       description: Text(FeedStateCopy.retryMessage))
-                    .allowsHitTesting(false)
+                PageNote.failed { await posts.load() }
             }
         }
         .toolbar(.hidden, for: .navigationBar)

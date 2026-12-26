@@ -555,7 +555,8 @@ struct ChatsList: View {
             }
             if chats.chats == nil {
                 if chats.failed {
-                    ChatFailedLine { await chats.refresh() }
+                    PageNote.failed { await chats.refresh() }
+                        .fillsPage()
                 } else {
                     ForEach(0..<m.skeletons, id: \.self) { _ in
                         SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)

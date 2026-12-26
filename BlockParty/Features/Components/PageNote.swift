@@ -81,10 +81,11 @@ struct PageNote: View {
     /// Reads again by itself while on screen (`ReadRetry`): a page that did not load.
     var retries = false
 
-    /// The page did not load: Couldn't load, the connection line, Try again, and reading again by itself.
-    static func failed(retry: @escaping () async -> Void) -> PageNote {
+    /// The page did not load: Couldn't load, the connection line, Try again, and reading again by itself unless the
+    /// page already does (Town, which reads again over a kept list too).
+    static func failed(retries: Bool = true, retry: @escaping () async -> Void) -> PageNote {
         PageNote(title: PageNoteCopy.failedTitle, line: FeedStateCopy.retryMessage, button: FeedStateCopy.retryAction,
-                 action: retry, retries: true)
+                 action: retry, retries: retries)
     }
 
     var body: some View {
@@ -189,4 +190,6 @@ nonisolated enum PageNoteMetric {
     static let side: CGFloat = 24
     /// A note that cannot fill its page (inside a section that keeps its place): this above and below.
     static let inline: CGFloat = 48
+    /// The line on a page on glass: its white at this strength.
+    static let glassLine: Double = 0.75
 }

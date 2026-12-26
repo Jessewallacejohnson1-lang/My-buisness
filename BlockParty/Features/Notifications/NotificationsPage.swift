@@ -179,12 +179,10 @@ struct NotificationsPage: View {
             } else if notices.list?.isEmpty == true {
                 EmptyNotifications()
             } else if notices.failed {
-                // The Town feed's words for a read that failed.
-                ContentUnavailableView("Couldn't load", systemImage: "bell",
-                                       description: Text(FeedStateCopy.retryMessage))
-                    .allowsHitTesting(false)
-                    // Light words on the glass.
-                    .environment(\.colorScheme, .dark)
+                // Couldn't load, in the glass's own white.
+                PageNote(title: PageNoteCopy.failedTitle, line: FeedStateCopy.retryMessage, button: FeedStateCopy.retryAction,
+                         action: { await notices.refresh() }, tint: Hue.glassInk,
+                         lineInk: Hue.glassInk.opacity(PageNoteMetric.glassLine), onTint: Hue.ink, retries: true)
             }
         }
         .toolbar(.hidden, for: .navigationBar)

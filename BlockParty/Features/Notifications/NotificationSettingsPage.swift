@@ -25,7 +25,7 @@ struct NotificationSettingsPage: View {
                     AlertsOffRow(asked: switches.system == .denied) { await switches.readSystem() }
                         .padding(.top, 6)
                 }
-                if switches.failed { FailedLine().padding(.horizontal, 6).padding(.top, 12) }
+                if switches.failed { SectionFailedLine(side: 6) { await switches.load() }.padding(.top, 12) }
                 ForEach(PushKind.groups, id: \.title) { group in
                     Text(group.title)
                         .font(.sans(13))

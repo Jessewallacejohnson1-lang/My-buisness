@@ -66,8 +66,8 @@ struct GoingPage: View {
                 let going = GoingSection.all(model: model, actions: actions, now: context.date)
                 LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
                     if going == nil, model.failed {
-                        FeedUnavailableBody(title: "Your Going didn't load") { Task { await model.refresh() } }
-                            .padding(.top, 72)
+                        PageNote.failed { await model.refresh() }
+                            .fillsPage()
                     } else if going == nil {
                         // The rows' shape while the read is out, as the feed's skeleton, never a spinner.
                         ForEach(0..<3, id: \.self) { _ in
