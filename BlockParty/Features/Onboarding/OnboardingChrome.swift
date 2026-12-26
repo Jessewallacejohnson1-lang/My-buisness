@@ -425,8 +425,9 @@ struct OnboardingNextBar: View {
         return allowed ? color?.hue ?? Hue.brandDisc : OnboardingColor.waiting(color)
     }
 
-    /// The words: white on the blue and on the four deep colors, ink on the rest.
-    private var ink: Color { blue ? Hue.businessBlueInk : OnboardingColor.words(color) }
+    /// The words: white on the blue and on the four deep colors, ink on the rest, and ink on the pale shade of a
+    /// pill that can't go on yet (the mock's `.pill.wait`, BP app onboarding 76).
+    private var ink: Color { blue ? Hue.businessBlueInk : allowed ? OnboardingColor.words(color) : Hue.onBrandDisc }
 
     static let height: CGFloat = 48
 
@@ -759,10 +760,11 @@ struct OnboardingSkipPill: View {
     var body: some View {
         Button(action: action) {
             // White on the black Photo page (BP app onboarding 76, the mock's `.skip`).
+            // 17 semibold, 16 pt each side: the mock's `.skip` (BP app onboarding 76).
             Text("Skip")
-                .font(.apple(17, weight: .medium))
+                .font(.apple(17, weight: .semibold))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
                 .frame(minHeight: ProfilePicStep.skipHeight)
                 .background(.white.opacity(0.14), in: Capsule())
                 .overlay { Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.5) }

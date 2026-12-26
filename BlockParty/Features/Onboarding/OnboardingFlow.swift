@@ -1194,6 +1194,8 @@ struct OnboardingFlow: View {
                     .padding(.top, Self.rowTop)
                     .ignoresSafeArea(.container)
                     .transition(reduceMotion ? .opacity : .offset(y: TypedMetric.rise).combined(with: .opacity))
+                    // Over the typed page, which takes a tap anywhere (zIndex 1): under it, Skip never got the tap.
+                    .zIndex(2)
             }
         }
         .overlay(alignment: .bottom) {
