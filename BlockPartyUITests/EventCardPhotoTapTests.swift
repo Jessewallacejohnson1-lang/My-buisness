@@ -108,7 +108,7 @@ final class EventCardPhotoTapTests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [cardLiked], timeout: 3), .completed, "a tap on the card's heart didn't like it")
 
         photo(of: link).press(forDuration: 1.2)
-        XCTAssertTrue(app.buttons["View on Map"].waitForExistence(timeout: 5), "holding the card opened no menu")
+        XCTAssertTrue(app.buttons["View on map"].waitForExistence(timeout: 5), "holding the card opened no menu")
         XCTAssertTrue(app.buttons["Not interested"].exists, "the menu has no Not interested")
         XCTAssertFalse(pageOpened(timeout: 1), "the hold opened the Event page")
     }

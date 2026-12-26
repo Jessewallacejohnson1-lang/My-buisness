@@ -438,7 +438,7 @@ final class ModerationModel: ObservableObject {
     /// (`-review-queue-preview`).
     static let fixtures: [PendingPost] = [
         PendingPost(id: "fixture-held", kind: .event, checkedAt: "2026-11-07T19:00:00Z",
-                    card: card("fixture-held", "Bingo night for the neighbourhood", "2026-11-10", "6:30 PM",
+                    card: card("fixture-held", "Bingo night for the neighborhood", "2026-11-10", "6:30 PM",
                                place: "Sal's Bar and Grill",
                                words: "Grab a few friends and come play! $15 a packet, 11 games, prizes for every round.",
                                photo: "events/event-games-two-smiling-women-hold-up-their-bingo-cards-at-sal-s-bar-d226c1a4a8.webp",
@@ -555,7 +555,7 @@ struct ModerationView: View {
                             ModerationSectionLabel(text: "Reported messages")
                             ForEach(Array(model.messages.enumerated()), id: \.element.id) { i, report in
                                 ReviewQueueRow(
-                                    who: .init(face: .person(nil), name: report.senderName ?? "A neighbour"),
+                                    who: .init(face: .person(nil), name: report.senderName ?? "A neighbor"),
                                     title: report.body ?? "Photo", titleLines: nil,
                                     when: report.eventTitle.map { "In the Going chat of \($0)" },
                                     tag: .init(symbol: "flag",
@@ -575,7 +575,7 @@ struct ModerationView: View {
                             ModerationSectionLabel(text: "Reported comments")
                             ForEach(Array(model.comments.enumerated()), id: \.element.id) { i, report in
                                 ReviewQueueRow(
-                                    who: .init(face: .person(nil), name: report.writerName ?? "A neighbour"),
+                                    who: .init(face: .person(nil), name: report.writerName ?? "A neighbor"),
                                     title: report.body, titleLines: nil,
                                     when: report.postWords.map { "On the post \(ReviewRow.quoted($0))" },
                                     tag: .init(symbol: "flag",
@@ -652,7 +652,7 @@ struct ModerationView: View {
                                     line: i > 0,
                                     shakes: model.rollbacks[club.id, default: 0],
                                     onOpen: { group = club.group },
-                                    openHint: "Opens the Group's page",
+                                    openHint: "Opens the group's page",
                                     onApprove: { Task { await model.decideClub(api, club, approve: true) } },
                                     asksWhy: false,
                                     onDecline: { _ in Task { await model.decideClub(api, club, approve: false) } })
@@ -694,7 +694,7 @@ struct ModerationView: View {
             return .init(face: .host(host, card.event?.hostPicture?.url), name: host, age: age.isEmpty ? nil : age)
         }
         return .init(face: .person(poster?.photo.flatMap(URL.init(string:))),
-                     name: poster?.name.flatMap { $0.isEmpty ? nil : $0 } ?? "A neighbour", age: age.isEmpty ? nil : age)
+                     name: poster?.name.flatMap { $0.isEmpty ? nil : $0 } ?? "A neighbor", age: age.isEmpty ? nil : age)
     }
 
     /// A waiting Group's starter and how long ago they started it, as a post's poster: "A neighbour" when their

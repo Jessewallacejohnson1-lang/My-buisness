@@ -359,7 +359,7 @@ struct GroupPage: View {
     private var chatTab: some View {
         Group {
             if group.status == .pending {
-                Text("The chat opens once your Group is checked.")
+                Text("The chat opens once your group is checked.")
                     .appleFont(15)
                     .foregroundStyle(Hue.inkSecondary)
                     .multilineTextAlignment(.center)

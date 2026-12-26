@@ -198,7 +198,7 @@ struct FriendsHomePage: View {
         // safe area on iOS 26.5 but from the screen's edge on iOS 27, under the tab bar (friends 19).
         .overlay(alignment: .bottomTrailing) {
             if shownPill == .groups, book.hasAccount() {
-                FriendsNewChatPill(words: "Create group", height: FriendsCardMetric.createPill) { starting = true }
+                FriendsNewChatPill(words: "Start a group", height: FriendsCardMetric.createPill) { starting = true }
                     .padding(.trailing, FriendsCardMetric.createSide)
                     .padding(.bottom, FriendsCardMetric.createBottom)
                     .frame(maxHeight: .infinity, alignment: .bottom)
@@ -286,7 +286,7 @@ struct FriendsHomePage: View {
                          program: { starred.programs[$0] })
             // Find Groups! stays with the tabs when the top leaves, on Groups only (friends 18).
             if shownPill == .groups {
-                FriendsSearchField(words: $groupWords, prompt: "Find Groups!")
+                FriendsSearchField(words: $groupWords, prompt: "Find groups!")
                     .padding(.horizontal, FriendsCardMetric.findSide)
                     .padding(.vertical, FriendsCardMetric.findY)
                     .transition(.opacity)

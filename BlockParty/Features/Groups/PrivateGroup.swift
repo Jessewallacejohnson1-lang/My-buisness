@@ -58,7 +58,7 @@ struct MembersOnlyBox: View {
             Text("Members only")
                 .font(.sansSemibold(17))
                 .foregroundStyle(Hue.ink)
-            Text("Join to see the Calendar and who's in.")
+            Text("Join to see the calendar and who's in.")
                 .font(.sans(15))
                 .foregroundStyle(Hue.inkSecondary)
                 .multilineTextAlignment(.center)

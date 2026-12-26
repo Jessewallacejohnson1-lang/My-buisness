@@ -494,7 +494,7 @@ final class BusinessClaimTests: XCTestCase {
         flow.addStreet = "25 College Ave N"
         await flow.propose()
         XCTAssertEqual(flow.step, .add(.links))
-        XCTAssertEqual(flow.line, "It's already in Block Party.")
+        XCTAssertEqual(flow.line, "It's already in BlockParty.")
     }
 
     func testASecondSendNamesTheFirstRequestAndPointsToYou() async {
