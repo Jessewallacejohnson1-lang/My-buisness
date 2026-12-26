@@ -2,7 +2,8 @@
 //  SearchNowMap.swift
 //  Block Party — the map first on Search's All pill (BP app happening-now 09): a still of the middle of town with
 //  today's Events on it as the map's own bubbles, "Today" and the weather in one Liquid Glass chip at its top left.
-//  Once today's last Event is over it shows tomorrow's and says "Tomorrow". A tap grows it into the full
+//  Once today's last Event is over it shows tomorrow's and says "Tomorrow"; with nothing on either day it stays, the
+//  town with no cards (BP app backlog 137, Jesse's yes, 2026-12-25). A tap grows it into the full
 //  map (Apple's zoom transition); a tap on a bubble opens the map on that Event, its card up.
 //
 //  Reference: the round 6 mock Jesse said yes to (2026-12-10, BP app references/search-now-map,
@@ -36,10 +37,8 @@ nonisolated enum NowMapFrame {
     /// The weather pill's symbol and its gap to the temperature (the mock's 6 pt gap; the symbol at the words' size).
     static let weatherGlyph: CGFloat = 15
     static let weatherGap: CGFloat = 6
-    /// Under Search's field, where the tiles were (BP app backlog 130), and its foot's share of the 16 pt to the
-    /// tiles, which keep their own 15 over them for the day the map has nothing to show.
-    static let top: CGFloat = SearchMetric.tilesTop
-    static let foot: CGFloat = SearchMetric.tilesMapGap - SearchMetric.tilesTop
+    /// Under Search's field, as the mock measures (BP app backlog 130).
+    static let top: CGFloat = 15
 
     /// Where a spot falls on a still `size` big, in points (Mapbox's Web Mercator, 512 pt tiles, north up).
     static func point(_ spot: CLLocationCoordinate2D, in size: CGSize) -> CGPoint {
@@ -90,25 +89,23 @@ struct SearchNowMap: View {
         let cards = townFeed.cards + [Town.day(now), TodayPlaces.dayAfter(now)]
             .flatMap { calendar.games(on: $0, without: townFeed.cards, hides: townFeed.hides).map(\.item) }
         let shown = TodayPlaces.shown(cards, now: now)
-        // The map's ground and pill while the Town feed is read, so the rows below don't jump when it lands.
-        if !shown.events.isEmpty || townFeed.entries == nil && !townFeed.failed {
-            card(bubbles(shown.events), title: shown.tomorrow ? "Tomorrow" : "Today")
-                .padding(.horizontal, SearchMetric.side)
-                .padding(.top, NowMapFrame.top)
-                .padding(.bottom, NowMapFrame.foot)
-                // Read again each hour, and when the card turns to tomorrow.
-                .task(id: weatherKey(tomorrow: shown.tomorrow)) {
-                    #if DEBUG
-                    if LaunchFlags.has(.eventWeather) { weather = .sample(); return }
-                    #endif
-                    let key = weatherKey(tomorrow: shown.tomorrow)
-                    if let last = Self.lastWeather, last.key == key { weather = last.weather; return }
-                    let read = await EventWeather.town(at: NowMapFrame.center, tomorrow: shown.tomorrow)
-                    guard !Task.isCancelled else { return }
-                    if let read { Self.lastWeather = (key, read) }
-                    withAnimation(Motion.smooth) { weather = read }
-                }
-        }
+        // "Tomorrow" only with something on tomorrow: a day with nothing on is still today.
+        let tomorrow = shown.tomorrow && !shown.events.isEmpty
+        card(bubbles(shown.events), title: tomorrow ? "Tomorrow" : "Today")
+            .padding(.horizontal, SearchMetric.side)
+            .padding(.top, NowMapFrame.top)
+            // Read again each hour, and when the card turns to tomorrow.
+            .task(id: weatherKey(tomorrow: tomorrow)) {
+                #if DEBUG
+                if LaunchFlags.has(.eventWeather) { weather = .sample(); return }
+                #endif
+                let key = weatherKey(tomorrow: tomorrow)
+                if let last = Self.lastWeather, last.key == key { weather = last.weather; return }
+                let read = await EventWeather.town(at: NowMapFrame.center, tomorrow: tomorrow)
+                guard !Task.isCancelled else { return }
+                if let read { Self.lastWeather = (key, read) }
+                withAnimation(Motion.smooth) { weather = read }
+            }
     }
 
     /// The bubbles on the still: one per spot, merged where they touch (no tags under them here, so a bead apart, as

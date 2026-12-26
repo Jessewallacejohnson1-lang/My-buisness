@@ -14,6 +14,9 @@ nonisolated enum FriendsMetric {
     static let newDot: CGFloat = 8
     static let newDotGap: CGFloat = 6
     static let suggestionsShown = 5
+    /// A suggestion's X: a 12 pt glyph in a 44 pt target.
+    static let x: CGFloat = 12
+    static let xTarget: CGFloat = 44
     /// The ways-in card's top under the faces row: the mock's 6 pt, less the card's own `waysTop`.
     static let waysUnderFaces: CGFloat = -8
     static let side: CGFloat = 16

@@ -1,15 +1,14 @@
 //
 //  Daily.swift
-//  Block Party — what the Block Party tab (code name Daily) left behind when it went (BP app five-tabs 17): the page's
-//  margin and tab bar room the Friends tab and Profile still use, the Town clock, the sample flag and You's section
+//  Block Party — what the Block Party tab (code name Daily) left behind when it went (BP app five-tabs 17): the tab
+//  bar room the Friends tab still uses, the Town clock, the sample flag and You's section
 //  label. Event of the day stays on the Town feed (`DailyEventOfTheDay.swift`), the Week on Friends.
 //
 
 import SwiftUI
 
-/// The sizes Daily's page shared with the pages that took its parts.
+/// The size Daily's page shared with the Friends tab.
 nonisolated enum DailyMetric {
-    static let side: CGFloat = 18
     /// Clears the floating tab bar: the same 96 the other tab scrollers reserve.
     static let tabBarClearance: CGFloat = 96
 }
