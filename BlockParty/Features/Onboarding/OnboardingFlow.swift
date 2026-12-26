@@ -246,10 +246,21 @@ final class OnboardingStore {
     var color: String? {
         didSet { defaults.set(color, forKey: Self.colorKey) }
     }
-    /// What was typed for "an event you love going to" (onboarding 73). Kept on the phone only, until `reset`: the
-    /// agent that reads it is BP app onboarding 74.
+    /// What was typed for "an event you love going to" (onboarding 73). Kept on the phone until the birthday page is
+    /// left at 13 or older, then read once into Interests (`sendEvent`, BP app onboarding 74).
     var eventAnswer: String {
         didSet { defaults.set(eventAnswer, forKey: Self.eventKey) }
+    }
+    /// The words `readEvent` last took, so the same ones never go twice and a pick taken off on Interests stays off.
+    private var eventSent: String? {
+        didSet { defaults.set(eventSent, forKey: Self.eventSentKey) }
+    }
+    /// The event answer's read while it is out.
+    private(set) var eventRead: Task<Void, Never>?
+    /// The server's read of the event answer (`event-answer`, onboarding 74): the Interests it names, none when it
+    /// can't tell. A test run sends nothing.
+    var readEvent: (String) async -> [String] = { answer in
+        AuthStore.isTestRun ? [] : await ProfileAPI(.app).eventInterests(answer)
     }
     /// "Come back when you're 13" is up over the birthday step.
     private(set) var tooYoung = false
@@ -331,6 +342,7 @@ final class OnboardingStore {
     private static let kidsKey = "onboarding.kids"
     private static let colorKey = "onboarding.color"
     static let eventKey = "onboarding.eventAnswer"
+    private static let eventSentKey = "onboarding.eventSent"
     private static let followsKey = "onboarding.follows"
     private static let requestsKey = "onboarding.requests"
     private static let facebookKey = "onboarding.facebook"
@@ -365,6 +377,7 @@ final class OnboardingStore {
         kids = defaults.object(forKey: Self.kidsKey) as? Bool
         color = defaults.string(forKey: Self.colorKey)
         eventAnswer = defaults.string(forKey: Self.eventKey) ?? ""
+        eventSent = defaults.string(forKey: Self.eventSentKey)
         facebookLinked = defaults.bool(forKey: Self.facebookKey)
         // A flow begun before the picks had a key of their own kept them in the phone's copy.
         interests = defaults.stringArray(forKey: Self.interestsKey) ?? Interests.get(defaults)
@@ -595,6 +608,7 @@ final class OnboardingStore {
             tooYoung = true
             return
         }
+        if step == .birthday { sendEvent() }
         // 18 and up are asked once whether they run a business or an organization, on a page of its own (Jesse,
         // 2026-12-06: "on signup a pop up question asks if you would like to setup a organizer or buisness account";
         // 2026-12-07: "18 and up get asked if your under you can create in the app"). An Owner is still 13 or
@@ -608,6 +622,20 @@ final class OnboardingStore {
         guard let after = OnboardingStep.allCases.first(where: { $0.rawValue > step.rawValue && !skips($0) }),
               after != .alerts else { return toDone() }
         move(to: after, forward: true)
+    }
+
+    /// Leaving the birthday page at 13 or older (BP app onboarding 74; `next` stops an under-13 first, so nothing they
+    /// type leaves the phone): the event answer goes to the server, once for its words, and the Interests it reads come
+    /// back picked while Interests is still ahead or up. A slow or failed read picks nothing. Under 18, no bars, as
+    /// their feed shows none (`picks`).
+    private func sendEvent() {
+        guard birthday != nil, let event, event != eventSent else { return }
+        eventSent = event
+        eventRead = Task { [readEvent] in
+            let read = Interests.onRows(Interests.migrate(await readEvent(event)))
+            guard !Task.isCancelled, !finished, step.rawValue <= OnboardingStep.interests.rawValue else { return }
+            interests += read.filter { !interests.contains($0) && !(under18 && $0 == "bars") }
+        }
     }
 
     /// Back a step. On the first question it is the flow's sign-out instead (launch-ready 25): the account stays, and
@@ -722,6 +750,8 @@ final class OnboardingStore {
         kids = nil
         color = nil
         eventAnswer = ""
+        eventSent = nil
+        eventRead?.cancel()
         facebookLinked = false
         facebookFriends = []
         follows = []

@@ -443,6 +443,100 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertFalse(store.tooYoung)
     }
 
+    // MARK: The event answer picks Interests (BP app onboarding 74)
+
+    /// On the birthday page with "Joetown Rocks" typed, the server's read faked: it answers `ids` and keeps each send.
+    private func eventStore(_ ids: [String], sent: @escaping (String) -> Void = { _ in }) -> OnboardingStore {
+        let store = OnboardingStore(defaults: defaults)
+        store.readEvent = { sent($0); return ids }
+        while store.step != .event { store.next() }
+        store.eventAnswer = "  Joetown Rocks "
+        while store.step != .birthday { store.next() }
+        return store
+    }
+
+    func testLeavingTheBirthdayAt13SendsTheAnswerOnceAndItsInterestsComeBackPicked() async {
+        var sends: [String] = []
+        let store = eventStore(["live_music", "festivals"]) { sends.append($0) }
+        XCTAssertEqual(sends, [], "nothing leaves the phone before the birthday page is left")
+        store.birthday = day("2013-10-25")
+        store.next(now: day("2026-10-25"))
+        await store.eventRead?.value
+        XCTAssertEqual(sends, ["Joetown Rocks"], "trimmed, as the page keeps it")
+        XCTAssertEqual(store.interests, ["live_music", "festivals"])
+        XCTAssertEqual(Interests.circlesPicked(store.interests), 2, "Arts & music and Fun & games already picked")
+
+        // Back to the birthday and on again with the same words: not sent again, so a pick taken off stays off.
+        store.interests.removeAll { $0 == "festivals" }
+        store.back()
+        store.next(now: day("2026-10-25"))
+        await store.eventRead?.value
+        XCTAssertEqual(sends, ["Joetown Rocks"])
+        XCTAssertEqual(store.interests, ["live_music"])
+        XCTAssertEqual(OnboardingStore(defaults: defaults).interests, ["live_music"], "a relaunch doesn't send it again either")
+    }
+
+    func testUnder13SendsNothing() async {
+        var sends: [String] = []
+        let store = eventStore(["live_music"]) { sends.append($0) }
+        store.birthday = day("2013-10-26")
+        store.next(now: day("2026-10-25"))
+        XCTAssertTrue(store.tooYoung)
+        await store.eventRead?.value
+        XCTAssertNil(store.eventRead)
+        XCTAssertEqual(sends, [])
+        XCTAssertEqual(store.interests, [])
+    }
+
+    func testNewWordsGoAgainAndNoWordsGoNowhere() async {
+        var sends: [String] = []
+        let store = eventStore(["live_music"]) { sends.append($0) }
+        store.birthday = day("1990-05-01")
+        store.next()
+        await store.eventRead?.value
+        while store.step != .event { store.back() }
+        store.eventAnswer = "Trivia at Bad Habit"
+        while store.step != .birthday { store.next() }
+        store.next()
+        await store.eventRead?.value
+        XCTAssertEqual(sends, ["Joetown Rocks", "Trivia at Bad Habit"])
+
+        let blank = OnboardingStore(defaults: UserDefaults(suiteName: "OnboardingStoreTests.blank")!)
+        defer { UserDefaults().removePersistentDomain(forName: "OnboardingStoreTests.blank") }
+        blank.readEvent = { sends.append($0); return ["games"] }
+        while blank.step != .birthday { blank.next() }
+        blank.birthday = day("1990-05-01")
+        blank.next()
+        XCTAssertNil(blank.eventRead, "a skipped event page sends nothing")
+        XCTAssertEqual(sends.count, 2)
+    }
+
+    func testAReadPicksOnlyWhatTheCirclesShowAndNothingOnceInterestsIsBehind() async {
+        // Unknown ids, a school age no circle shows, an old id mapped over; an under-18 gets no bars.
+        let teen = eventStore(["concerts", "high_school", "trails_hiking", "bars", "games"])
+        teen.birthday = Calendar.current.date(byAdding: .year, value: -15, to: .now)
+        teen.next()
+        await teen.eventRead?.value
+        XCTAssertEqual(teen.interests, ["outdoors", "games"])
+
+        // A slow read that lands once Interests is behind picks nothing the neighbour never saw.
+        defaults.removePersistentDomain(forName: "OnboardingStoreTests")
+        var answer: CheckedContinuation<[String], Never>?
+        let slow = OnboardingStore(defaults: defaults)
+        slow.readEvent = { _ in await withCheckedContinuation { answer = $0 } }
+        while slow.step != .event { slow.next() }
+        slow.eventAnswer = "Joetown Rocks"
+        while slow.step != .birthday { slow.next() }
+        slow.birthday = day("1990-05-01")
+        slow.next()
+        slow.interests = ["coffee", "faith", "outdoors"]
+        while slow.step.rawValue <= OnboardingStep.interests.rawValue { slow.next() }
+        while answer == nil { await Task.yield() }
+        answer?.resume(returning: ["live_music"])
+        await slow.eventRead?.value
+        XCTAssertEqual(slow.interests, ["coffee", "faith", "outdoors"])
+    }
+
     // MARK: The kids page (BP app onboarding 75)
 
     /// On the kids page, as an adult who has just turned the wheel.
