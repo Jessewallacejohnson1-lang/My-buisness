@@ -22,7 +22,8 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(store.barIndex, 0)
         var indexes: [Int] = []
         while store.step != .alerts { store.next(); indexes.append(store.barIndex) }
-        XCTAssertEqual(indexes, [0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6], "the six typed pages and Photo have no dashes (onboarding 73)")
+        XCTAssertEqual(indexes, [0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6],
+                       "the typed pages, the kids page (75) and Photo have no dashes (onboarding 73)")
         XCTAssertEqual(store.barTotal, 6, "Phone and Code wait for phone sign-in (onboarding 24); the dashes start at Interests (73); Schools after Follow 3 (61); the alerts ask last (notifications 05)")
         XCTAssertEqual(store.step, .alerts)
         XCTAssertFalse(store.finished)
@@ -251,10 +252,10 @@ final class OnboardingStoreTests: XCTestCase {
     func testTheTypedPagesComeFirstThenThePhoto() {
         let store = OnboardingStore(defaults: defaults)
         var steps: [OnboardingStep] = []
-        for _ in 0..<8 { store.next(); steps.append(store.step) }
-        XCTAssertEqual(steps, [.greeting, .name, .color, .event, .gender, .birthday, .photo, .interests])
+        for _ in 0..<9 { store.next(); steps.append(store.step) }
+        XCTAssertEqual(steps, [.greeting, .name, .color, .event, .gender, .birthday, .kids, .photo, .interests])
         XCTAssertEqual(OnboardingStep.name.question, "What should we call you?", "Jesse's words (onboarding 73)")
-        for step in steps.prefix(6) {
+        for step in steps.prefix(7) {
             XCTAssertTrue(step.typed)
             XCTAssertFalse(step.dashed, "no dashes on a typed page")
             XCTAssertFalse(OnboardingScreen.step(step).white, "black, not white")
@@ -439,6 +440,128 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertFalse(store.askingBusiness, "the business page asks 18 and up (BP app launch-ready 27)")
         XCTAssertEqual(store.step, .photo)
         XCTAssertFalse(store.tooYoung)
+    }
+
+    // MARK: The kids page (BP app onboarding 75)
+
+    /// On the kids page, as an adult who has just turned the wheel.
+    private func onKids(_ birthday: String = "1990-05-01") -> OnboardingStore {
+        let store = onBirthday()
+        store.birthday = day(birthday)
+        store.next()
+        XCTAssertEqual(store.step, .kids)
+        return store
+    }
+
+    private func yearsAgo(_ years: Int, days: Int = 0) -> Date? {
+        Calendar.current.date(byAdding: DateComponents(year: -years, day: days), to: .now)
+    }
+
+    func testSeventeenGoesPastTheKidsPageAndEighteenMeetsIt() {
+        let teen = onBirthday()
+        teen.birthday = yearsAgo(18, days: 2)   // 17, two days short of 18
+        teen.next()
+        XCTAssertFalse(teen.askingBusiness)
+        XCTAssertEqual(teen.step, .photo, "under 18 goes past the kids page")
+        teen.back()
+        XCTAssertEqual(teen.step, .birthday, "and Back from Photo goes past it too")
+
+        defaults.removePersistentDomain(forName: "OnboardingStoreTests")
+        let adult = onBirthday()
+        adult.birthday = yearsAgo(18, days: -2)
+        adult.next()
+        XCTAssertEqual(adult.step, .kids)
+        XCTAssertFalse(adult.askingBusiness, "the business page waits till after the kids page")
+        XCTAssertTrue(adult.screen.typed)
+        XCTAssertFalse(adult.screen.dashes)
+        XCTAssertEqual(OnboardingStep.kids.question, "Do you have kids?", "Jesse's words")
+        XCTAssertEqual(TypedGenderPills.yesNo.map(\.label), ["Yes", "No"])
+    }
+
+    func testYesPicksFamiliesAndKidsAndLeavingYesTakesItOff() {
+        let store = onKids()
+        store.interests = ["coffee"]
+        let form = AccountForm()
+        XCTAssertEqual(store.nextBar(form: form, suggestions: nil).title, "Skip")
+        store.kids = true
+        XCTAssertEqual(store.interests, ["coffee", "families_kids"])
+        XCTAssertEqual(store.nextBar(form: form, suggestions: nil).title, "Next")
+        XCTAssertEqual(OnboardingStore(defaults: defaults).kids, true, "kept on the phone")
+        store.kids = false
+        XCTAssertEqual(store.interests, ["coffee"], "No takes it off")
+        XCTAssertEqual(OnboardingStore(defaults: defaults).kids, false)
+        store.kids = true
+        store.kids = nil   // a second tap on Yes
+        XCTAssertEqual(store.interests, ["coffee"])
+        XCTAssertNil(OnboardingStore(defaults: defaults).kids)
+        XCTAssertEqual(store.nextBar(form: form, suggestions: nil).title, "Skip")
+    }
+
+    func testYesIsOneOfInterestsThreePicks() {
+        let store = onKids()
+        store.kids = true
+        store.next()
+        store.answerBusiness(false)
+        store.next()
+        XCTAssertEqual(store.step, .interests)
+        XCTAssertEqual(store.nextBar(form: AccountForm(), suggestions: nil),
+                       OnboardingNext(title: "Pick 2 more", allowed: false, count: 2, action: .burst))
+    }
+
+    func testTakenOffOnInterestsItStaysOffTillYesIsTappedAgain() throws {
+        let store = onKids()
+        store.kids = true
+        let families = try XCTUnwrap(Interests.circles.first { $0.label == "Families & kids" })
+        store.interests = Interests.toggled(families, in: store.interests)
+        XCTAssertEqual(store.interests, [])
+        let relaunched = OnboardingStore(defaults: defaults)
+        XCTAssertEqual(relaunched.kids, true, "Yes still shows on the kids page")
+        XCTAssertEqual(relaunched.interests, [], "and picks nothing again by itself")
+        store.kids = nil
+        XCTAssertEqual(store.interests, [])
+        store.kids = true
+        XCTAssertEqual(store.interests, ["families_kids"], "a new Yes picks it again")
+    }
+
+    func testABirthdayTurnedUnder18DropsTheAnswerAndItsPick() {
+        let store = onKids()
+        store.interests = ["coffee"]
+        store.kids = true
+        store.birthday = yearsAgo(15)
+        XCTAssertNil(store.kids)
+        XCTAssertEqual(store.interests, ["coffee"])
+        XCTAssertNil(OnboardingStore(defaults: defaults).kids)
+    }
+
+    func testResetDropsTheKidsAnswer() {
+        let store = onKids()
+        store.kids = true
+        store.reset()
+        XCTAssertNil(store.kids)
+        XCTAssertEqual(store.interests, [])
+        XCTAssertNil(OnboardingStore(defaults: defaults).kids)
+    }
+
+    func testBackFromTheBusinessPageAndFromPhotoIsTheKidsPage() {
+        let store = onKids()
+        store.next()
+        XCTAssertEqual(store.screen, .business)
+        store.notBusiness()
+        XCTAssertEqual(store.screen, .step(.kids), "unanswered, as before")
+        store.next()
+        store.answerBusiness(false)
+        XCTAssertEqual(store.step, .photo)
+        store.back()
+        XCTAssertEqual(store.step, .kids)
+        store.back()
+        XCTAssertEqual(store.step, .birthday)
+    }
+
+    /// Saved on the kids page with no birthday kept, it goes back to the name page, as Photo does: past the birthday
+    /// would skip the under-13 check.
+    func testTheKidsPageWithNoBirthdayResumesOnTheName() {
+        defaults.set("kids", forKey: "onboarding.step")
+        XCTAssertEqual(OnboardingStore(defaults: defaults).step, .name)
     }
 
     /// Under 18, Fun & games hands on no bars; a birthday put right gives them back (BP app backlog 20).
@@ -1090,6 +1213,7 @@ final class OnboardingStoreTests: XCTestCase {
         let owner = onBirthday()
         owner.birthday = day("1990-05-01")
         owner.next()
+        owner.next()   // past the kids page (onboarding 75)
         owner.answerBusiness(true)
         XCTAssertEqual(owner.step, .alerts)
         owner.back()
@@ -1106,6 +1230,9 @@ final class OnboardingStoreTests: XCTestCase {
         adult.birthday = day("1990-05-01")
         XCTAssertEqual(adult.barIndex, 0)
         adult.next()
+        XCTAssertEqual(adult.step, .kids)
+        XCTAssertFalse(adult.screen.dashes, "none on the kids page (onboarding 75)")
+        adult.next()
         XCTAssertTrue(adult.askingBusiness)
         XCTAssertFalse(adult.screen.dashes)
         adult.answerBusiness(false)
@@ -1118,7 +1245,7 @@ final class OnboardingStoreTests: XCTestCase {
         defaults.removePersistentDomain(forName: "OnboardingStoreTests")
         let teen = onBirthday()
         teen.birthday = day("2011-05-01")
-        XCTAssertEqual(teen.barTotal, adult.barTotal, "the business page has no dash, so the count is one for all")
+        XCTAssertEqual(teen.barTotal, adult.barTotal, "the business and kids pages have no dash, so the count is one for all")
         teen.next()
         XCTAssertEqual(teen.barIndex, 0)
     }
@@ -1147,10 +1274,11 @@ final class OnboardingStoreTests: XCTestCase {
 
     // MARK: Which screen is up, and what Next does on it (BP app codebase-health-3 15)
 
-    /// A store resumed on `step`, as a relaunch would. The Photo step comes after Birthday, so it has one.
+    /// A store resumed on `step`, as a relaunch would. The kids page and the Photo step come after Birthday, so they
+    /// have one.
     private func resumed(on step: OnboardingStep) -> OnboardingStore {
         defaults.set("\(step)", forKey: "onboarding.step")
-        if step == .photo { defaults.set("2001-10-24", forKey: "onboarding.birthday") }
+        if step == .photo || step == .kids { defaults.set("2001-10-24", forKey: "onboarding.birthday") }
         return OnboardingStore(defaults: defaults)
     }
 
@@ -1169,6 +1297,7 @@ final class OnboardingStoreTests: XCTestCase {
             (.event, "Skip", true, 0, .next),
             (.gender, "Skip", true, 0, .next),
             (.birthday, "Next", false, 0, .next),
+            (.kids, "Skip", true, 0, .next),
             (.photo, "Next", false, 0, .next),
             (.interests, "Pick 3 more", false, 3, .burst),
             (.follow, "Next", true, 0, .next),

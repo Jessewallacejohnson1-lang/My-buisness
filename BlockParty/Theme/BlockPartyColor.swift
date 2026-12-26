@@ -122,9 +122,10 @@ nonisolated enum Hue {
     // New post's and New event's boxes (round buttons, the Event tile, chips, fields, the grey Post and Share):
     // Nextdoor's grey, measured off its composer (Jesse, 2026-12-20, BP app backlog 93)
     static let composerBox   = Color(light: 0xF0F2F5, dark: 0x23231F)
-    // A poll's bars under the other choices, in the Town feed (BP app backlog 95, 07-feed-poll.html); yours is the
-    // brand yellow (Jesse, 2026-12-21: "i agree" to the feed mock)
+    // A poll's bars under the other choices, in the Town feed (BP app backlog 95, 07-feed-poll.html), and the light
+    // blue one under yours (Jesse, 2026-12-25, BP app references/poll-blue: "yes B"; yellow until then)
     static let pollBar       = Color(light: 0xDDE1E7, dark: 0x33332E)
+    static let pollMine      = Color(light: 0xBBDCFF, dark: 0x1F4468)
     // New event's grey Share words and its Place chevron (#B9B9BD), and Add photo's dashed edge (#D1D1D6, Apple's gray 4),
     // as the mock draws them (BP app backlog 93)
     static let composerHint  = Color(light: 0xB9B9BD, dark: 0x6E6E73)
@@ -195,7 +196,6 @@ nonisolated enum Hue {
     /// agent's. Onboarding was the fourth (Jesse, 2026-10-24): its progress bar filled with it,
     /// and its screens sat on a faint wash of it until 2026-11-02. Onboarding had none of it
     /// from 2026-11-08 (BP app onboarding 32) until its Next became yellow glass (Jesse, 2026-12-09, launch-ready 30).
-    /// Your vote's bar on a poll is another (Jesse, 2026-12-21, BP app backlog 95).
     static let brandDisc     = Color(hex: brandYellowHex)
     /// The launch's ground: the app icon's Robinhood black (#1B190C, the house on the icon) under the yellow house,
     /// in both appearances, as the iPhone's launch screen draws it (Jesse, 2026-12-24: the icon's new black on the

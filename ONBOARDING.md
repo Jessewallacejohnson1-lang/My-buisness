@@ -16,11 +16,12 @@ the title, Google, "or", the boxes; no icon circle; like the other account scree
 no SDK. An Apple or Google email that already has an account signs into it (BP app onboarding 60): Create account
 proves its email with an emailed code (Forgot password's code screen), so GoTrue's own rule joins a proved account and
 takes an unproved one's password away;
-a new account's name line is filled with Google's name. Six typed pages follow
+a new account's name line is filled with Google's name. Seven typed pages follow
 (`OnboardingTyped.swift`, BP app onboarding 73, 2026-12-25; see *The typed pages*): the welcome, "What should we call
 you?" (one line, the name shown; Search's first and last name are Apple's, Google's or Facebook's, else that line split
-at its first space), "pick a color", "what's an event you love going to?", "What's your gender?" and "When's your
-birthday?". Then Under 13 or the business page, then the tap steps, "Add a profile picture" first
+at its first space), "pick a color", "what's an event you love going to?", "What's your gender?", "When's your
+birthday?" and, for 18 and up, "Do you have kids?" (BP app onboarding 75). Under 13 stops on the birthday; the business
+page comes after the kids page. Then the tap steps, "Add a profile picture" first
 (`OnboardingProfile.swift`, BP app onboarding 57; Bio left onboarding). A first launch shows it; an install that opened the tabs
 before it was on never does. DEBUG `-skip-onboarding` (eyes.py adds it) and `-ui-tests` skip it,
 and `-onboarding` shows it anyway. Finishing stamps `town_profiles.onboarded_at` with the
@@ -166,6 +167,12 @@ a tap finishes it. Then the answer, the keyboard or wheel and the pill come in. 
 and the next starts typing 0.7 s later. Reduce Motion and VoiceOver show each page whole, at once and silent.
 Nothing typed here leaves the phone before Birthday has passed, so nothing an under-13 answers is sent. The gender
 (four answers) and the color go up with the finishing stamp, private as the birthday is.
+
+The kids page (BP app onboarding 75, Jesse's yes 2026-12-25, BP app `references/kids-question/`) asks "Do you have
+kids?" with the gender page's pills, Yes and No, and "Only you see this."; under 18 goes past it. Its answer never
+leaves the phone: Yes picks Families & kids on Interests (one of the three picks, and a pick that can be taken off),
+and the Town feed lifts family Events for it (+3 for the Interest, and `private.age_fit` reads an adult with it as a
+parent). No, a second tap or a birthday turned under 18 takes the pick off; No and Skip hide nothing.
 
 ## Frictionless rules
 

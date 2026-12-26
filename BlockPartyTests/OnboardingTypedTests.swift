@@ -99,11 +99,11 @@ final class OnboardingTypedTests: XCTestCase {
     }
 
     func testTheColorTheEventAndTheFourGendersAreKeptAndReset() {
-        XCTAssertEqual(TypedGenderPills.options.map(\.value), ["female", "male", "nonbinary", "other"])
+        XCTAssertEqual(TypedGenderPills.genders.map(\.value), ["female", "male", "nonbinary", "other"])
         XCTAssertEqual(OnboardingColor.allCases.map(\.rawValue),
                        ["yellow", "red", "pink", "violet", "blue", "sky", "teal", "green", "silver"])
         let store = OnboardingStore(defaults: defaults)
-        for gender in TypedGenderPills.options.map(\.value) {
+        for gender in TypedGenderPills.genders.map(\.value) {
             store.gender = gender
             XCTAssertEqual(OnboardingStore(defaults: defaults).gender, gender)
         }
@@ -127,9 +127,11 @@ final class OnboardingTypedTests: XCTestCase {
         while store.step != .birthday { store.next() }
         store.birthday = OnboardingAge.calendar.date(from: DateComponents(year: 1990, month: 5, day: 1))
         store.next()
+        XCTAssertEqual(store.step, .kids, "the kids page comes before the business page (onboarding 75)")
+        store.next()
         XCTAssertEqual(store.screen, .business)
         store.answerBusiness(true)
         XCTAssertTrue(store.finished, "a business sign-up is not asked for a picture")
-        XCTAssertEqual(store.step, .birthday)
+        XCTAssertEqual(store.step, .kids)
     }
 }
