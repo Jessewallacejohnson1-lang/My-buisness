@@ -75,6 +75,7 @@ final class EventCalendarModelTests: XCTestCase {
         while !gate.secondSent { await Task.yield() }
         gate.failFirst?()
         await older.value
+        XCTAssertFalse(model.failed, "no Couldn't load while the newer read is still out: it may yet land")
         newer.cancel()
         await newer.value
         XCTAssertNil(model.events)

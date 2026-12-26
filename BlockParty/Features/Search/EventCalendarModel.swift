@@ -32,6 +32,8 @@ final class EventCalendarModel {
     /// A read is in flight: a place's page waits on it rather than start another (place-pages 05).
     @ObservationIgnored private var reading = false
     @ObservationIgnored private var latest = 0
+    /// An older read failed while a newer one was out: it counts only if that newer one is cancelled.
+    @ObservationIgnored private var olderFailed = false
     /// The rows the calendar on screen was made from; nil after an account change, so the next read always lands.
     @ObservationIgnored private var rows: [UpcomingEvent]?
     /// When the last read landed, and for whom: the pill skips a read under a minute old (BP app launch-ready 32:
@@ -76,6 +78,7 @@ final class EventCalendarModel {
             let rows = read.events
             guard mine == latest else { return }
             failed = false
+            olderFailed = false
             lastRead = (.now, supabase.auth.userId)
             // Every read's order lands, even when the year's rows match the last read's (a new Interest, a friend's
             // Going), so Live and Over are told by this read's time, never an older one's.
@@ -88,12 +91,15 @@ final class EventCalendarModel {
             self.rows = rows
             show(rows.compactMap(YouCalendar.event(from:)))
         } catch {
-            // Leaving the pill mid-read cancels it; that says nothing about the network.
-            guard !Task.isCancelled, !(error is CancellationError) else { return }
-            // An older read's failure counts while nothing is kept: the newer read it gave way to can be cancelled (the
-            // Town feed's Today leaving as a page pushes over it), and its page then kept its grey rows for good (BP app
-            // codebase-health-5 08). A newer read that lands still clears it.
-            if mine == latest || events == nil { failed = true }
+            // Leaving the pill mid-read cancels it; that says nothing about the network. But an older read's failure,
+            // held back for this newer one, counts once this one is cancelled with nothing kept (the Town feed's Today
+            // leaving as a page pushes over it): the Town's page kept its grey rows for good (BP app codebase-health-5 08).
+            if Task.isCancelled || error is CancellationError {
+                if mine == latest, events == nil, olderFailed { failed = true }
+                return
+            }
+            guard mine == latest else { olderFailed = true; return }
+            failed = true
         }
     }
 
@@ -132,6 +138,7 @@ final class EventCalendarModel {
     /// lands, and this one's lands even when its rows match the last one's (BP app codebase-health-3 23).
     func accountChanged() {
         latest += 1
+        olderFailed = false
         rows = nil
         // The last account's order is theirs: time order until this one's lands.
         order = nil

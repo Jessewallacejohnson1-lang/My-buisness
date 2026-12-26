@@ -123,7 +123,10 @@ final class GroupsModel {
         let first = reading?.task == task
         if first { reading = nil }
         guard sent == turn, case .success(let list) = result else {
-            if sent == turn, first, !Task.isCancelled { failed = true }
+            // The read is shared and never cancelled with a caller, so its failure is the network's, whichever caller
+            // comes back first: the first back being one whose page left kept the Groups tab grey for good (BP app
+            // codebase-health-5 08).
+            if sent == turn, case .failure(let error) = result, !(error is CancellationError) { failed = true }
             return nil
         }
         guard first else { return list }
