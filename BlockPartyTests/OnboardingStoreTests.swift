@@ -261,12 +261,13 @@ final class OnboardingStoreTests: XCTestCase {
             XCTAssertFalse(OnboardingScreen.step(step).white, "black, not white")
             XCTAssertNil(step.tint, "the lilac left Birthday")
         }
-        XCTAssertEqual(OnboardingStep.photo.question, "Add a profile picture", "the mock's words (onboarding 66)")
-        XCTAssertFalse(OnboardingStep.photo.typed)
+        XCTAssertEqual(OnboardingStep.photo.question, "Add a profile pic so friends can find you.",
+                       "Jesse's words (onboarding 76)")
+        XCTAssertTrue(OnboardingStep.photo.typed, "typed on black, as the pages before it (onboarding 76)")
         XCTAssertFalse(OnboardingStep.photo.dashed)
-        XCTAssertTrue(OnboardingScreen.step(.photo).white)
+        XCTAssertFalse(OnboardingScreen.step(.photo).white)
         XCTAssertEqual(store.barIndex, 1, "the dashes start at Interests")
-        XCTAssertFalse(OnboardingScreen.business.dashes, "none on the business page")
+        XCTAssertTrue(OnboardingScreen.business.dashes, "the business page has its dash (onboarding 76)")
     }
 
     func testAFlowSavedOnAnOldNameStepResumesOnTheNamePage() {
@@ -501,7 +502,6 @@ final class OnboardingStoreTests: XCTestCase {
         let store = onKids()
         store.kids = true
         store.next()
-        store.answerBusiness(false)
         store.next()
         XCTAssertEqual(store.step, .interests)
         XCTAssertEqual(store.nextBar(form: AccountForm(), suggestions: nil),
@@ -542,15 +542,10 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertNil(OnboardingStore(defaults: defaults).kids)
     }
 
-    func testBackFromTheBusinessPageAndFromPhotoIsTheKidsPage() {
+    func testBackFromPhotoIsTheKidsPageAndTheBusinessPageWaitsForSchools() {
         let store = onKids()
         store.next()
-        XCTAssertEqual(store.screen, .business)
-        store.notBusiness()
-        XCTAssertEqual(store.screen, .step(.kids), "unanswered, as before")
-        store.next()
-        store.answerBusiness(false)
-        XCTAssertEqual(store.step, .photo)
+        XCTAssertEqual(store.screen, .step(.photo), "the business page moved after Schools (onboarding 76)")
         store.back()
         XCTAssertEqual(store.step, .kids)
         store.back()
@@ -1212,20 +1207,20 @@ final class OnboardingStoreTests: XCTestCase {
         defaults.removePersistentDomain(forName: "OnboardingStoreTests")
         let owner = onBirthday()
         owner.birthday = day("1990-05-01")
-        owner.next()
-        owner.next()   // past the kids page (onboarding 75)
+        while owner.step != .schools { owner.next() }
+        owner.next()   // the business page, after Schools (onboarding 76)
         owner.answerBusiness(true)
         XCTAssertEqual(owner.step, .alerts)
         owner.back()
         XCTAssertEqual(owner.screen, .business, "back on the business page, to answer again")
         XCTAssertFalse(OnboardingStore.takeSetup(defaults), "the yes taken back opens no business setup")
         owner.answerBusiness(false)
-        XCTAssertEqual(owner.step, .photo)
+        XCTAssertEqual(owner.step, .friends)
     }
 
-    /// The dashes start at Interests: Birthday, the business page and the Photo step show none, at any age
-    /// (BP app onboarding 73).
-    func testTheDashesStartAtInterests() {
+    /// The dashes start at Interests: Birthday, the kids page and the Photo step show none. The business page, after
+    /// Schools, has its own: seven dashes for 18 and up, six under 18 (BP app onboarding 76).
+    func testTheDashesStartAtInterestsAndCountTheBusinessPage() {
         let adult = onBirthday()
         adult.birthday = day("1990-05-01")
         XCTAssertEqual(adult.barIndex, 0)
@@ -1233,21 +1228,34 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertEqual(adult.step, .kids)
         XCTAssertFalse(adult.screen.dashes, "none on the kids page (onboarding 75)")
         adult.next()
-        XCTAssertTrue(adult.askingBusiness)
-        XCTAssertFalse(adult.screen.dashes)
-        adult.answerBusiness(false)
         XCTAssertEqual(adult.step, .photo)
+        XCTAssertFalse(adult.askingBusiness, "the business page waits for Schools")
         XCTAssertFalse(adult.screen.dashes)
         adult.next()
         XCTAssertEqual(adult.step, .interests)
         XCTAssertEqual(adult.barIndex, 1)
+        XCTAssertEqual(adult.barTotal, 7)
+        while adult.step != .schools { adult.next() }
+        XCTAssertEqual(adult.barIndex, 3)
+        adult.next()
+        XCTAssertTrue(adult.askingBusiness)
+        XCTAssertTrue(adult.screen.dashes, "its dash, after Schools'")
+        XCTAssertEqual(adult.barIndex, 4)
+        adult.answerBusiness(false)
+        XCTAssertEqual(adult.step, .friends)
+        XCTAssertEqual(adult.barIndex, 5)
 
         defaults.removePersistentDomain(forName: "OnboardingStoreTests")
         let teen = onBirthday()
         teen.birthday = day("2011-05-01")
-        XCTAssertEqual(teen.barTotal, adult.barTotal, "the business and kids pages have no dash, so the count is one for all")
+        XCTAssertEqual(teen.barTotal, 6, "no business page under 18, so no dash for it")
         teen.next()
         XCTAssertEqual(teen.barIndex, 0)
+        while teen.step != .schools { teen.next() }
+        XCTAssertEqual(teen.barIndex, 3)
+        teen.next()
+        XCTAssertEqual(teen.step, .friends)
+        XCTAssertEqual(teen.barIndex, 4)
     }
 
     /// A phone that has answered Apple's question before (a second account on it) goes straight to Done.
@@ -1401,7 +1409,7 @@ final class OnboardingStoreTests: XCTestCase {
             XCTAssertEqual(store.screen, .account(way))
             XCTAssertTrue(seen.insert(store.screen).inserted, "\(way) shares a screen")
             XCTAssertNil(store.screen.tint)
-            XCTAssertFalse(store.screen.deep || store.screen.dashes || store.screen.profilePart)
+            XCTAssertFalse(store.screen.deep || store.screen.dashes || store.screen.typed)
             XCTAssertEqual(store.nextBar(form: form, suggestions: nil),
                            OnboardingNext(title: way.button, allowed: false, action: .submit), "\(way)")
         }

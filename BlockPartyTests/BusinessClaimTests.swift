@@ -326,22 +326,24 @@ final class BusinessClaimTests: XCTestCase {
         while store.step != .birthday { store.next() }
         store.birthday = day(birthday)
         store.next(now: day("2026-12-06"))
-        // 18 and up meet the kids page, then the business page (BP app onboarding 75).
-        if store.step == .kids { store.next(now: day("2026-12-06")) }
+        // 18 and up meet the kids page; from the photo on to Schools, then the business page (BP app onboarding 76).
+        guard !store.tooYoung else { return store }
+        while store.step != .schools { store.next(now: day("2026-12-06")) }
+        store.next(now: day("2026-12-06"))
         return store
     }
 
-    func testAnAdultIsAskedAfterTheKidsPageAndYesGoesInToTheSetupOnce() {
+    func testAnAdultIsAskedAfterSchoolsAndYesGoesInToTheSetupOnce() {
         let store = onBirthday("1990-05-01")
         XCTAssertTrue(store.askingBusiness)
-        XCTAssertEqual(store.step, .kids, "the page sits over the kids page (BP app onboarding 75)")
+        XCTAssertEqual(store.step, .schools, "the page sits over Schools, right before friends (BP app onboarding 76)")
         XCTAssertEqual(store.screen, .business)
         let yes = store.nextBar(form: AccountForm(), suggestions: nil)
         XCTAssertEqual(yes.title, "Yes")
         XCTAssertTrue(yes.allowed)
         store.answerBusiness(true)
         XCTAssertFalse(store.askingBusiness)
-        XCTAssertEqual(store.step, .alerts, "no interests, places or friends: the alerts ask, then its page (notifications 05)")
+        XCTAssertEqual(store.step, .alerts, "past the friends steps: the alerts ask, then its page (notifications 05, onboarding 76)")
         store.answeredAlerts()
         XCTAssertTrue(store.finished, "a business finds its page instead")
         XCTAssertFalse(store.welcoming, "the welcome waits for the setup (business-accounts 27)")
@@ -367,29 +369,30 @@ final class BusinessClaimTests: XCTestCase {
     func testNoGoesOnAsANeighbourAndIsNotAskedAgain() {
         let store = onBirthday("1990-05-01")
         store.answerBusiness(false, now: day("2026-12-06"))
-        XCTAssertEqual(store.step, .photo, "the Photo step comes after the business page (BP app onboarding 73)")
+        XCTAssertEqual(store.step, .friends, "the friends steps come after the business page (BP app onboarding 76)")
         XCTAssertFalse(OnboardingStore.takeSetup(defaults))
         store.back()
+        XCTAssertEqual(store.step, .schools)
         store.next(now: day("2026-12-06"))
         XCTAssertFalse(store.askingBusiness, "Back then Next asks nothing")
-        XCTAssertEqual(store.step, .photo)
+        XCTAssertEqual(store.step, .friends)
     }
 
-    /// Sign-up asks 18 and up; 13 to 17 go on to the Photo step and can still run a page from the app (Jesse,
+    /// Sign-up asks 18 and up; 13 to 17 go on from Schools to the friends steps and can still run a page from the app (Jesse,
     /// 2026-12-07, BP app launch-ready 27). An Owner stays 13 or older.
     func testOnlyEighteenAndUpAreAsked() {
         XCTAssertTrue(onBirthday("2008-12-06").askingBusiness, "18 today")
         let teen = onBirthday("2008-12-07")
         XCTAssertFalse(teen.askingBusiness, "a day short of 18")
-        XCTAssertEqual(teen.step, .photo)
+        XCTAssertEqual(teen.step, .friends)
         XCTAssertFalse(onBirthday("2012-05-01").askingBusiness)
     }
 
-    func testBackFromThePageIsTheKidsPageAndNextAsksAgain() {
+    func testBackFromThePageIsSchoolsAndNextAsksAgain() {
         let store = onBirthday("1990-05-01")
         store.notBusiness()
         XCTAssertFalse(store.askingBusiness)
-        XCTAssertEqual(store.screen, .step(.kids), "unanswered, as before (BP app onboarding 75)")
+        XCTAssertEqual(store.screen, .step(.schools), "unanswered, as before (BP app onboarding 76)")
         XCTAssertFalse(store.forward)
         store.next(now: day("2026-12-06"))
         XCTAssertEqual(store.screen, .business, "not answered yet, so asked again")
