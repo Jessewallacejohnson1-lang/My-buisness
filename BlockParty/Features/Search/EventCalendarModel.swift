@@ -89,8 +89,11 @@ final class EventCalendarModel {
             show(rows.compactMap(YouCalendar.event(from:)))
         } catch {
             // Leaving the pill mid-read cancels it; that says nothing about the network.
-            guard mine == latest, !Task.isCancelled, !(error is CancellationError) else { return }
-            failed = true
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
+            // An older read's failure counts while nothing is kept: the newer read it gave way to can be cancelled (the
+            // Town feed's Today leaving as a page pushes over it), and its page then kept its grey rows for good (BP app
+            // codebase-health-5 08). A newer read that lands still clears it.
+            if mine == latest || events == nil { failed = true }
         }
     }
 
