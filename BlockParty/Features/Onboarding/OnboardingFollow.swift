@@ -422,7 +422,7 @@ struct OnboardingFollowGrid: View {
             let shown = q.isEmpty ? order
                 : FollowSuggestions.search(FollowSuggestions.ordered(suggestions ?? [], picked: interests, under18: under18), q)
             if shown.isEmpty {
-                Text("No places found")
+                Text(PageNoteCopy.noResults(q))
                     .font(.apple(15))
                     .foregroundStyle(Hue.deepOffWords)
                     .padding(.top, 4)

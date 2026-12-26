@@ -135,7 +135,7 @@ struct GroupKindPage: View {
                     .padding(.top, 12)
                     .frame(minHeight: Metric.picked, alignment: .top)
                     if shown.isEmpty {
-                        Text("No results")
+                        Text(PageNoteCopy.noResults(words))
                             .font(.sans(15))
                             .foregroundStyle(Hue.inkSecondary)
                             .padding(.horizontal, Metric.side)
@@ -475,7 +475,7 @@ struct InviteFriendsView: View {
                     } else if book.friends.isEmpty {
                         footnote("Add friends on the Friends tab to invite them.")
                     } else if shown.isEmpty, !words.isEmpty {
-                        footnote("No results")
+                        footnote(PageNoteCopy.noResults(words))
                     } else if !shown.isEmpty {
                         Text("Friends")
                             .font(.displaySemi(15))

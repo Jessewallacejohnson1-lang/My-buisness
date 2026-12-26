@@ -547,9 +547,8 @@ nonisolated enum Hue {
     /// The +14 at the end of a heap of faces, and its words (`.more`).
     static let crowdMore     = Color(light: 0xEDEBE3, dark: 0x2E2E2A)
     static let crowdMoreWords = Color(light: 0x6E6D68, dark: 0x9C9A93)
-    /// An empty pill's three grey faces, the middle one darker (`.g3`).
+    /// An empty face slot on the Friends faces row.
     static let ghostFace     = Color(light: 0xE5E5E2, dark: 0x2E2E2A)
-    static let ghostFaceMid  = Color(light: 0xD6D6D2, dark: 0x3A3A35)
     static let chatBlock     = Color(hex: 0xED4956)
     /// The line under a chat's bar and over a request's buttons.
     static let chatLine      = Color(light: 0xEDEDED, dark: 0x33332E)

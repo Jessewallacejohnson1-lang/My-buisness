@@ -142,7 +142,7 @@ extension TownPageInfo.Event {
 /// Coming up with nothing in it.
 private struct TownNothingYet: View {
     var body: some View {
-        Text("Nothing coming up")
+        Text(PageNoteCopy.nothingPlanned)
             .font(.sans(15))
             .foregroundStyle(Hue.inkSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -641,7 +641,7 @@ private struct TownPageLists: View {
             }
             if page.events.isEmpty {
                 if asPlace {
-                    Text("No Events coming up.")
+                    Text(PageNoteCopy.nothingPlanned)
                         .font(.sans(16))
                         .foregroundStyle(Hue.inkSecondary)
                 } else {

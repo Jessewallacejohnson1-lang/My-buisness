@@ -1185,7 +1185,7 @@ private struct NoMatch: View {
     let pick: (String) -> Void
 
     var body: some View {
-        Text("No match for \u{201C}\(words)\u{201D}")
+        Text(PageNoteCopy.noResults(words))
             .font(.sansSemibold(15))
             .foregroundStyle(Hue.ink)
             .lineLimit(2)
