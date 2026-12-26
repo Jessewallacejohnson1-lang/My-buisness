@@ -35,12 +35,12 @@ nonisolated enum ReadRetry {
     }
 
     /// Waits, reads, and again, `tries` times or until cancelled (the page leaves, or the read lands and its
-    /// `failed` turns false).
-    static func run(tries: Int = .max, read: () async -> Void,
+    /// `failed` turns false). `from`: the reads already made on this visit, so the steps go on from there.
+    static func run(tries: Int = .max, from start: Int = 0, read: () async -> Void,
                     sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async {
         var done = 0
         while done < tries {
-            do { try await sleep(wait(after: done)) } catch { return }
+            do { try await sleep(wait(after: start + done)) } catch { return }
             guard !Task.isCancelled else { return }
             await read()
             done += 1
@@ -51,10 +51,29 @@ nonisolated enum ReadRetry {
 extension View {
     /// Reads again by itself while `failed` holds and this view is on screen (`ReadRetry`).
     func retryWhileFailed(_ failed: Bool, read: @escaping () async -> Void) -> some View {
-        task(id: failed) {
-            guard failed else { return }
-            await ReadRetry.run(read: read)
-        }
+        modifier(RetryWhileFailed(failed: failed, read: read))
+    }
+}
+
+private struct RetryWhileFailed: ViewModifier {
+    let failed: Bool
+    let read: () async -> Void
+    /// The reads made on this visit: a model that clears `failed` as each read starts restarts the task below, and
+    /// the steps go on from here instead of back to 2 s.
+    @State private var tries = 0
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: failed) {
+                guard failed else { return }
+                await ReadRetry.run(from: tries) {
+                    tries += 1
+                    // Its own task: the read clearing `failed` as it starts (or this view leaving for the loading rows)
+                    // cancels the loop, and a cancelled read sets nothing, so the page kept its grey rows for good.
+                    await Task { await read() }.value
+                }
+            }
+            .onDisappear { tries = 0 }
     }
 }
 

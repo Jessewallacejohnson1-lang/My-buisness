@@ -46,6 +46,12 @@ final class PageNoteTests: XCTestCase {
         XCTAssertEqual(reads, 6)
     }
 
+    func testReadingAgainGoesOnFromTheReadsAlreadyMade() async {
+        var waits: [Duration] = []
+        await ReadRetry.run(tries: 2, from: 2, read: {}, sleep: { waits.append($0) })
+        XCTAssertEqual(waits, [8, 15].map { .seconds($0) })
+    }
+
     func testReadingAgainStopsWhenThePageLeaves() async {
         var reads = 0
         var sleeps = 0

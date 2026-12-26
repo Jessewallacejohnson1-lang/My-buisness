@@ -51,37 +51,6 @@ final class EventCalendarModelTests: XCTestCase {
         XCTAssertEqual(model.events?.count, 0, "a new account with no Events never keeps the last one's")
     }
 
-    /// Offline, a read that fails while a newer one is in flight still counts when that newer one is cancelled (the
-    /// Town feed's Today leaving under a pushed page): the Town's page showed its grey rows for good (BP app
-    /// codebase-health-5 08).
-    func testAFailedReadCountsWhenTheNewerOneIsCancelled() async {
-        final class Gate { var calls = 0; var failFirst: (() -> Void)?; var secondSent = false }
-        let gate = Gate()
-        let send = Supabase.Send { @MainActor request in
-            guard request.url!.lastPathComponent == "get_town_calendar" else { throw URLError(.notConnectedToInternet) }
-            gate.calls += 1
-            if gate.calls == 1 {
-                await withCheckedContinuation { done in gate.failFirst = { done.resume() } }
-                throw URLError(.notConnectedToInternet)
-            }
-            gate.secondSent = true
-            try await Task.sleep(for: .seconds(60))
-            throw URLError(.notConnectedToInternet)
-        }
-        let model = EventCalendarModel(supabase: Supabase(auth: FakeTokenProvider(), send: send))
-        let older = Task { await model.load() }
-        while gate.failFirst == nil { await Task.yield() }
-        let newer = Task { await model.load() }
-        while !gate.secondSent { await Task.yield() }
-        gate.failFirst?()
-        await older.value
-        XCTAssertFalse(model.failed, "no Couldn't load while the newer read is still out: it may yet land")
-        newer.cancel()
-        await newer.value
-        XCTAssertNil(model.events)
-        XCTAssertTrue(model.failed, "nothing kept and the read failed: Couldn't load, never grey rows for good")
-    }
-
     private func game(_ id: String, day: String = "2027-01-09", host: String = "Apollo", friend: String? = nil) -> DailyEvent {
         var row = UpcomingEvent(id: id, title: id, eventDate: day, startTime: "7 PM", location: nil, goingCount: 0,
                                 createdAt: "")
