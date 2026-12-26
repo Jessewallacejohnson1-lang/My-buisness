@@ -19,7 +19,7 @@ final class EventCrowdTests: XCTestCase {
     private func crowd(_ record: HelloItem.Crowd.Record?, confetti: [UInt32]? = nil) -> HelloItem.Crowd {
         HelloItem.Crowd(eventId: "e1", title: "Trivia Night", going: 64, record: record, kind: "place",
                         target: "bad-habit-brewing", name: "Bad Habit Brewing", picture: URL(string: "https://x/p.jpg"),
-                        photo: true, ended: Date(), line: "64 neighbours were Going to Trivia Night", confetti: confetti)
+                        photo: true, ended: Date(), line: "64 neighbors were Going to Trivia Night", confetti: confetti)
     }
 
     func testARecordTakesItsOwnDeckAndAPlainEventItsKinds() {
@@ -82,18 +82,18 @@ final class EventCrowdTests: XCTestCase {
         XCTAssertEqual(CrowdLines.pick(record: .town, what: nil, title: long, going: 212, place: "", phone: p,
                                        fits: { _ in false }), "Most Going ever in \(Town.townPage): 212")
         // The mock's lines fit the smallest phone.
-        XCTAssertLessThanOrEqual(CrowdLines.width("64 neighbours were Going to Trivia Night"), CrowdLines.widest)
+        XCTAssertLessThanOrEqual(CrowdLines.width("64 neighbors were Going to Trivia Night"), CrowdLines.widest)
     }
 
     func testThePillAndTheBell() {
         let thanks = crowd(nil)
         let plain = HelloItem(what: .crowd(thanks), at: Date())
         XCTAssertEqual(plain.id, "crowd:e1")
-        XCTAssertEqual(plain.lead, "64 neighbours were Going to")
+        XCTAssertEqual(plain.lead, "64 neighbors were Going to")
         XCTAssertEqual(plain.row(town: []).name, "Trivia Night")
         XCTAssertEqual(plain.row(town: []).words, ".")
         let said = plain.message(town: [])
-        XCTAssertEqual(said?.text, "64 neighbours were Going to Trivia Night")
+        XCTAssertEqual(said?.text, "64 neighbors were Going to Trivia Night")
         XCTAssertNil(said?.confetti)
         XCTAssertEqual(said?.target, .insights(thanks))
         XCTAssertFalse(plain.yours)

@@ -308,9 +308,9 @@ struct CodeScanner: View {
             case .ready: Scanner(seen: seen).ignoresSafeArea()
             case .off:
                 Hue.paper.ignoresSafeArea()
-                ContactsNote(glyph: "camera", title: "Camera is off",
+                ContactsNote(glyph: "camera", title: "Camera is off.",
                              line: "Allow BlockParty to use the camera to scan a neighbor's code.",
-                             button: "Allow in Settings") {
+                             button: "Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
                 .frame(maxHeight: .infinity)
