@@ -888,7 +888,7 @@ struct CommunityAPI {
     func deletePost(_ id: String, photos: Int) async throws {
         try await db.rest("club_events", method: "DELETE", [("id", "eq.\(id)")], prefer: "return=minimal")
         guard photos > 0, let uid = try? db.userID.lowercased() else { return }
-        // A photo whose delete fails stays in Storage until the nightly sweep takes it (sweep-photos, BP app break-it 34).
+        // ponytail: a photo whose delete fails stays in Storage; sweep orphans if they ever add up.
         do { try await db.removeFiles(bucket: "event-images", paths: (1...photos).map { "\(uid)/\(Self.photoName(id: id, n: $0))" }) } catch {
             Log.network("CommunityAPI: post \(id)'s photos left in Storage: \(error)")
         }
