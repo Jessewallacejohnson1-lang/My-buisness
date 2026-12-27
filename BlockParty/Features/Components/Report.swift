@@ -91,6 +91,12 @@ private struct ReportSurfaces: ViewModifier {
     private var reporter: Reporter { given ?? own }
     /// The last question, kept while the dialog fades so its words don't change.
     @State private var asked: ReportAsk?
+    /// The failure's alert is up.
+    @State private var failedShown = false
+
+    /// How long the reasons dialog takes to go: an alert asked for sooner never shows (a report that fails at once,
+    /// with no signal, 2026-12-26 run). Guessed, past iOS's dismissal of about 0.3 s.
+    private static let dialogGoes: Duration = .milliseconds(500)
 
     func body(content: Content) -> some View {
         content
@@ -105,11 +111,15 @@ private struct ReportSurfaces: ViewModifier {
             } message: { ask in
                 if let message = ask.message { Text(message) }
             }
-            .alert(Reporter.failedTitle, isPresented: Binding(get: { reporter.failed != nil },
-                                                             set: { if !$0 { reporter.failed = nil } })) {
-                Button("OK", role: .cancel) {}
+            .alert(Reporter.failedTitle, isPresented: $failedShown) {
+                Button("OK", role: .cancel) { reporter.failed = nil }
             } message: {
                 Text(FeedStateCopy.retryMessage)
+            }
+            .task(id: reporter.failed?.ask.id) {
+                guard reporter.failed != nil else { return }
+                try? await Task.sleep(for: Self.dialogGoes)
+                if !Task.isCancelled { failedShown = reporter.failed != nil }
             }
             .onChange(of: reporter.asking?.id) { if let ask = reporter.asking { asked = ask } }
             .overlay(alignment: .bottom) { ReportThanks(reporter: reporter) }
