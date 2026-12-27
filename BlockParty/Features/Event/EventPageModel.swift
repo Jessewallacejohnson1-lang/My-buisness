@@ -23,7 +23,8 @@ final class EventPageModel {
         /// The small map's still (inside-cards 19); nil when the style or the tiles couldn't load.
         var map: @MainActor (_ at: CLLocationCoordinate2D, _ size: CGSize, _ scale: CGFloat) async -> UIImage?
 
-        /// The server's, WeatherKit's and Mapbox's, or what a DEBUG flag gives any page in their place, sample or live.
+        /// The server's, WeatherKit's and Mapbox's, or what a DEBUG flag gives in their place, sample or live, on a page whose
+        /// guards in `open` let the read happen (no parts or other places on a game's page).
         @MainActor static func live() -> Reads {
             let api = CommunityAPI(.app)
             return Reads(parts: { id in

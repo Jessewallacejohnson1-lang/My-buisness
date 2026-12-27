@@ -344,9 +344,9 @@ nonisolated enum LaunchFlags {
         /// the organ recital, `e5` the council meeting, `e6` the choral concert, `e7` the pancake breakfast
         /// (`-town-spots` adds their days and places).
         case openEvent = "-open-event"
-        /// `-event-more-places "A|B"` gives any Event page opened (for example with `-open-event`) those places after
-        /// its first, as a neighbour's Event at several places shows them, without reading them from the server
-        /// (town-feed 54).
+        /// `-event-more-places "A|B"` gives any neighbour's own Event page opened (for example with `-open-event`; never a
+        /// game's or a found one's) those places after its first, as a neighbour's Event at several places shows them,
+        /// without reading them from the server (town-feed 54).
         case eventMorePlaces = "-event-more-places"
         /// `-event-weather` gives the Location of any Event page that would show weather, and Search's map card
         /// (happening-now 12), a sample hour (snow, 22°) and a
@@ -616,13 +616,13 @@ nonisolated enum LaunchFlags {
         case townToday = "-town-today"
         /// `-town-part` (with `-town-samples`) gives the first sample card (`e1`) and the photo-less City Council card
         /// (`e5`) an artist talk that began 10 minutes before launch, so both read "Now · Artist talk" behind the green
-        /// dot (happening-now 04). Any Event page opened under it, sample or live, lists five sample parts in its
+        /// dot (happening-now 04). Any Event page but a game's opened under it, sample or live, lists five sample parts in its
         /// Schedule: an opening that ended 2 hours ago (faded), the talk "Now", a reception "In 20 min", a film night
         /// tomorrow and the Student Showcase the day after, with the ended one behind "See all", since four are still
         /// to come (happening-now 06). They fall on three days, so the Schedule is the day row (event-schedule 02),
         /// opening on today. `-town-part-day` wins on the Event page when both are passed.
         case townPart = "-town-part"
-        /// `-town-part-day` gives any Event page opened, sample or live, five parts all today instead (it wins over
+        /// `-town-part-day` gives any Event page opened but a game's, sample or live, five parts all today instead (it wins over
         /// `-town-part`), so the Schedule is the list: one ended (faded, the Luminary walk), one "Now" (Santa arrives),
         /// one "In 20 min" (Carolers) and two later (Letters to Santa, Live music) (event-schedule 02). A part not
         /// wholly on today is left out: late in the evening the later ones that would run past midnight, and just after
