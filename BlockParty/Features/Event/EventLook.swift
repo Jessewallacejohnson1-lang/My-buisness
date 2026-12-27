@@ -176,9 +176,9 @@ enum EventLook {
     static let barTopRise: CGFloat = 8
     static let barTopSwap = 0.2
     static let barTopWait = 0.18
-    /// The foot of that bar under the page's safe area, Back's middle and half a 46 pt bar; how far back up the page
-    /// the bar turns round; its own deeper fade.
-    nonisolated static let barTopFoot: CGFloat = 44.5
+    /// The foot of that bar below Back's middle, half the mock's 46 pt bar; how far back up the page the bar turns
+    /// round; its own deeper fade.
+    nonisolated static let barTopHalf: CGFloat = 23
     nonisolated static let barTopSlack: CGFloat = 24
     static let barTopFade: CGFloat = 140
     static let barTopFadeSolid: CGFloat = 0.78
@@ -1327,13 +1327,12 @@ struct EventBarMover: View {
                 // faint. Apple's Liquid Glass over a white layer that keeps it light, the tab bar's way (TabBar), since
                 // the glass alone darkens over dark content. None beside Back: `.identity`, so the bar stays one view.
                 .glassEffect(up ? .identity : .regular, in: Capsule())
+                // Faded, not removed, so it rides up with the bar as it goes (the mock's glass): it isn't glass.
                 .background {
-                    if !up {
-                        Capsule()
-                            .fill(Hue.surface.opacity(Metric.barWhite))
-                            .allowsHitTesting(false)
-                            .transition(.opacity)
-                    }
+                    Capsule()
+                        .fill(Hue.surface.opacity(Metric.barWhite))
+                        .opacity(up ? 0 : 1)
+                        .allowsHitTesting(false)
                 }
                 .padding(.leading, up ? EventLook.barTopLeading : Metric.inset)
                 .padding(.trailing, up ? EventLook.barTopTrailing : Metric.inset)

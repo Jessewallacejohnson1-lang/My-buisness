@@ -269,12 +269,13 @@ struct EventPage: View {
             LeftOff.pageY[item.id] = y
         }
         // The Attend bar's place (inside-cards 46), a switch and never a size: the inset under it stays as tall.
-        .onScrollGeometryChange(for: BarPlace.self) { [scrolled, safeTop] in
-            Self.barPlace(offset: $0.contentOffset.y,
+        .onScrollGeometryChange(for: BarPlace.self) { [scrolled] in
+            // Back's middle is 0 until it's laid out: no line to count from before.
+            scrolled.backMiddle == 0 ? .foot : Self.barPlace(offset: $0.contentOffset.y,
                           // The furthest it rests: the container is already inside the insets (measured: an
                           // Event page under the bar stops at its content less its container, 233 of 1053 - 820).
                           end: $0.contentSize.height - $0.containerSize.height - $0.contentInsets.top,
-                          titleFoot: scrolled.titleFoot, barFoot: safeTop + EventLook.barTopFoot)
+                          titleFoot: scrolled.titleFoot, barFoot: scrolled.backMiddle + EventLook.barTopHalf)
         } action: { _, place in
             if place != .between { scrolled.barUp = place == .top }
         }
