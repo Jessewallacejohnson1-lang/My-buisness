@@ -268,6 +268,16 @@ struct EventPage: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
             LeftOff.pageY[item.id] = y
         }
+        // The Attend bar's place (inside-cards 46), a switch and never a size: the inset under it stays as tall.
+        .onScrollGeometryChange(for: BarPlace.self) { [scrolled, safeTop] in
+            Self.barPlace(offset: $0.contentOffset.y,
+                          // The furthest it rests: the container is already inside the insets (measured: an
+                          // Event page under the bar stops at its content less its container, 233 of 1053 - 820).
+                          end: $0.contentSize.height - $0.containerSize.height - $0.contentInsets.top,
+                          titleFoot: scrolled.titleFoot, barFoot: safeTop + EventLook.barTopFoot)
+        } action: { _, place in
+            if place != .between { scrolled.barUp = place == .top }
+        }
         .onScrollGeometryChange(for: CGFloat.self) { $0.visibleRect.maxY - $0.contentInsets.bottom } action: { _, foot in
             visibleBottom = foot
         }
@@ -402,6 +412,10 @@ struct EventPage: View {
                 }
                 .allowsHitTesting(false)
                     .accessibilityHidden(true)
+                // Deeper once the Attend bar is up there, so the Event's name reads over what scrolls under it.
+                if game == nil {
+                    EventBarUpFade(scrolled: scrolled, color: top)
+                }
             }
         }
         .overlay(alignment: .top) {
@@ -1024,6 +1038,7 @@ struct EventPage: View {
             .padding(.top, EventLook.titleTop)
             // Without the flyer's credit, the title still sits where it does under a flyer alone (town-feed 59).
             .padding(.top, swipeFlyer == nil || item.flyerCredit != nil ? 0 : EventLook.creditLine * flyerIn)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).maxY } action: { scrolled.titleFoot = $0 }
 
         let date = Self.dateLine(current)
         let price = Self.priceLine(ages: item.ages, price: item.price)
@@ -1177,6 +1192,7 @@ struct EventPage: View {
                 // Called off, VoiceOver says so with the title: the bar's red pill comes last.
                 .accessibilityValue(item.cancelled ? "Canceled" : "")
                 .padding(.top, EventLook.musicTitleTop)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).maxY } action: { scrolled.titleFoot = $0 }
             musicButtons
         }
     }
@@ -1494,6 +1510,7 @@ struct EventPage: View {
     /// in top right corner").
     private var lookButtons: some View {
         TopBack(.dim) { dismiss() }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { scrolled.backMiddle = $0 }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, PageMetric.backLead)
     }
@@ -1677,21 +1694,35 @@ struct EventPage: View {
 
     // MARK: The bar
 
+    /// Where the Attend bar goes (inside-cards 46): `between` keeps it where it is, so it never flickers at the line.
+    nonisolated enum BarPlace { case foot, between, top }
+
+    /// Beside Back once the Event's name has gone under it, as the App Store's Get; back at the foot 24 pt before that.
+    /// A page that ends too soon keeps it at the foot, a bounce past its end not counting. Every value in the
+    /// page's own points.
+    nonisolated static func barPlace(offset: CGFloat, end: CGFloat, titleFoot: CGFloat, barFoot: CGFloat) -> BarPlace {
+        guard titleFoot > 0 else { return .foot }
+        let past = min(offset, end) - (titleFoot - barFoot)
+        return past > 0 ? .top : past > -EventLook.barTopSlack ? .between : .foot
+    }
+
     /// Meetup's capsule floating over the page: an Event's faces, send and white Attend (`EventBar`), a game's
     /// RSVP words and its team's Attend as before (`RSVPArea`, inside-cards 21). The send and Invite open what
     /// the top share did. Under it the page fades to its foot, so words never run hard into its edge or the
     /// home bar.
-    private func rsvpBar(_ words: RSVPWords) -> some View {
-        Group {
-            if game == nil {
-                EventBar(item: current, words: words) { ShareCenter.shared.present(.event(item)) }
-            } else {
-                RSVPArea(item: current, words: words, size: .page, yellow: true, tint: game.flatMap { GameMatchup.attend($0) }) {
-                    ShareCenter.shared.present(.event(item))
-                }
-                .padding(.leading, Metric.barWordsInset)
+    @ViewBuilder private func rsvpBar(_ words: RSVPWords) -> some View {
+        // A game's page and an Event's fade to their near-black foot (game-card 08); a no-photo Event's to its
+        // ground's foot.
+        let foot = sun ? Color(hex: musicGround.low) : Hue.gameNight
+        if game == nil {
+            EventBarMover(item: current, words: words, scrolled: scrolled, foot: foot) {
+                ShareCenter.shared.present(.event(item))
             }
-        }
+        } else {
+            RSVPArea(item: current, words: words, size: .page, yellow: true, tint: game.flatMap { GameMatchup.attend($0) }) {
+                ShareCenter.shared.present(.event(item))
+            }
+            .padding(.leading, Metric.barWordsInset)
             .padding(.trailing, Metric.barPillInset)
             // 57 pt at the default text size; larger text grows it rather than spilling out.
             .padding(.vertical, Metric.barPillInset)
@@ -1699,26 +1730,11 @@ struct EventPage: View {
             // The whole capsule takes a touch, so one between the words and the pill never reaches
             // the page under it (rsvp-and-groups 06 found a Group page's link opening that way).
             .contentShape(Capsule())
-            // A little glass, as Meetup's (Jesse at Check-in 2): the words behind it show through
-            // blurred and faint. Apple's Liquid Glass over a white layer that keeps it light,
-            // the tab bar's way (TabBar), since the glass alone darkens over dark content.
-            .glassEffect(.regular, in: Capsule())
-            .background {
-                Capsule()
-                    .fill(Hue.surface.opacity(Metric.barWhite))
-                    .allowsHitTesting(false)
-            }
+            .background { EventBarGlass() }
             .padding(.horizontal, Metric.inset)
             .padding(.bottom, Metric.barBottom)
-            .background {
-                // A game's page and an Event's fade to their near-black foot (game-card 08); a no-photo Event's to its
-                // ground's foot.
-                let foot = sun ? Color(hex: musicGround.low) : Hue.gameNight
-                LinearGradient(colors: [foot.opacity(0), foot], startPoint: .top, endPoint: .bottom)
-                    .padding(.top, -Metric.fadeAboveBar)
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
-            }
+            .background { EventBarFade(foot: foot) }
+        }
     }
 
     /// Takes a picture that failed out, so the next takes its place.
@@ -2072,8 +2088,16 @@ private struct AddToCalendar: UIViewControllerRepresentable {
 }
 
 extension EventPage {
-    /// Whether the page has left its top (`Metric.scrolledAfter`).
-    @Observable final class Scrolled { var on = false }
+    /// Whether the page has left its top (`Metric.scrolledAfter`), and whether its Attend bar is up beside Back
+    /// (`barPlace`).
+    @Observable final class Scrolled {
+        var on = false
+        var barUp = false
+        /// The foot of the Event's name in the page's own coordinates, and Back's middle on the screen: what the bar's
+        /// place is counted from.
+        @ObservationIgnored var titleFoot: CGFloat = 0
+        var backMiddle: CGFloat = 0
+    }
 }
 
 /// A top fade that comes in once the page leaves its top. Its own view, so only it runs again at the switch.

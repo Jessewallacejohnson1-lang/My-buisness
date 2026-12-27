@@ -167,6 +167,23 @@ enum EventLook {
     static let sendGlyph: CGFloat = 20
     static let sendGap: CGFloat = 6
     static let sendFold: CGFloat = 60
+    /// The bar beside Back once the page is scrolled past the Event's name (inside-cards 46, mock B): the name 10 pt
+    /// from Back (the mock's 63 pt was beside the old 34 pt Back), 16 pt over the day and time at 13, Attend the Town
+    /// card's 38 pt pill 20 from the side.
+    static let barTopLeading: CGFloat = PageMetric.backLead + PageMetric.tapMin + 10
+    static let barTopTrailing: CGFloat = 20
+    static let barTopName: CGFloat = 16
+    static let barTopRise: CGFloat = 8
+    static let barTopSwap = 0.2
+    static let barTopWait = 0.18
+    /// The foot of that bar under the page's safe area, Back's middle and half a 46 pt bar; how far back up the page
+    /// the bar turns round; its own deeper fade.
+    nonisolated static let barTopFoot: CGFloat = 44.5
+    nonisolated static let barTopSlack: CGFloat = 24
+    static let barTopFade: CGFloat = 140
+    static let barTopFadeSolid: CGFloat = 0.78
+    /// The glide between the two (the mock's curve: 92% there at a third of a second).
+    static let barGlide: Animation = .smooth(duration: 0.5)
     /// Once the page scrolls, the top colour fades in under the clock: whole to 45% of 118 pt, gone at its end.
     static let topFade: CGFloat = 118
     static let topFadeSolid: CGFloat = 0.45
@@ -1173,6 +1190,9 @@ struct EventMoreThisWeek: View {
 struct EventBar: View {
     let item: FeedCardItem
     let words: RSVPWords
+    /// Beside Back (inside-cards 46): the Event's name over its day and time in place of the faces, the count and the
+    /// send, and the smaller Attend.
+    var up = false
     /// The send's tap and Invite's: what the top share opened (`ShareCenter`).
     let onShare: () -> Void
 
@@ -1189,56 +1209,180 @@ struct EventBar: View {
         let you = words.top != nil && actions.going(item).isGoing
         let faces = you || !friends.isEmpty
         HStack(spacing: 0) {
-            HStack(spacing: -FriendFaces.overlap) {
-                if you {
-                    Avatar(avatarUrl: profile?.avatarUrl, size: FriendFaces.side)
-                        .overlay(FaceShape().strokeBorder(Hue.paper, lineWidth: 1.5))
-                        .zIndex(1)
-                        .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
-                }
-                if !friends.isEmpty { FriendFaces(friends: friends) }
-            }
-            .accessibilityHidden(true)
-            .padding(.trailing, faces ? EventLook.barFacesGap : 0)
-
-            // "You're going!" and the day cross-fade in over what was there; a count rolls.
             ZStack(alignment: .leading) {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let top = words.top {
-                        Text(top)
-                            .font(.displaySemi(EventLook.barWords))
-                            .foregroundStyle(ink)
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                    }
-                    if let second = words.second {
-                        if words.canLeave {
-                            RSVPArea.leave(second, size: .card, hint: "Takes you off the going list", tint: dim) {
-                                actions.toggleGoing(item)
+                if up {
+                    name.transition(.asymmetric(
+                        insertion: .opacity.combined(with: .offset(y: reduceMotion ? 0 : EventLook.barTopRise))
+                            .animation(EventLook.barGlide.delay(reduceMotion ? 0 : EventLook.barTopWait)),
+                        removal: .opacity.animation(.easeOut(duration: EventLook.barTopSwap))))
+                } else {
+                    HStack(spacing: 0) {
+                        HStack(spacing: -FriendFaces.overlap) {
+                            if you {
+                                Avatar(avatarUrl: profile?.avatarUrl, size: FriendFaces.side)
+                                    .overlay(FaceShape().strokeBorder(Hue.paper, lineWidth: 1.5))
+                                    .zIndex(1)
+                                    .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
                             }
-                        } else {
-                            Text(second)
-                                .font(.sans(EventLook.barTime))
-                                .foregroundStyle(dim)
+                            if !friends.isEmpty { FriendFaces(friends: friends) }
                         }
+                        .accessibilityHidden(true)
+                        .padding(.trailing, faces ? EventLook.barFacesGap : 0)
+
+                        // "You're going!" and the day cross-fade in over what was there; a count rolls.
+                        ZStack(alignment: .leading) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                if let top = words.top {
+                                    Text(top)
+                                        .font(.displaySemi(EventLook.barWords))
+                                        .foregroundStyle(ink)
+                                        .monospacedDigit()
+                                        .contentTransition(.numericText())
+                                }
+                                if let second = words.second {
+                                    if words.canLeave {
+                                        RSVPArea.leave(second, size: .card, hint: "Takes you off the going list", tint: dim) {
+                                            actions.toggleGoing(item)
+                                        }
+                                    } else {
+                                        Text(second)
+                                            .font(.sans(EventLook.barTime))
+                                            .foregroundStyle(dim)
+                                    }
+                                }
+                            }
+                            .lineLimit(1)
+                            .id(words.goingLine ? 0 : words.top?.hasSuffix(" going") == true ? 1 : 2)
+                            .transition(.opacity.animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip)))
+                        }
+                        .layoutPriority(1)
                     }
+                    .transition(.opacity.animation(.easeOut(duration: EventLook.barTopSwap)))
                 }
-                .lineLimit(1)
-                .id(words.goingLine ? 0 : words.top?.hasSuffix(" going") == true ? 1 : 2)
-                .transition(.opacity.animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip)))
             }
             .layoutPriority(1)
 
             Spacer(minLength: EventLook.barFacesGap)
 
-            AttendPill(item: item, words: words, size: .page, onInvite: onShare, white: true,
-                       send: EventSendButton(action: onShare))
+            AttendPill(item: item, words: words, size: up ? .card : .page, onInvite: onShare, white: true,
+                       send: up ? nil : EventSendButton(action: onShare))
+                // A long name gives way, never Attend's word.
+                .fixedSize(horizontal: true, vertical: false)
         }
-        .padding(.leading, faces ? EventLook.barFacesInset : EventPage.Metric.barWordsInset)
+        .padding(.leading, up ? 0 : faces ? EventLook.barFacesInset : EventPage.Metric.barWordsInset)
         // Your face springs in and out, the friends and words making room with it (the mock's spring: a little past).
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.62),
                    value: you)
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: actions.going(item).count)
+    }
+
+    /// Hidden from VoiceOver, which has the page's own title and date.
+    private var name: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(item.title)
+                .font(.displaySemi(EventLook.barTopName))
+            if let when = EventPage.dateLine(item)?.oneLine {
+                Text(when)
+                    .font(.sans(EventLook.barTime))
+                    .foregroundStyle(.white.opacity(EventLook.dim))
+            }
+        }
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Where an Event page's Attend bar sits: today's capsule at the foot, or beside Back once the page is scrolled past the
+/// Event's name, as the App Store's Get (inside-cards 46; Jesse, 2026-12-26: "goes to top when scrolled down", mock B).
+/// One bar that glides between the two, so a scroll that turns round turns it round. It holds its place at the foot
+/// while it's up: the page's inset is that place, and it must not change with the scroll (swift-traps). Its own view,
+/// so only it runs again at the switch.
+struct EventBarMover: View {
+    let item: FeedCardItem
+    let words: RSVPWords
+    let scrolled: EventPage.Scrolled
+    let foot: Color
+    let onShare: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The bar's place at the foot, on the screen: its middle and its height.
+    @State private var middle: CGFloat = 0
+    @State private var height: CGFloat?
+    private typealias Metric = EventPage.Metric
+
+    var body: some View {
+        // Back's middle is 0 until it's laid out: no travel before.
+        let up = scrolled.barUp && scrolled.backMiddle > 0
+        ZStack {
+            EventBar(item: item, words: words, up: up, onShare: onShare)
+                .padding(.trailing, up ? 0 : Metric.barPillInset)
+                // 57 pt at the default text size; larger text grows it rather than spilling out.
+                .padding(.vertical, up ? 0 : Metric.barPillInset)
+                .frame(minHeight: Metric.barHeight)
+                // The whole capsule takes a touch, so one between the words and the pill never reaches
+                // the page under it (rsvp-and-groups 06 found a Group page's link opening that way).
+                .contentShape(Capsule())
+                // Removed, never dimmed: it's glass (swift-traps).
+                .background { if !up { EventBarGlass().transition(.opacity) } }
+                .padding(.leading, up ? EventLook.barTopLeading : Metric.inset)
+                .padding(.trailing, up ? EventLook.barTopTrailing : Metric.inset)
+                .offset(y: up ? scrolled.backMiddle - middle : 0)
+                // Reduce Motion: a cross-fade between the two places, no travel.
+                .id(reduceMotion && up)
+                .transition(.opacity)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !up { height = $0 } }
+        .frame(height: up ? height : nil)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { middle = $0 }
+        .padding(.bottom, Metric.barBottom)
+        .background { EventBarFade(foot: foot).opacity(up ? 0 : 1) }
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : EventLook.barGlide, value: up)
+    }
+}
+
+/// The deeper fade under the Event's name while the bar is up. Its own view, so only it runs again at the switch.
+struct EventBarUpFade: View {
+    let scrolled: EventPage.Scrolled
+    let color: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Color.clear
+            .overlay(alignment: .top) {
+                LinearGradient(stops: [.init(color: color, location: 0), .init(color: color, location: EventLook.barTopFadeSolid),
+                                       .init(color: color.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: EventLook.barTopFade)
+            }
+            .ignoresSafeArea(edges: .top)
+            .opacity(scrolled.barUp ? 1 : 0)
+            .animation(reduceMotion ? nil : Motion.smooth, value: scrolled.barUp)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The bar's ground: a little glass, as Meetup's (Jesse at Check-in 2): the words behind it show through blurred and
+/// faint. Apple's Liquid Glass over a white layer that keeps it light, the tab bar's way (TabBar), since the glass
+/// alone darkens over dark content.
+struct EventBarGlass: View {
+    var body: some View {
+        Capsule()
+            .fill(Hue.surface.opacity(EventPage.Metric.barWhite))
+            .overlay { Color.clear.glassEffect(.regular, in: Capsule()) }
+            .allowsHitTesting(false)
+    }
+}
+
+/// Under the bar the page fades to its foot, so words never run hard into the bar's edge or the home bar.
+struct EventBarFade: View {
+    let foot: Color
+
+    var body: some View {
+        LinearGradient(colors: [foot.opacity(0), foot], startPoint: .top, endPoint: .bottom)
+            .padding(.top, -EventPage.Metric.fadeAboveBar)
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
     }
 }
 

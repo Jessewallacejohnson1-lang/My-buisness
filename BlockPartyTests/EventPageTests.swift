@@ -16,6 +16,23 @@ import XCTest
 @MainActor
 final class EventPageTests: XCTestCase {
 
+    /// The Attend bar goes beside Back once the Event's name is under it, and back 24 pt before (inside-cards 46).
+    func testTheAttendBarGoesUpOnceTheNameIsUnderIt() {
+        // The name's foot at 426, the bar's at 106: the line is 320 down.
+        let place = { (offset: CGFloat, end: CGFloat) in
+            EventPage.barPlace(offset: offset, end: end, titleFoot: 426, barFoot: 106)
+        }
+        XCTAssertEqual(place(0, 900), .foot)
+        XCTAssertEqual(place(296, 900), .foot, "24 pt before the line")
+        XCTAssertEqual(place(297, 900), .between)
+        XCTAssertEqual(place(320, 900), .between, "on the line: as it was")
+        XCTAssertEqual(place(321, 900), .top)
+        XCTAssertEqual(place(-80, 900), .foot, "pulled down")
+        XCTAssertEqual(place(400, 280), .foot, "a short page's bounce past its end")
+        XCTAssertEqual(place(500, -40), .foot, "a page that doesn't scroll")
+        XCTAssertEqual(EventPage.barPlace(offset: 500, end: 900, titleFoot: 0, barFoot: 106), .foot, "no name laid out yet")
+    }
+
     /// Luma's temperature in whole degrees, in the unit the phone's region uses (inside-cards 38).
     func testTheTemperatureReadsAsLumasInThePhonesUnit() {
         let cold = Measurement(value: -5.6, unit: UnitTemperature.celsius)
