@@ -16,6 +16,10 @@ final class SignInFlowTests: XCTestCase {
     /// What the screen hands in: Apple's sheet answers a token, the web sheet comes back with a code.
     private let screen = SignInScreen(apple: { _ in (Data("apple.token".utf8), nil, nil) },
                                       web: { _, _ in URL(string: "blockparty://auth-callback?code=c1")! })
+    /// The same, Apple's code with its token.
+    private var apple: SignInScreen {
+        SignInScreen(apple: { _ in (Data("apple.token".utf8), nil, Data("apple-code".utf8)) }, web: screen.web)
+    }
 
     /// A phone of its own on a fake server: the steps, the boxes, the account and the flow between them.
     @MainActor
@@ -53,6 +57,29 @@ final class SignInFlowTests: XCTestCase {
         }
 
         func sent(_ path: String) -> Int { server.requests.filter { $0.url!.lastPathComponent == path }.count }
+
+        /// What each delete of an account sent.
+        var deletes: [[String: String]] {
+            server.requests.filter { $0.url!.lastPathComponent == "delete-account" }
+                .compactMap { $0.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String] }
+        }
+
+        /// On to Birthday, 10 years old, and its Next: "Come back when you're 13" is up.
+        func saysTen() {
+            for _ in 0..<10 where store.step.rawValue < OnboardingStep.birthday.rawValue { store.next() }
+            store.birthday = Calendar.current.date(byAdding: .year, value: -10, to: .now)
+            store.next()
+            XCTAssertTrue(store.tooYoung)
+        }
+
+        /// Back on the first question, and the sign-out it sends (5 s at most).
+        func backOut() async {
+            for _ in 0..<10 where store.step != store.firstQuestion { store.next() }
+            flow.back()
+            XCTAssertEqual(store.step, .welcome, "the Welcome at once")
+            for _ in 0..<1000 where sent("logout") == 0 { try? await Task.sleep(for: .milliseconds(5)) }
+            XCTAssertFalse(auth.isSignedIn, "signed out")
+        }
 
         /// Waits, 5 s at most, until the held friends read has reached the gate.
         func friendsReadIsHeld() async {
@@ -96,7 +123,7 @@ final class SignInFlowTests: XCTestCase {
     func testFacebookFillsANewAccountOnly() async {
         let new = phone(row: noRow)
         await new.flow.signIn(.facebook, on: screen)
-        await new.flow.friendsRead?.value
+        await new.store.friendsRead?.value
         XCTAssertEqual(new.graphReads, 1)
         XCTAssertEqual([new.store.firstName, new.store.lastName], ["Avery", "Lund"], "Facebook's name fills the Name step")
         XCTAssertTrue(new.store.facebookLinked)
@@ -105,7 +132,7 @@ final class SignInFlowTests: XCTestCase {
 
         let back = phone(row: onboarded)
         await back.flow.signIn(.facebook, on: screen)
-        XCTAssertNil(back.flow.friendsRead, "no friends read")
+        XCTAssertNil(back.store.friendsRead, "no friends read")
         XCTAssertEqual(back.graphReads, 0, "no Graph read")
         XCTAssertEqual(back.sent("facebook-friends"), 0)
         XCTAssertEqual(back.store.firstName, "")
@@ -149,7 +176,7 @@ final class SignInFlowTests: XCTestCase {
         for _ in 0..<10 where late.store.step.rawValue < OnboardingStep.birthday.rawValue { late.store.next() }
         XCTAssertEqual(late.store.step, .birthday)
         late.gate.open()
-        await late.flow.friendsRead?.value
+        await late.store.friendsRead?.value
         XCTAssertEqual(late.sent("facebook-friends"), 1, "the read went")
         XCTAssertEqual(late.store.facebookFriends, [], "and its answer was dropped")
 
@@ -160,7 +187,7 @@ final class SignInFlowTests: XCTestCase {
         for _ in 0..<10 where early.store.step.rawValue < OnboardingStep.gender.rawValue { early.store.next() }
         XCTAssertEqual(early.store.step, .gender, "the step before Birthday (onboarding 73)")
         early.gate.open()
-        await early.flow.friendsRead?.value
+        await early.store.friendsRead?.value
         XCTAssertEqual(early.store.facebookFriends.map(\.name), ["Sam Rivera"], "before Birthday it lands")
     }
 
@@ -169,17 +196,75 @@ final class SignInFlowTests: XCTestCase {
     func testLogInAnotherWayDeletesTheEmptyAccountWithApplesCode() async {
         let phone = phone(row: noRow)
         phone.store.open(.logIn)
-        let apple = SignInScreen(apple: { _ in (Data("apple.token".utf8), nil, Data("apple-code".utf8)) }, web: screen.web)
         await phone.flow.signIn(.apple, on: apple)
         XCTAssertNotNil(phone.store.noAccount)
         await phone.flow.deleteEmptyAccount(on: apple)
-        let deletes = phone.server.requests.filter { $0.url!.lastPathComponent == "delete-account" }
-        XCTAssertEqual(deletes.compactMap { $0.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: String] },
-                       [["apple_code": "apple-code"]])
+        XCTAssertEqual(phone.deletes, [["apple_code": "apple-code"]])
         XCTAssertFalse(phone.auth.isSignedIn, "signed out")
         XCTAssertNil(phone.store.noAccount, "the sheet is gone")
         XCTAssertEqual(phone.store.account, .logIn, "and Log in stays")
         XCTAssertNil(phone.flow.noAccountLine)
+    }
+
+    /// Back on the first question signs out and keeps the account, for Log in. A Facebook friends answer that lands
+    /// after it is dropped: the next sign-up on this phone isn't theirs (BP app codebase-health-5 03).
+    func testBackSignsOutAndDropsALateFriendsAnswer() async {
+        let phone = phone(row: noRow)
+        phone.friendsHeld = true
+        await phone.flow.signIn(.facebook, on: screen)
+        await phone.friendsReadIsHeld()
+        await phone.backOut()
+        XCTAssertEqual(phone.deletes, [], "the account is kept")
+        phone.gate.open()
+        await phone.store.friendsRead?.value
+        XCTAssertEqual(phone.store.facebookFriends, [])
+        XCTAssertFalse(phone.store.facebookLinked)
+    }
+
+    /// Under 13's Close deletes the account made before Birthday, with Apple's code, signs out, and the Welcome is
+    /// back with no answers kept. Not gone: the page stays, signed in, says so, and Close tries again with the same code.
+    func testUnder13sCloseDeletesTheAccountAndStartsOver() async {
+        let phone = phone(row: noRow)
+        await phone.flow.signIn(.apple, on: apple)
+        phone.saysTen()
+        phone.server.answers["delete-account"] = .init(status: 500, body: "{}")
+        await phone.flow.closeTooYoung(on: apple)
+        XCTAssertTrue(phone.flow.closeFailed)
+        XCTAssertEqual(phone.flow.closeFailures, 1)
+        XCTAssertTrue(phone.store.tooYoung, "the page stays")
+        XCTAssertTrue(phone.auth.isSignedIn)
+
+        phone.server.answers["delete-account"] = nil
+        await phone.flow.closeTooYoung(on: apple)
+        XCTAssertEqual(phone.deletes, [["apple_code": "apple-code"], ["apple_code": "apple-code"]])
+        XCTAssertFalse(phone.flow.closeFailed)
+        XCTAssertFalse(phone.auth.isSignedIn, "signed out")
+        XCTAssertFalse(phone.store.tooYoung)
+        XCTAssertEqual(phone.store.step, .welcome)
+        XCTAssertNil(phone.store.birthday)
+    }
+
+    /// An Apple sign-up, Back, then another account, by Facebook or by email: its delete never sends the Apple
+    /// account's code (BP app codebase-health-5 03).
+    func testApplesCodeNeverGoesWithAnotherAccountsDelete() async {
+        for way in ["facebook", "email"] {
+            let phone = phone(row: noRow)
+            await phone.flow.signIn(.apple, on: apple)
+            await phone.backOut()
+            phone.server.answers["token"] = .init(body: session.replacingOccurrences(of: #""id":"u1""#, with: #""id":"u2""#))
+            if way == "facebook" {
+                await phone.flow.signIn(.facebook, on: apple)
+            } else {
+                phone.store.open(.logIn)
+                phone.form.email = "avery@example.com"
+                phone.form.password = "joetown!"
+                await phone.flow.submit(on: apple)
+            }
+            XCTAssertEqual(phone.auth.userId, "u2", way)
+            phone.saysTen()
+            await phone.flow.closeTooYoung(on: apple)
+            XCTAssertEqual(phone.deletes, [[:]], "\(way): the delete goes, with no code")
+        }
     }
 
     /// "You already have an account" turns Create account into Log in before its way in runs, so a sign-in with no

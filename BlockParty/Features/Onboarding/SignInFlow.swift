@@ -86,15 +86,16 @@ extension SignInDoors {
     static func phone(auth: AuthStore, profile: ProfileModel, supabase: Supabase, noSignal: @escaping () async -> Bool,
                       graph: @escaping (String) async -> (FacebookProfile, Data?)) -> SignInDoors {
         /// This launch's last Apple sign-in code, so deleting an account it just made takes BlockParty off Apple's
-        /// list (good for about 5 minutes). Kept until the account is gone, so a try that never reached the server
-        /// sends it again.
-        final class Kept { var appleCode: Data? }
+        /// list (good for about 5 minutes), and whose account it is: after Back's Log out another account can sign in,
+        /// and its delete never sends it. Kept until the account is gone, so a try that never reached the server sends
+        /// it again.
+        final class Kept { var apple: (code: Data, account: String)? }
         let kept = Kept()
         /// The one delete (`ProfileModel`, BP app codebase-health-5 01), with Apple's code when the sign-in was Apple's.
         let delete: (() -> Void) async -> Bool = { gone in
-            let code = kept.appleCode.flatMap { String(data: $0, encoding: .utf8) }
+            let code = kept.apple.flatMap { $0.account == auth.userId ? String(data: $0.code, encoding: .utf8) : nil }
             guard await profile.deleteAccount(appleCode: code, gone: gone) else { return false }
-            kept.appleCode = nil
+            kept.apple = nil
             return true
         }
         return SignInDoors(
@@ -102,11 +103,14 @@ extension SignInDoors {
                 if await noSignal() { return .refused(AuthStore.Words.offline) }
                 switch way {
                 case .apple:
-                    return await auth.signInWithApple { request in
+                    var code: Data?
+                    let outcome = await auth.signInWithApple { request in
                         guard let answer = try await screen.apple(request) else { return (nil, nil) }
-                        kept.appleCode = answer.code
+                        code = answer.code
                         return (answer.token, answer.name)
                     }
+                    if case .signedIn = outcome, let code, let account = auth.userId { kept.apple = (code, account) }
+                    return outcome
                 case .google:
                     return await auth.signInWithGoogle { try await screen.web($0, GoogleSignIn.scheme) }
                 case .facebook:
@@ -202,8 +206,6 @@ final class SignInFlow {
     private(set) var closing = false
     private(set) var closeFailed = false
     private(set) var closeFailures = 0
-    /// The Facebook friends read that is out, or that last went.
-    @ObservationIgnored private(set) var friendsRead: Task<Void, Never>?
     /// What "You already have an account" does once it has closed: Apple's and Google's sheets wait for it to go.
     @ObservationIgnored private var afterTaken: (() -> Void)?
 
@@ -415,8 +417,8 @@ final class SignInFlow {
     private func fillFromFacebook() async {
         guard let token = auth.facebookToken else { store.facebookLinked = true; return }
         // The friends read starts first, beside the profile's, so it lands before Birthday more often.
-        friendsRead = Task { [store, doors] in
-            guard let friends = await doors.facebookFriends(token) else { return }
+        store.friendsRead = Task { [store, doors] in
+            guard let friends = await doors.facebookFriends(token), !Task.isCancelled else { return }
             // An answer after Birthday would add a dash mid-flow: too late, the step is skipped.
             guard store.step.rawValue < OnboardingStep.birthday.rawValue else { return }
             store.facebookFriends = friends

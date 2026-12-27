@@ -257,6 +257,9 @@ final class OnboardingStore {
     }
     /// The event answer's read while it is out.
     private(set) var eventRead: Task<Void, Never>?
+    /// The Facebook friends read that is out, or that last went (`SignInFlow`). A clean Welcome (`reset`) cancels it, so
+    /// a late answer is never the next sign-up's friends.
+    @ObservationIgnored var friendsRead: Task<Void, Never>?
     /// The server's read of the event answer (`event-answer`, onboarding 74): the Interests it names, none when it
     /// can't tell, nil when it gave no answer. A test run sends nothing.
     var readEvent: (String) async -> [String]? = { answer in
@@ -758,6 +761,7 @@ final class OnboardingStore {
         eventSent = nil
         eventRead?.cancel()
         facebookLinked = false
+        friendsRead?.cancel()
         facebookFriends = []
         follows = []
         requests = []
