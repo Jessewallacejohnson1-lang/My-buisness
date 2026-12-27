@@ -3,8 +3,8 @@
 //  Block Party — the share sheet (BP app share-sheet 01): Hypelist's, on Apple's own sheet.
 //
 //  Measured off Hypelist's (BP app `references/share-sheet/SPEC.md`): the sheet's top 88 pt down the screen, "Share",
-//  the story card in two looks you swipe between, the second at 85% off to the side; then the people an Event goes to,
-//  a line, and the apps. Jesse picked each at Check-in 1 (mock https://claude.ai/artifact/C367X4f1gs9PMKJ5SniSLW).
+//  the card (Luma's, BP app framed-card 09); then the people an Event goes to, a line, and the apps. Jesse picked each
+//  at Check-in 1 (mock https://claude.ai/artifact/C367X4f1gs9PMKJ5SniSLW).
 //
 
 import SwiftUI
@@ -40,8 +40,7 @@ struct ShareSheet: View {
     /// With no photo, its mark's logo or profile picture; `markFailed` once it couldn't load (its first letter).
     @State private var markPicture: CGImage?
     @State private var markFailed = false
-    @State private var colour: UInt32?
-    @State private var look: Int? = 0
+    @State private var look: ShareLook
     @State private var list: ChatSendList?
     @State private var detent: PresentationDetent
     @State private var copied = false
@@ -67,14 +66,10 @@ struct ShareSheet: View {
         self.height = height
         _detent = State(initialValue: .height(height))
         // No photo: a logo's own colour from the start, as the held card lifted it.
-        _colour = State(initialValue: payload.story.photo == nil ? payload.story.mark.colour : nil)
+        _look = State(initialValue: ShareCard.look(payload.story, photo: nil, cancelled: false))
         _markPicture = State(initialValue: payload.story.photo == nil ? ShareCard.cachedMark(payload.story.mark) : nil)
         _pickerDetent = State(initialValue: .height(Self.pickerHeight(height)))
     }
-
-    /// The colour look and the pale one; a flyer that says its own name has no look, so one card (Jesse, framed-card 05),
-    /// counted from the start so the row never loses the card it shows when the flyer lands.
-    private var looks: [ShareLook] { payload.story.bare ? [.colour(colour)] : [.colour(colour), .pale(colour)] }
 
     var body: some View {
         sheet
@@ -113,7 +108,7 @@ struct ShareSheet: View {
     }
 
     private var cardScale: CGFloat {
-        (ShareMetric.cardHeight - max(0, short - ShareMetric.gapGive)) / ShareMetric.cardHeight
+        (ShareMetric.cardRoom - max(0, short - ShareMetric.gapGive)) / ShareMetric.cardRoom
     }
 
     private var sheet: some View {
@@ -123,7 +118,7 @@ struct ShareSheet: View {
                 .foregroundStyle(Hue.ink)
                 .padding(.top, ShareMetric.titleTop)
                 .accessibilityAddTraits(.isHeader)
-            cards
+            card
                 .scaleEffect(cardScale, anchor: .top)
                 .padding(.top, ShareMetric.cardsTop)
             if list != nil {
@@ -182,37 +177,13 @@ struct ShareSheet: View {
         }
     }
 
-    // MARK: The card, in two looks
+    // MARK: The card
 
-    private var cards: some View {
-        GeometryReader { proxy in
-            ScrollView(.horizontal) {
-                // Every card fits today's 385 pt: a shorter one sits in its middle, so the rows under it stay put
-                // (framed-card 05).
-                HStack(spacing: ShareMetric.cardGap) {
-                    ForEach(looks.indices, id: \.self) { index in
-                        ShareCard(story: markFailed ? payload.story.lettered : payload.story, look: looks[index],
-                                  photo: photo, markPicture: markPicture)
-                            .scrollTransition(.interactive, axis: .horizontal) { card, phase in
-                                card.scaleEffect(1 - (1 - ShareMetric.sideScale) * min(1, abs(phase.value)))
-                            }
-                            .id(index)
-                            .accessibilityLabel(looks.count == 1 ? payload.story.title
-                                                : "\(payload.story.title), \(index == 0 ? "colour" : "light") card")
-                    }
-                }
-                .frame(height: ShareMetric.cardHeight)
-                .scrollTargetLayout()
-            }
-            .contentMargins(.horizontal, (proxy.size.width - ShareCard.size(payload.story, photo: photo).width) / 2,
-                            for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $look)
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-        }
-        .frame(height: ShareMetric.cardHeight)
-        .animation(reduceMotion ? nil : Motion.smooth, value: colour)
+    /// In the middle of its room, so a wide flyer's shorter card leaves the rows under it where they are.
+    private var card: some View {
+        ShareCard(story: markFailed ? payload.story.lettered : payload.story, look: look, photo: photo, markPicture: markPicture)
+            .frame(height: ShareMetric.cardRoom)
+            .animation(reduceMotion ? nil : Motion.smooth, value: look)
     }
 
     private func loadPhoto() async {
@@ -221,14 +192,11 @@ struct ShareSheet: View {
         // The sheet went down mid-read: that is no failed photo.
         guard !Task.isCancelled else { return }
         if found.story != payload.story { center.show(found.story) }
-        guard let image = found.photo else {
-            // No photo of its loaded: its mark's face on its own colour, as a share that never had one.
-            colour = found.story.mark.colour
-            return await loadMark()
-        }
+        look = ShareCard.look(found.story, photo: found.photo, cancelled: payload.card?.cancelled == true)
+        // No photo of its loaded: its mark's picture on its own colour, as a share that never had one.
+        guard let image = found.photo else { return await loadMark() }
         photo = image
         center.shownPhoto = image
-        colour = ShareCard.colour(of: image, cancelled: payload.card?.cancelled == true)
     }
 
     /// No photo: its mark's picture, for the card and for what's sent.

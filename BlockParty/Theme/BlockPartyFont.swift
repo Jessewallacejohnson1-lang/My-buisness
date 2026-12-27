@@ -48,6 +48,12 @@ enum Face {
     /// and New event's title and name (Jesse, 2026-12-20, BP app backlog 93).
     static let composer       = "Figtree-SemiBold"
     static let composerLine   = "Figtree-Regular"
+
+    /// Google Sans (OFL, `GoogleSans-OFL.txt`), the free face Luma's share card matches: the share card's words and
+    /// nothing else (Jesse, 2026-12-26: "copy lumas and their font", BP app framed-card 09). Cut from the Google Fonts
+    /// variable font with fontTools' instancer, Latin letters only.
+    static let shareTitle     = "GoogleSans-SemiBold"
+    static let shareLine      = "GoogleSans-Medium"
 }
 
 /// Register every bundled .ttf so its PostScript name resolves. Idempotent.
@@ -136,6 +142,15 @@ extension Font {
     /// SemiBold, or Regular for the town under your name.
     static func composer(_ size: CGFloat, regular: Bool = false) -> Font {
         .custom(regular ? Face.composerLine : Face.composer, size: size, relativeTo: nearestTextStyle(to: size))
+    }
+
+    /// Google Sans at an exact size, scaling against the nearest text style: the share card's title and day, SemiBold,
+    /// and its line, Medium.
+    static func shareTitle(_ size: CGFloat) -> Font {
+        .custom(Face.shareTitle, size: size, relativeTo: nearestTextStyle(to: size))
+    }
+    static func shareLine(_ size: CGFloat) -> Font {
+        .custom(Face.shareLine, size: size, relativeTo: nearestTextStyle(to: size))
     }
 
     // MARK: - UI / body — SF Pro

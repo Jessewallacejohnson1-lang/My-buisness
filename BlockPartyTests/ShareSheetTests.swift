@@ -13,43 +13,25 @@ final class ShareSheetTests: XCTestCase {
 
     // MARK: The card's colours
 
-    /// The first look is the picture's hue at Hypelist's measured quiet: about 30% saturation and 31% brightness
-    /// in the middle, greyer and lighter at the top, darker at the foot (SPEC.md, "Why it looks clean").
-    func testColourLookIsThePicturesHueMutedToHypelists() {
+    /// The ground is the picture's hue at the lightness of Luma's measured grey, lighter at the foot (BP app
+    /// references/share-card-simpler/SPEC.md).
+    func testTheGroundIsThePicturesHueAtLumasLightness() {
         let orange: UInt32 = 0xE08A3C
         let look = ShareLook.colour(orange)
         let (hue, _, _) = ShareLook.hsv(of: orange)
-        let (midHue, midS, midV) = ShareLook.hsv(of: look.mid)
-        let (_, topS, topV) = ShareLook.hsv(of: look.top)
-        let (_, _, footV) = ShareLook.hsv(of: look.foot)
-
-        XCTAssertEqual(midHue, hue, accuracy: 0.02, "the picture's own hue")
-        XCTAssertEqual(midS, 0.30, accuracy: 0.02)
-        XCTAssertEqual(midV, 0.31, accuracy: 0.02)
-        XCTAssertLessThan(topS, midS, "greyer at the top")
-        XCTAssertGreaterThan(topV, midV, "lighter at the top")
-        XCTAssertLessThan(footV, midV, "darker at the foot")
-        XCTAssertTrue(look.dark, "white words on it")
-    }
-
-    /// The second look is a pale tint of the same hue, never the full BP yellow (Jesse: "not the harsh yellow").
-    func testPaleLookIsALightTintOfTheSameHue() {
-        let look = ShareLook.pale(0xE08A3C)
-        for colour in [look.top, look.mid, look.foot] {
-            let (_, s, v) = ShareLook.hsv(of: colour)
-            XCTAssertLessThanOrEqual(s, 0.11 + 0.01)
-            XCTAssertGreaterThanOrEqual(v, 0.92 - 0.01)
-            XCTAssertNotEqual(colour, Hue.brandYellowHex)
+        for (ground, grey) in [(look.top, ShareLook.grey.top), (look.foot, ShareLook.grey.foot)] {
+            let (h, s, v) = ShareLook.hsv(of: ground)
+            XCTAssertEqual(h, hue, accuracy: 0.02, "the picture's own hue")
+            XCTAssertLessThan(s, 0.30, "quiet")
+            XCTAssertEqual(v, ShareLook.hsv(of: grey).2, accuracy: 0.01)
         }
-        XCTAssertFalse(look.dark, "ink words on it")
+        XCTAssertGreaterThan(ShareLook.hsv(of: look.foot).2, ShareLook.hsv(of: look.top).2)
     }
 
-    /// No picture, or a picture with no colourful hue (a called-off Event's grey): soft charcoal and a pale grey.
-    func testNoColourTakesCharcoalAndPaleGrey() {
-        XCTAssertEqual(ShareLook.colour(nil), .charcoal)
-        XCTAssertEqual(ShareLook.colour(EventLook.grey), .charcoal)
-        XCTAssertEqual(ShareLook.pale(nil), .paleGrey)
-        XCTAssertEqual(ShareLook.pale(EventLook.grey), .paleGrey)
+    /// No picture, or a picture with no colourful hue (a called-off Event's grey): Luma's grey.
+    func testNoColourTakesLumasGrey() {
+        XCTAssertEqual(ShareLook.colour(nil), .grey)
+        XCTAssertEqual(ShareLook.colour(EventLook.grey), .grey)
     }
 
     func testHSVRoundTrips() {
@@ -72,16 +54,37 @@ final class ShareSheetTests: XCTestCase {
                                    imageUrl: imageUrl, rsvpd: false))
     }
 
-    func testAnEventsCardIsItsTitleDayAndPhoto() {
+    /// The day and the place, as Luma's card says them, and no time (Jesse, 2026-12-26, BP app framed-card 09).
+    func testAnEventsCardIsItsTitleDayPlaceAndPhoto() {
         let card = item(imageUrl: Self.photo.absoluteString)
         let payload = SharePayload.event(card)
 
         XCTAssertEqual(payload.story.title, "Holiday Market")
         XCTAssertEqual(payload.story.photo, Self.photo)
-        XCTAssertTrue(payload.story.line.hasPrefix("Tue, Dec 6"), "the day written out, not the feed's capitals: \(payload.story.line)")
-        XCTAssertTrue(payload.story.line.hasSuffix("4 PM"), payload.story.line)
+        XCTAssertEqual(payload.story.day, "Dec 6, 2033", "its year, more than half a year off")
+        XCTAssertEqual(payload.story.line, "Minnesota St")
         XCTAssertEqual(payload.card?.id, "share-1", "an Event goes to a chat")
         XCTAssertTrue(payload.isEvent)
+    }
+
+    /// Its year only when it's more than half a year off, and never "Today".
+    func testTheDayIsWrittenOut() throws {
+        let card = item(imageUrl: nil)
+        XCTAssertEqual(SharePayload.day(card, now: try XCTUnwrap(Town.midnight("2033-12-06"))), "Dec 6")
+        XCTAssertEqual(SharePayload.day(card, now: try XCTUnwrap(Town.midnight("2033-01-06"))), "Dec 6, 2033")
+    }
+
+    /// The place's name alone; with none written, the host, but never a calendar's name.
+    func testThePlaceIsItsNameElseItsHost() {
+        func card(_ location: String?, host: String = "") -> FeedCardItem {
+            var card = FeedCardItem(UpcomingEvent(id: "p", title: "Bingo", eventDate: "2033-12-06", startTime: "4 PM", location: location,
+                                                  goingCount: 0, createdAt: "2033-11-01T12:00:00Z", imageUrl: nil, rsvpd: false))
+            card.hostName = host
+            return card
+        }
+        XCTAssertEqual(SharePayload.place(card("Sal's Bar & Grill, 109 W Minnesota St", host: "Lions")), "Sal's Bar & Grill")
+        XCTAssertEqual(SharePayload.place(card(nil, host: "Bad Habit Brewing")), "Bad Habit Brewing")
+        XCTAssertEqual(SharePayload.place(card(nil, host: "CSB SJU Campus Events")), "")
     }
 
     /// An Event with no photo shows its host's logo, else its host's first letter (BP app framed-card 07).
@@ -114,13 +117,12 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertEqual(SharePayload.appInvite().story.mark, .wordmark)
     }
 
-    /// The card takes a colourful logo's own hue, as a photo's card takes the photo's; a grey logo or a person, charcoal.
+    /// The card takes a colourful logo's own hue, as a photo's card takes the photo's; a grey logo or a person, grey.
     func testTheLookTakesAColourfulLogosHue() throws {
         let colour = try XCTUnwrap(ShareMark.of(PlacePicture(url: Self.logo, kind: .logo, hue: 347), name: "SJU").colour)
         XCTAssertEqual(ShareLook.hsv(of: colour).0 * 360, 347, accuracy: 1)
         XCTAssertNil(ShareMark.of(PlacePicture(url: Self.logo, kind: .logo), name: "Grey").colour)
         XCTAssertNil(ShareMark.face(Self.photo, name: "Dale").colour)
-        XCTAssertEqual(ShareLook.colour(nil), .charcoal)
     }
 
     /// No card with no photo is yellow: not the held card, not the picture that's sent, whatever its mark (Jesse,
@@ -133,12 +135,13 @@ final class ShareSheetTests: XCTestCase {
             (.letter("Sunday Walkers"), nil), (.wordmark, nil),
         ]
         for (mark, picture) in marks {
-            for look in [ShareLook?.none, .colour(mark.colour), .pale(mark.colour)] {
+            for sent in [false, true] {
                 let story = ShareStory(title: "Johnnies football season ends", line: "News · SJU", mark: mark)
-                let renderer = ImageRenderer(content: ShareCard(story: story, look: look, photo: nil, markPicture: picture))
+                let renderer = ImageRenderer(content: ShareCard(story: story, look: .colour(mark.colour), photo: nil,
+                                                                  markPicture: picture, sent: sent))
                 renderer.scale = 1
                 let card = try XCTUnwrap(renderer.cgImage)
-                XCTAssertEqual(Self.yellowShare(card), 0, accuracy: 0.002, "\(mark), \(String(describing: look))")
+                XCTAssertEqual(Self.yellowShare(card), 0, accuracy: 0.002, "\(mark), sent \(sent)")
             }
         }
     }
@@ -158,64 +161,44 @@ final class ShareSheetTests: XCTestCase {
         return Double(yellow) / Double(w * h)
     }
 
-    /// A flyer that says its own name is the card itself (BP app framed-card 05); a lineup's flyer names other
-    /// Events too, so its card keeps our title, and a photo is never bare.
-    func testOnlyAFlyerThatSaysItsNameIsBare() {
+    /// A flyer keeps its shape, a lineup's too, so none of its words are cut; a photo is cut square (BP app framed-card 09).
+    func testAFlyerKeepsItsShapeAndAPhotoIsSquare() {
         var flyer = item(imageUrl: Self.photo.absoluteString)
         flyer.whole = true
-        XCTAssertTrue(SharePayload.event(flyer).story.bare)
-
+        XCTAssertTrue(SharePayload.event(flyer).story.flyer)
         flyer.lineup = true
-        XCTAssertFalse(SharePayload.event(flyer).story.bare, "a lineup's flyer keeps our title")
-        XCTAssertFalse(SharePayload.event(item(imageUrl: Self.photo.absoluteString)).story.bare, "a photo")
+        XCTAssertTrue(SharePayload.event(flyer).story.flyer, "a lineup's flyer")
+        XCTAssertFalse(SharePayload.event(item(imageUrl: Self.photo.absoluteString)).story.flyer, "a photo")
     }
 
-    // MARK: The card's shape (BP app framed-card 05, references/share-card-shape/SPEC.md)
+    // MARK: The card's shape (BP app framed-card 09, references/share-card-simpler/SPEC.md)
 
-    /// The face keeps the picture's own shape between 9:16 and 2:1, always about 150 x 188's area.
-    func testTheFaceKeepsThePicturesShapeAtOneArea() {
-        XCTAssertEqual(ShareShape.face(aspect: 1), CGSize(width: 168, height: 168))
-        XCTAssertEqual(ShareShape.face(aspect: 960.0 / 540), CGSize(width: 224, height: 126))
-        XCTAssertEqual(ShareShape.face(aspect: 9.0 / 16), CGSize(width: 126, height: 224))
-        for aspect: CGFloat in [0.5, 1, 1.5, 2] {
-            let face = ShareShape.face(aspect: aspect)
-            XCTAssertEqual(face.width * face.height, 150 * 188, accuracy: 150 * 188 * 0.02, "\(aspect)")
-        }
+    /// 244 square for a photo; a flyer is never wider or taller than that, and past 9:16 or 2:1 its ends are cut.
+    func testThePicturesShape() {
+        XCTAssertEqual(ShareShape.picture(aspect: nil), CGSize(width: 244, height: 244))
+        XCTAssertEqual(ShareShape.picture(aspect: 1), CGSize(width: 244, height: 244))
+        XCTAssertEqual(ShareShape.picture(aspect: 2), CGSize(width: 244, height: 122))
+        XCTAssertEqual(ShareShape.picture(aspect: 0.75), CGSize(width: 183, height: 244))
+        XCTAssertEqual(ShareShape.picture(aspect: 3), ShareShape.picture(aspect: 2))
+        XCTAssertEqual(ShareShape.picture(aspect: 0.3), ShareShape.picture(aspect: 9.0 / 16))
+        XCTAssertLessThanOrEqual(ShareMetric.pad + 244 + ShareMetric.words, ShareMetric.cardRoom, "it fits its room in the sheet")
     }
 
-    /// Past 9:16 or 2:1 the picture's ends are cut, never shrunk into bars.
-    func testPastTheLimitsTheEndsAreCut() {
-        XCTAssertEqual(ShareShape.face(aspect: 3), ShareShape.face(aspect: 2))
-        XCTAssertEqual(ShareShape.face(aspect: 0.3), ShareShape.face(aspect: 9.0 / 16))
-    }
-
-    /// No picture yet, or none at all: today's 150 x 188 face on today's 216 x 385 card.
-    func testNoPictureKeepsTodaysCard() {
-        XCTAssertEqual(ShareShape.face(aspect: nil), CGSize(width: 150, height: 188))
-        XCTAssertEqual(ShareShape.card(aspect: nil, bare: false), CGSize(width: 216, height: 385))
-        XCTAssertEqual(ShareShape.card(aspect: nil, bare: true), CGSize(width: 216, height: 385))
-    }
-
-    /// 33 pt of the look around the face, the name 16 pt under it and 33 under the name.
-    func testTheLookWrapsTheFace() {
-        XCTAssertEqual(ShareShape.card(aspect: 1, bare: false), CGSize(width: 234, height: 33 + 168 + 16 + 17.25 + 33))
-    }
-
-    /// What's sent is the picture alone (Jesse, 2026-12-02: "a picture with no background"): the flyer card's size,
-    /// with square edges, so no corner shows a background; with no picture, the mark's face alone.
+    /// What's sent has square corners, so none shows a background (Jesse, 2026-12-02), and is Luma's card's size; a
+    /// wide photo is cut to it, a wide flyer makes it shorter.
     func testTheSentPictureHasNoBackground() throws {
-        for (name, width, height, bare) in [("flyer", 1600, 900, true), ("photo", 1200, 1200, false), ("none", 150, 188, false)] {
+        for (name, width, height, flyer) in [("flyer", 1600, 800, true), ("photo", 1600, 900, false), ("none", 1, 1, false)] {
             let picture = name == "none" ? nil : Self.solid(width: width, height: height)
-            let story = ShareStory(title: "Market at the Meadow", line: "Tue, Dec 8 · 3 PM",
-                                   photo: picture == nil ? nil : Self.photo, bare: bare, mark: .letter("Market"))
-            let renderer = ImageRenderer(content: ShareCard(story: story, look: nil, photo: picture))
+            let story = ShareStory(title: "Market at the Meadow", day: "Dec 8", line: "Millstream Park",
+                                   photo: picture == nil ? nil : Self.photo, flyer: flyer, mark: .letter("Market"))
+            let renderer = ImageRenderer(content: ShareCard(story: story, look: .grey, photo: picture, sent: true))
             renderer.scale = 3
             let sent = try XCTUnwrap(renderer.cgImage)
-            let size = ShareShape.card(aspect: CGFloat(width) / CGFloat(height), bare: true)
-            XCTAssertEqual(sent.width, Int(size.width * 3), name)
-            XCTAssertEqual(sent.height, Int(size.height * 3), name)
-            XCTAssertEqual(Self.alpha(sent, x: 0, y: 0), 255, "\(name): the top left corner is picture, not background")
-            XCTAssertEqual(Self.alpha(sent, x: sent.width - 1, y: 0), 255, name)
+            XCTAssertEqual(sent.width, 790, name)
+            XCTAssertEqual(sent.height, flyer ? 751 : 1117, name)
+            for (x, y) in [(0, 0), (sent.width - 1, 0), (0, sent.height - 1), (sent.width - 1, sent.height - 1)] {
+                XCTAssertEqual(Self.alpha(sent, x: x, y: y), 255, "\(name): the corner at \(x), \(y) is the card, not background")
+            }
         }
     }
 
@@ -233,16 +216,6 @@ final class ShareSheetTests: XCTestCase {
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         context?.draw(image, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
         return pixel[3]
-    }
-
-    /// A bare flyer is as wide as its framed card would be, in the flyer's own shape; every card fits today's slot.
-    func testABareFlyerIsTheCard() {
-        XCTAssertEqual(ShareShape.card(aspect: 960.0 / 540, bare: true), CGSize(width: 290, height: 163))
-        for aspect: CGFloat in [0.3, 9.0 / 16, 0.65, 1, 2, 3] {
-            for bare in [false, true] {
-                XCTAssertLessThanOrEqual(ShareShape.card(aspect: aspect, bare: bare).height, ShareMetric.cardHeight)
-            }
-        }
     }
 
     func testOnlyAnEventGoesToAChat() {
@@ -398,14 +371,14 @@ final class ShareSheetTests: XCTestCase {
                        "an exhibit's other pieces first, each photo once")
     }
 
-    /// A dead photo link: the card leaves the shimmer for the next photo that loads, under our title.
+    /// A dead photo link: the card leaves the shimmer for the next photo that loads.
     func testACardWhosePhotoIsDeadGoesOnToItsNextPhoto() async throws {
         var flyer = item(imageUrl: Self.photo.absoluteString)
         flyer.whole = true
         flyer.place = .placePhoto(Self.placePhoto, credit: nil)
         flyer.placeMore = [.placePhoto(Self.placePhoto2, credit: nil)]
         let story = SharePayload.event(flyer).story
-        XCTAssertTrue(story.bare)
+        XCTAssertTrue(story.flyer)
         let picture = try XCTUnwrap(Self.solid(width: 4, height: 4))
 
         var asked: [URL] = []
@@ -417,7 +390,7 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertEqual(asked, [Self.photo, Self.placePhoto, Self.placePhoto2], "each once, in the page's order")
         XCTAssertEqual(found.story.photo, Self.placePhoto2)
         XCTAssertNotNil(found.photo)
-        XCTAssertFalse(found.story.bare, "our title is back: the flyer that said its name is gone")
+        XCTAssertFalse(found.story.flyer, "the place's photo is cut square")
     }
 
     /// No photo of its loads: the card is its no-photo face (its mark), never a shimmer without end, and that card
@@ -434,7 +407,7 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertNil(found.story.photo, "no photo to wait for: `ShareCard` draws its mark, not a shimmer")
         XCTAssertEqual(found.story.nextPhotos, [])
         XCTAssertEqual(found.story.mark, .letter("SJU Athletic Activities"))
-        let sent = ImageRenderer(content: ShareCard(story: found.story, look: nil, photo: nil))
+        let sent = ImageRenderer(content: ShareCard(story: found.story, look: .grey, photo: nil, sent: true))
         XCTAssertNotNil(sent.uiImage, "Save image has its card")
     }
 

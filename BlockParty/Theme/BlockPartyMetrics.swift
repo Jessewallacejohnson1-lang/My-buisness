@@ -45,10 +45,10 @@ enum Radius {
     /// Search's Event calendar, the picked day's card: the Sports mock's card, as the approved mock draws it
     /// (BP app five-tabs 10).
     static let dayCard: CGFloat = 30
-    /// The share sheet's story card and the picture card in it, measured off Hypelist's (BP app share-sheet 01,
-    /// `references/share-sheet/SPEC.md`).
-    static let shareCard: CGFloat = 18
-    static let shareFace: CGFloat = 14
+    /// The share card and the picture in it, measured off Luma's (BP app framed-card 09,
+    /// `references/share-card-simpler/SPEC.md`).
+    static let shareCard: CGFloat = 20.5
+    static let shareFace: CGFloat = 10.5
     /// A Town feed News card, Nextdoor's local news card's corners (BP app news 02, `references/news-small-big/`).
     static let newsCard: CGFloat = 12
     /// A small card's host face, Luma's rounded square (BP app town-feed 87, measured off `references/small-cards/luma-upcoming.jpg`).
