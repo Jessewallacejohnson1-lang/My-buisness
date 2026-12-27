@@ -55,7 +55,8 @@ final class TypographyScalingGuardTests: XCTestCase {
     /// back to the system font with no error, and the screens quietly lose their type.
     func testEveryFaceIsBundled() {
         registerBlockPartyFonts()
-        for face in [Face.displaySemi, Face.title, Face.tileWord, Face.composer, Face.composerLine] {
+        for face in [Face.displaySemi, Face.title, Face.tileWord, Face.composer, Face.composerLine,
+                     Face.shareTitle, Face.shareLine] {
             XCTAssertNotNil(UIFont(name: face, size: 17), face)
         }
     }
