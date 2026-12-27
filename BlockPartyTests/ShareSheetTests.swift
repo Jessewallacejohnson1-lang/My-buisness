@@ -212,7 +212,8 @@ final class ShareSheetTests: XCTestCase {
             let renderer = ImageRenderer(content: ShareCard(story: story, look: .grey, photo: picture, sent: true))
             renderer.scale = 3
             let sent = try XCTUnwrap(renderer.cgImage)
-            XCTAssertEqual(Self.alpha(sent, x: sent.width - 1, y: sent.height - 1), 255, "a flyer \(width) wide, 1000 tall")
+            XCTAssertEqual(Self.alpha(sent, x: sent.width - 1, y: sent.height - 1), 255,
+                           "a flyer \(width) wide, 1000 tall, came out \(sent.width) x \(sent.height)")
         }
     }
 
