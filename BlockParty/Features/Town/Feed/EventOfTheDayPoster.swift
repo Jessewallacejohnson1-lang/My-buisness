@@ -131,6 +131,7 @@ struct EventOfTheDayPoster: View {
                         // One shadow round the chip's edge, not one under each of its words.
                         .compositingGroup()
                         .shadow(color: .black.opacity(Metric.chipShadow), radius: Metric.chipShadowRadius, y: 1)
+                        .wakesAtLaunch(0)
                         .layoutPriority(1)
                     Spacer(minLength: 0)
                     PhotoCredit(names: photoShown ? [picture.attribution].compactMap { $0 } : [])
@@ -251,10 +252,11 @@ struct EventOfTheDayPoster: View {
                     AttendPill(item: item, words: words,
                                onInvite: { ShareCenter.shared.present(.event(item)) }, showsShare: true,
                                dark: true)
+                        .wakesAtLaunch(1)
                 }
                 Spacer(minLength: 0)
                 // Town's glass heart, level with Attend: its circle's edge on the words' right edge.
-                if actions.canAct { TownCardHeart(item: item) }
+                if actions.canAct { TownCardHeart(item: item).wakesAtLaunch(2) }
             }
             .frame(height: RSVPArea.Size.card.pillHeight)
             .padding(.top, Metric.rowTop)

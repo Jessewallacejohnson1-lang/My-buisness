@@ -70,4 +70,21 @@ final class FeedReadAheadTests: XCTestCase {
                               picture: hostLogo.absoluteString, pictureKind: "logo")
         XCTAssertEqual(FeedPictures.of(item, width: 370).logos, [hostLogo], "the mark it draws: the host a tap opens")
     }
+
+    /// The Splash screen waits for the photos of the cards on the first screen, small rows at their square, and for none
+    /// below it (BP app backlog 138).
+    func testTheFirstScreensPicturesStopAtTheScreensFoot() {
+        func url(_ id: String) -> URL { URL(string: "https://x/\(id).jpg")! }
+        func card(_ id: String) -> FeedCardItem {
+            FeedCardItem(id: id, title: id, dateChip: "", metaLine: "", image: .placePhoto(url(id), credit: nil, aspect: 1),
+                         recurrence: nil, goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false)
+        }
+        let items: [TownFeedItem] = [.event(card("big")), .today([card("t1"), card("t2")])]
+            + (0..<20).map { .event(card("s\($0)")) }
+        let first = FeedPictures.firstScreen(items, big: [items[0].id], size: CGSize(width: 402, height: 874))
+        XCTAssertEqual(first.photos.prefix(3).map(\.url), ["big", "t1", "t2"].map(url))
+        XCTAssertEqual(first.photos[1].box, CGSize(width: SmallCardMetric.picture, height: SmallCardMetric.picture))
+        XCTAssertGreaterThan(first.photos[0].box.width, 300)
+        XCTAssertLessThan(first.photos.count, 10, "nothing below the screen")
+    }
 }

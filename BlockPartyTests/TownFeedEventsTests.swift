@@ -833,19 +833,17 @@ final class TownFeedEventsTests: XCTestCase {
 
     // MARK: Fresh every open (town-feed 41)
 
-    /// A finger on the list when the fresh order lands: nothing moves under it.
-    func testAFreshOrderWaitsWhileAFingerIsDown() async {
+    /// Once Town shows, no order lands by itself: at the top, with no finger down, an hour later. A pull brings it
+    /// (BP app backlog 138).
+    func testOnceTownShowsAnOrderWaitsForAPull() async {
         let town = feed(answers: [entries(["a", "b"]), entries(["new", "b", "a"]), entries(["new", "b", "a"])])
         town.cameBack(at: now)
-        await town.reload(at: now)
-        town.left(at: now)
-        town.cameBack(at: now.addingTimeInterval(60 * 60))
-        town.fingerDown = true
+        await town.refresh(at: now)
+        town.uncover(at: now)
         await town.refresh(at: now.addingTimeInterval(60 * 60))
         XCTAssertEqual(town.cards.map(\.id), ["a", "b"])
-        town.fingerDown = false
-        await town.fingerLifted(at: now.addingTimeInterval(60 * 60 + 1))
-        XCTAssertEqual(town.cards.map(\.id), ["new", "b", "a"], "it lands when the finger lifts")
+        await town.pulled(at: now.addingTimeInterval(60 * 60 + 1))
+        XCTAssertEqual(town.cards.map(\.id), ["new", "b", "a"])
     }
 
     /// The mix past the list is Events alone (town-feed 92): News and posts are never sent for it.
@@ -871,6 +869,7 @@ final class TownFeedEventsTests: XCTestCase {
                                      TownFeedEntry(item: .news(news), leavesAt: .distantFuture)] })
         await town.reload(at: now)
         town.cameBack(at: now)
+        town.uncover(at: now)
         for id in ["p1", "n1"] {
             town.cardOnScreen(id, true, at: now)
             town.cardOnScreen(id, false, at: now.addingTimeInterval(2))
@@ -894,6 +893,7 @@ final class TownFeedEventsTests: XCTestCase {
         let town = TownFeed(read: { sentAtRead = sender.batches; return rows.map(TownFeed.entry) }, send: sender.send)
         await town.reload(at: now)
         town.cameBack(at: now)
+        town.uncover(at: now)
         town.cardOnScreen("a", true, at: now)
         await town.pulled(at: now.addingTimeInterval(2))
         XCTAssertEqual(sentAtRead, [[FeedAction(itemID: "a", kind: .view)]])
@@ -1771,6 +1771,7 @@ final class TownFeedEventsTests: XCTestCase {
         let town = feed(answers: [[TownFeed.entry(row("short", leavesIn: 1)), TownFeed.entry(row("long", leavesIn: 5))],
                                   [TownFeed.entry(row("long", leavesIn: 5))]])
         await town.reload(at: now)
+        town.uncover(at: now)
         town.scrolled(to: 300)
         await town.refresh(at: now.addingTimeInterval(2 * 3600))
         XCTAssertEqual(town.cards.map(\.id), ["short", "long"])
@@ -1784,6 +1785,7 @@ final class TownFeedEventsTests: XCTestCase {
     func testACardTheReadDropsWaitsForTheTopToo() async {
         let town = feed(answers: [entries(["a", "b"]), entries(["a"])])
         await town.reload(at: now)
+        town.uncover(at: now)
         town.scrolled(to: 300)
         await town.refresh(at: now.addingTimeInterval(60))
         XCTAssertEqual(town.cards.map(\.id), ["a", "b"])
@@ -1905,48 +1907,109 @@ final class TownFeedEventsTests: XCTestCase {
         return TownFeed(read: { answers.removeFirst() }, kept: { kept })
     }
 
-    /// Back within 10 minutes, the order on screen stays: cards update in place, a
-    /// card that went drops out, and a new one waits for the next fresh order.
+    /// Back within the hour, the order on screen stays: cards update in place, a card below the screen that went drops
+    /// out, and a new one waits for the next order.
     func testBackSoonKeepsTheOrderOnScreen() async {
         let town = feed(answers: [entries(["a", "b", "c"]),
                                   entries(["new", "c", "a"], going: 5)])
         town.cameBack(at: now)
         await town.reload(at: now)
+        town.uncover(at: now)
         town.scrolled(to: 300)
         town.left(at: now)
         town.scrolled(to: 0)  // another tab: the rebuilt screen starts at the top
-        town.cameBack(at: now.addingTimeInterval(9 * 60))
-        await town.refresh(at: now.addingTimeInterval(9 * 60))
+        let back = now.addingTimeInterval(59 * 60)
+        XCTAssertFalse(town.comingForward(at: back), "under an hour, no Splash screen")
+        town.cameBack(at: back)
+        await town.refresh(at: back)
         XCTAssertEqual(town.cards.map(\.id), ["a", "c"])
         XCTAssertEqual(town.cards.map(\.goingCount), [5, 5])
     }
 
-    /// Back after 10 minutes or more, still at the top: the fresh order.
-    func testBackAfterTenMinutesAtTheTopTakesTheFreshOrder() async {
-        let town = feed(answers: [entries(["a", "b"]), entries(["new", "b", "a"])])
+    /// At the top, a card on screen that the read no longer has stays while you look at it: the cards under it don't
+    /// move. Off the screen, the next read takes it.
+    func testACardOnScreenStaysThoughTheReadDropsIt() async {
+        let town = feed(answers: [entries(["a", "b", "c"]), entries(["b"]), entries(["b"])])
         town.cameBack(at: now)
-        await town.reload(at: now)
-        town.left(at: now)
-        town.cameBack(at: now.addingTimeInterval(10 * 60))
-        await town.refresh(at: now.addingTimeInterval(10 * 60))
-        XCTAssertEqual(town.cards.map(\.id), ["new", "b", "a"])
+        await town.refresh(at: now)
+        town.uncover(at: now)
+        town.cardOnScreen("a", true, at: now)
+        await town.refresh(at: now.addingTimeInterval(60))
+        XCTAssertEqual(town.cards.map(\.id), ["a", "b"], "c was below the screen")
+        town.cardOnScreen("a", false, at: now.addingTimeInterval(61))
+        await town.refresh(at: now.addingTimeInterval(120))
+        XCTAssertEqual(town.cards.map(\.id), ["b"])
     }
 
-    /// Already scrolling when the fresh order lands: it waits for the next pull, so
-    /// nothing moves under the finger.
-    func testAFreshOrderWaitsForAPullOnceTheScreenHasScrolled() async {
-        let town = feed(answers: [entries(["a", "b"]), entries(["new", "b", "a"]),
-                                  entries(["new", "b", "a"])])
+    /// The Splash screen lifted at 2 s on the kept list: the read that lands after it updates its cards where they sit.
+    func testAReadThatMissesTheSplashScreenMovesNothing() async {
+        final class Gate { var open: (() -> Void)? }
+        let gate = Gate()
+        let town = TownFeed(read: {
+            await withCheckedContinuation { done in gate.open = { done.resume() } }
+            return self.entries(["new", "b", "a"], going: 5)
+        }, kept: { self.entries(["a", "b"]) })
         town.cameBack(at: now)
-        await town.reload(at: now)
-        town.left(at: now)
-        town.cameBack(at: now.addingTimeInterval(60 * 60))
-        town.scrolled(to: 300)
-        await town.refresh(at: now.addingTimeInterval(60 * 60))
+        let read = Task { await town.refresh(at: now) }
+        while gate.open == nil || town.entries == nil { await Task.yield() }
+        XCTAssertFalse(town.landed)
+        town.uncover(at: now)
+        gate.open?()
+        await read.value
+        XCTAssertTrue(town.landed)
         XCTAssertEqual(town.cards.map(\.id), ["a", "b"])
+        XCTAssertEqual(town.cards.map(\.goingCount), [5, 5])
+    }
 
-        await town.reload(at: now.addingTimeInterval(60 * 60))
-        XCTAssertEqual(town.cards.map(\.id), ["new", "b", "a"])
+    /// The Splash screen waits for the read whichever way it ends.
+    func testAFailedReadHasLandedToo() async {
+        let town = TownFeed(read: { throw Offline() }, kept: { self.entries(["a"]) })
+        town.cameBack(at: now)
+        await town.refresh(at: now)
+        XCTAssertTrue(town.landed)
+        XCTAssertTrue(town.failed)
+    }
+
+    /// The poster, Going and Today that land once Town shows wait with the order: none pushes the cards down. The next
+    /// order takes them all.
+    func testAPosterOrGoingThatLandsLateWaitsForTheNextOrder() async throws {
+        let town = await shownFeed(FeedSender())
+        let picks = [try pick("x", from: 1, to: 2)], going = [try pick("g", from: 1, to: 2)]
+        let bare = town.column(eventOfTheDay: [], now: now).map(\.id)
+        XCTAssertEqual(town.column(eventOfTheDay: picks, now: now, going: going, fits: ["a"]).map(\.id), bare)
+        await town.pulled(at: now.addingTimeInterval(60))
+        let ids = town.column(eventOfTheDay: picks, now: now, going: going).map(\.id)
+        XCTAssertEqual(ids.first, "event-of-the-day:x")
+        XCTAssertEqual(ids.count, bare.count + 2)
+    }
+
+    /// Before Town shows, whatever has landed is drawn.
+    func testUnderTheSplashScreenThePosterComesInAsItLands() async throws {
+        let town = TownFeed(read: { self.entries(["a"]) })
+        await town.refresh(at: now)
+        XCTAssertEqual(town.column(eventOfTheDay: [], now: now).first?.id, "event:a")
+        XCTAssertEqual(town.column(eventOfTheDay: [try pick("x", from: 1, to: 2)], now: now).first?.id, "event-of-the-day:x")
+    }
+
+    /// A poster on screen that a later read of the picks leaves out stays where it is; one it keeps reads as it is now.
+    func testThePosterOnScreenStaysThroughALaterReadOfThePicks() async throws {
+        let town = await shownFeed(FeedSender())
+        await town.reload(at: now)
+        _ = town.column(eventOfTheDay: [try pick("x", from: 1, to: 2)], now: now)
+        XCTAssertEqual(town.column(eventOfTheDay: [try pick("y", from: 1, to: 2)], now: now).first?.id, "event-of-the-day:x")
+    }
+
+    /// Under the Splash screen a card isn't seen: no view, and its second starts as Town shows.
+    func testACardUnderTheSplashScreenIsNotAView() async {
+        let sender = FeedSender()
+        let rows = [row("a")]
+        let town = TownFeed(read: { rows.map(TownFeed.entry) }, send: sender.send)
+        town.cameBack(at: now)
+        await town.refresh(at: now)
+        town.cardOnScreen("a", true, at: now)
+        town.uncover(at: now.addingTimeInterval(2))
+        town.cardOnScreen("a", false, at: now.addingTimeInterval(2.5))
+        XCTAssertEqual(views(town), [])
     }
 
     /// A launch shows the list kept on the phone at once, before its read answers,
@@ -1988,95 +2051,87 @@ final class TownFeedEventsTests: XCTestCase {
         return keep
     }
 
-    /// The app opened after an hour or more away rolls a new top, and the open's read lands though the screen was
-    /// left partway down: the screen goes to the top for it (`rolls`). Under an hour, the roll and the screen stay.
+    /// Back after an hour or more away the Splash screen plays again and a new top is rolled; the open's read lands under
+    /// it though the screen was left partway down, and the screen goes to the top for it (`rolls`). Under an hour, the
+    /// roll and the screen stay.
     func testAnHourAwayRollsANewTopAndItsReadLandsFromTheTop() async {
         let top = TownTop(keep: topKeep())
         var answers = [entries(["a", "b"]), entries(["c", "a"]), entries(["new", "b", "a"])]
         let town = TownFeed(read: { answers.removeFirst() }, top: top)
         town.cameBack(at: now)
         await town.refresh(at: now)
+        town.uncover(at: now)
         XCTAssertEqual(town.rolls, 1, "a first launch rolls")
         let first = top.seed
         XCTAssertNotNil(first)
 
         town.scrolled(to: 900)
         town.left(at: now)
-        town.cameBack(at: now.addingTimeInterval(59 * 60))
-        await town.refresh(at: now.addingTimeInterval(59 * 60))
+        let soon = now.addingTimeInterval(59 * 60)
+        XCTAssertFalse(town.comingForward(at: soon))
+        town.cameBack(at: soon)
+        await town.refresh(at: soon)
         XCTAssertEqual(town.rolls, 1)
         XCTAssertEqual(top.seed, first, "under an hour, the same five")
-        XCTAssertEqual(town.cards.map(\.id), ["a", "b"], "scrolled down, nothing moves")
+        XCTAssertEqual(town.cards.map(\.id), ["a", "b"], "nothing moves")
 
-        town.left(at: now.addingTimeInterval(59 * 60))
-        town.cameBack(at: now.addingTimeInterval(119 * 60), opened: true)
+        town.left(at: soon)
+        let late = now.addingTimeInterval(119 * 60)
+        XCTAssertTrue(town.comingForward(at: late))
+        XCTAssertTrue(town.covered)
+        XCTAssertFalse(town.landed, "the Splash screen waits for this open's read")
+        let second = top.seed
+        XCTAssertNotEqual(second, first)
+        town.cameBack(at: late)
+        XCTAssertEqual(top.seed, second, "one roll an open")
         XCTAssertEqual(town.rolls, 1, "the screen goes up only with the new top, never before it lands")
-        await town.refresh(at: now.addingTimeInterval(119 * 60))
+        await town.refresh(at: late)
         XCTAssertEqual(town.rolls, 2)
         XCTAssertEqual(town.cards.map(\.id), ["new", "b", "a"], "the roll's read lands from partway down")
     }
 
-    /// Back on the Town tab after an hour on another one, partway down (break-it 36): the new top waits. A scroll
-    /// that comes to rest reads nothing, the leave timer's read moves nothing, and the screen stays (`rolls`). Back
-    /// at the top, or on a pull, it lands.
-    func testBackOnTheTabTheNewTopWaitsForTheTop() async {
-        var answers = [entries(["a", "b"]), entries(["new", "b", "a"]), entries(["new", "b", "a"]), entries(["c"])]
+    /// Back on the Town tab after an hour on another one, with no open: no Splash screen, so the new top waits for a
+    /// pull, wherever the screen is.
+    func testBackOnTheTabTheNewTopWaitsForAPull() async {
+        var answers = [entries(["a", "b"]), entries(["new", "b", "a"]), entries(["c"])]
         let town = TownFeed(read: { answers.removeFirst() }, top: TownTop(keep: topKeep()))
         town.cameBack(at: now)
         await town.refresh(at: now)
-        XCTAssertEqual(town.rolls, 1)
-
-        town.scrolled(to: 900)
+        town.uncover(at: now)
         town.left(at: now, viewGone: true)
         let back = now.addingTimeInterval(2 * 3600)
         town.cameBack(at: back)
-        await town.fingerLifted(at: back.addingTimeInterval(5))
-        XCTAssertEqual(answers.count, 3, "partway down, a scroll that comes to rest reads nothing")
         await town.refresh(at: back.addingTimeInterval(30))
-        XCTAssertEqual(town.rolls, 1, "the leave timer's read lands no roll partway down: the screen stays")
-        XCTAssertEqual(town.cards.map(\.id), ["a", "b"], "and the list keeps its order")
-
-        town.scrolled(to: 0)
-        await town.fingerLifted(at: back.addingTimeInterval(60))
-        XCTAssertEqual(town.rolls, 2, "back at the top, the new top lands")
-        XCTAssertEqual(town.cards.map(\.id), ["new", "b", "a"])
-
-        town.scrolled(to: 900)
-        town.left(at: back.addingTimeInterval(60), viewGone: true)
-        town.cameBack(at: back.addingTimeInterval(2 * 3600))
-        await town.reload(at: back.addingTimeInterval(2 * 3600))
-        XCTAssertEqual(town.rolls, 3, "a pull brings a waiting top from wherever the screen is")
+        XCTAssertEqual(town.rolls, 1)
+        XCTAssertEqual(town.cards.map(\.id), ["a", "b"], "the list keeps its order")
+        await town.pulled(at: back.addingTimeInterval(60))
+        XCTAssertEqual(town.rolls, 2, "a pull brings the waiting top")
         XCTAssertEqual(town.cards.map(\.id), ["c"])
     }
 
-    /// A finger on the list holds the open's roll, as any fresh order, and from then on it waits for the top: the
-    /// open's read alone lands partway down. A failed read keeps it due.
-    func testARollWaitsForTheFingerAndOutlastsAFailedRead() async {
-        let top = TownTop(keep: topKeep())
+    /// The open's read failed under the Splash screen: Town shows the list it had, and the new top stays due for the
+    /// next pull.
+    func testARollOutlastsAFailedRead() async {
         var answers: [[TownFeedEntry]?] = [entries(["a"]), nil, entries(["b"]), entries(["c"])]
         let town = TownFeed(read: {
             guard let next = answers.removeFirst() else { throw URLError(.notConnectedToInternet) }
             return next
-        }, top: top)
+        }, top: TownTop(keep: topKeep()))
         town.cameBack(at: now)
         await town.refresh(at: now)
+        town.uncover(at: now)
         town.left(at: now)
-        town.cameBack(at: now.addingTimeInterval(2 * 3600), opened: true)
-        await town.refresh(at: now.addingTimeInterval(2 * 3600))
+        let back = now.addingTimeInterval(2 * 3600)
+        XCTAssertTrue(town.comingForward(at: back))
+        town.cameBack(at: back)
+        await town.refresh(at: back)
+        XCTAssertTrue(town.landed)
+        town.uncover(at: back)
         XCTAssertEqual(town.cards.map(\.id), ["a"])
+        await town.refresh(at: back.addingTimeInterval(20))
         XCTAssertEqual(town.rolls, 1)
-        town.scrolled(to: 500)
-        town.fingerDown = true
-        await town.refresh(at: now.addingTimeInterval(2 * 3600 + 20))
-        XCTAssertEqual(town.cards.map(\.id), ["a"], "nothing moves under the finger")
-        XCTAssertEqual(town.rolls, 1)
-        town.fingerDown = false
-        await town.fingerLifted(at: now.addingTimeInterval(2 * 3600 + 21))
-        XCTAssertEqual(town.rolls, 1, "the finger off partway down, the new top still waits")
-        XCTAssertEqual(answers.count, 1, "and nothing is read for it")
-        town.scrolled(to: 0)
-        await town.fingerLifted(at: now.addingTimeInterval(2 * 3600 + 40))
-        XCTAssertEqual(town.rolls, 2, "at the top, the new top lands")
+        await town.pulled(at: back.addingTimeInterval(40))
+        XCTAssertEqual(town.rolls, 2)
         XCTAssertEqual(town.cards.map(\.id), ["c"])
     }
 
@@ -2135,19 +2190,19 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(Set(seeds).count, TownTop.rolls, "every roll once before any comes back")
     }
 
-    /// Back within 10 minutes it lands where it was; after, from the top.
+    /// Back within the hour it lands where it was; after, from the top.
     func testComingBackLandsWhereItWasUnlessLongAway() {
         let town = feed(answers: [])
         town.cameBack(at: now)
         town.scrolled(to: 900)
         town.left(at: now)
         town.scrolled(to: 0)    // the rebuilt screen starts at the top
-        town.cameBack(at: now.addingTimeInterval(9 * 60))
+        town.cameBack(at: now.addingTimeInterval(59 * 60))
         XCTAssertEqual(town.returnY, 900)
 
         town.scrolled(to: 900)
         town.left(at: now)
-        town.cameBack(at: now.addingTimeInterval(45 * 60))
+        town.cameBack(at: now.addingTimeInterval(61 * 60))
         XCTAssertEqual(town.returnY, 0)
     }
 
@@ -2334,6 +2389,7 @@ final class TownFeedEventsTests: XCTestCase {
         let town = TownFeed(read: { rows.map(TownFeed.entry) }, send: sender.send)
         await town.reload(at: now)
         town.cameBack(at: now)
+        town.uncover(at: now)
         return town
     }
 
@@ -2580,6 +2636,7 @@ final class TownFeedEventsTests: XCTestCase {
                             readMore: { _, _, _ in [.init(kind: .again, id: "x")] })
         await town.reload(at: now)
         town.cameBack(at: now)
+        town.uncover(at: now)
         await town.loadMore()
         town.cardOnScreen("x", true, at: now)
         town.cardOnScreen("x", false, at: now.addingTimeInterval(2))

@@ -101,15 +101,15 @@ struct GoingPage: View {
 
 extension GoingSection {
     /// Your Going not over by `now`, soonest first: the read's and this session's taps, as You's Calendar has them;
-    /// nil until the first read lands. No account, none.
+    /// nil until the first read lands. No account, none. `kept`: the phone's copy stands in until then (Town's open).
     static func all(model: YouModel, actions: RealLifeActions, now: Date) -> [FeedCardItem]? {
         events(model: model, actions: actions, now: now)?.map(\.item)
     }
 
     /// The same as the Calendar's days hold them, for the Town feed to take the next few of.
-    static func events(model: YouModel, actions: RealLifeActions, now: Date) -> [DailyEvent]? {
+    static func events(model: YouModel, actions: RealLifeActions, now: Date, kept: Bool = false) -> [DailyEvent]? {
         guard actions.canAct else { return [] }
-        return model.going.map { read in
+        return (model.going ?? (kept ? model.kept : nil)).map { read in
             YouCalendar.going(read: read, tapped: Array(actions.goingTapped.values),
                               isGoing: { actions.going($0).isGoing }, first: YouCalendar.firstDay(of: now))
                 .filter { !$0.isOver(now) }

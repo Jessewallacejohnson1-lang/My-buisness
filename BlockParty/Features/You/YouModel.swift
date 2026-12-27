@@ -16,6 +16,9 @@ import Foundation
 final class YouModel {
     /// The read's Going, nil until the first read lands; the page shows its skeleton then.
     private(set) var going: [DailyEvent]?
+    /// The Going the last session left on the phone, for Town's Going section until the read lands (BP app backlog
+    /// 138); every other screen waits for the read.
+    private(set) var kept: [DailyEvent]?
     /// Liked's stories, from the same read as its Events (inside-cards 22); the You tab's Going has none.
     private(set) var news: [TownNews] = []
     /// The last read failed. With no list the page shows its retry; with one, it keeps it.
@@ -24,10 +27,14 @@ final class YouModel {
     /// Numbers each read, so only the newest one's answer is kept.
     @ObservationIgnored private var latestRead = 0
     private let read: (_ from: String, _ to: String) async throws -> (events: [UpcomingEvent], news: [TownNews])
+    /// Asked for once, at the first read.
+    @ObservationIgnored private var readKept: (() -> [UpcomingEvent]?)?
 
     /// `read` takes the first and last Town days, "yyyy-MM-dd", both included.
-    convenience init(read: @escaping (_ from: String, _ to: String) async throws -> [UpcomingEvent]) {
+    convenience init(read: @escaping (_ from: String, _ to: String) async throws -> [UpcomingEvent],
+                     kept: @escaping () -> [UpcomingEvent]? = { nil }) {
         self.init(reads: { (try await read($0, $1), []) })
+        readKept = kept
     }
 
     /// A read of Events and stories both: Liked's (inside-cards 22).
@@ -41,7 +48,10 @@ final class YouModel {
     convenience init(supabase: Supabase) {
         let api = CommunityAPI(supabase)
         self.init(read: { from, to in
-            try await api.getMyGoing(from: from, to: to)
+            try await api.getMyGoing(from: from, to: to, keep: true)
+        }, kept: {
+            guard supabase.mode == .live else { return nil }
+            return TownFeedCache.load(.going).flatMap { try? CommunityAPI.myGoingRows(from: $0) }
         })
     }
 
@@ -56,8 +66,16 @@ final class YouModel {
         })
     }
 
+    /// The phone's copy, for a page that shows before the read.
+    func showKept() {
+        guard going == nil, let readKept else { return }
+        self.readKept = nil
+        kept = readKept()?.compactMap(YouCalendar.event(from:))
+    }
+
     /// Reads the three weeks around `now` again, behind whatever is on screen.
     func refresh(now: Date = Date()) async {
+        showKept()
         let first = YouCalendar.firstDay(of: now)
         latestRead += 1
         let mine = latestRead
@@ -82,6 +100,8 @@ final class YouModel {
     func accountChanged() {
         latestRead += 1
         going = nil
+        kept = nil
+        readKept = nil
         news = []
         failed = false
     }

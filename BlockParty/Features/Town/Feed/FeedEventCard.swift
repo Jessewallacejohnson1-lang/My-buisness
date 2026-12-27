@@ -100,6 +100,7 @@ struct FeedEventCard: View {
             .overlay(alignment: .bottomTrailing) {
                 if actions.canAct {
                     TownCardHeart(item: item, onWhite: item.isPhotoless)
+                        .wakesAtLaunch(2)
                         .padding(TownCardHeart.inset)
                         .stepsAside(faceLifted)
                 }

@@ -18,7 +18,11 @@ final class EventCalendarModel {
     private(set) var days: [Date: [DailyEvent]]?
     /// The reader's order for the next 14 days' day cards (BP app feed-learns 24), read with the year; nil until it
     /// lands or when it can't be read, and those days keep the calendar's order.
-    private(set) var order: CalendarOrder?
+    private(set) var order: CalendarOrder? { didSet { if let order { keepFits(order) } } }
+    /// The Events that Fit the reader (GLOSSARY), for Town's Today section: the order's, or the last session's until
+    /// one lands (BP app backlog 138).
+    private(set) var fits: Set<String> = []
+    @ObservationIgnored private var keptFitsRead = false
     /// The Events still on each day after their first (`EventCalendar.stillOn`, data-audit 08), made once per read:
     /// the day card's "Still on" row.
     private(set) var stillOn: [Date: [DailyEvent]] = [:]
@@ -51,12 +55,30 @@ final class EventCalendarModel {
         self.supabase = supabase
     }
 
+    private func keepFits(_ order: CalendarOrder) {
+        keptFitsRead = true
+        fits = Set(order.ranks.filter(\.value.fits).keys)
+        if supabase.mode == .live, let data = try? JSONEncoder().encode(fits) { TownFeedCache.save(data, .fits) }
+    }
+
+    /// The phone's copy of `fits`, until this session's order lands.
+    func showKeptFits() {
+        guard !keptFitsRead else { return }
+        keptFitsRead = true
+        guard supabase.mode == .live, let data = TownFeedCache.load(.fits) else { return }
+        fits = (try? JSONDecoder().decode(Set<String>.self, from: data)) ?? []
+    }
+
+    /// The order has landed, or this session's read of it is over without one.
+    var orderSettled: Bool { order != nil || events != nil || failed }
+
     /// Reads the year, on a visit to the pill, with Search's first reads and for each new account, so a Not interested
     /// or Mute from the Town feed shows on the next visit. The list on screen stays through a read and a failed one.
     /// Under DEBUG `-town-samples` it is You's invented Events, and `-town-offline` fails.
     /// `fresh`: the pill skips the read when the last one landed under `fresh` seconds ago for this account and nothing
     /// was said Not interested or muted since.
     func load(fresh: TimeInterval? = nil, now: Date = .now) async {
+        showKeptFits()
         if let fresh, let last = lastRead, rows != nil, last.account == supabase.auth.userId,
            now.timeIntervalSince(last.at) < fresh, last.at > CommunityAPI.lastFeedChoice { return }
         reading = true
@@ -132,6 +154,7 @@ final class EventCalendarModel {
         rows = nil
         // The last account's order is theirs: time order until this one's lands.
         order = nil
+        fits = []
         orderReadAt = nil
         lastRead = nil
         guard let events else { return }

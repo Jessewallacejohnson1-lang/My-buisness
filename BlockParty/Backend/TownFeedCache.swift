@@ -8,7 +8,8 @@
 //  a copy from before the function's columns changed just misses, never blocks.
 //
 //  The Event of the day's picks that top the feed are kept beside it, so the poster lands with
-//  the list rather than pushing it down a moment later (BP app event-card 03).
+//  the list rather than pushing it down a moment later (BP app event-card 03). So are your Going and which
+//  Events Fit you, for the sections under it (backlog 138).
 //
 //  It holds the person's Going, so signing out clears it.
 //  One file rather than one per account: the first read can run before the session
@@ -20,11 +21,14 @@
 import Foundation
 
 nonisolated enum TownFeedCache {
-    /// The feed's list, the Event of the day's picks (`get_event_of_the_day`), where you left off
-    /// (`LeftOff`), or where to centre each photo (`FeedCardImageLoader`).
+    /// The feed's list, the Event of the day's picks (`get_event_of_the_day`), your Going (`get_my_going`), the ids of
+    /// the Events that Fit you (`EventCalendarModel`), where you left off (`LeftOff`), or where to centre each photo
+    /// (`FeedCardImageLoader`).
     enum Kind: String, CaseIterable {
         case feed = "town-feed.json"
         case eventOfTheDay = "event-of-the-day.json"
+        case going = "going.json"
+        case fits = "fits.json"
         case leftOff = "left-off.json"
         case photoFocus = "photo-focus.json"
     }

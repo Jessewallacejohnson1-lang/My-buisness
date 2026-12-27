@@ -7,14 +7,10 @@
 //  own rules. It keeps the last good list across tab switches, failed refreshes and
 //  relaunches, lets an event go once its leaves-at passes, and reads again then.
 //
-//  When the order may change is ticket 11's: a fresh order on pull to refresh, or on
-//  coming back after 10 minutes or more away (a launch counts), and then only while
-//  the screen is still at the top, so nothing moves under a finger. After an hour or
-//  more away (town-feed 73) the open rolls a new top five (`TownTop`), and the screen
-//  goes to the top for it; back on the tab without an open, the new top waits for the top
-//  (break-it 36). Any other read
-//  keeps the order on screen: cards update in place, ones that went drop out, and new
-//  ones wait for the next fresh order.
+//  The order changes on a pull, or under the Splash screen, which waits for it and plays again after an
+//  hour or more away (BP app backlog 138; `covered`). That open rolls a new top five too (`TownTop`,
+//  town-feed 73). Once Town shows, any other read keeps the order on screen, and the poster, Going and
+//  Today with it: cards update in place, and new ones wait for the next order.
 //
 //  It also counts what the feed showed (ticket 20): a card at least half on screen for
 //  1 second is one view, once per card per feed load. Views and opens wait in `views`
@@ -59,16 +55,13 @@ final class TownFeed {
     /// the list under it holds (event-card 03), and moves on back at the top.
     @ObservationIgnored private(set) var heldAt = Date()
     /// Scrolled down from the top: nothing leaves the list under the finger. A card whose
-    /// time is up stays where it is until the top, a pull or a fresh order (Jesse,
+    /// time is up stays where it is until the top, a pull or a new order (Jesse,
     /// 2026-10-21: at 7 PM a finished game above dropped out and the feed jumped).
     private(set) var holding = false
     /// The clock the list goes by while holding: where it was when the screen left the top.
     @ObservationIgnored private var heldClock = Date()
-    /// At the top is the only place a fresh order may replace the list.
     var atTop: Bool { scrollY <= 1 }
-    /// A finger on the list: a fresh order waits, or it could land under a press (town-feed 41).
-    @ObservationIgnored var fingerDown = false
-    /// Where the screen was when the feed went away, so coming back within 10 minutes
+    /// Where the screen was when the feed went away, so coming back within the hour
     /// lands there. Kept apart from `scrollY`, which a rebuilt screen resets to 0
     /// before it can scroll back.
     @ObservationIgnored private(set) var returnY: CGFloat = 0
@@ -78,22 +71,35 @@ final class TownFeed {
     /// A restart brought this list back (`resume`), and the screen hasn't landed on it yet.
     @ObservationIgnored private var resumed = false
 
-    /// Away this long, coming back brings a fresh order (ticket 11; Jesse, 2026-11-05, from 30).
+    /// Back inside this after iOS shut the app down, it opens as you left it (`LeftOff`).
     static let awayLimit: TimeInterval = 10 * 60
+
+    /// Nobody sees the list change: the Splash screen is over it, or the app is just back from an hour or more away.
+    /// Only then does an order land by itself; once Town shows, a pull, a retry or a new account brings one, and
+    /// everything else updates the cards where they sit (Jesse, 2026-12-26: "i want everyth to be in the sameplace
+    /// not moved", BP app backlog 138).
+    private(set) var covered = true
+    /// A read has come back, or failed, since the list was covered: the Splash screen waits for it.
+    private(set) var landed = false
+    /// What the column drew beside the list as Town came to show, held as an order is until the next one.
+    @ObservationIgnored private var beside: Beside?
+    private struct Beside {
+        var picks: [DailyEvent]
+        var going: [DailyEvent]
+        var fits: Set<String>
+    }
 
     /// When the feed went off screen; a launch counts as long away.
     @ObservationIgnored private var awaySince: Date? = .distantPast
-    @ObservationIgnored private var freshDue = false
+    /// Another tab or page, or another app, is over the feed.
+    var isAway: Bool { awaySince != nil }
     /// The top five's roll (town-feed 73); nil, no top.
     private let top: TownTop?
     /// Goes up each time a roll's new top lands: the screen goes to the top with it.
     private(set) var rolls = 0
-    /// A roll's read is due: it lands at the top with no finger on the list, or on a pull, and stays due
-    /// through any other read (break-it 36: it landed partway down, after a scroll, and took the reader up).
+    /// A roll's read is due: it lands with the next order, and stays due through any other read (break-it 36: it
+    /// landed partway down, after a scroll, and took the reader up).
     @ObservationIgnored private var rollDue = false
-    /// The roll came with the app's open: the open's own read lands it wherever the screen is and takes the
-    /// screen up (town-feed 73). Once: a later read is under a reader.
-    @ObservationIgnored private var rollOpens = false
     @ObservationIgnored private var keptChecked = false
     /// Numbers each read, so only the newest one's answer is kept.
     @ObservationIgnored private var latestRead = 0
@@ -137,7 +143,7 @@ final class TownFeed {
     private let waitToRetry: (TimeInterval) async -> Void
     /// Keeps which Events of the day have had their one showing (town-feed 41), on the phone for the day.
     private let keepPosters: ([String]) -> Void
-    /// Those shown so far, and those that have left the top: they go only when a fresh order lands, so
+    /// Those shown so far, and those that have left the top: they go only when a new order lands, so
     /// nothing changes under the finger.
     @ObservationIgnored private var postersShown: Set<String>
     private var postersGone: Set<String>
@@ -256,7 +262,10 @@ final class TownFeed {
     /// hid or whose host you muted (ticket 21); then the list, then past its line the mix (town-feed 92).
     /// Under the poster, the next `GoingSection.shown` of `going` (yours, soonest first) not over and not the poster's;
     /// under them, today's that bring you something (`TodaySection.events`, town-feed 96).
+    /// All three as they were when Town came to show (`hold`), so none lands late and pushes the cards.
     func column(eventOfTheDay picks: [DailyEvent], now: Date, going: [DailyEvent] = [], fits: Set<String> = []) -> [TownFeedItem] {
+        let held = hold(Beside(picks: picks, going: going, fits: fits))
+        let picks = held.picks, going = held.going, fits = held.fits
         let top = DailyEvent.showing(picks.filter { !hides.isHidden($0.item) && (!postersGone.contains($0.id) || $0.item.isJoined) },
                                      now: posterClock(at: now), limit: 1).first
         posterOnTop = top?.id
@@ -267,6 +276,28 @@ final class TownFeed {
         return TownFeedItem.town(ranked, eventOfTheDay: top, going: next.map(\.item), today: today) + past(ranked)
     }
 
+    /// Covered, or with the first list just in: what has landed, kept. After that the kept one, each Event as it reads
+    /// now, less what you left and with what you tapped Going to since.
+    private func hold(_ read: Beside) -> Beside {
+        guard !covered, var held = beside else {
+            beside = read
+            return read
+        }
+        let byID = Dictionary(read.picks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        held.picks = held.picks.map { byID[$0.id] ?? $0 }
+        let had = Set(held.going.map(\.id))
+        held.going = read.going.filter { had.contains($0.id) || actions?.goingTapped[$0.id] != nil }
+        return held
+    }
+
+    /// The Splash screen lifts, or Town comes on screen: from here its cards keep their places.
+    func uncover(at now: Date = Date()) {
+        guard covered else { return }
+        covered = false
+        // Under the Splash screen nobody saw them: their second on screen starts now.
+        for id in onScreen.keys { onScreen[id] = now }
+    }
+
     // MARK: The mix (town-feed 92)
 
     /// The Events of the next 30 days not yet at their show-from day, read once the ranked list's end comes near.
@@ -275,10 +306,10 @@ final class TownFeed {
     private(set) var rounds: [[TownMoreRow]] = []
     /// A round on its way: the column ends in a card's skeleton.
     private(set) var loadingMore = false
-    /// Numbers the rounds' reads, so one that a fresh order or a new account overtook never lands.
+    /// Numbers the rounds' reads, so one that a new order or a new account overtook never lands.
     @ObservationIgnored private var moreRead = 0
     /// The last round put no card in the column: it came back empty (a town under 12 Events shows one round), or with
-    /// only Events that have left or you hid. The end asks no more until a fresh order clears the rounds (town-feed 89).
+    /// only Events that have left or you hid. The end asks no more until a new order clears the rounds (town-feed 89).
     @ObservationIgnored private var lastRoundBlank = false
     /// When the last round failed: offline the end asks again only after `retryWait` (town-feed 89).
     @ObservationIgnored private var failedAt: Date?
@@ -351,7 +382,7 @@ final class TownFeed {
             loadingMore = false
             guard !retrying else { return }
             await waitToRetry(Self.retryWait)
-            // Not if a fresh order or a new account came (`clearMore`), or the end asked again meanwhile.
+            // Not if a new order or a new account came (`clearMore`), or the end asked again meanwhile.
             guard mine == moreRead, failedAt == now else { return }
             await loadMore(at: now.addingTimeInterval(Self.retryWait), retrying: true)
             return
@@ -359,7 +390,7 @@ final class TownFeed {
         loadingMore = false
     }
 
-    /// A fresh order or another account: what was past the old list goes, and a round still on its
+    /// A new order or another account: what was past the old list goes, and a round still on its
     /// way is dropped when it lands.
     private func clearMore() {
         moreRead &+= 1
@@ -416,8 +447,9 @@ final class TownFeed {
 
     /// iOS shut the app down and you came back inside `awayLimit`: the list you left, in its order,
     /// minus what has left or you hid since, with what shows at launch here rather than a read's
-    /// worth later. What reads behind it treats it as any short time away: no fresh order.
+    /// worth later. No Splash screen covers it, so what reads behind it moves nothing.
     func resume(_ left: LeftOff, at now: Date = Date()) {
+        covered = false
         awaySince = left.at
         returnY = left.feedY
         returnCard = left.top
@@ -457,26 +489,38 @@ final class TownFeed {
         TownFeedItem.town(shown, eventOfTheDay: nil).first { $0.seenID == returnCard }?.id
     }
 
-    /// The feed is back on screen. After 10 minutes away the next read may bring a
-    /// fresh order, from the top; sooner, it lands where it was. `opened`: the app came forward,
-    /// rather than the tab.
-    func cameBack(at now: Date = Date(), opened: Bool = false) {
+    /// The feed is back on screen, where it was; after an hour or more away, a relaunch too, a new top five is due.
+    func cameBack(at now: Date = Date()) {
         guard let since = awaySince else { return }
         awaySince = nil
         // Cards still half on screen start their second over.
         for id in onScreen.keys { onScreen[id] = now }
         cameBackAt = now
-        if now.timeIntervalSince(since) >= Self.awayLimit {
-            freshDue = true
-            returnY = 0
-        }
-        // An hour or more since the feed was last on screen, a relaunch too: a new top five, from the top.
-        if let top, now.timeIntervalSince(max(since, top.leftAt ?? .distantPast)) >= TownTop.after {
-            top.roll()
-            rollDue = true
-            rollOpens = opened
-        }
+        if hourAway(since, now) { roll(at: now) }
         holdGames(at: now)
+    }
+
+    /// The app is coming to the front. After an hour or more the list is covered again and a new top five due, which
+    /// the read about to go out may land by itself: true, and the Splash screen plays over it (Jesse, 2026-12-26).
+    func comingForward(at now: Date = Date()) -> Bool {
+        guard let since = awaySince, hourAway(since, now) else { return false }
+        covered = true
+        landed = false
+        roll(at: now)
+        awaySince = now
+        return true
+    }
+
+    private func hourAway(_ since: Date, _ now: Date) -> Bool {
+        now.timeIntervalSince(max(since, top?.leftAt ?? .distantPast)) >= TownTop.after
+    }
+
+    /// The next order starts with a new top five, from the top.
+    private func roll(at now: Date) {
+        returnY = 0
+        guard let top else { return }
+        top.roll()
+        rollDue = true
     }
 
     /// Reads behind the list on screen (coming back, a card leaving).
@@ -491,13 +535,6 @@ final class TownFeed {
         await readAgain(at: now, freshOrder: false)
     }
 
-    /// The finger's off a list a fresh order, or a roll's new top, was waiting on: at the top it is read
-    /// for; partway down both wait, so nothing lands on a reader.
-    func fingerLifted(at now: Date = Date()) async {
-        guard (freshDue || rollDue) && atTop else { return }
-        await refresh(at: now)
-    }
-
     /// Retry, a new account: the new order, whatever is on screen. With no list, the skeleton shows
     /// while it reads; a quiet read (`refresh`) keeps the retry up instead (town-feed 47).
     func reload(at now: Date = Date()) async {
@@ -506,14 +543,16 @@ final class TownFeed {
     }
 
     /// Pull to refresh: what you just saw goes up first, so the new order knows it, without holding
-    /// the read up on a bad network.
-    func pulled(at now: Date = Date()) async {
+    /// the read up on a bad network. `beside`: the reads the column draws from beside the list, in before the new
+    /// order lands and takes them with it.
+    func pulled(at now: Date = Date(), beside: () async -> Void = {}) async {
         countOnScreen(at: now)
         let sending = Task { await views.send(at: now, always: true) }
         let giveUp = Task {
             try? await Task.sleep(for: FeedViews.sendWait)
             sending.cancel()
         }
+        await beside()
         await sending.value
         giveUp.cancel()
         await reload(at: now)
@@ -558,9 +597,7 @@ final class TownFeed {
             // never a kept list's, which is older than what the sheet left.
             CommentThread.read(posts: new.compactMap(\.post))
             CommentThread.read(news: new.compactMap(\.news))
-            let rolled = rollDue && !fingerDown && (atTop || rollOpens)
-            rollOpens = false
-            if entries == nil || freshOrder || rolled || (freshDue && atTop && !fingerDown) {
+            if entries == nil || freshOrder || covered {
                 if rollDue {
                     top?.landed(new.map(\.id))
                     rollDue = false
@@ -570,26 +607,27 @@ final class TownFeed {
                 viewed = []  // a new feed load: each card may count once more
                 clearMore()
                 postersGone = postersShown
+                beside = nil
             } else {
                 let byID = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
                 // Scrolled down, a card the read no longer has (called off, say) keeps its place,
-                // marked to leave at the top with the finished ones.
+                // marked to leave at the top with the finished ones. At the top one on screen stays, and goes with a
+                // read once it is off it; one below the screen goes now, which moves nothing you see.
                 entries = entries?.compactMap {
-                    byID[$0.id] ?? (holding ? TownFeedEntry(item: $0.item, leavesAt: min($0.leavesAt, now)) : nil)
+                    byID[$0.id] ?? (holding ? TownFeedEntry(item: $0.item, leavesAt: min($0.leavesAt, now))
+                                        : onScreen[$0.id] != nil ? $0 : nil)
                 }
             }
-            // A finger on the list holds the fresh order until it lifts (`fingerLifted`).
-            freshDue = freshDue && atTop && fingerDown
             failed = false
             holdGames(at: now)
         } catch {
             guard thisRead == latestRead else { return }
-            rollOpens = false
             Log.network("TownFeed: \(error)")
             noSignal = SupabaseHTTP.noSignal(error)
             failed = true
         }
         clock = now
+        landed = true
         readOut = nil
     }
 
@@ -622,7 +660,8 @@ final class TownFeed {
 
     /// Once per card per feed load, and only for a card still in the list or on top as the poster.
     private func counted(_ id: String) {
-        guard !viewed.contains(id) else { return }
+        // Under the Splash screen nobody saw it.
+        guard !covered, !viewed.contains(id) else { return }
         if id == posterOnTop {
             postersShown.insert(id)
             keepPosters(postersShown.sorted())
@@ -639,6 +678,10 @@ final class TownFeed {
         // The read out now was the old account's: it never lands, and nothing shares it.
         latestRead &+= 1
         readOut = nil
+        // Its own poster, Going and Today come in with its list.
+        covered = true
+        landed = false
+        beside = nil
         clearMore()
         views.reset()
         viewed = []

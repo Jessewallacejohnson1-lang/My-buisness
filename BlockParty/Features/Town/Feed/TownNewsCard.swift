@@ -95,6 +95,7 @@ struct TownNewsCard: View {
         .overlay(alignment: .bottomTrailing) {
             if actions.canAct {
                 TownCardHeart(news: news, onWhite: news.photoSource == nil)
+                    .wakesAtLaunch(2)
                     .padding(TownCardHeart.inset)
             }
         }

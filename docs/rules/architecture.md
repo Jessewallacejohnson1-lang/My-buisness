@@ -111,8 +111,9 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
 - **`RealLifeActions` is the one home for Going, Heart and Save** `[test]`. **Never keep Going or a
   heart in a screen's own state** `[prose]`. A card or Event page outside the shell needs
   `RealLifeActions.preview`, or it crashes.
-- **The order changes only on a fresh order** `[test]` (`TownFeed.awayLimit`): never re-sort in the
-  app.
+- **The order changes only under the Splash screen, on a pull, a retry or a new account** `[test]`
+  (`TownFeed.covered`): never re-sort in the app. The poster, Going and Today keep the same rule
+  (`TownFeed.column`), so a new thing at Town's top goes through it or it pushes the cards down late.
 
 ## Town top bar (`Features/Town/TownBar.swift`)
 

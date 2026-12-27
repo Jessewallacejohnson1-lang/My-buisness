@@ -64,6 +64,7 @@ struct FeedCardURLPhoto: View {
             )
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
+        .settlesAtLaunch()
     }
 
     /// A frame's side in pixels, from whole points: the event page's hero measures

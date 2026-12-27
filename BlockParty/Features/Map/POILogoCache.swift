@@ -73,6 +73,14 @@ final class POILogoCache: ObservableObject {
         return images[url]
     }
 
+    /// `prefetch`, waited on: back once each can draw, or has failed.
+    func ready(_ urls: [URL]) async {
+        prefetch(urls)
+        while !Task.isCancelled, urls.contains(where: { images[$0] == nil && !failed.contains($0) }) {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     /// Kick off loads for every logo URL not yet resolved. Callers pass the whole
     /// roster (deduped + in-flight-guarded here); publishes once per arriving image.
     func prefetch(_ urls: [URL]) {

@@ -201,6 +201,8 @@ extension DailyEvent {
 final class EventOfTheDay {
     /// nil until the first read lands.
     private(set) var events: [DailyEvent]?
+    /// The picks are this open's: a read has come back or failed, or none was due. The Splash screen waits for it.
+    private(set) var landed = false
     @ObservationIgnored private var readAt: Date?
     /// Numbers each read, so one an account change overtook never lands.
     @ObservationIgnored private var latestRead = 0
@@ -254,6 +256,7 @@ final class EventOfTheDay {
     /// `force`: a pull to refresh reads again even inside `rereadAfter`.
     func refresh(now: Date = Date(), force: Bool = false) async {
         showKept(now: now)
+        defer { landed = true }
         guard force || needsRead(now: now) else { return }
         if let readOut, now.timeIntervalSince(readOut.since) < TownFeed.joinFor {
             await readOut.task.value
@@ -281,6 +284,9 @@ final class EventOfTheDay {
         readOut = nil
     }
 
+    /// The app is back after an hour or more: the open waits for the picks again.
+    func comingForward() { landed = false }
+
     func needsRead(now: Date) -> Bool {
         guard let readAt, let events else { return true }
         // (A failed first read leaves `events` empty and `readAt` nil: read again.)
@@ -295,5 +301,6 @@ final class EventOfTheDay {
         latestRead += 1
         readAt = nil
         readOut = nil
+        landed = false
     }
 }
