@@ -25,8 +25,8 @@ struct ShareCard: View {
     /// The picture's room on the card.
     private var picture: CGSize { ShareShape.picture(aspect: story.flyer ? ShareShape.aspect(of: photo) : nil) }
 
-    /// The card's own size, as one number a side. Left to add its parts up, an older iOS came out a hair over a pixel on
-    /// a narrow flyer, and the picture that's sent got a see-through last column (GitHub, 2026-12-27).
+    /// The card's own size, as one number a side. Left to add its parts up, SwiftUI could come out a hair over a pixel
+    /// on a tall flyer, and the picture that's sent got a see-through last column (2026-12-27).
     private var size: CGSize {
         func whole(_ side: CGFloat) -> CGFloat { (side * 3).rounded() / 3 }
         return CGSize(width: whole(picture.width + ShareMetric.pad * 2),
