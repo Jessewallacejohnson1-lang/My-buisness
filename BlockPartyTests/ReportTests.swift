@@ -117,8 +117,7 @@ final class ReportTests: XCTestCase {
         XCTAssertNil(card(.place, "entry-1").writer(me: "me"), "a Place's Event")
         XCTAssertNil(card(.page, "page-1").writer(me: "me"), "an Organizer page's Event")
         XCTAssertNil(card(.board, "board-1").writer(me: "me"), "a Group's Event")
-        XCTAssertNil(card(.place, "entry-1", found: true).writer(me: "me"), "a found Event")
-        XCTAssertNil(card(nil).writer(me: "me"), "no host")
+        XCTAssertNil(card(nil, found: true).writer(me: "me"), "a found Event, which the server sends with no person")
         XCTAssertNil(card(.profile, "ME").writer(me: "me"), "your own Event")
     }
 }

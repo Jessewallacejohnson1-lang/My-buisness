@@ -406,7 +406,8 @@ struct FeedCardMenu: View {
         guard let onReport, !reporter.sending else { return }
         picked = reason
         reporter.thanksBelow = below
-        let ask = ReportAsk(writer: writer) { try await onReport($0, words) }
+        // Block only after a report that hides the card (break-it 60): Wrong photo keeps the card, so it keeps the note bare.
+        let ask = ReportAsk(writer: reason.hides ? writer : nil) { try await onReport($0, words) }
         Task { if await reporter.send(ask, reason) { dismiss() } }
     }
 
