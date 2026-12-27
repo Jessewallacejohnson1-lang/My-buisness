@@ -25,7 +25,8 @@ struct FeedCommentSheet: View {
     @State private var names: [AtName] = []
     @State private var selection: TextSelection?
     @State private var refusal: CommentRefusal?
-    @State private var reporting: PostComment?
+    /// Report's question, thanks and failure in the sheet, over the comments (codebase-health-5 09).
+    @State private var reporter = Reporter()
     @FocusState private var typing: Bool
 
     /// Instagram's sheet, measured (references/comments-work, 393 pt wide).
@@ -60,12 +61,7 @@ struct FeedCommentSheet: View {
         .presentationDragIndicator(.hidden)
         .presentationBackground(Hue.surface)
         .task { await thread.load() }
-        .confirmationDialog("Why are you reporting this?", isPresented: reportAsked, titleVisibility: .visible) {
-            ForEach(ReportReason.allCases.filter(\.hides)) { reason in
-                Button(reason.label) { report(reason) }
-            }
-            Button("Cancel", role: .cancel) { reporting = nil }
-        }
+        .reports(reporter)
     }
 
     // MARK: - Header
@@ -189,7 +185,11 @@ struct FeedCommentSheet: View {
             Button(CommentCopy.reply, systemImage: "arrowshape.turn.up.left") { reply(comment) }
         }
         if canComment && !comment.mine {
-            Button(CommentCopy.report, systemImage: "exclamationmark.circle") { reporting = comment }
+            Button(CommentCopy.report, systemImage: "exclamationmark.circle") {
+                reporter.asking = ReportAsk(writer: comment.author.neighbor) { [thread] in
+                    try await thread.report(comment, $0)
+                }
+            }
         }
         if comment.canDelete {
             Button(CommentCopy.delete, systemImage: "trash", role: .destructive) { delete(comment) }
@@ -343,24 +343,6 @@ struct FeedCommentSheet: View {
                 refusal = CommentRefusal(words: CommentCopy.deleteFailed)
                 Haptics.error()
             }
-        }
-    }
-
-    private var reportAsked: Binding<Bool> {
-        Binding { reporting != nil } set: { if !$0 { reporting = nil } }
-    }
-
-    private func report(_ reason: ReportReason) {
-        guard let comment = reporting else { return }
-        reporting = nil
-        Task {
-            let sent = await thread.report(comment, reason)
-            let said = CommentRefusal(words: sent ? CommentCopy.reported : CommentCopy.reportFailed)
-            refusal = said
-            guard sent else { return }
-            // The thanks goes by itself, as the mock's toast did.
-            try? await Task.sleep(for: .seconds(1.8))
-            if refusal == said { refusal = nil }
         }
     }
 

@@ -75,10 +75,6 @@ final class FriendsBook {
     var problem: Problem?
     /// Unfriend or Block picked in someone's ••• menu, asked once in Apple's alert on the app's root (BP app break-it 49).
     var asking: Question?
-    /// Report picked in someone's ••• menu: its reasons up, on the app's root.
-    var reporting: Neighbor?
-    /// Just reported from their menu: the thanks note at the bottom, with Block, until it goes (BP app launch-ready 38).
-    var thanked: Neighbor?
 
     /// A question from the friend menu: which, and about whom.
     struct Question: Equatable {
@@ -362,7 +358,6 @@ final class FriendsBook {
         dot = false
         pageSeen = false
         asking = nil
-        reporting = nil
         blockedRead = []
         blockedLoaded = false
         blockedFailed = false

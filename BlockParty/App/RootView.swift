@@ -458,6 +458,9 @@ struct MainTabsView: View {
         // After Join group: "Add to your Agenda?" (rsvp-and-groups 09), over the Group page's bar
         // or the tab bar.
         .overlay(alignment: .bottom) { AgendaToast() }
+        // Report's question, its thanks note and its failure, for every screen but a sheet's (codebase-health-5 09).
+        // Inside the friends book's environment, which the note's Block reads.
+        .reports()
         // Send to went: "Sent" drops from the top as the share sheet goes down (backlog 48).
         .overlay(alignment: .top) { SentPill() }
         // The iPhone Calendar follows the Going (ticket 05).
