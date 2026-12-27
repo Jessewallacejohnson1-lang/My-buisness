@@ -406,14 +406,16 @@ struct GroupMeetsSheet: View {
         self.group = group
         self.places = places
         self.saved = saved
-        _draft = State(initialValue: GroupMeetsDraft(rule, place: group.location))
+        let draft = GroupMeetsDraft(rule, place: group.location)
+        _draft = State(initialValue: draft)
+        start = draft
     }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var draft: GroupMeetsDraft
-    @State private var saving = false
-    @State private var failures = 0
+    /// What it opened on: the check waits for a change.
+    private let start: GroupMeetsDraft
     @State private var problem: String?
 
     var body: some View {
@@ -451,62 +453,37 @@ struct GroupMeetsSheet: View {
                         NewEventPlace(places: places, place: $draft.place, offersNone: true)
                     } label: {
                         LabeledContent(NewEventCopy.place, value: draft.sentPlace ?? NewEventCopy.addPlace)
-                            // Not Save: it comes back in the spinner's place as the shake is asked for, so none plays.
-                            .turnBackShake(failures: failures, shakes: !reduceMotion)
                     }
                 } footer: {
                     if let problem { Text(problem).foregroundStyle(Hue.ink) }
                 }
             }
-            // What lands on the page is what was sent.
-            .disabled(saving)
             .onChange(of: draft.place) { problem = nil }
-            .navigationTitle("When you meet")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }.disabled(saving)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if saving {
-                        ProgressView().accessibilityLabel("Saving")
-                    } else {
-                        Button("Save") { Task { await save() } }
-                            .disabled(!draft.ready)
-                    }
-                }
+            .editSheet("When you meet", changed: draft != start, canSave: draft.ready && draft != start) {
+                try await save()
             }
         }
         .tint(Hue.ink)
-        .interactiveDismissDisabled(saving)
         .animation(reduceMotion ? nil : Motion.smooth, value: draft.often)
     }
 
-    private func save() async {
-        saving = true
+    private func save() async throws {
         problem = nil
-        defer { saving = false }
         do {
             switch try await CommunityAPI(.app).setGroupMeets(group.id, draft) {
             case .saved(let schedule):
                 saved(schedule, draft.savedPlace)
                 dismiss()
             case .held(let reason):
-                fail(reason.isEmpty ? Self.notChecked : reason)
+                problem = reason.isEmpty ? Self.notChecked : reason
             }
         } catch {
             Log.network("GroupMeetsSheet: couldn't save \(group.id): \(error)")
-            fail(Self.notChecked)
+            problem = Self.notChecked
         }
+        // Nothing was saved: the sheet stays open and says why under Place, as Edit group's does.
+        if let problem { throw EditSheetRefused(reason: problem) }
     }
 
     private static let notChecked = "Couldn't check that. Try again."
-
-    /// Nothing was saved: the sheet stays open and says why, as Edit group's does.
-    private func fail(_ reason: String) {
-        problem = reason
-        failures += 1
-        Haptics.error()
-        AccessibilityNotification.Announcement(reason).post()
-    }
 }

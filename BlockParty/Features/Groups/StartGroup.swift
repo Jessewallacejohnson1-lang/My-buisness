@@ -127,8 +127,6 @@ struct StartGroupSheet: View {
     @State private var townPhoto: String?
     @State private var pick: PhotosPickerItem?
     @State private var adjusting: UIImage?
-    @State private var saving = false
-    @State private var failures = 0
     /// The day's 3 already started: said once, under the name.
     @State private var limited: String?
     /// Private (start-a-group 03); fixed on for an account under 18 or with no birthday. nil until that's read.
@@ -209,7 +207,6 @@ struct StartGroupSheet: View {
                         .environment(\.viewOnMap, nil)
                 }
         }
-        .interactiveDismissDisabled(saving)
         .presentationDragIndicator(.hidden)
         .onChange(of: pick) { _, item in
             guard let item else { return }
@@ -231,6 +228,9 @@ struct StartGroupSheet: View {
     }
 
     private var madePrivate: Bool { isPrivate || alwaysPrivate == true }
+
+    /// Anything typed, picked or switched: the X asks before it goes.
+    private var changed: Bool { draft != StartGroupDraft() || image != nil || isPrivate || !invited.isEmpty }
 
     /// Back to the sheet's first page from Group photo.
     private func back() {
@@ -269,39 +269,8 @@ struct StartGroupSheet: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Hue.paper.ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(role: .close) { dismiss() }
-                    .disabled(saving)
-                    .accessibilityLabel("Close")
-            }
-            ToolbarItem(placement: .principal) {
-                Text("Start a group")
-                    .font(.display(18))
-                    .foregroundStyle(Hue.ink)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                if saving {
-                    ProgressView()
-                } else {
-                    Button(role: .confirm) {
-                        Task { await create() }
-                    } label: {
-                        Image(systemName: "checkmark")
-                            .font(.glyph(17, weight: .semibold))
-                            .foregroundStyle(draft.ready ? Hue.onBrandDisc : Hue.surface)
-                    }
-                    // A tint on the role alone stays Apple's blue (2026-12-16): the ticket's fallback, as OnboardingNextBar.
-                    .buttonStyle(.glassProminent)
-                    .buttonBorderShape(.circle)
-                    // Music's grey check until it's ready (mock 1a, measured #CDCDCB): disabled glass alone washes out.
-                    .tint(draft.ready ? Hue.brandDisc : Hue.control)
-                    .disabled(!draft.ready)
-                    .accessibilityLabel("Create")
-                }
-            }
+        .editSheet("Start a group", changed: changed, canSave: draft.ready, discard: .group, saveLabel: "Create") {
+            try await create()
         }
         .onAppear {
             guard !opened else { return }
@@ -378,9 +347,6 @@ struct StartGroupSheet: View {
             .padding(.horizontal, Metric.side)
             .padding(.top, Metric.nameTop)
             .onChange(of: draft.name) { _, name in if name.count > 60 { draft.name = String(name.prefix(60)) } }
-            // Not the check: it comes back in the spinner's place as the shake is asked for, so none played there
-            // (BP app backlog 20). The reason shows under the name.
-            .turnBackShake(failures: failures, shakes: !reduceMotion)
     }
 
     /// The mock's filled pin (its 24 pt drawing in a 14 pt box: 8.75 by 11.4) and the Town, 5 pt apart.
@@ -519,13 +485,11 @@ struct StartGroupSheet: View {
     }
 
     /// The photo first (its name carries the Group's id), then the Group and its checks without waiting, then the
-    /// invites. A failure before the Group is made keeps everything as it was and shakes the name. A new id each try:
-    /// a photo sent before a failed start is never sent again over itself.
-    private func create() async {
-        guard draft.ready, !saving else { return }
+    /// invites. A failure before the Group is made keeps everything as it was; the shell shakes the check, and the day's
+    /// limit shows under the name. A new id each try: a photo sent before a failed start is never sent again over itself.
+    private func create() async throws {
+        guard draft.ready else { return }
         typing = nil
-        saving = true
-        defer { saving = false }
         let api = CommunityAPI(.app)
         let id = UUID().uuidString.lowercased()
         let draft = draft
@@ -563,10 +527,9 @@ struct StartGroupSheet: View {
             started(group)
         } catch {
             Log.network("StartGroupSheet: couldn't start \(id): \(error)")
-            Haptics.error()
-            failures += 1
             // ponytail: the photo sent before a refused start stays in Storage, one small file a refusal.
             if "\(error)".contains("3 new groups a day") { limited = "You can start 3 groups a day." }
+            throw EditSheetRefused(reason: limited ?? "Couldn't start it. Try again.")
         }
     }
 

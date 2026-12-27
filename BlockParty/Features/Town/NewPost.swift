@@ -1038,7 +1038,6 @@ struct NewPostSheet: View {
     private var eventOnly: Bool { group != nil || again != nil }
     @State private var picking = false
     @State private var path: [Step] = []
-    @State private var discarding = false
     @FocusState private var focus: Field?
     /// Where the cursor is in the words: the `@` row reads what's typed before it (town-feed 60).
     @State private var selection: TextSelection?
@@ -1205,38 +1204,14 @@ struct NewPostSheet: View {
         .background(Hue.paper)
     }
 
-    /// The round X, then Post, grey until there's something to post (Done, editing, with "Edit post" between them).
+    /// The edit sheets' X and yellow check (codebase-health-5 10), the check grey until there's something to post;
+    /// editing, "Edit post" between them. Mid-save the X does nothing: closing would leave a post going up it said was gone.
     private var header: some View {
-        HStack(spacing: 0) {
-            RoundGlyphButton(systemName: "xmark", label: "Close") { if model.edited { discarding = true } else { leave() } }
-                // Mid-save, closing would leave a post going up the X said was gone.
-                .disabled(model.busy)
-                .confirmationDialog(model.editing == nil ? NewPostCopy.discard : PostEditCopy.discard,
-                                    isPresented: $discarding, titleVisibility: .visible) {
-                    Button(NewPostCopy.discardButton, role: .destructive) { leave() }
-                    Button(NewPostCopy.keepEditing, role: .cancel) {}
-                } message: { Text(model.editing == nil ? NewPostCopy.discardWhy : PostEditCopy.discardWhy) }
-            Spacer(minLength: 8)
-            Button(action: post) {
-                ZStack {
-                    Text(model.editing == nil ? NewPostCopy.post : PostEditCopy.done).opacity(model.busy ? 0 : 1)
-                    if model.busy { ProgressView().tint(.white) }
-                }
-                .font(.displaySemi(16))
-            }
-            .buttonStyle(ComposerPillStyle(ready: model.ready, height: NewPostMetric.post, minWidth: NewPostMetric.postWidth))
-            .turnBackShake(failures: model.failures, shakes: !reduceMotion)
-            .disabled(!model.ready || model.busy)
-            .accessibilityLabel(model.busy ? (model.editing == nil ? "Posting" : PostEditCopy.saving)
-                                           : (model.editing == nil ? NewPostCopy.post : PostEditCopy.done))
-        }
-        .overlay {
-            if model.editing != nil {
-                Text(PostEditCopy.title).font(.composer(NewPostMetric.title)).foregroundStyle(Hue.ink)
-            }
-        }
-        .padding(.leading, NewPostMetric.xLeading - (NewPostMetric.tap - NewPostMetric.round) / 2)
-        .padding(.trailing, NewPostMetric.side)
+        EditSheetTop(title: model.editing == nil ? nil : PostEditCopy.title, changed: model.edited, ready: model.ready,
+                     saving: model.busy, failures: model.failures,
+                     label: model.editing == nil ? NewPostCopy.post : PostEditCopy.done,
+                     discard: model.editing == nil ? .post : .changes, leave: leave, save: post)
+        .padding(.horizontal, EditSheetMetric.side)
         .padding(.top, NewPostMetric.headerTop - (NewPostMetric.tap - NewPostMetric.round) / 2)
     }
 
@@ -1671,26 +1646,6 @@ extension RoundGlyphButton where Glyph == AnyView {
     }
 }
 
-/// Post and Done: Meetup's charcoal pill once there's something to post, else flat in Nextdoor's grey with grey words.
-struct ComposerPillStyle: ButtonStyle {
-    let ready: Bool
-    var height: CGFloat
-    var minWidth: CGFloat
-
-    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
-        if ready {
-            MeetupPillStyle(height: height, minWidth: minWidth).makeBody(configuration: configuration)
-        } else {
-            configuration.label
-                .foregroundStyle(Hue.control)
-                .padding(.horizontal, 20)
-                .frame(minWidth: minWidth)
-                .frame(height: height)
-                .background(Hue.composerBox, in: Capsule())
-        }
-    }
-}
-
 enum NewPostCopy {
     static let title = "New post"
 
@@ -1733,8 +1688,7 @@ enum NewPostCopy {
 /// 1 CSS px = 1 pt, from the top of the safe area.
 nonisolated enum NewPostMetric {
     static let side: CGFloat = 24
-    /// The X's left edge, and the header's top.
-    static let xLeading: CGFloat = 12
+    /// The header's top.
     static let headerTop: CGFloat = 24
     /// The round buttons, and their symbols.
     static let round: CGFloat = 40
@@ -1744,8 +1698,6 @@ nonisolated enum NewPostMetric {
     static let roundGap: CGFloat = 16
     /// Apple's tap target.
     static let tap: CGFloat = 44
-    static let post: CGFloat = 38
-    static let postWidth: CGFloat = 74
     /// Under the header to your picture.
     static let whoTop: CGFloat = 11
     static let picture: CGFloat = 40

@@ -138,8 +138,6 @@ struct EditGroupSheet: View {
     @State private var image: UIImage?
     @State private var pick: PhotosPickerItem?
     @State private var adjusting: UIImage?
-    @State private var saving = false
-    @State private var failures = 0
     /// Why the checks held the edit back, under the name.
     @State private var held: String?
     @State private var closing = false
@@ -177,21 +175,8 @@ struct EditGroupSheet: View {
     var body: some View {
         NavigationStack(path: $path) {
             form
-                .navigationTitle("Edit group")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }.disabled(saving)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        if saving {
-                            ProgressView()
-                        } else {
-                            Button("Save") { Task { await save() } }
-                                .fontWeight(.semibold)
-                                .disabled(!draft.canSave(from: start))
-                        }
-                    }
+                .editSheet("Edit group", changed: draft != start, canSave: draft.canSave(from: start)) {
+                    try await save()
                 }
                 .navigationDestination(for: Route.self) { route in
                     switch route {
@@ -204,7 +189,6 @@ struct EditGroupSheet: View {
                 // The Kind page hides the bar, which turns the swipe back off.
                 .background { SwipeBack().frame(width: 0, height: 0) }
         }
-        .interactiveDismissDisabled(saving || draft != start)
         .task { await load() }
         .onChange(of: pick) { _, item in
             guard let item else { return }
@@ -232,36 +216,44 @@ struct EditGroupSheet: View {
             }
 
             Section {
-                HStack(spacing: 12) {
-                    TextField("Group name", text: $draft.name)
-                        .textInputAutocapitalization(.words)
-                        .onChange(of: draft.name) { _, name in
-                            held = nil
-                            if name.count > 60 { draft.name = String(name.prefix(60)) }
-                        }
-                        // Not Save: it comes back in the spinner's place as the shake is asked for, so none played
-                        // there (BP app backlog 20). The reason shows under the name.
-                        .turnBackShake(failures: failures, shakes: !reduceMotion)
+                TextField("Group name", text: $draft.name)
+                    .textInputAutocapitalization(.words)
+                    .onChange(of: draft.name) { _, name in
+                        held = nil
+                        if name.count > 60 { draft.name = String(name.prefix(60)) }
+                    }
+            } footer: {
+                if let held {
+                    Text(held.isEmpty ? "Couldn't check that. Try again." : held).foregroundStyle(Hue.ink)
                 }
+            }
+            .listRowBackground(Hue.groupedFill)
+
+            // Kind, About and Private each in their own capsule, as Start a group's (break-it 48, pick A).
+            Section {
                 NavigationLink(value: Route.kind) {
                     LabeledContent("Kind", value: draft.kinds.isEmpty ? "None" : draft.kinds.joined(separator: ", "))
                 }
+            }
+            .listRowBackground(Hue.groupedFill)
+
+            Section {
                 NavigationLink(value: Route.about) {
                     LabeledContent("About") {
                         Text(draft.cleanAbout.isEmpty ? "Add" : draft.cleanAbout).lineLimit(1)
                     }
                 }
-                Toggle(isOn: Binding { draft.isPrivate || alwaysPrivate } set: { draft.isPrivate = $0 }) {
-                    Label("Private", systemImage: "lock")
-                }
-                .disabled(alwaysPrivate)
-            } footer: {
-                if let held {
-                    Text(held.isEmpty ? "Couldn't check that. Try again." : held).foregroundStyle(Hue.ink)
-                } else if alwaysPrivate {
-                    Text("Groups started by teens are private.")
-                }
             }
+            .listRowBackground(Hue.groupedFill)
+
+            Section {
+                // Start a group's switch: no lock.
+                Toggle("Private", isOn: Binding { draft.isPrivate || alwaysPrivate } set: { draft.isPrivate = $0 })
+                    .disabled(alwaysPrivate)
+            } footer: {
+                if alwaysPrivate { Text("Groups started by teens are private.") }
+            }
+            .listRowBackground(Hue.groupedFill)
 
             Section("Who can add events") {
                 ForEach(EditGroupDraft.EventsBy.allCases, id: \.self) { option in
@@ -282,12 +274,14 @@ struct EditGroupSheet: View {
                     if option == .picked, draft.eventsBy == .picked { pickedRow }
                 }
             }
+            .listRowBackground(Hue.groupedFill)
 
             Section {
                 NavigationLink(value: Route.admin) {
                     LabeledContent("Admin", value: "You")
                 }
             }
+            .listRowBackground(Hue.groupedFill)
 
             Section {
                 Button(role: .destructive) { closing = true } label: {
@@ -299,9 +293,13 @@ struct EditGroupSheet: View {
                     Text("It leaves every list for everyone, and can't be opened again.")
                 }
             }
+            .listRowBackground(Hue.groupedFill)
         }
         .tint(Hue.ink)
-        .disabled(saving)
+        // Start a group's look (break-it 48, pick A): grey cards on the app's white, its gap between them.
+        .listSectionSpacing(StartGroupSheet.Metric.cardGap)
+        .scrollContentBackground(.hidden)
+        .background(Hue.paper.ignoresSafeArea())
     }
 
     /// The members picked, their faces and first names; opens the list to pick from.
@@ -387,11 +385,9 @@ struct EditGroupSheet: View {
     }
 
     /// Private and Who can add events land at once; a new name, kind, About or photo shows only once both checks say
-    /// yes. A held edit keeps the sheet open with the reason under the name, and shakes the name.
-    private func save() async {
-        guard draft.canSave(from: start), !saving else { return }
-        saving = true
-        defer { saving = false }
+    /// yes. A held edit keeps the sheet open with the reason under the name; the shell shakes the check.
+    private func save() async throws {
+        guard draft.canSave(from: start) else { return }
         let api = CommunityAPI(.app)
         do {
             var photo: URL?
@@ -409,9 +405,7 @@ struct EditGroupSheet: View {
                 start.eventsBy = draft.eventsBy
                 start.editors = draft.editors
                 held = reason
-                Haptics.error()
-                failures += 1
-                return
+                throw EditSheetRefused(reason: reason.isEmpty ? "Couldn't check that. Try again." : reason)
             }
             shown.name = draft.cleanName
             shown.kind = draft.kind
@@ -426,8 +420,7 @@ struct EditGroupSheet: View {
             dismiss()
         } catch {
             Log.network("EditGroupSheet: couldn't save \(group.id): \(error)")
-            Haptics.error()
-            failures += 1
+            throw error
         }
     }
 
@@ -445,7 +438,6 @@ struct EditGroupSheet: View {
         } catch {
             Log.network("EditGroupSheet: couldn't close \(group.id): \(error)")
             Haptics.error()
-            failures += 1
         }
     }
 }
