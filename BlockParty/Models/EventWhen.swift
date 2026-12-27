@@ -201,7 +201,7 @@ extension EventWhen {
         case date
         /// "Jan 14": the Friends tab's cards, whose room holds no time.
         case dateAlone
-        /// "Thu · 4 PM": Daily's poster, whose week above names the date, and the hello drop's rows.
+        /// "Thu · 4 PM": Daily's poster, whose week above names the date.
         case weekday
     }
 

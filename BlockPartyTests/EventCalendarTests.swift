@@ -268,6 +268,8 @@ final class EventCalendarTests: XCTestCase {
         let found = EventCalendar.search(all, for: " skate ", today: day("2026-12-20"), now: now)
         XCTAssertEqual(found.map(\.id), ["skate"], "the past one is gone")
         XCTAssertEqual(found.first?.time, "Feb 14 · 6 PM")
+        let near = EventCalendar.search(all, for: "skate", today: day("2027-02-13"), now: town("2027-02-13 12:00"))
+        XCTAssertEqual(near.first?.time, "Tomorrow · 6 PM", "the day's word, as every list (BP app break-it 43)")
         XCTAssertEqual(EventCalendar.search(all, for: "lights", today: day("2026-12-20"), now: now).map(\.id), ["lights"])
         XCTAssertEqual(EventCalendar.search(all, for: "  ", today: day("2026-12-20"), now: now).count, 0)
     }

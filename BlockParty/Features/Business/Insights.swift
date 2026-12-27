@@ -138,7 +138,10 @@ enum InsightsWords {
     static func when(_ item: Insights.Item) -> String {
         guard let day = item.day else { return item.isEvent ? item.time ?? "" : "" }
         guard item.isEvent else { return date(day).map { weekday.string(from: $0) } ?? "" }
-        return EventWhen.dated(date: String(day.prefix(10)), time: item.time)
+        let line = EventWhen.dated(date: String(day.prefix(10)), time: item.time)
+        // A time it can't read stays as written.
+        guard let time = item.time, !time.isEmpty, EventWhen.minutes(time) == nil else { return line }
+        return line.isEmpty ? time : "\(line) · \(time)"
     }
 
     /// The change from the period before, as Instagram shows it: nil ("—") until there is a period before with

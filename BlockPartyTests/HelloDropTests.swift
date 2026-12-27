@@ -1098,7 +1098,7 @@ final class HelloDropTests: XCTestCase {
         let weekend = HelloDrop.message(now: town("2026-10-22 09:00"), lastSeen: nil, going: [], groups: [],
                                         town: [event("c", "2026-10-24", "6 PM"), event("d", "2026-10-25", nil)])
         guard case .events(let days)? = weekend?.target else { return XCTFail("the weekend opens its list") }
-        XCTAssertEqual(days.map(\.line), ["Sat · 6 PM", "Sunday"])
+        XCTAssertEqual(days.map(\.line), ["Sat 6 PM", "Sunday"])
         let one = event("j", "2026-10-31", "6 PM")
         let single = HelloDrop.message(now: town("2026-10-25 09:00"), lastSeen: nil, going: [], groups: [], town: [one])
         XCTAssertEqual(single?.text, "1 event this week")

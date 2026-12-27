@@ -78,6 +78,10 @@ final class InsightsTests: XCTestCase {
                                   image: nil, views: 1, viewsAll: 11, peopleAll: 2, hearts: 0, comments: 0, shares: 0,
                                   going: 0, opens: 2)
         XCTAssertEqual(InsightsWords.when(event).replacingOccurrences(of: "\u{202F}", with: " "), "Sat, Nov 28 · 1 PM")
+        let vague = Insights.Item(id: "y", kind: "event", title: "Bonfire", day: "2026-11-28", time: "after dark",
+                                  image: nil, views: 1, viewsAll: 1, peopleAll: 1, hearts: 0, comments: 0, shares: 0,
+                                  going: 0, opens: 0)
+        XCTAssertEqual(InsightsWords.when(vague), "Sat, Nov 28 · after dark", "as written")
         XCTAssertEqual(InsightsWords.day("2026-11-28"), "Nov 28")
         XCTAssertEqual(InsightsWords.busiest([2, 1, 1, 3, 6, 8, 9, 7]), "6 to 9 PM")
         XCTAssertEqual(InsightsWords.busiest([0, 0, 0, 0, 0, 0, 0, 5]), "9 PM to 12 AM")
