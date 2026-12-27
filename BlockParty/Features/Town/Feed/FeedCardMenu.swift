@@ -380,16 +380,8 @@ struct FeedCardMenu: View {
     private func reportBar(back: (() -> Void)? = nil) -> some View {
         ZStack {
             if let back {
-                Button(action: back) {
-                    Image(systemName: "chevron.left")
-                        .font(.sansSemibold(17))
-                        .foregroundStyle(Hue.ink)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.press(.squish))
-                .accessibilityLabel("Back")
-                .frame(maxWidth: .infinity, alignment: .leading)
+                BackButton(action: back)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text("Report")
                 .font(.displaySemi(17))

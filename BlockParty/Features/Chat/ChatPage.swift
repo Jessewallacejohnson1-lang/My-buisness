@@ -321,7 +321,8 @@ struct ChatPage: View {
     /// by name, then Block or a group's Leave. Flat white, a line under it.
     private func bar(_ thread: ChatThread) -> some View {
         HStack(spacing: 0) {
-            ChatBackButton { dismiss() }
+            BackButton { dismiss() }
+                .padding(.leading, PageMetric.backLead)
             Group {
                 if let card = goingCard {
                     NavigationLink(value: card) { who(opens: true) }
@@ -337,7 +338,7 @@ struct ChatPage: View {
                     who(opens: false)
                 }
             }
-            .padding(.leading, ChatMetric.barFaceLead - ChatMetric.backLead - PageMetric.tapMin)
+            .padding(.leading, max(0, ChatMetric.barFaceLead - PageMetric.backLead - PageMetric.tapMin))
             Spacer(minLength: 0)
             Menu {
                 // A person, by name (break-it 05): a friend's chat reports them, a group asks who. A message is

@@ -5,8 +5,10 @@
 //  house in the middle of the black, BlockParty. at the bottom, and holds it; then, as Cash App's opening does, the black draws in to a circle that carries the house down
 //  into the Post button as the app shows around it, where in three beats the house swells into the yellow
 //  button, a dot pops in its middle and stretches into the + (robinhood-opening 02); with no button to go
-//  to, it shoots out at you, or with Reduce Motion fades. The app loads underneath from the first frame and
-//  never waits on it. A tap does nothing until the black is mostly gone.
+//  to, it shoots out at you, or with Reduce Motion fades. The app loads underneath from the first frame, and
+//  the still holds until Town has all it opens with, 2 s at most (BP app backlog 138), so nothing on it moves
+//  once it shows. After an hour or more away without a restart it plays again (`LaunchStage.replay`). A tap does
+//  nothing until the black is mostly gone.
 //
 //  `LaunchMotion` holds the numbers; this file draws them, one frame at a time, from a
 //  `TimelineView`. No `phaseAnimator`: the splash deleted on 2026-09-18 used one and left the app
@@ -20,12 +22,15 @@ import SwiftUI
     static let shared = LaunchStage()
 
     /// Whether this process start plays the launch: always, except under UI tests that don't ask
-    /// for it (`-launch-play`), or every test would wait it out.
-    let plays: Bool
+    /// for it (`-launch-play`), or every test would wait it out. Back after an hour it plays whatever the start did.
+    private(set) var plays: Bool
+    /// Which play this is, from 0: up by one each time it plays again.
+    private(set) var run = 0
+    private(set) var clock = LaunchClock()
     /// DEBUG: a moment to hold (`-launch-at <ms>`), for a still frame of the close.
     let frozenAt: Double?
     /// Reduce Motion: the still fades, and nothing moves.
-    let reduceMotion: Bool
+    private(set) var reduceMotion: Bool
     /// The launch is over and gone.
     private(set) var finished: Bool
     /// The Post button shows: the launch's circle has become it, so two never show.
@@ -41,15 +46,46 @@ import SwiftUI
     private(set) var under = false
     /// The Post button on screen, while it is there and the launch heads for it.
     var button: CGRect?
+    /// Town is what the launch opens onto, so its still waits for `townReady`; the root view says when it isn't (the
+    /// Welcome, an alert's or a link's page).
+    var opensTown = true
+    /// Town has its list, poster, Going and Today, and its first screen's photos are drawn (`TownView`).
+    var townReady = false
+    /// The hold is over: the photos on screen settle and the buttons wake (`LaunchTouch`).
+    var awake: Bool { !holding || reduceMotion }
 
     private init() {
         frozenAt = LaunchFlags.value(.launchAt).flatMap(Double.init).map { $0 / 1000 }
         // Back after iOS shut the app down, the restart doesn't show (`LeftOff`).
-        plays = (!LaunchFlags.has(.uiTests) || LaunchFlags.has(.launchPlay) || frozenAt != nil) && LeftOff.current == nil
-        reduceMotion = UIAccessibility.isReduceMotionEnabled
+        let plays = (!LaunchFlags.has(.uiTests) || LaunchFlags.has(.launchPlay) || frozenAt != nil) && LeftOff.current == nil
+        self.plays = plays
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        self.reduceMotion = reduceMotion
         finished = !plays
         landed = !plays || reduceMotion
         holding = plays
+    }
+
+    /// The still holds on for Town.
+    var waits: Bool { opensTown && !townReady && frozenAt == nil }
+
+    /// Back after an hour or more: the whole launch again, over Town as its new list loads (Jesse, 2026-12-26). Not
+    /// under UI tests, nor over one still playing.
+    func replay() {
+        guard finished, frozenAt == nil, !LaunchFlags.has(.uiTests) else { return }
+        withTransaction(Transaction(animation: nil)) {
+            reduceMotion = UIAccessibility.isReduceMotionEnabled
+            run += 1
+            clock = LaunchClock()
+            plays = true
+            opensTown = true
+            townReady = false
+            closing = false
+            under = false
+            landed = reduceMotion
+            holding = true
+            finished = false
+        }
     }
 
     /// The hold is over and the launch goes as `ending` says. Fading, the Post button shows at once
@@ -76,7 +112,6 @@ struct LaunchHost<Content: View>: View {
     @ViewBuilder var content: Content
 
     private let stage = LaunchStage.shared
-    @State private var clock = LaunchClock()
     /// The launch's own frame on screen, which puts the Post button in its space. The screen
     /// itself for the first frame, before it has measured: it has to land exactly on the launch
     /// screen's still.
@@ -115,7 +150,7 @@ struct LaunchHost<Content: View>: View {
                     .allowsHitTesting(frame.takesTaps)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { screen = $0 }
                     .sensoryFeedback(.impact(weight: .light), trigger: frame.landed) { _, landed in landed }
-                    .onChange(of: clock.ending) { _, ending in if let ending { stage.setOff(ending) } }
+                    .onChange(of: stage.clock.ending) { _, ending in if let ending { stage.setOff(ending) } }
                     // A held DEBUG frame never ends: its first frames come before the Post button has
                     // measured itself, and ending there showed the app in place of the close.
                     .onChange(of: frame.backScale, initial: true) { _, scale in backScale = stage.finished ? 1 : scale }
@@ -136,21 +171,23 @@ struct LaunchHost<Content: View>: View {
         }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
         .onChange(of: stage.finished) { _, done in if done { backScale = 1 } }
-        .onAppear {
+        .onChange(of: stage.run, initial: true) {
             guard stage.plays || LeftOff.current != nil, UIAccessibility.isVoiceOverRunning else { return }
             AccessibilityNotification.Announcement("Block Party").post()
         }
         // Whatever stalls it, the app shows within 6 s: the splash deleted on 2026-09-18 left
-        // the app black on every cold start (swift-traps). It plays in under 2.
-        .task {
+        // the app black on every cold start (swift-traps). It plays in under 3.
+        .task(id: stage.run) {
             guard stage.plays, stage.frozenAt == nil else { return }
             try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
             stage.finish()
         }
     }
 
     private func frame(at date: Date) -> LaunchMotion.Frame {
-        let t = stage.frozenAt ?? clock.time(at: date)
+        let clock = stage.clock
+        let t = stage.frozenAt ?? clock.time(at: date, waits: stage.waits)
         var ending = LaunchMotion.Ending.fade
         if !stage.reduceMotion {
             ending = stage.button.map { .button($0.offsetBy(dx: -screen.minX, dy: -screen.minY)) }
@@ -183,12 +220,20 @@ struct LaunchHost<Content: View>: View {
 final class LaunchClock {
     private(set) var t = 0.0
     private var lastDate: Date?
+    private var began: Date?
     /// How the still goes, kept from the moment the hold ends.
     var ending: LaunchMotion.Ending?
 
-    func time(at date: Date) -> Double {
+    /// `waits`: Town isn't ready, so the clock stops just short of the hold's end, till `LaunchMotion.longestHold`
+    /// after the first frame at most, counted in real time.
+    func time(at date: Date, waits: Bool = false) -> Double {
+        let start = began ?? date
+        began = start
         if let lastDate, date > lastDate {
             t += min(0.05, date.timeIntervalSince(lastDate))
+        }
+        if waits, ending == nil, date.timeIntervalSince(start) < LaunchMotion.longestHold {
+            t = min(t, LaunchMotion.hold.nextDown)
         }
         if lastDate.map({ date > $0 }) ?? true { lastDate = date }
         return t
@@ -291,6 +336,7 @@ extension View {
 private struct LaunchLanding: ViewModifier {
     let shows: Bool
     private let stage = LaunchStage.shared
+    @State private var place: CGRect?
 
     func body(content: Content) -> some View {
         content
@@ -299,6 +345,9 @@ private struct LaunchLanding: ViewModifier {
                 if !stage.landed { stage.button = shows ? frame : nil }
             }
             .onChange(of: shows) { if !stage.landed, !shows { gone() } }
+            // Played again, the launch heads for the button where it stands.
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { place = $0 }
+            .onChange(of: stage.run) { if !stage.landed { stage.button = shows ? place : nil } }
             // The button went (a page pushed over the bar): a launch still holding shoots out instead, and
             // one already closing ends with it, rather than the + hanging over the page (review, 2026-11-07
             // and 2026-12-02).

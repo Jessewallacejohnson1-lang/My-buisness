@@ -12,7 +12,12 @@ import Foundation
 
 final class TownTop {
     /// Away this long, an open rolls a new top (Jesse, 2026-11-17: "let's say an hour").
-    static let after: TimeInterval = 60 * 60
+    static var after: TimeInterval {
+        #if DEBUG
+        if LaunchFlags.has(.awaySoon) { return 5 }
+        #endif
+        return 60 * 60
+    }
 
     private let keep: UserDefaults
 

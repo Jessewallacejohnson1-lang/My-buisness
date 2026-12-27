@@ -291,7 +291,6 @@ struct CodeScanner: View {
     let found: (any Hashable) -> Void
 
     enum Camera { case asking, ready, off, missing }
-    private typealias Round = EventPage.Metric
 
     @State private var camera = Camera.asking
     @State private var pill: String?
@@ -319,9 +318,8 @@ struct CodeScanner: View {
                     .frame(maxHeight: .infinity)
             }
             // The Event page's white round button, where its back sits.
-            EventPage.circleButton(glyph: Image(systemName: "xmark"), label: "Close") { dismiss() }
-                .padding(.leading, Round.inset - (Round.tapBox - Round.button) / 2)
-                .padding(.top, Round.buttonTop - (Round.tapBox - Round.button) / 2)
+            TopButton(glyph: Image(systemName: "xmark"), label: "Close") { dismiss() }
+                .padding(.leading, PageMetric.backLead)
         }
         .overlay(alignment: .bottom) {
             if let pill {

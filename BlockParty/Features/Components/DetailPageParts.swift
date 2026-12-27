@@ -83,6 +83,7 @@ struct PhotoPager: View {
                                 loadingFill: loadingFill,
                                 whole: url == flyer ? EventPage.Metric.heroUnderlap : nil, wholeTop: flyerTop,
                                 topBlur: topBlur)
+            .settlesAtLaunch()
             .frame(maxHeight: .infinity)
             .modifier(GrowsWhenOpens(on: open != nil))
             .clipped()
@@ -93,7 +94,7 @@ struct PhotoPager: View {
                         .transition(.opacity)
                 }
             }
-            .animation(Motion.smooth, value: isShown)
+            .animation(LaunchStage.shared.holding ? nil : Motion.smooth, value: isShown)
             .accessibilityHidden(true)
     }
 

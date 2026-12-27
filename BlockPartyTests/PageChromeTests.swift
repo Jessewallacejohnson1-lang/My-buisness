@@ -18,6 +18,30 @@ final class PageChromeTests: XCTestCase {
         XCTAssertEqual(fit(BackButton {}), CGSize(width: 44, height: 44))
     }
 
+    /// The one round top button (BP app break-it 39): 44 pt to the finger on every ground, Back's and a menu's circle alike.
+    func testTheRoundTopButtonIs44SquareOnEveryGround() {
+        let grounds: [TopGround] = [.glass(), .glass(tint: .red), .dim, .frost, .white, .team]
+        for ground in grounds {
+            XCTAssertEqual(fit(TopBack(ground) {}), CGSize(width: 44, height: 44), "\(ground)")
+            XCTAssertEqual(fit(TopCircle(glyph: Image(systemName: "ellipsis"), ground: ground)), CGSize(width: 44, height: 44),
+                           "\(ground)")
+        }
+    }
+
+    /// No page draws its own Back (break-it 39): the chevron lives in `PageChrome` alone, the month arrows aside.
+    func testNoPageDrawsItsOwnBack() throws {
+        let allowed: Set = ["PageChrome.swift", "GroupCalendar.swift", "PlaceEvents.swift"]
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("BlockParty")
+        let walker = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+        var drawn: [String] = []
+        for case let url as URL in walker where url.pathExtension == "swift" && !allowed.contains(url.lastPathComponent) {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            if text.contains("\"chevron.left\"") || text.contains("\"arrow.left\"") { drawn.append(url.lastPathComponent) }
+        }
+        XCTAssertEqual(drawn, [], "Back is BackButton (bare) or TopBack (round)")
+    }
+
     /// A small mark's tap area grows to 44 each way around its centre (BP app hit-targets); a big
     /// one, or side 0, keeps its own.
     func testTapAreaGrowsASmallMarkTo44AroundItsCentre() {

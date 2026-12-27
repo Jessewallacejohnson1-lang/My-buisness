@@ -70,4 +70,45 @@ final class FeedReadAheadTests: XCTestCase {
                               picture: hostLogo.absoluteString, pictureKind: "logo")
         XCTAssertEqual(FeedPictures.of(item, width: 370).logos, [hostLogo], "the mark it draws: the host a tap opens")
     }
+
+    /// The Splash screen waits for the photos of the cards on the first screen, small rows at their square, and for none
+    /// below it (BP app backlog 138).
+    func testTheFirstScreensPicturesStopAtTheScreensFoot() {
+        func url(_ id: String) -> URL { URL(string: "https://x/\(id).jpg")! }
+        func card(_ id: String) -> FeedCardItem {
+            FeedCardItem(id: id, title: id, dateChip: "", metaLine: "", image: .placePhoto(url(id), credit: nil, aspect: 1),
+                         recurrence: nil, goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false)
+        }
+        let items: [TownFeedItem] = [.event(card("big")), .today([card("t1"), card("t2")])]
+            + (0..<20).map { .event(card("s\($0)")) }
+        let first = FeedPictures.firstScreen(items, big: [items[0].id], size: CGSize(width: 402, height: 874))
+        XCTAssertEqual(first.photos.prefix(3).map(\.url), ["big", "t1", "t2"].map(url))
+        XCTAssertEqual(first.photos[1].box, CGSize(width: SmallCardMetric.picture, height: SmallCardMetric.picture))
+        XCTAssertGreaterThan(first.photos[0].box.width, 300)
+        XCTAssertLessThan(first.photos.count, 10, "nothing below the screen")
+    }
+
+    /// A regular game counts as the small row it draws, its two logos waited for, so the cards under it are too; and a
+    /// host with a photo of its own is a face.
+    func testTheFirstScreenCountsASmallGameAsARow() throws {
+        func url(_ id: String) -> URL { URL(string: "https://x/\(id).jpg")! }
+        let game = try JSONDecoder().decode(Game.self, from: Data("""
+        {"sport": "Boys Basketball", "occasion": null,
+         "teams": [{"name": "Albany", "short": "Albany", "logo": "https://x/a.png"},
+                   {"name": "ROCORI", "short": "ROCORI", "logo": "https://x/r.png", "local": true}]}
+        """.utf8))
+        func card(_ id: String, game: Game? = nil) -> FeedCardItem {
+            var item = FeedCardItem(id: id, title: id, dateChip: "", metaLine: "", image: .placePhoto(url(id), credit: nil, aspect: 1),
+                                    recurrence: nil, goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false)
+            item.game = game
+            return item
+        }
+        var hosted = card("h")
+        hosted.hostPicture = PlacePicture(url: url("host"), kind: .photo)
+        let items: [TownFeedItem] = (0..<4).map { .event(card("g\($0)", game: game)) } + [.event(hosted)]
+        let first = FeedPictures.firstScreen(items, big: [], size: CGSize(width: 402, height: 874))
+        XCTAssertEqual(first.photos.map(\.url), [url("h")])
+        XCTAssertEqual(first.logos.count, 8)
+        XCTAssertEqual(first.faces, [url("host")])
+    }
 }

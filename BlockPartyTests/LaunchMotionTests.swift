@@ -80,6 +80,50 @@ final class LaunchMotionTests: XCTestCase {
         }
     }
 
+    /// The clock at each 1/60 s for `seconds`, Town ready from `ready` on; when it first passes the hold.
+    private func holdEnds(readyAt ready: Double?, over seconds: Double = 3) -> Double? {
+        let clock = LaunchClock(), start = Date(timeIntervalSinceReferenceDate: 0)
+        for frame in 0...Int(seconds * 60) {
+            let at = Double(frame) / 60
+            let t = clock.time(at: start.addingTimeInterval(at), waits: ready.map { at < $0 } ?? true)
+            if t >= LaunchMotion.hold { return at }
+        }
+        return nil
+    }
+
+    /// The still holds until Town is ready, 0.35 s at least and 2 s at most (Jesse, 2026-12-26; BP app backlog 138).
+    func testTheStillWaitsForTownTwoSecondsAtMost() throws {
+        XCTAssertEqual(try XCTUnwrap(holdEnds(readyAt: 0)), LaunchMotion.hold, accuracy: 0.034, "ready at once: as before")
+        XCTAssertEqual(try XCTUnwrap(holdEnds(readyAt: 0.9)), 0.9, accuracy: 0.034)
+        XCTAssertEqual(try XCTUnwrap(holdEnds(readyAt: nil)), LaunchMotion.longestHold, accuracy: 0.034)
+        XCTAssertEqual(LaunchMotion.longestHold, 2)
+    }
+
+    /// A stalled start can't stretch the 2 s: they are counted in real time.
+    func testAStallDoesNotStretchTheLongestHold() {
+        let clock = LaunchClock(), start = Date(timeIntervalSinceReferenceDate: 0)
+        for second in [0.0, 0.7, 1.4, 1.9] {
+            XCTAssertLessThan(clock.time(at: start.addingTimeInterval(second), waits: true), LaunchMotion.hold)
+        }
+        var at = 2.0
+        while clock.time(at: start.addingTimeInterval(at), waits: true) < LaunchMotion.hold, at < 3 { at += 1.0 / 60 }
+        XCTAssertLessThan(at, 2.4)
+    }
+
+    /// The two touches slow into their ends and never pass them (taste 2026-11-04), and are over soon after the launch.
+    func testTheTouchesNeverPassTheirFullSize() {
+        var last = 0.0
+        for step in 0...100 {
+            let x = Double(step) / 100, y = LaunchTouch.curve.value(at: x)
+            XCTAssertEqual(y, 1 - pow(1 - x, 3), accuracy: 0.01)
+            XCTAssertLessThanOrEqual(y, 1.0001)
+            XCTAssertGreaterThanOrEqual(y, last - 0.0001)
+            last = y
+        }
+        XCTAssertLessThan(LaunchTouch.starts(0), LaunchTouch.starts(1))
+        XCTAssertLessThanOrEqual(LaunchMotion.hold + LaunchTouch.photoAfter + LaunchTouch.photoTakes, LaunchMotion.endsAt + 0.5)
+    }
+
     /// Reduce Motion: nothing moves; the yellow is whole through the hold, then fades in 0.30 s and
     /// is done.
     func testWithReduceMotionTheStillFades() {
@@ -254,6 +298,28 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertEqual(RootView.scheme(launchHolds: false, choice: nil, requested: .light), .light)
         XCTAssertEqual(RootView.scheme(launchHolds: true, choice: .light, requested: .light), .light)
         XCTAssertEqual(RootView.scheme(launchHolds: true, choice: .dark, requested: .dark), .dark)
+    }
+
+    /// Back after an hour the whole launch is due again, waits for Town, and is over as the first one was (BP app
+    /// backlog 138); one still playing is left alone.
+    @MainActor func testTheLaunchPlaysAgain() {
+        let stage = LaunchStage.shared
+        stage.finish()
+        let run = stage.run
+        stage.replay()
+        XCTAssertEqual(stage.run, run + 1)
+        XCTAssertTrue(stage.plays && stage.holding && stage.waits)
+        XCTAssertFalse(stage.finished)
+        XCTAssertEqual(stage.awake, stage.reduceMotion)
+        stage.replay()
+        XCTAssertEqual(stage.run, run + 1, "one at a time")
+        stage.townReady = true
+        XCTAssertFalse(stage.waits)
+        stage.setOff(.fade)
+        XCTAssertTrue(stage.awake && stage.landed)
+        stage.finish()
+        XCTAssertTrue(stage.finished)
+        XCTAssertFalse(stage.holding)
     }
 
     /// The yellow only ever goes one way.
