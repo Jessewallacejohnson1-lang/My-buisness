@@ -59,7 +59,8 @@ import SwiftUI
         // Back after iOS shut the app down, the restart doesn't show (`LeftOff`).
         let plays = (!LaunchFlags.has(.uiTests) || LaunchFlags.has(.launchPlay) || frozenAt != nil) && LeftOff.current == nil
         self.plays = plays
-        reduceMotion = UIAccessibility.isReduceMotionEnabled
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        self.reduceMotion = reduceMotion
         finished = !plays
         landed = !plays || reduceMotion
         holding = plays
