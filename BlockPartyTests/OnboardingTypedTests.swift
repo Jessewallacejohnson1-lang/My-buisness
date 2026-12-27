@@ -37,16 +37,28 @@ final class OnboardingTypedTests: XCTestCase {
         XCTAssertEqual(welcome.logoStart, welcome.start + 11 * 0.034, accuracy: 0.0001, "the name after Welcome to and a space")
         let logoEnd = welcome.logoStart + 11 * 0.034
         XCTAssertEqual(timed.paragraphs[0].sourceAt, logoEnd + 0.2, accuracy: 0.0001)
-        let fact = timed.paragraphs[1]
-        XCTAssertEqual(fact.lines[0].start, logoEnd + 1.35, accuracy: 0.0001, "1.35 s between paragraphs")
-        XCTAssertEqual(fact.source, "University College London, 2019 · adults 50+")
-        XCTAssertEqual(fact.sourceAt, fact.lines[0].start + Double(fact.lines[0].words.count) * 0.034 + 0.2, accuracy: 0.0001)
-        XCTAssertEqual(timed.paragraphs.count, 2, "the fact is the last paragraph: no \"Let’s find yours.\"")
-        let last = timed.paragraphs[1].lines[0]
-        XCTAssertEqual(timed.end, last.start + Double(last.words.count) * 0.034, accuracy: 0.0001)
+        let need = timed.paragraphs[1].lines[0]
+        XCTAssertEqual(need.words, "Connecting socially is a human need.")
+        XCTAssertEqual(need.start, logoEnd + 1.35, accuracy: 0.0001, "1.35 s between paragraphs")
+        XCTAssertEqual(timed.paragraphs.count, 2, "the study has a page of its own")
+        XCTAssertEqual(timed.end, need.start + Double(need.words.count) * 0.034, accuracy: 0.0001)
         let letters = TypedScript.welcome.flatMap(\.lines).reduce(0) { $0 + $1.words.filter { !$0.isWhitespace }.count }
         XCTAssertEqual(timed.ticks.count, letters + 11, "each letter, and the name's 11")
         XCTAssertEqual(timed.ticks, timed.ticks.sorted(), "in the order they fire")
+    }
+
+    func testTheStudyTypesAfterTheGreetingHasGoneAndIsTheLastWord() {
+        let greeting = TypedScript.timed(TypedScript.welcome, lead: TypedScript.lead, answerAfter: 0)
+        XCTAssertEqual(greeting.answer, greeting.end, "the hold counts from the greeting's last letter")
+        XCTAssertEqual(TypedScript.hold, 1.4)
+        let timed = TypedScript.timed(TypedScript.study, lead: TypedScript.pageLead)
+        let fact = timed.paragraphs[0]
+        XCTAssertEqual(fact.lines[0].start, 0.7, "0.7 s after the greeting starts to fade")
+        XCTAssertEqual(fact.source, "University College London, 2019 · adults 50+")
+        XCTAssertEqual(fact.sourceAt, fact.lines[0].start + Double(fact.lines[0].words.count) * 0.034 + 0.2, accuracy: 0.0001)
+        XCTAssertEqual(timed.paragraphs.count, 1, "the fact is the last paragraph: no \"Let’s find yours.\"")
+        XCTAssertEqual(timed.answer, timed.end + 0.3, accuracy: 0.0001, "then Next")
+        XCTAssertTrue(TypedScript.welcomeSpoken.contains("Connecting socially is a human need. Going to a community event"))
     }
 
     func testALetterFadesInOver100Ms() {
