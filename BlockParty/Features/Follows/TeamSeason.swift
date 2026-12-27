@@ -687,7 +687,7 @@ struct TeamSeasonPage: View {
             .opacity(folded ? 1 : 0)
             .accessibilityHidden(true)
             HStack {
-                TopButton.back(.glass(tint: colors.glass)) { dismiss() }
+                TopBack(.glass(tint: colors.glass)) { dismiss() }
                 Spacer()
                 // Once the season says whose team it is, so a college's Follow never shows a star first; a failed read
                 // still gets the star.

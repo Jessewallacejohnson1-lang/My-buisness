@@ -814,7 +814,7 @@ private struct TopButtons: View {
     var body: some View {
         let flat = !page.hasPhotos
         HStack(spacing: ProfileMetric.glassBoxGap) {
-            TopButton.back(flat ? .white : .frost, action: back)
+            TopBack(flat ? .white : .frost, action: back)
             Spacer(minLength: 0)
             // Opened as your Profile, switched to it (business-accounts 14, you-tab 17): Messages at the right too, as on
             // your Profile, since an Owner's bar has no Friends tab.

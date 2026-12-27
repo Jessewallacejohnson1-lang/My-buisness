@@ -80,7 +80,7 @@ struct PageBar: View {
 }
 
 /// The back chevron, bare, on a page with a title: 44pt, fades while pressed. The one chevron of every Back (break-it 39);
-/// a page with a photo or a face at the top has it in a circle (`TopButton.back`).
+/// a page with a photo or a face at the top has it in a circle (`TopBack`).
 struct BackButton: View {
     /// Its colour where the page's isn't ink (white on Interests' deep backdrop).
     var ink: Color? = nil
@@ -204,9 +204,17 @@ struct TopButton<Glyph: View>: View {
     }
 }
 
-extension TopButton where Glyph == Image {
-    /// Back in its circle: the bare `BackButton`'s chevron.
-    static func back(_ ground: TopGround = .white, action: @escaping () -> Void) -> Self {
+/// Back in its circle: the bare `BackButton`'s chevron.
+struct TopBack: View {
+    let ground: TopGround
+    let action: () -> Void
+
+    init(_ ground: TopGround = .white, action: @escaping () -> Void) {
+        self.ground = ground
+        self.action = action
+    }
+
+    var body: some View {
         TopButton(glyph: Image(systemName: "chevron.left"), label: "Back", ground: ground, action: action)
     }
 }

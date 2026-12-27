@@ -347,7 +347,7 @@ struct TownPageView: View {
     /// to your Organizer page (business-accounts 14, you-tab 17): Messages at the right too, as on your Profile.
     private var top: some View {
         HStack(spacing: 0) {
-            TopButton.back { dismiss() }
+            TopBack { dismiss() }
             Spacer(minLength: 0)
             if ownerYou { MessagesPlane(circled: true, flat: false) }
         }

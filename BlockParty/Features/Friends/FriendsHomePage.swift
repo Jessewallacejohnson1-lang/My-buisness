@@ -870,7 +870,7 @@ struct NeighborPage: View {
             ProfilePage(face: face(now: context.date), posts: posts) {
                 // Back and •••, frosted glass circles over their photo (backlog 92).
                 HStack(spacing: ProfileMetric.glassBoxGap) {
-                    TopButton.back { dismiss() }
+                    TopBack { dismiss() }
                     Spacer(minLength: 0)
                     Menu { FriendMenu(person: neighbor) } label: {
                         TopCircle(glyph: Image(systemName: "ellipsis"))

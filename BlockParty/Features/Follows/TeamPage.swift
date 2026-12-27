@@ -761,7 +761,7 @@ struct SchoolFeedBar<Chips: View>: View {
         VStack(spacing: SchoolFeedMetric.chipsTop) {
             HStack(spacing: 0) {
                 // In a circle on the school's colour, at Back's one spot whatever the row's fold (break-it 39).
-                TopButton.back(.glass(tint: tint), action: back)
+                TopBack(.glass(tint: tint), action: back)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .padding(.leading, PageMetric.backLead)
                 ZStack(alignment: .leading) {

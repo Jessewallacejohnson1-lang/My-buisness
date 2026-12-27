@@ -562,7 +562,7 @@ struct GroupPage: View {
     /// Apple's glass circles on white, pinned light (taste.md, Chrome over content): back, and the ••• menu.
     private var topBar: some View {
         HStack(spacing: 0) {
-            TopButton.back(.glass()) { dismiss() }
+            TopBack(.glass()) { dismiss() }
             Spacer(minLength: 0)
             // A turned-down Group has none: `edit_group` refuses it, and there's nothing to share or leave.
             if group.status != .rejected {

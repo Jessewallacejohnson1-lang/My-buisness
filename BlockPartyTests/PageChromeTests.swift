@@ -22,7 +22,7 @@ final class PageChromeTests: XCTestCase {
     func testTheRoundTopButtonIs44SquareOnEveryGround() {
         let grounds: [TopGround] = [.glass(), .glass(tint: .red), .dim, .frost, .white, .team]
         for ground in grounds {
-            XCTAssertEqual(fit(TopButton.back(ground) {}), CGSize(width: 44, height: 44), "\(ground)")
+            XCTAssertEqual(fit(TopBack(ground) {}), CGSize(width: 44, height: 44), "\(ground)")
             XCTAssertEqual(fit(TopCircle(glyph: Image(systemName: "ellipsis"), ground: ground)), CGSize(width: 44, height: 44),
                            "\(ground)")
         }

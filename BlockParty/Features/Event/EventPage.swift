@@ -1493,7 +1493,7 @@ struct EventPage: View {
     /// Back, in Apple Invites' round glass over the picture. No calendar button (Jesse, 2026-11-15: "remove calender
     /// in top right corner").
     private var lookButtons: some View {
-        TopButton.back(.dim) { dismiss() }
+        TopBack(.dim) { dismiss() }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, PageMetric.backLead)
     }
@@ -1502,7 +1502,7 @@ struct EventPage: View {
 
     private var topButtons: some View {
         HStack(spacing: 0) {
-            TopButton.back(.team) { dismiss() }
+            TopBack(.team) { dismiss() }
 
             Spacer(minLength: 0)
 

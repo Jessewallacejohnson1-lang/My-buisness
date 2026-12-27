@@ -174,7 +174,7 @@ struct WhatsHappeningPage: View {
     /// Back at the left, the ••• at the right (Share, the City's page), the Event page's glass circles.
     private var top: some View {
         HStack(spacing: 0) {
-            TopButton.back(.dim) { dismiss() }
+            TopBack(.dim) { dismiss() }
             Spacer(minLength: 0)
             Menu {
                 // Words alone, as the mock's menu.
