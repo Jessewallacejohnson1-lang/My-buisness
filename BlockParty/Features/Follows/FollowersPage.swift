@@ -18,25 +18,17 @@ struct FollowersPage: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if let rows {
-                    ForEach(rows) { ResultRow(person: $0) }
-                } else if failed {
-                    FailedLine()
-                } else {
+                PageRead(kept: rows.map { !$0.isEmpty }, failed: failed, retry: load,
+                         empty: PageNote(title: "No followers yet")) {
                     LoadingRows()
+                } content: {
+                    ForEach(rows ?? []) { ResultRow(person: $0) }
                 }
             }
             .padding(.top, FriendsMetric.resultsTop)
         }
         .refreshable { await load() }
         .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Followers") { dismiss() } }
-        // Apple's empty page, once a read has said so: the one who followed may have left since.
-        .overlay {
-            if rows?.isEmpty == true {
-                ContentUnavailableView("No followers yet", systemImage: "person.2")
-                    .allowsHitTesting(false)
-            }
-        }
         .background(Hue.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }

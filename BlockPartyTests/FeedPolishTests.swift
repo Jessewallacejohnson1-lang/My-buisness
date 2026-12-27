@@ -45,8 +45,8 @@ final class FeedCopyTests: XCTestCase {
 
     func testEveryFeedErrorTitleIsCalmSentenceCaseHouseVoice() {
         let titles = [
-            FeedStateCopy.townEventsUnavailable,
             FeedStateCopy.offline,
+            FeedStateCopy.serverFault,
         ]
 
         for title in titles {

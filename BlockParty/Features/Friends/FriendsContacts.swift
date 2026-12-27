@@ -275,15 +275,15 @@ struct FriendsContactsPage: View {
             promise
             LoadingRows()
         case .off:
-            ContactsNote(title: "Contacts are off.",
-                         line: "Allow BlockParty to see your contacts to find neighbors you already know.",
-                         button: "Open Settings") {
+            PageNote(title: "Contacts are off",
+                     line: "Allow BlockParty to see your contacts to find neighbors you already know.",
+                     button: "Open Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
+            .padding(.top, FriendsMetric.contactsNoteTop)
         case .failed:
-            ContactsNote(title: nil, line: FeedStateCopy.retryMessage, button: "Try again") {
-                Task { await model.load(again: true) }
-            }
+            PageNote.failed { await model.load(again: true) }
+                .padding(.top, FriendsMetric.emptyTop)
         case .ready(let onApp, let invite):
             promise
             // Less anyone you just blocked.
@@ -297,7 +297,8 @@ struct FriendsContactsPage: View {
                 ForEach(invite) { InviteRow(contact: $0) }
             }
             if people.isEmpty, invite.isEmpty {
-                ContactsNote(title: nil, line: "No contacts with a phone number or email.")
+                PageNote(title: "No contacts with a phone number or email")
+                    .padding(.top, FriendsMetric.emptyTop)
             }
         }
     }
@@ -369,51 +370,3 @@ struct ContactFace: View {
     }
 }
 
-/// Off, failed or nothing to show: a line, and a button when there's something to do.
-/// A note in place of a list: a glyph and a title when something is off, a line, and a button.
-/// The scanner's camera notes use it too (friends 07).
-struct ContactsNote: View {
-    var glyph = "person.text.rectangle"
-    let title: String?
-    let line: String
-    var button: String?
-    var action: () -> Void = {}
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if let title {
-                Image(systemName: glyph)
-                    .font(.glyph(26, weight: .medium))
-                    .foregroundStyle(Hue.ink)
-                    .frame(width: FriendsMetric.ghost, height: FriendsMetric.ghost)
-                    .background(Circle().fill(Hue.fill))
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(.display(20))
-                    .foregroundStyle(Hue.ink)
-                    .padding(.top, FriendsMetric.emptyTitleTop)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Text(line)
-                .font(.sans(15))
-                .foregroundStyle(Hue.inkSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, title == nil ? 0 : FriendsMetric.emptyLineTop)
-            if let button {
-                Button(action: action) {
-                    Text(button)
-                        .font(.displaySemi(17))
-                        .foregroundStyle(Hue.surface)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: FriendsMetric.invite)
-                        .background(Capsule().fill(Hue.ink))
-                }
-                .buttonStyle(.press(.squish))
-                .padding(.top, FriendsMetric.inviteTop)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, FriendsMetric.inviteSide)
-        .padding(.top, title == nil ? FriendsMetric.emptyTop : FriendsMetric.contactsNoteTop)
-    }
-}

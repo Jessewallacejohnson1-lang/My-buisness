@@ -133,6 +133,8 @@ struct EditGroupSheet: View {
     @State private var draft: EditGroupDraft
     /// The members but you, longest in first; nil until read.
     @State private var members: [GroupMember]?
+    /// The members' last read failed (break-it 15).
+    @State private var membersFailed = false
     @State private var image: UIImage?
     @State private var pick: PhotosPickerItem?
     @State private var adjusting: UIImage?
@@ -196,7 +198,7 @@ struct EditGroupSheet: View {
                     case .about: AboutEditor(about: $draft.about)
                     case .kind: GroupKindPage(kinds: $draft.kinds, own: ownKinds)
                     case .pick: PickMembersPage(members: members ?? [], picked: $draft.editors)
-                    case .admin: HandOverPage(group: group, members: members) { handOver() }
+                    case .admin: HandOverPage(group: group, members: members, failed: membersFailed, retry: load) { handOver() }
                     }
                 }
                 // The Kind page hides the bar, which turns the swipe back off.
@@ -375,7 +377,8 @@ struct EditGroupSheet: View {
         }
         #endif
         let api = CommunityAPI(.app)
-        guard let read = try? await api.groupMembers(group.id) else { return }
+        guard let read = try? await api.groupMembers(group.id) else { membersFailed = members == nil; return }
+        membersFailed = false
         members = read.map { GroupMember(person: $0.person) }
         let picked = Set(read.filter(\.editor).map(\.person.id))
         // Picks read after a change was made still count as where it started.
@@ -497,6 +500,8 @@ private struct PickMembersPage: View {
 private struct HandOverPage: View {
     let group: TownGroup
     let members: [GroupMember]?
+    let failed: Bool
+    let retry: () async -> Void
     let done: () -> Void
 
     @State private var asking: GroupMember?
@@ -508,21 +513,29 @@ private struct HandOverPage: View {
             Section {
                 LabeledContent("You", value: "Admin")
             }
-            Section("Make a member the Admin") {
-                if let members {
-                    if members.isEmpty {
-                        Text("No other members yet.").foregroundStyle(Hue.inkSecondary)
-                    }
-                    ForEach(members) { member in
-                        Button { asking = member } label: {
-                            HStack(spacing: 12) {
-                                Avatar(avatarUrl: member.person.avatarUrl, size: InviteMetric.face, outlined: true)
-                                Text(member.person.displayName).foregroundStyle(Hue.ink).lineLimit(1)
+            if members == nil, failed {
+                // No members to pick from: the whole note, under your row (Jesse, 2026-12-26).
+                PageNote.failed(retry: retry)
+                    .padding(.top, PageNoteMetric.inline)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+            } else {
+                Section("Make a member the Admin") {
+                    if let members {
+                        if members.isEmpty {
+                            Text("No other members yet.").foregroundStyle(Hue.inkSecondary)
+                        }
+                        ForEach(members) { member in
+                            Button { asking = member } label: {
+                                HStack(spacing: 12) {
+                                    Avatar(avatarUrl: member.person.avatarUrl, size: InviteMetric.face, outlined: true)
+                                    Text(member.person.displayName).foregroundStyle(Hue.ink).lineLimit(1)
+                                }
                             }
                         }
+                    } else {
+                        LoadingRows()
                     }
-                } else {
-                    LoadingRows()
                 }
             }
         }

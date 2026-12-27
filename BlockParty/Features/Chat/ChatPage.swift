@@ -723,7 +723,8 @@ private struct ChatMessages: View {
                     }
                     if !thread.loaded {
                         if thread.failed {
-                            ChatFailedLine { await thread.read() }
+                            PageNote.failed { await thread.read() }
+                                .fillsPage()
                         } else {
                             ChatLoadingBubbles()
                         }

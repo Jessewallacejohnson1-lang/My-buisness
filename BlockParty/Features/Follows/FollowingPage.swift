@@ -39,25 +39,12 @@ struct FollowingPage: View {
     private var list: some View {
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if let rows {
-                    ForEach(rows) { row in
+                PageRead(kept: rows.map { !$0.isEmpty }, failed: failed, retry: load,
+                         empty: PageNote(title: "You're not following anyone yet")) {
+                    LoadingRows()
+                } content: {
+                    ForEach(rows ?? []) { row in
                         FollowingRow(row: row, opens: opener?.opens(row) == true) { opener?.open(row) }
-                    }
-                } else if failed {
-                    FailedLine()
-                } else {
-                    ForEach(0..<FriendsMetric.loadingRows, id: \.self) { _ in
-                        HStack(spacing: FriendsMetric.avatarGap) {
-                            SkeletonBlock(cornerRadius: FriendsMetric.neighborFace / 2)
-                                .frame(width: FriendsMetric.neighborFace, height: FriendsMetric.neighborFace)
-                            SkeletonBlock(cornerRadius: FriendsMetric.loadingLine / 2)
-                                .frame(width: FriendsMetric.loadingName, height: FriendsMetric.loadingLine)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, FriendsMetric.side)
-                        .frame(height: FriendsMetric.row)
-                        .shimmering()
-                        .accessibilityHidden(true)
                     }
                 }
             }
@@ -66,13 +53,6 @@ struct FollowingPage: View {
         .refreshable { await load() }
         // `following-row`
         .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Following") { dismiss() } }
-        // `following-empty`: Apple's empty page, in the middle, once a read has said so.
-        .overlay {
-            if rows?.isEmpty == true {
-                ContentUnavailableView("You're not following anyone yet", systemImage: "person.2")
-                    .allowsHitTesting(false)
-            }
-        }
         .background(Hue.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }

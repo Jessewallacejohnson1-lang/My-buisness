@@ -135,7 +135,7 @@ struct GroupKindPage: View {
                     .padding(.top, 12)
                     .frame(minHeight: Metric.picked, alignment: .top)
                     if shown.isEmpty {
-                        Text("No results")
+                        Text(PageNoteCopy.noResults(words))
                             .font(.sans(15))
                             .foregroundStyle(Hue.inkSecondary)
                             .padding(.horizontal, Metric.side)
@@ -451,10 +451,7 @@ struct InviteFriendsView: View {
                     if !book.loaded {
                         // Friends still on their way, or their read failed: say so, and read again on a tap.
                         if book.failed {
-                            Button("Couldn't load your friends. Try again") { Task { await book.refresh() } }
-                                .font(.sans(15))
-                                .foregroundStyle(Hue.inkSecondary)
-                                .padding(.horizontal, Metric.words)
+                            SectionFailedLine(side: Metric.words, retry: book.refresh)
                                 .padding(.top, 12)
                         } else {
                             // Loading is a skeleton (LoadingGuardTests): three rows in the card's own shape.
@@ -478,7 +475,7 @@ struct InviteFriendsView: View {
                     } else if book.friends.isEmpty {
                         footnote("Add friends on the Friends tab to invite them.")
                     } else if shown.isEmpty, !words.isEmpty {
-                        footnote("No results")
+                        footnote(PageNoteCopy.noResults(words))
                     } else if !shown.isEmpty {
                         Text("Friends")
                             .font(.displaySemi(15))

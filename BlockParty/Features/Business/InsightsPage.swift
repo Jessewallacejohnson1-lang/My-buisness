@@ -202,11 +202,8 @@ private struct InsightsBody: View {
                         } else if !failed {
                             InsightsSkeleton()
                         } else {
-                            Text("No connection. Pull to try again.")
-                                .font(.sans(15))
-                                .foregroundStyle(Hue.inkSecondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, 40)
+                            PageNote.failed { await load() }
+                                .padding(.top, PageNoteMetric.inline)
                         }
                     }
                     .padding(.horizontal, M.inset)

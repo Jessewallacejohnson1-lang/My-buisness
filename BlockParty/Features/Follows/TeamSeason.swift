@@ -529,13 +529,8 @@ struct TeamSeasonPage: View {
                         }
                         .transition(.opacity)
                     } else if model.failed {
-                        Text(FeedStateCopy.retryMessage)
-                            .font(.sans(15))
-                            .foregroundStyle(Hue.nameOnDark.opacity(0.6))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 24)
-                            .schoolCard()
-                            .padding(.top, SchoolMetric.gap)
+                        PageNote.failedOnDark { await model.load() }
+                            .padding(.top, PageNoteMetric.inline)
                     } else {
                         SchoolRowsSkeleton(icon: false)
                     }

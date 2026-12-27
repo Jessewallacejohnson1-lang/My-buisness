@@ -1,10 +1,7 @@
 //
 //  FeedStateViews.swift
-//  Block Party — the ONE shape of "loading" and "didn't load" in the Town feed.
-//
-//  Every read that can fail says so the same way: one background, one radius, one
-//  button, one sentence. Three ways to say the same thing on one screen read as three
-//  unfinished features.
+//  Block Party — the Town feed's words and its skeleton section. "Didn't load" and empty pages are drawn once, by
+//  `PageNote` (BP app codebase-health-5 08).
 //
 //  Rules encoded here:
 //   • A section HEADING is chrome, not data. It is known before the fetch, so the
@@ -25,8 +22,6 @@ nonisolated enum FeedStateCopy {
     /// A label that matches what tapping it does: it runs the load again.
     static let retryAction = "Try again"
 
-    /// Working words; Jesse writes the final ones.
-    static let townEventsUnavailable = "Events didn’t load."
     /// VoiceOver, once the cards come in after it (BP app backlog 20).
     static let townEventsLoaded = "Events loaded"
     /// The Town feed's pill when a read fails over a kept list: the map sheet's words
@@ -46,59 +41,6 @@ nonisolated enum FeedFault: Equatable {
 
     var words: String { self == .offline ? FeedStateCopy.offline : FeedStateCopy.serverFault }
     var symbol: String { self == .offline ? "wifi.slash" : "exclamationmark.arrow.circlepath" }
-}
-
-/// Title + explanation + retry, with no surface of its own. Used directly when the
-/// state already sits inside a card.
-struct FeedUnavailableBody: View {
-    let title: String
-    var message: String = FeedStateCopy.retryMessage
-    let retry: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.displaySemi(20))
-                .foregroundStyle(Hue.ink)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Text(message)
-                .font(.sans(15))
-                .foregroundStyle(Hue.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            FeedRetryButton(action: retry)
-                .padding(.top, 4)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain)
-    }
-}
-
-/// Ink-filled, `Radius.button` — a rounded square, never a pill. Every visual is
-/// inside the label so the squish scales the whole control, not just its
-/// text sitting inside a stationary background.
-struct FeedRetryButton: View {
-    var title: String = FeedStateCopy.retryAction
-    let action: () -> Void
-
-    var body: some View {
-        Button {
-            Haptics.light()
-            action()
-        } label: {
-            Text(title)
-                .font(.displaySemi(15))
-                .foregroundStyle(Hue.surface)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 44)
-                .background(
-                    Hue.ink,
-                    in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
-                )
-        }
-        .buttonStyle(.press(.squish))
-    }
 }
 
 /// A section heading rendered for real above a set of skeleton shapes. The heading
