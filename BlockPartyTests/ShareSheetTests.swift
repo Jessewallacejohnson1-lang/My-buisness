@@ -202,6 +202,20 @@ final class ShareSheetTests: XCTestCase {
         }
     }
 
+    /// No flyer's shape gives the picture that's sent a see-through last row or column: its sides are whole pixels, and a
+    /// sum a hair over one draws one more, empty (seen 2026-12-27).
+    func testNoFlyerShapeLeavesASeeThroughEdge() throws {
+        for width in stride(from: 500, through: 2100, by: 25) {
+            let picture = Self.solid(width: width, height: 1000)
+            let story = ShareStory(title: "Market", day: "Dec 8", line: "Millstream Park", photo: Self.photo, flyer: true,
+                                   mark: .letter("Market"))
+            let renderer = ImageRenderer(content: ShareCard(story: story, look: .grey, photo: picture, sent: true))
+            renderer.scale = 3
+            let sent = try XCTUnwrap(renderer.cgImage)
+            XCTAssertEqual(Self.alpha(sent, x: sent.width - 1, y: sent.height - 1), 255, "a flyer \(width) wide, 1000 tall")
+        }
+    }
+
     private static func solid(width: Int, height: Int, red: CGFloat = 0.2) -> CGImage? {
         let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
