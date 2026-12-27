@@ -112,10 +112,10 @@ enum PhotoAdjustCopy {
     static let hint = "Drag to move · Pinch to zoom"
 }
 
-/// Full screen on black, Instagram's and Photos' crop: a glass ✕ at the top left, onboarding Next's yellow glass Done
-/// at the bottom (BP app onboarding-fixes 05, Jesse's pick A on `references/bp-taste-report-adjust/mock.html`), the
-/// frame clear and the rest of the photo dimmed, a grid while a finger is down, one hint that fades at the first touch. A post's several photos
-/// sit in a strip over Done, a tap choosing which to adjust; each keeps where it was left.
+/// Full screen on black, Instagram's and Photos' crop: the edit sheets' glass ✕ at the top left and yellow check at the
+/// top right (BP app codebase-health-5 10, Jesse's pick A of break-it 40), the frame clear and the rest of the photo
+/// dimmed, a grid while a finger is down, one hint that fades at the first touch. A post's several photos sit in a strip
+/// at the foot, a tap choosing which to adjust; each keeps where it was left.
 struct PhotoAdjustView: View {
     let images: [UIImage]
     let shape: PhotoAdjustShape
@@ -129,6 +129,8 @@ struct PhotoAdjustView: View {
     @State private var touching = false
     @State private var touched = false
     @State private var stage: PhotoAdjustStage
+    /// The shape it opened on: a change of it is a change to ask about.
+    private let startSquare: Bool
 
     init(images: [UIImage], shape: PhotoAdjustShape, crops: [CGRect?] = [], square: Bool = false, start: Int = 0,
          onDone: @escaping (_ crops: [CGRect], _ square: Bool) -> Void) {
@@ -137,6 +139,7 @@ struct PhotoAdjustView: View {
         self.onDone = onDone
         _on = State(initialValue: min(max(start, 0), max(images.count - 1, 0)))
         _isSquare = State(initialValue: square)
+        startSquare = square
         _stage = State(initialValue: PhotoAdjustStage(crops: images.indices.map { crops.indices.contains($0) ? crops[$0] : nil }))
     }
 
@@ -148,15 +151,8 @@ struct PhotoAdjustView: View {
         static let hintGap: CGFloat = 18
         /// Under the circle the hint sits further off (the mock's 24).
         static let faceHintGap: CGFloat = 24
-        /// The ✕: Apple's glass circle, 16 pt in from the left at the top of the safe area (the mock's 62 on 62).
-        static let close: CGFloat = 44
-        static let closeSide: CGFloat = 16
-        /// The strip sits this far over Done: onboarding Next's 12 over the keyboard (taste/onboarding.md 2026-11-09).
-        static let overDone: CGFloat = 12
-        /// A post's frame ends this far over the strip, or over Done, so the hint fits between (18 gap, 16 line, the same 12 clear).
+        /// A post's frame ends this far over the strip, or over the foot, so the hint fits between (18 gap, 16 line, 12 clear).
         static let hintRoom: CGFloat = 46
-        /// The ✕'s glass: the mock's 22% white, so it shows on black.
-        static let closeTint: Double = 0.22
         static let shapeButton: CGFloat = 36
         static let shapeInset: CGFloat = 12
         static let thumb: CGFloat = 56
@@ -168,11 +164,11 @@ struct PhotoAdjustView: View {
         GeometryReader { geo in
             let screen = CGSize(width: geo.size.width, height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
             let insets = Self.windowInsets
-            // Onboarding Next's size and spot on the Photo step, 58 pt from the bottom, so it lands where the thumb
-            // already is; the strip above it.
-            let doneTop = screen.height - insets.bottom - ProfilePicStep.nextLift - OnboardingNextBar.height
-            let stripTop = doneTop - Metric.overDone - Metric.thumb
-            let frame = frameRect(in: screen, above: (images.count > 1 ? stripTop : doneTop) - Metric.hintRoom)
+            // The strip's foot where Done's was (onboarding Next's spot on the Photo step), the X and check up top
+            // (codebase-health-5 10).
+            let foot = screen.height - insets.bottom - ProfilePicStep.nextLift
+            let stripTop = foot - Metric.thumb
+            let frame = frameRect(in: screen, above: (images.count > 1 ? stripTop : foot) - Metric.hintRoom)
             ZStack(alignment: .topLeading) {
                 Color.black
                 PhotoAdjustScroll(image: images[on], index: on, frame: frame, crop: stage.crop(on),
@@ -195,12 +191,11 @@ struct PhotoAdjustView: View {
                         .frame(width: screen.width)
                         .offset(y: stripTop)
                 }
-                doneButton
-                    .padding(.horizontal, ProfilePicStep.nextSide)
+                EditSheetTop(changed: touched || isSquare != startSquare, ready: true, saving: false, failures: 0,
+                             label: PhotoAdjustCopy.done, onDark: true, leave: { dismiss() }, save: done)
+                    .padding(.horizontal, EditSheetMetric.side)
                     .frame(width: screen.width)
-                    .offset(y: doneTop)
-                closeButton
-                    .offset(x: Metric.closeSide, y: insets.top)
+                    .offset(y: insets.top)
                     .accessibilitySortPriority(1)
             }
             .ignoresSafeArea()
@@ -278,32 +273,16 @@ struct PhotoAdjustView: View {
         .allowsHitTesting(false)
     }
 
-    /// Apple's glass circle, lit with the mock's 22% white, a white ✕: closes, and the pick is dropped.
-    private var closeButton: some View {
-        Button { dismiss() } label: {
-            Image(systemName: "xmark")
-                .font(.glyph(17, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: Metric.close, height: Metric.close)
-                .glassEffect(.regular.tint(.white.opacity(Metric.closeTint)).interactive(), in: Circle())
-                .contentShape(Circle())
+    /// The check: each photo at the frame's shape now, a photo left before the shape button changed included.
+    private func done() {
+        let all = images.indices.map { i in
+            let left = (i == on ? stage.current() : nil) ?? stage.crop(i)
+            return left.map { PhotoCrop.fit($0, image: images[i].size, aspect: aspect) }
+                ?? PhotoCrop.middle(of: images[i].size, aspect: aspect)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(PhotoAdjustCopy.close)
-    }
-
-    /// Onboarding's Next: Apple's yellow glass, black word.
-    private var doneButton: some View {
-        OnboardingNextBar(title: PhotoAdjustCopy.done, glass: true) {
-            // Each at the frame's shape now, a photo left before the shape button changed included.
-            let all = images.indices.map { i in
-                let left = (i == on ? stage.current() : nil) ?? stage.crop(i)
-                return left.map { PhotoCrop.fit($0, image: images[i].size, aspect: aspect) }
-                    ?? PhotoCrop.middle(of: images[i].size, aspect: aspect)
-            }
-            onDone(all, isSquare)
-            dismiss()
-        }
+        Haptics.success()
+        onDone(all, isSquare)
+        dismiss()
     }
 
     /// The frame's shape, width over height.

@@ -31,7 +31,6 @@ struct EditProfileView: View {
     /// A photo just picked, in Adjust before it lands (backlog 32), in the profile photo's shape.
     @State private var adjustingPhoto: UIImage?
     @State private var showInterests = EditProfileView.debugOpenInterests()
-    @State private var saving = false
     @State private var saveProblem: ProfileModel.SaveProblem?
     /// Connect LinkedIn, opened from its row (BP app friends 10).
     @State private var connectingLinkedIn = false
@@ -63,10 +62,14 @@ struct EditProfileView: View {
         interests = Interests.withCollege(interests)
     }
 
+    /// Anything that Save would send: the check waits for it, and the X asks before it's lost.
+    private var changed: Bool {
+        name != model.displayName || image != nil || interests != model.interestIds || bio != model.bio
+            || color != model.color || heldFollows.contains { actions.follow($0.key).isFollowing != $0.value }
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            // Over the scroll, so Cancel's 44 pt tap reaches its 2 pt past the header.
-            header.zIndex(1)
+        NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 26) {
                     PhotosPicker(selection: $pick, matching: .images, photoLibrary: .shared()) { avatarWell }
@@ -84,12 +87,12 @@ struct EditProfileView: View {
                 }
                 .padding(24)
             }
-            footer
+            // Save waits for the two checks' answer (break-it 33): the sheet stays to show it, under the bar.
+            .safeAreaInset(edge: .top, spacing: 0) { problemLine }
+            .background(Hue.paper.ignoresSafeArea())
+            .editSheet("Edit profile", changed: changed, canSave: changed) { try await save() }
         }
-        .background(Hue.paper.ignoresSafeArea())
         .presentationDetents([.large])
-        // Save waits for the two checks' answer (break-it 33): the sheet stays to show it, as Edit group's does.
-        .interactiveDismissDisabled(saving)
         .onAppear {
             if name.isEmpty { name = model.displayName }
             if interests.isEmpty { interests = model.interestIds }
@@ -155,78 +158,40 @@ struct EditProfileView: View {
         Task { await loadSchools() }
     }
 
-    // MARK: - Chrome
+    // MARK: - Saving
 
-    private var header: some View {
-        ZStack {
-            Text("Edit profile").font(.displaySemi(17)).foregroundStyle(Hue.ink)
-            HStack {
-                Button { guard !saving else { return }; Haptics.light(); dismiss() } label: {
-                    Text("Cancel").font(.sans(16)).foregroundStyle(Hue.inkSecondary)
-                        .contentShape(TapArea())
-                }
-                .buttonStyle(.press(.dim))
-                Spacer()
-            }
+    /// Why the last Save didn't land, at the top where it's seen from anywhere on the sheet.
+    @ViewBuilder private var problemLine: some View {
+        if let saveProblem {
+            Text(saveProblem.line)
+                .font(.sansBold(13))
+                .foregroundStyle(Hue.ink)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 10)
+                .background(Hue.paper)
+                .transition(.opacity)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 18)
-        .padding(.bottom, 10)
     }
 
-    private var footer: some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(Hue.hairline).frame(height: 1)
-            if let saveProblem {
-                Text(saveProblem.line)
-                    .font(.sansBold(13))
-                    .foregroundStyle(Hue.ink)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 12)
-                    .transition(.opacity)
+    /// Everything at once through `ProfileModel.save`; a no keeps the sheet open with its line.
+    private func save() async throws {
+        saveProblem = nil
+        let problem = await model.save(name: name, image: image, interests: interests,
+                                       bio: model.canDescribe ? bio : nil, color: .some(color))
+        // The schools go with the Interests: saved whenever the row's write went through.
+        if problem?.afterTheWrite ?? true {
+            for (target, follow) in heldFollows where actions.follow(target).isFollowing != follow {
+                actions.toggleFollow(target)
             }
-            Button {
-                guard !saving else { return }
-                saveProblem = nil
-                saving = true
-                Task {
-                    let problem = await model.save(name: name, image: image, interests: interests,
-                                                   bio: model.canDescribe ? bio : nil, color: .some(color))
-                    saving = false
-                    // The schools go with the Interests: saved whenever the row's write went through.
-                    if problem?.afterTheWrite ?? true {
-                        for (target, follow) in heldFollows where actions.follow(target).isFollowing != follow {
-                            actions.toggleFollow(target)
-                        }
-                    }
-                    if let problem {
-                        Haptics.error()
-                        withAnimation(.easeOut(duration: 0.2)) { saveProblem = problem }
-                        // The line fades in silently; this reads it to VoiceOver as it appears.
-                        AccessibilityNotification.Announcement(problem.line).post()
-                    } else {
-                        Haptics.success()
-                        dismiss()
-                    }
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    if saving { ProgressView().tint(Hue.surface) }
-                    Text(saving ? "Saving changes…" : "Save changes")
-                        .font(.displaySemi(17)).foregroundStyle(Hue.surface)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(Hue.ink, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 24)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
         }
-        .background(Hue.paper)
+        if let problem {
+            withAnimation(.easeOut(duration: 0.2)) { saveProblem = problem }
+            throw EditSheetRefused(reason: problem.line)
+        }
+        Haptics.success()
+        dismiss()
     }
 
     // MARK: - Fields
@@ -260,37 +225,28 @@ struct EditProfileView: View {
         .accessibilityLabel(image == nil ? "Add a profile picture" : "Change profile picture")
     }
 
+    /// Start a group's grey capsule (break-it 48, pick A).
     private var nameField: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Name").font(.mono(11)).tracking(1.5).foregroundStyle(Hue.inkSecondary)
-            TextField("Your name", text: $name)
-                .font(.sans(17)).foregroundStyle(Hue.ink)
-                .textInputAutocapitalization(.words)
-                .submitLabel(.done)
-                .focused($nameFocused)
-                .padding(.horizontal, 14).padding(.vertical, 13)
-                .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Radius.button, style: .continuous).stroke(Hue.hairline, lineWidth: 1))
-                // The whole box takes the tap, not only the text line.
-                .contentShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
-                .onTapGesture { nameFocused = true }
-                .onChange(of: name) { _, v in name = ProfileModel.typedName(v, saved: model.displayName) }
-        }
+        TextField("Your name", text: $name)
+            .font(.sans(17)).foregroundStyle(Hue.ink)
+            .textInputAutocapitalization(.words)
+            .submitLabel(.done)
+            .focused($nameFocused)
+            .modifier(GreyCapsule())
+            // The whole box takes the tap, not only the text line.
+            .onTapGesture { nameFocused = true }
+            .onChange(of: name) { _, v in name = ProfileModel.typedName(v, saved: model.displayName) }
     }
 
     /// Nextdoor's bio: their words for the empty box, 150 letters, the count under it.
     private var bioField: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Bio").font(.mono(11)).tracking(1.5).foregroundStyle(Hue.inkSecondary)
             TextField("Tell your neighbors a little about yourself", text: $bio, axis: .vertical)
                 .font(.sans(17)).foregroundStyle(Hue.ink)
                 .lineLimit(3...5)
                 .focused($bioFocused)
-                .padding(.horizontal, 14).padding(.vertical, 13)
-                .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Radius.button, style: .continuous).stroke(Hue.hairline, lineWidth: 1))
+                .modifier(GreyCapsule())
                 // The whole box takes the tap, as the name's does.
-                .contentShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
                 .onTapGesture { bioFocused = true }
                 .onChange(of: bio) { _, v in
                     if ProfileModel.bioLength(v) > ProfileModel.bioLimit { bio = ProfileModel.clampBio(v) }
@@ -368,9 +324,8 @@ struct EditProfileView: View {
                         .disabled(removingLinkedIn)
                 }
             }
-            .padding(.horizontal, 14)
-            .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Radius.button, style: .continuous).stroke(Hue.hairline, lineWidth: 1))
+            .padding(.horizontal, StartGroupSheet.Metric.aboutPad.leading)
+            .background(Hue.groupedFill, in: RoundedRectangle(cornerRadius: StartGroupSheet.Metric.corner, style: .continuous))
             .modifier(HingeShake(trigger: removeFailures, way: (-7, 6, -4, 2), seconds: 0.32))
         }
     }
@@ -474,4 +429,15 @@ private enum ColorRowMetric {
     static let circle: CGFloat = 30
     static let ring: CGFloat = 2
     static let ringGap: CGFloat = 2
+}
+
+/// Start a group's About box: grey on white, 26 pt corners (break-it 48, pick A: Edit profile's text boxes).
+private struct GreyCapsule: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: StartGroupSheet.Metric.corner, style: .continuous)
+        content
+            .padding(StartGroupSheet.Metric.aboutPad)
+            .background(Hue.groupedFill, in: shape)
+            .contentShape(shape)
+    }
 }

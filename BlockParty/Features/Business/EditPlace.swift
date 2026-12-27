@@ -127,8 +127,6 @@ struct EditPlaceSheet: View {
     @State private var logo: UIImage?
     @State private var picks: [PhotosPickerItem] = []
     @State private var logoPick: PhotosPickerItem?
-    @State private var saving = false
-    @State private var failures = 0
     /// New photos already sent, by tile: a Save tried again doesn't send them twice.
     @State private var uploaded: [String: URL] = [:]
     /// The tile held up to move, how far it is from its spot, and how far the tiles already swapped took it.
@@ -164,24 +162,8 @@ struct EditPlaceSheet: View {
     var body: some View {
         NavigationStack {
             form
-                .navigationTitle("Edit page")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }.disabled(saving)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        if saving {
-                            ProgressView()
-                        } else {
-                            Button("Save") { Task { await save() } }
-                                .fontWeight(.semibold)
-                                // Ink with white words once there's a change, as the mock's Save.
-                                .buttonStyle(.borderedProminent)
-                                .tint(Hue.ink)
-                                .disabled(!draft.canSave(from: start))
-                        }
-                    }
+                .editSheet("Edit page", changed: draft != start, canSave: draft.canSave(from: start)) {
+                    try await save()
                 }
                 .navigationDestination(for: Route.self) { route in
                     switch route {
@@ -191,7 +173,6 @@ struct EditPlaceSheet: View {
                     }
                 }
         }
-        .interactiveDismissDisabled(saving || draft != start)
         // The phone lands in its row once read; one typed first is kept.
         .task {
             guard let entry = item.entryId, let phone = await CommunityAPI(.app).placePhone(entry) else { return }
@@ -276,8 +257,6 @@ struct EditPlaceSheet: View {
             }
         }
         .tint(Hue.ink)
-        .disabled(saving)
-        .turnBackShake(failures: failures, shakes: !reduceMotion)
     }
 
     /// The photos side by side, the first marked Cover, each with its ✕; the dashed ＋ last. A long press drags one to a
@@ -434,10 +413,8 @@ struct EditPlaceSheet: View {
     }
 
     /// Sends the new photos and logo, then every change at once; the page shows them as the sheet closes.
-    private func save() async {
-        guard draft.canSave(from: start), !saving, let entry = item.entryId else { return }
-        saving = true
-        defer { saving = false }
+    private func save() async throws {
+        guard draft.canSave(from: start), let entry = item.entryId else { return }
         let api = CommunityAPI(.app)
         do {
             for photo in draft.photos where photo.url == nil && uploaded[photo.id] == nil {
@@ -456,8 +433,7 @@ struct EditPlaceSheet: View {
             dismiss()
         } catch {
             Log.network("EditPlaceSheet: couldn't save \(entry): \(error)")
-            Haptics.error()
-            failures += 1
+            throw error
         }
     }
 
