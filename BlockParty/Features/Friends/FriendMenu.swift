@@ -39,13 +39,11 @@ struct FriendMenu: View {
     private func followRow(friends: Bool) -> some View {
         let follow = FollowTarget(type: .profile, id: person.id)
         let following = actions.follow(follow, unread: true).isFollowing
+        // A menu row reads its first Text as the title, a second as the line under it, and the Image as its icon.
         return Button { actions.toggleFollow(follow, unread: true) } label: {
-            Label {
-                Text("\(following ? "Unfollow" : "Follow") \(person.firstName)")
-                if following && friends { Text("Stay friends") }
-            } icon: {
-                Image(systemName: following ? "person.badge.minus" : "person.badge.plus")
-            }
+            Text("\(following ? "Unfollow" : "Follow") \(person.firstName)")
+            if following && friends { Text("Stay friends") }
+            Image(systemName: following ? "person.badge.minus" : "person.badge.plus")
         }
     }
 }
