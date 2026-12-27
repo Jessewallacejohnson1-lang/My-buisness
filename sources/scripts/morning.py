@@ -100,6 +100,7 @@ import social
 import spots
 import find_spots
 import apple_maps
+import logo_check
 import place_logos
 import share_cards
 import team_logos
@@ -1624,6 +1625,7 @@ def finish(run, dry_run):
                        ("game photos", lambda: game_photos.keep(run, dry_run)),
                        ("team seasons", lambda: team_seasons.keep(run, dry_run)),
                        ("place logos", lambda: place_logos.keep(run, dry_run)),
+                       ("logo check", lambda: logo_check.keep(run, dry_run)),
                        ("venue spots", lambda: venue_spots.keep(run, dry_run)),
                        ("share cards", lambda: share_cards.keep(run, dry_run)),
                        ("who it's for", lambda: audience.keep(run, dry_run)),

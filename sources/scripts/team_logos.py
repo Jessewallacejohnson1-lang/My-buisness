@@ -111,7 +111,21 @@ def todo(db, today, most=MAX, only=None):
     picked = (ids[start:] + ids[:start])[:most]
     return [{"id": t, "name": bare[t], "refused": refused[t], "sports": [s for s, _ in sports[t].most_common() if s],
              "games_at": sorted(set(games_at.get(t, []))), "college": t in college}
-            for t in picked], len(ids) - len(picked)
+            for t in picked] + (wrong_ones(db, today) if only is None else []), len(ids) - len(picked)
+
+
+def wrong_ones(db, today, most=2):
+    """The teams whose logo the logo check calls wrong or cut (logo-cutouts 11): it stays up, so their games still
+    show, until their own is found here. Tried once a month each."""
+    import logo_check
+    bad = logo_check.to_replace(db, "team", today)
+    if not bad:
+        return []
+    ids = ",".join(f'"{s[5:]}"' for s in sorted(bad))
+    rows = db.rest("GET", f"teams?select=id,name,logo_url,logo_refused&id=in.({urllib.parse.quote(ids)})&order=id") or []
+    return [{"id": t["id"], "name": t["name"], "refused": t.get("logo_refused") or [], "sports": [], "games_at": [],
+             "college": False, "replaces": t["logo_url"]}
+            for t in rows if t["logo_url"] == bad[f"team:{t['id']}"]][:most]
 
 
 # --- Where each logo is ---------------------------------------------------------------------------------------------
@@ -454,6 +468,18 @@ def sheet(teams, folder, name="sheet"):
 
 # --- The two steps --------------------------------------------------------------------------------------------------
 
+def shows_already(im, url):
+    """Is the logo found the very picture the team shows now? Then it replaces nothing."""
+    from PIL import Image
+    import logo_check, place_photos
+    try:
+        now = Image.open(io.BytesIO(logo_check.fetch(url)))
+    except Exception:  # gone or not read: anything found is better
+        return False
+    look = lambda i: place_photos.dhash(place_photos.drawn(i))
+    return place_photos.same_picture(look(im), look(now))
+
+
 def prepare(folder, db, today, league=from_league, wikipedia=from_wikipedia, bound=from_bound, game=from_bound_game,
             college=None, school=from_school_site, grab=None, only=None):
     """Looks up today's teams, keeps each logo that passes check 1 (trimmed) and lays them out for the helper.
@@ -511,6 +537,9 @@ def prepare(folder, db, today, league=from_league, wikipedia=from_wikipedia, bou
             continue
         im = trimmed(Image.open(raw))
         raw.unlink()
+        if t.get("replaces") and shows_already(im, t["replaces"]):
+            missed.append({**t, "why": f"{p['title']}'s page shows the logo it has now"})
+            continue
         dest = folder / f"{t['id']}.png"
         dest.write_bytes(png(im))
         found.append({**t, "key": f"t{len(found) + 1}", "file": str(dest), "logo_of": p["title"], "coop": p["coop"],
@@ -609,7 +638,8 @@ def kept_lines(run_, dry_run):
                     if "Duplicate" not in str(e.body) and "already exists" not in str(e.body):
                         raise
                 url = f"{run_.db.url}/storage/v1/object/public/{path}"
-                took = run_.db.rest("PATCH", f"teams?id=eq.{urllib.parse.quote(t['id'])}&logo_url=is.null&select=id",
+                there = f"eq.{urllib.parse.quote(t['replaces'], safe='')}" if t.get("replaces") else "is.null"
+                took = run_.db.rest("PATCH", f"teams?id=eq.{urllib.parse.quote(t['id'])}&logo_url={there}&select=id",
                                     {"logo_url": url, "color": t["hex"][0] if t["hex"] else None,
                                      "colors": t["hex"] or None}, prefer="return=representation")
                 if not took:  # it got a logo another way since prepare: that one stays
@@ -620,7 +650,13 @@ def kept_lines(run_, dry_run):
             continue
         lines.append(f"- Logo live: {t['name']}, {whose} from {t['source']} ({t['page']}); its page names it and both readings "
                      f"said yes; {', '.join(did)}. Wrong? Take it down with a migration: {take_down(t)}" + (" (dry run: nothing written)" if dry_run else ""))
-    lines += [f"- Still waiting on a logo: {m['name']}: {m['why']}" for m in found["missed"]]
+    lines += [f"- {'Keeps the logo called wrong' if m.get('replaces') else 'Still waiting on a logo'}: {m['name']}: {m['why']}"
+              for m in found["missed"]]
+    if not dry_run:
+        import logo_check
+        for t in found["teams"] + found["missed"]:
+            if t.get("replaces"):
+                logo_check.tried(run_.db, f"team:{t['id']}", t["replaces"], found["today"])
     if found.get("later"):
         lines.append(f"- Still waiting on a logo: {found['later']} more teams, looked up on another morning")
     if not dry_run:
@@ -632,7 +668,7 @@ def kept_lines(run_, dry_run):
 # --- Self-test ------------------------------------------------------------------------------------------------------
 
 def selftest():
-    from PIL import Image
+    from PIL import Image, ImageDraw
     from morning_run import Run, FakeDb
     checks = []
     ok = lambda cond, why: checks.append((bool(cond), why))
@@ -999,6 +1035,32 @@ def selftest():
     got = from_wikipedia({"name": "North Lakes Academy"}, bare_ask)
     ok(got and got["logo"] is None and got["site"] == "https://www.northlakesacademy.org/" and got["title"] == "North Lakes Academy",
        f"a school article with no logo names its own site, from Wikidata, for the last source: {got}")
+
+    # A logo the logo check called wrong (logo-cutouts 11): its team is looked up though it has one, and swapped only
+    # while it still shows that one.
+    db = FakeDb(answers={"logo_looks?select=shows": [{"shows": "team:dodge", "url": "u/comet", "tried_on": None}],
+                         "teams?select=id,name,logo_url,logo_refused": [
+                             {"id": "dodge", "name": "Dodge County", "logo_url": "u/comet", "logo_refused": []}]})
+    got, later = todo(db, date(2026, 12, 28))
+    ok([(t["id"], t["replaces"]) for t in got] == [("dodge", "u/comet")] and later == 0, f"a wrong logo's team is looked up: {got}")
+    with tempfile.TemporaryDirectory() as tmp:
+        r = Run(Path(tmp) / "morning", date(2026, 12, 28), FakeDb(answers={"teams?id=eq.dodge&logo_url=eq.u%2Fcomet": [{"id": "dodge"}]}))
+        r.db.url, r.db.storage_put = "https://db.test", lambda path, data, kind: None
+        (r.folder / "logos").mkdir(parents=True)
+        pic = Path(tmp) / "t1.png"
+        im = Image.new("RGBA", (400, 400), (0, 0, 0, 0))
+        ImageDraw.Draw(im).ellipse([10, 10, 390, 390], fill=(2, 22, 136, 255))
+        im.save(pic)
+        (r.folder / "logos" / "found.json").write_text(json.dumps({"today": "2026-12-28", "later": 0, "missed": [], "teams": [
+            {**got[0], "key": "t1", "file": str(pic), "logo_of": "Dodge County", "coop": False, "source": "its page",
+             "page": "https://d.test", "logo_url": "https://d.test/cat.png", "hex": ["#021688"]}]}))
+        for n in READINGS:
+            (r.folder / n).write_text('{"team": "t1", "answer": "yes"}\n')
+        lines = keep(r)
+        patches = [c for c in r.db.calls if c[0] == "PATCH"]
+        ok(lines[0].startswith("- Logo live: Dodge County") and patches[0][1].startswith("teams?id=eq.dodge&logo_url=eq.u%2Fcomet")
+           and patches[0][2]["color"] == "#021688" and patches[1][2] == {"tried_on": "2026-12-28"},
+           f"its own logo and color replace the wrong one, and the try is remembered: {lines} {patches}")
 
     failed = [why for good, why in checks if not good]
     for why in failed:

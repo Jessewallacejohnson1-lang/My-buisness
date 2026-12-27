@@ -15,4 +15,7 @@ district's emblem), which Jesse ruled out on
 2026-11-09: a logo must be one school's, never a town's or a district's. North-Tartan uses the approval's
 notes: the league lookup found Lakeville North for it, which check 1 now refuses.
 
+Dodge County's was Kasson-Mantorville's comet until 2026-12-27: the team is the Wildcats, with a badge of its own (BP app
+logo-cutouts 10). `logo_check.py` reads the nicknames here too, for the morning's look at every logo.
+
 Run `python3 sources/scripts/check_team_logos.py`.

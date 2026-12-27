@@ -109,8 +109,18 @@ def website(row):
 
 def todo(db, today, most=MAX):
     """The places to look at today, never looked at first, then the longest ago; and how many more wait."""
+    import logo_check
     rows = db.rest("GET", "places?select=place_id,entry_id,name,primary_type,links,logo_looked,logo_refused"
                           "&search_logo=is.null&logo_url=is.null&closed_at=is.null") or []
+    # A logo the logo check calls cut stays up until a whole one is found (logo-cutouts 11)
+    cut = logo_check.to_replace(db, "place", today, "cut")
+    if cut:
+        ids = ",".join(f'"{s[6:]}"' for s in sorted(cut))
+        for r in db.rest("GET", "places?select=place_id,entry_id,name,primary_type,links,logo_refused,search_logo,logo_url"
+                                f"&closed_at=is.null&entry_id=in.({urllib.parse.quote(ids)})") or []:
+            url = cut[f"place:{r['entry_id']}"]
+            if url in ((r.get("search_logo") or {}).get("url"), r.get("logo_url")):
+                rows.append({**r, "replaces": url})
     due = [r for r in rows if website(r) and (not r.get("logo_looked")
                                               or date.fromisoformat(r["logo_looked"]) <= today - timedelta(LOOK_AGAIN))]
     due.sort(key=lambda r: (r.get("logo_looked") or "", r["name"]))
@@ -289,6 +299,7 @@ def keep(run_, dry_run=False):
 
 def kept_lines(run_, dry_run):
     import logo
+    import logo_check
     import place_photos
     folder = run_.folder / "place-logos"
     if not (folder / "found.json").exists():
@@ -333,10 +344,15 @@ def kept_lines(run_, dry_run):
                  "by": "morning", "day": found["today"]}
         if not dry_run:
             try:
-                row, pin = save(run_.db, place_photos.TOWN, p, made, src, notes, by="morning")
+                row, pin = save(run_.db, place_photos.TOWN, p, made, src, notes, p.get("search_logo"), by="morning")
+                if logo_check.called_wrong(run_.db, f"place:{p['entry_id']}", row["url"]) or row["url"] == p.get("replaces"):
+                    lines.append(f"- No logo yet: {p['name']}: the checks picked the file the logo check turned down")
+                    continue
                 if o.get("school"):  # the app's tilt glow, for a school's logo only
                     row["lit"] = True
-                took = run_.db.rest("PATCH", f"places?{row_filter(p)}&search_logo=is.null&select=entry_id",
+                there = (f"logo_url=eq.{urllib.parse.quote(p['logo_url'], safe='')}" if p.get("replaces") and p.get("logo_url")
+                         else "search_logo=is.null")  # only over the logo it replaces, never one set since
+                took = run_.db.rest("PATCH", f"places?{row_filter(p)}&{there}&select=entry_id",
                                     {"search_logo": row, "logo_url": pin, "logo_looked": found["today"]},
                                     prefer="return=representation")
             except DbError as e:
@@ -355,6 +371,8 @@ def kept_lines(run_, dry_run):
     if not dry_run:
         for p in looked:  # looked at today, whatever came of it: not again for LOOK_AGAIN days
             run_.db.rest("PATCH", f"places?{row_filter(p)}", {"logo_looked": found["today"]}, prefer="return=minimal")
+            if p.get("replaces"):
+                logo_check.tried(run_.db, f"place:{p['entry_id']}", p["replaces"], found["today"])
         record_rest(run_.db, splits)
     if found.get("later"):
         lines.append(f"- No logo yet: {found['later']} more places with a website, looked at on another morning")
@@ -628,6 +646,27 @@ def selftest():
            f"each pick settled by Two-checks' same, its row kept; no answers is two checks down: {sent}")
         calls = len(r.db.calls)
         ok(keep(r) == lines and len(r.db.calls) == calls, "a finish run again neither writes nor reports twice")
+
+        # A cut logo (logo-cutouts 11): looked for though it has one, replaced only while it is still the one shown
+        cut = {**rows[0], "search_logo": {"url": "u/cut", "hue": 9, "rank": 4}, "logo_url": "u/cut-pin"}
+        db = FakeDb(answers={"logo_looks?select=shows": [{"shows": "place:never", "url": "u/cut", "tried_on": None}],
+                             "places?select=place_id,entry_id,name,primary_type,links,logo_refused,search_logo": [cut],
+                             "places?select=place_id": []})
+        got, _ = todo(db, today)
+        ok([(p["entry_id"], p["replaces"]) for p in got] == [("never", "u/cut")], f"a cut logo is looked for again: {got}")
+        r4 = Run(Path(tmp) / "morning4", today, FakeDb(answers={"places?entry_id=eq.never&logo_url=eq.u%2Fcut-pin": [{"entry_id": "never"}]}))
+        r4.db.url, r4.db.storage_put = "https://db.test", lambda path, data, kind: None
+        (r4.folder / "place-logos").mkdir(parents=True)
+        f4 = json.loads((folder / "found.json").read_text())
+        f4["places"], f4["missed"] = [{**f4["places"][0], **got[0]}], []
+        (r4.folder / "place-logos" / "found.json").write_text(json.dumps(f4))
+        for n in READINGS:
+            (r4.folder / n).write_text('{"place": "p1", "logo": 1}\n')
+        lines = keep(r4)
+        writes = [c for c in r4.db.calls if c[0] == "PATCH"]
+        ok(lines[0].startswith("- Logo live: B Never") and writes[0][2]["search_logo"]["rank"] == 4
+           and any(c[1].startswith("logo_looks?shows=eq.place%3Anever") and "tried_on" in c[2] for c in writes),
+           f"the whole one takes its place, its spot on the wall kept, and the try is remembered: {lines}")
 
         r2 = Run(Path(tmp) / "morning2", today, FakeDb())
         (r2.folder / "place-logos").mkdir(parents=True)

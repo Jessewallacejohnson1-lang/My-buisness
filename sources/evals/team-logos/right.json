@@ -1038,14 +1038,14 @@
  {
   "id": "dodge-county",
   "name": "Dodge County",
-  "logo_url": "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/dodge-county/logo-2093c1a584.png",
+  "logo_url": "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/dodge-county/logo-77d8a14d51.webp",
   "sports": [
    "Girls Hockey"
   ],
-  "logo_of": "Kasson-Mantorville High School",
-  "coop": true,
-  "nickname": "KoMets",
-  "source": "the school's own site"
+  "logo_of": "Dodge County",
+  "coop": false,
+  "nickname": "Wildcats",
+  "source": "the team's own shop"
  },
  {
   "id": "breck",
