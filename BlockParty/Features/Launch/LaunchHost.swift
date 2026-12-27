@@ -57,7 +57,8 @@ import SwiftUI
     private init() {
         frozenAt = LaunchFlags.value(.launchAt).flatMap(Double.init).map { $0 / 1000 }
         // Back after iOS shut the app down, the restart doesn't show (`LeftOff`).
-        plays = (!LaunchFlags.has(.uiTests) || LaunchFlags.has(.launchPlay) || frozenAt != nil) && LeftOff.current == nil
+        let plays = (!LaunchFlags.has(.uiTests) || LaunchFlags.has(.launchPlay) || frozenAt != nil) && LeftOff.current == nil
+        self.plays = plays
         reduceMotion = UIAccessibility.isReduceMotionEnabled
         finished = !plays
         landed = !plays || reduceMotion
