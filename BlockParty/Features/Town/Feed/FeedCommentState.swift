@@ -178,12 +178,14 @@ final class CommentThread {
     }
 
     /// Who a reply's `@` offers before your friends: the poster (a post's) and everyone who wrote here, newest writer
-    /// first, never you.
+    /// first, never you. Never a Place that posted it: `AtName.Kind.user` would open no page, and the `@` row offers
+    /// places itself (BP app break-it 26).
     func people(me: String?) -> [AtCandidate] {
         var seen: Set<String> = [me ?? ""]
         var out: [AtCandidate] = []
         let writers = comments.reversed().filter { !$0.posting }.map { ($0.author, $0.authorPhoto) }
-        for (person, photo) in writers + (poster.map { [($0, posterPhoto)] } ?? []) where seen.insert(person.id).inserted {
+        let posted: [(TownPost.Person, URL?)] = place ? [] : poster.map { [($0, posterPhoto)] } ?? []
+        for (person, photo) in writers + posted where seen.insert(person.id).inserted {
             out.append(AtCandidate(name: AtName(kind: .user, id: person.id, name: person.name),
                                    picture: .person(photo?.absoluteString)))
         }
