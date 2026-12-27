@@ -837,18 +837,26 @@ struct BusinessSetup: View {
         }
     }
 
+    /// Back's shared chevron, or Close's X, at Back's one spot in from the screen's edge, at the top (break-it 39); the
+    /// question stays where it was.
     private func topButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button { Haptics.selection(); action() } label: {
-            Image(systemName: symbol)
-                .font(.glyph(20, weight: .medium))
-                .foregroundStyle(Hue.ink)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+        Group {
+            if symbol == "chevron.left" {
+                BackButton(label: label, action: action)
+            } else {
+                Button { Haptics.selection(); action() } label: {
+                    Image(systemName: symbol)
+                        .font(.glyph(20, weight: .medium))
+                        .foregroundStyle(Hue.ink)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press(.squish))
+                .accessibilityLabel(label)
+            }
         }
-        .buttonStyle(.press(.squish))
-        .accessibilityLabel(label)
-        .padding(.leading, -12)
-        .padding(.top, 8)
+        .padding(.leading, PageMetric.backLead - 20)
+        .padding(.bottom, 8)
     }
 
     /// The setup's button, the business question's light blue glass Yes (business-accounts 30): a spinner while the

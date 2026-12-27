@@ -814,12 +814,12 @@ private struct TopButtons: View {
     var body: some View {
         let flat = !page.hasPhotos
         HStack(spacing: ProfileMetric.glassBoxGap) {
-            ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: flat, action: back)
+            TopButton.back(flat ? .white : .frost, action: back)
             Spacer(minLength: 0)
             // Opened as your Profile, switched to it (business-accounts 14, you-tab 17): Messages at the right too, as on
             // your Profile, since an Owner's bar has no Friends tab.
             if ownerYou { MessagesPlane(circled: true, flat: flat) }
-            ProfileGlassButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share \(item.name)", flat: flat) {
+            TopButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share \(item.name)", ground: flat ? .white : .frost) {
                 ShareCenter.shared.present(.place(item))
             }
             Menu {
@@ -833,14 +833,14 @@ private struct TopButtons: View {
                     }
                 }
             } label: {
-                ProfileGlassCircle(glyph: Image(systemName: "ellipsis"), flat: flat)
+                TopCircle(glyph: Image(systemName: "ellipsis"), ground: flat ? .white : .frost)
             }
             .menuStyle(.button)
             .buttonStyle(.press(.squish))
             .accessibilityLabel("More options, \(item.name)")
         }
-        .padding(.horizontal, ProfileMetric.glassSide - (PageMetric.tapMin - ProfileMetric.glass) / 2)
-        .padding(.top, top - (PageMetric.tapMin - ProfileMetric.glass) / 2)
+        .padding(.horizontal, PageMetric.backLead)
+        .padding(.top, top)
         // Every photo failing turns the glass solid white with the page, not in one frame.
         .animation(Motion.smooth, value: flat)
         // VoiceOver reads them first, as they sit.

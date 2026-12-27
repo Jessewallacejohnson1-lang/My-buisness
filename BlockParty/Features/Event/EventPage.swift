@@ -1493,29 +1493,24 @@ struct EventPage: View {
     /// Back, in Apple Invites' round glass over the picture. No calendar button (Jesse, 2026-11-15: "remove calender
     /// in top right corner").
     private var lookButtons: some View {
-        EventGlassButton(glyph: "arrow.left", label: "Back") { dismiss() }
+        TopButton.back(.dim) { dismiss() }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, EventLook.backInset - (MeetupPillStyle.minTarget - EventLook.glass) / 2)
-            .padding(.top, EventLook.glassTop - (MeetupPillStyle.minTarget - EventLook.glass) / 2)
+            .padding(.leading, PageMetric.backLead)
     }
 
     // MARK: Buttons
 
     private var topButtons: some View {
         HStack(spacing: 0) {
-            Self.circleButton(
-                glyph: Image(systemName: "arrow.left"),
-                label: "Back",
-                onColor: game != nil
-            ) { dismiss() }
+            TopButton.back(.team) { dismiss() }
 
             Spacer(minLength: 0)
 
             if !reviewing {
                 // The card's share reveal. 15, not the row's 17: the Reference's share
                 // mark is 14 x 17 pt.
-                Self.circleButton(glyph: Image(systemName: "square.and.arrow.up").font(.sansSemibold(15)), label: "Share",
-                                  onColor: game != nil) {
+                TopButton(glyph: Image(systemName: "square.and.arrow.up").font(.sansSemibold(15)), label: "Share",
+                          ground: .team) {
                     ShareCenter.shared.present(.event(item))
                 }
 
@@ -1524,9 +1519,8 @@ struct EventPage: View {
                 // A game's page keeps it here for good (inside-cards 21), red too.
                 let heart = actions.heart(item)
                 let failures = actions.heartFailureCount(item.id)
-                Self.circleButton(
-                    glyph: HeartPumpGlyph(hearted: heart.isHearted, size: Metric.heart, tint: game != nil ? .white : Hue.ink),
-                    label: "Like", onColor: game != nil, action: toggleHeart)
+                TopButton(glyph: HeartPumpGlyph(hearted: heart.isHearted, size: Metric.heart, tint: .white),
+                          label: "Like", ground: .team, action: toggleHeart)
                     .turnBackShake(failures: failures, shakes: !reduceMotion && heartTappedAt != failures)
                     .accessibilityValue(heart.isHearted ? "Liked" : "Not liked")
                     .accessibilityAddTraits(heart.isHearted ? .isSelected : [])
@@ -1556,8 +1550,7 @@ struct EventPage: View {
                 .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, Metric.inset - (Metric.tapBox - Metric.button) / 2)
-        .padding(.top, Metric.buttonTop - (Metric.tapBox - Metric.button) / 2)
+        .padding(.horizontal, PageMetric.backLead)
     }
 
     /// A heart gets the light tap (taste.md, from `RealLifeActions`) and pumps, as on the Town card.
@@ -1566,40 +1559,6 @@ struct EventPage: View {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
             actions.toggleHeart(item)
         }
-    }
-
-    /// A white circle with an ink glyph, lifted by the map's floating-button shadow
-    /// (Jesse's pick, 2026-09-26; the Reference's heart is solid white). Not Liquid Glass: glass takes
-    /// its colour from what is under it and went dark with white glyphs over a dark
-    /// photo, even with the scheme pinned (measured 2026-09-26), and chrome never takes
-    /// its colour from what is under it (taste.md).
-    /// The same circle on a business's page in Search (`BusinessPage`).
-    static func circleButton(
-        glyph: some View,
-        label: String,
-        onColor: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            glyph
-                .font(.sansSemibold(17))
-                .foregroundStyle(onColor ? .white : Hue.ink)
-                .frame(width: Metric.button, height: Metric.button)
-                // The shadow on the circle alone: on the whole button it also lands
-                // under each glyph and dulled the old bookmark's yellow to #F8E404. On a game's colors
-                // (`onColor`, game-card 08) the circle is see-through white, as Apple Sports' are.
-                .background {
-                    if onColor {
-                        Circle().fill(.white.opacity(0.14)).overlay(Circle().strokeBorder(.white.opacity(0.14)))
-                    } else {
-                        Circle().fill(Hue.surface).mapFloatShadow()
-                    }
-                }
-                .frame(width: Metric.tapBox, height: Metric.tapBox)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.press(.squish))
-        .accessibilityLabel(label)
     }
 
     // MARK: A game's sheet

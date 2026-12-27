@@ -92,13 +92,13 @@ struct ProfileView: View {
                     findGroups: groups.all == nil ? nil : { opener.open(owner.business ? .friends(.groups) : .friendsTab(.groups)) }) {
             HStack(spacing: ProfileMetric.glassBoxGap) {
                 // Back, as a neighbour's Profile has it (you-tab 17).
-                ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: true) { dismiss() }
+                TopButton.back { dismiss() }
                 Spacer(minLength: 0)
                 // A business account's tab bar has no Friends tab: Messages comes here until Switch
                 // (Jesse, 2026-12-06, business-accounts 03 and 09).
                 if owner.business { MessagesPlane(circled: true) }
                 // Instagram's ☰ for Settings (you-tab 15).
-                ProfileGlassButton(glyph: Image(systemName: "line.3.horizontal"), label: "Settings", flat: true) {
+                TopButton(glyph: Image(systemName: "line.3.horizontal"), label: "Settings") {
                     Haptics.selection()
                     opener.push(SettingsRoute())
                 }

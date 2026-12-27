@@ -347,12 +347,11 @@ struct TownPageView: View {
     /// to your Organizer page (business-accounts 14, you-tab 17): Messages at the right too, as on your Profile.
     private var top: some View {
         HStack(spacing: 0) {
-            EventPage.circleButton(glyph: Image(systemName: "arrow.left"), label: "Back") { dismiss() }
+            TopButton.back { dismiss() }
             Spacer(minLength: 0)
             if ownerYou { MessagesPlane(circled: true, flat: false) }
         }
-        .padding(.horizontal, Event.inset - (Event.tapBox - Event.button) / 2)
-        .padding(.top, Event.buttonTop - (Event.tapBox - Event.button) / 2)
+        .padding(.horizontal, PageMetric.backLead)
         .padding(.bottom, 4)
         .background { Hue.paper.ignoresSafeArea(edges: .top).opacity(pastPhoto ? 1 : 0) }
         .animation(Motion.smooth, value: pastPhoto)

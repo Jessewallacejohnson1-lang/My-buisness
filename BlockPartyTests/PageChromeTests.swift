@@ -18,6 +18,16 @@ final class PageChromeTests: XCTestCase {
         XCTAssertEqual(fit(BackButton {}), CGSize(width: 44, height: 44))
     }
 
+    /// The one round top button (BP app break-it 39): 44 pt to the finger on every ground, Back's and a menu's circle alike.
+    func testTheRoundTopButtonIs44SquareOnEveryGround() {
+        let grounds: [TopGround] = [.glass(), .glass(tint: .red), .dim, .frost, .white, .team]
+        for ground in grounds {
+            XCTAssertEqual(fit(TopButton.back(ground) {}), CGSize(width: 44, height: 44), "\(ground)")
+            XCTAssertEqual(fit(TopCircle(glyph: Image(systemName: "ellipsis"), ground: ground)), CGSize(width: 44, height: 44),
+                           "\(ground)")
+        }
+    }
+
     /// A small mark's tap area grows to 44 each way around its centre (BP app hit-targets); a big
     /// one, or side 0, keeps its own.
     func testTapAreaGrowsASmallMarkTo44AroundItsCentre() {

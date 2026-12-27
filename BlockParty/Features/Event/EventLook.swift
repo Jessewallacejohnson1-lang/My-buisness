@@ -58,11 +58,6 @@ enum EventLook {
         }
         return CGSize(width: full, height: full / min(max(aspect, cardTallest), cardWidest))
     }
-    /// The round glass back button, measured: 34 pt, 4.5 under the safe area, 19 in.
-    static let glass: CGFloat = 34
-    static let glassTop: CGFloat = 4.5
-    static let backInset: CGFloat = 19
-    static let glassGlyph: CGFloat = 17
     /// The heart: 16 in, its top 50 above a photo's foot so its bottom sits 12 above it, the 12 it keeps from a
     /// flyer's corner (Jesse, 2026-11-15: "move the heart more down").
     static let heartInset: CGFloat = 16
@@ -694,38 +689,6 @@ struct EventFace: View {
 }
 
 // MARK: - Buttons
-
-/// Apple Invites' round glass button at the top of the page, Town's heart's glass (`TownCardHeart`): 34 pt
-/// with a white glyph, in a 44 pt tap box.
-struct EventGlassButton: View {
-    let glyph: String
-    let label: String
-    var tint: Color? = nil
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) { Self.circle(glyph, tint: tint) }
-            .buttonStyle(.press(.squish))
-            .accessibilityLabel(label)
-    }
-
-    /// The circle in its 44 pt tap, alone: a menu's label too (the Town page's •••, BP app backlog 102).
-    static func circle(_ glyph: String, tint: Color? = nil) -> some View {
-        Image(systemName: glyph)
-            .font(.sansSemibold(EventLook.glassGlyph))
-            .foregroundStyle(tint ?? .white)
-            .frame(width: EventLook.glass, height: EventLook.glass)
-            .background {
-                Circle()
-                    .fill(.black.opacity(EventLook.glassFill))
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay { Circle().strokeBorder(.white.opacity(EventLook.glassLine), lineWidth: 0.5) }
-                    .environment(\.colorScheme, .dark)
-            }
-            .frame(width: MeetupPillStyle.minTarget, height: MeetupPillStyle.minTarget)
-            .contentShape(Circle())
-    }
-}
 
 /// One of the two big buttons under the lines, Apple Invites' measured: 73 pt with full round ends, white
 /// at 10% with a hairline, a 22 pt glyph over Inter Tight SemiBold 16. Each takes half the row; alone, all of it.

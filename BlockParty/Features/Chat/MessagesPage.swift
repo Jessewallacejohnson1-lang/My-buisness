@@ -24,9 +24,8 @@ nonisolated enum ChatMetric {
     static let listBar: CGFloat = 58
     static let listTitleTop: CGFloat = 11
     static let listTitleLine: CGFloat = 28
-    /// The chevron's middle, down the bar and in from the left.
+    /// The pencil's row: its middle down the bar.
     static let backMid: CGFloat = 28
-    static let backLead: CGFloat = 9.3
     static let pencilTrail: CGFloat = 7.5
     static let pencilLift: CGFloat = 4.6
     static let searchLead: CGFloat = 13.3
@@ -283,7 +282,7 @@ struct MessagesPlane: View {
         NavigationLink(value: ChatRoute.messages) {
             Group {
                 if circled {
-                    ProfileGlassCircle(glyph: FeedActionGlyphView(glyph: .send, size: ChatMetric.circledPlaneGlyph), flat: flat)
+                    TopCircle(glyph: FeedActionGlyphView(glyph: .send, size: ChatMetric.circledPlaneGlyph), ground: flat ? .white : .frost)
                 } else {
                     FeedActionGlyphView(glyph: .send, size: ChatMetric.planeGlyph)
                         .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
@@ -323,7 +322,10 @@ struct MessagesBar<Trailing: View>: View {
                 .padding(.top, ChatMetric.listTitleTop)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: 0) {
-                ChatBackButton { dismiss() }
+                // Back's one spot: its 44 pt at the top of the bar (break-it 39).
+                BackButton { dismiss() }
+                    .padding(.leading, PageMetric.backLead)
+                    .frame(maxHeight: .infinity, alignment: .top)
                 Spacer(minLength: 0)
                 // The pencil's middle sits 2.3 above the chevron's.
                 trailing.padding(.trailing, ChatMetric.pencilTrail).padding(.bottom, ChatMetric.pencilLift)
@@ -338,24 +340,6 @@ struct MessagesBar<Trailing: View>: View {
 
 extension MessagesBar where Trailing == EmptyView {
     init(title: String) { self.init(title: title) { EmptyView() } }
-}
-
-/// Instagram's back chevron, 12 by 21, its middle 31 in from the left; 44 to the finger.
-struct ChatBackButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "chevron.left")
-                .font(.glyph(23, weight: .medium))
-                .foregroundStyle(Hue.ink)
-                .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.press(.dim))
-        .accessibilityLabel("Back")
-        .padding(.leading, ChatMetric.backLead)
-    }
 }
 
 /// Instagram's search bar: a grey pill, the glass in ink.
