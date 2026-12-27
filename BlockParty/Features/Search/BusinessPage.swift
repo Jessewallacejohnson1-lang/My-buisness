@@ -122,8 +122,7 @@ struct BusinessPage: View {
         let fit = LogoFit.of(image, url: url)
         let ink = fit.image.size, file = max(image.size.width, image.size.height)
         guard ink.width > 0, ink.height > 0, file > 0 else { return 1 }
-        let across = min(logoInk * min(1, ink.width / ink.height), logoSide / 2 / max(fit.reach, 0.5))
-        return across * file / ink.width / logoSide
+        return fit.across(disc: logoDisc) * file / ink.width / logoSide
     }
 
     /// Where the logo's middle sits: on the cover's foot (the blurred band and the photo under it), or with
@@ -944,7 +943,7 @@ struct CastLogo: View {
     var shadow: Color? = nil
     var stretch: CGFloat = 1
     var strength: Double = 1
-    /// Cut the file's empty margin first, so `side` is the logo's own size: the Event page's circle (inside-cards 39).
+    /// Cut the file's empty margin first, so `side` is the logo's own size: on a white circle (`SeatedLogo`).
     var trim = false
 
     @ObservedObject private var cache = POILogoCache.shared
@@ -953,7 +952,7 @@ struct CastLogo: View {
     @Environment(PhoneTilt.self) private var tilt: PhoneTilt?
 
     var body: some View {
-        let image = cache.image(for: logo.url).map { trim ? $0.inked : $0 }
+        let image = cache.image(for: logo.url).map { trim ? LogoFit.of($0, url: logo.url).image : $0 }
         ZStack {
             if let image {
                 Image(uiImage: image)

@@ -1296,8 +1296,12 @@ struct CommunityAPI {
     /// The neighbour's Going from `from` to `to`, Town days as "yyyy-MM-dd", both ends
     /// included, past days too: `get_my_going`, the one function iOS and Android call
     /// (BP app docs/plans/you-tab). Ordered by day; the You page orders a day by start.
-    func getMyGoing(from: String, to: String) async throws -> [UpcomingEvent] {
-        try Self.myGoingRows(from: await db.rpc("get_my_going", ["p_from": from, "p_to": to]))
+    /// `keep`: the You tab's own three weeks, left on the phone for Town's next open.
+    func getMyGoing(from: String, to: String, keep: Bool = false) async throws -> [UpcomingEvent] {
+        let data = try await db.rpc("get_my_going", ["p_from": from, "p_to": to])
+        let rows = try Self.myGoingRows(from: data)
+        if keep && db.mode == .live { TownFeedCache.save(data, .going) }
+        return rows
     }
 
     /// Your own just-posted Event's card (`get_event_card`, BP app inside-cards 29), for the bell's "Your event is

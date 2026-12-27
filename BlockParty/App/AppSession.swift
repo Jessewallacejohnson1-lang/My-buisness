@@ -247,6 +247,13 @@ final class AppSession {
         Task { await HelloInbox.shared.freshen() }
     }
 
+    /// The app is coming to the front, before it draws: true after an hour or more away, when Town's new list may land.
+    func comingForward() -> Bool {
+        guard townFeed.comingForward() else { return false }
+        eventOfTheDay.comingForward()
+        return true
+    }
+
     /// Back to the app: today's open, the friends dot and the bell.
     func cameForward(on tab: Tab) {
         LeftOff.clear()
@@ -265,6 +272,8 @@ final class AppSession {
     func resume(_ left: LeftOff) {
         townFeed.resume(left)
         eventOfTheDay.showKept()
+        you.showKept()
+        calendar.showKeptFits()
         opener.reopen(left.event)
     }
 

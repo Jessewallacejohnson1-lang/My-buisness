@@ -206,7 +206,9 @@ private struct FeedCardDownsampledPhoto: View {
                 // Cross-fade the photograph in rather than hard-cutting it over the ink. Not over itself: the fade
                 // showed as a grey blink on a Town card each time its page slid away (BP app tab-lag 06).
                 if let loaded { FeedCardImageLoader.shared.gone(loaded.url, loaded.image) }
-                withAnimation(drawn ? nil : .easeOut(duration: 0.2)) { loaded = (request.url, loadedImage) }
+                // Nor under the Splash screen: the fade was still running as it lifted (BP app backlog 138).
+                let still = drawn || loaded?.url == request.url || LaunchStage.shared.holding
+                withAnimation(still ? nil : .easeOut(duration: 0.2)) { loaded = (request.url, loadedImage) }
                 FeedCardImageLoader.shared.showing(request.url, loadedImage)
             }
             // A photo already on screen at another size has not failed.
@@ -216,6 +218,13 @@ private struct FeedCardDownsampledPhoto: View {
             } else if !shownOnce {
                 onFailure?()
             }
+        }
+        // The Splash screen lifts: a photo still reading its own size takes the one decoded for its card. A flyer's
+        // wash came in 0.8 s after its flyer (BP app backlog 138).
+        .onChange(of: LaunchStage.shared.holding) { _, holding in
+            guard !holding, loaded == nil, let image else { return }
+            loaded = (request.url, image)
+            FeedCardImageLoader.shared.showing(request.url, image)
         }
         #if DEBUG
         .onAppear { ReadAheadLog.cameOn("photo", ready: image != nil, request.url) }
@@ -393,7 +402,8 @@ final class FeedCardImageLoader {
     func showing(_ url: URL, _ image: CGImage) { onScreen[url, default: []].append(image) }
 
     func gone(_ url: URL, _ image: CGImage) {
-        onScreen[url]?.removeAll { $0 === image }
+        // One view's only: a flyer and its wash can draw the same one.
+        if let one = onScreen[url]?.firstIndex(where: { $0 === image }) { onScreen[url]?.remove(at: one) }
         if onScreen[url]?.isEmpty == true { onScreen[url] = nil }
     }
 
@@ -550,8 +560,8 @@ final class FeedCardImageLoader {
     }
 
     /// `readAhead`, waited on: back once the photo can draw in its view's first frame (or can't be read).
-    func ready(_ url: URL, box: CGSize, scale: CGFloat) async {
-        readAhead(url, box: box, scale: scale)
+    func ready(_ url: URL, box: CGSize, scale: CGFloat, fit: Bool = false) async {
+        readAhead(url, box: box, scale: scale, fit: fit)
         guard largest(for: url) == nil, let read = reading.first(where: { $0.key.url == url })?.value else { return }
         _ = await read.value
     }

@@ -26,6 +26,7 @@ struct TownView: View {
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
     /// Drives the DEBUG `-feed-scrolled` jump. There is no scroll automation in this
     /// setup, so without it the scrolled state — where the top glass fade actually
     /// does anything — cannot be screenshotted at all.
@@ -37,15 +38,29 @@ struct TownView: View {
     @State private var entrance: Bool
     /// The first screen after a restart (`TownFeed.resume`), until it lands.
     @State private var resumed: Bool
+    /// The screen's size, for which photos the first screen draws.
+    @State private var size = CGSize.zero
+    /// Its still waits for what Town opens with (BP app backlog 138).
+    private let launch = LaunchStage.shared
+    /// The list has been in 2 s and the Event of the day still isn't: the cards show without it.
+    @State private var posterLate = false
 
     /// Your post the check just let up, on top for the session (`PostOutbox.justPosted`), while the feed has it.
     private var justPosted: TownPost? {
         PostOutbox.shared.justPosted.flatMap { townFeed.post($0) }
     }
 
+    /// The list, with the poster that tops it: on a slow first open the grey cards stay until both are in, since a poster
+    /// landing later would push the cards down (BP app backlog 138).
+    private var showsCards: Bool {
+        townFeed.entries != nil && (eventOfTheDay.events != nil || eventOfTheDay.landed || posterLate)
+    }
+
+    private var showsFailed: Bool { townFeed.failed && townFeed.entries == nil }
+
     /// Skeleton, retry or cards: what the Town feed's cross-fade keys on.
     private var townFeedPhase: Int {
-        townFeed.entries != nil ? 2 : townFeed.failed ? 1 : 0
+        showsCards ? 2 : showsFailed ? 1 : 0
     }
 
     init(onCreate: @escaping () -> Void = {}, townFeed: TownFeed, tappedAgain: Int = 0) {
@@ -98,10 +113,45 @@ struct TownView: View {
         refreshPull.reading = start
         if start == .tab { withAnimation(reduceMotion ? nil : Motion.sheet) { refreshGap = LoopRide.heldGap } }
         let began = Date.now
-        await townFeed.pulled()
+        // The picks and your Going first: the new order takes them with it.
+        await townFeed.pulled(beside: {
+            await eventOfTheDay.refresh()
+            if you.going == nil { await you.refresh() }
+        })
         try? await Task.sleep(for: .seconds(LoopRide.rest(afterReading: Date.now.timeIntervalSince(began))))
         refreshPull.reading = nil
         if start == .tab { withAnimation(reduceMotion ? nil : Motion.sheet) { refreshGap = 0 } }
+    }
+
+    /// The column at `now`: your Event of the day, Going and Today over the list, with your post the check just let up
+    /// left out of it.
+    private func column(at now: Date) -> [TownFeedItem] {
+        townFeed.column(eventOfTheDay: eventOfTheDay.events ?? [], now: now,
+                        going: GoingSection.events(model: you, actions: actions, now: now, kept: true) ?? [],
+                        fits: calendar.fits)
+            .filter { item in justPosted.map { item.id != "post:" + $0.id } ?? true }
+    }
+
+    /// Everything Town opens with has landed, or failed.
+    private var readsIn: Bool {
+        townFeed.landed && eventOfTheDay.landed && calendar.orderSettled
+            && (you.going != nil || you.failed || !actions.canAct)
+    }
+
+    /// Back once the first screen's photos and logos can draw.
+    private func picturesReady() async {
+        guard townFeed.entries != nil else { return }
+        let items = column(at: Date())
+        let first = FeedPictures.firstScreen(items, big: TownFeedColumn.big(townFeed.bigFrom), size: size)
+        await withTaskGroup(of: Void.self) { group in
+            for photo in first.photos {
+                group.addTask { await FeedCardImageLoader.shared.ready(photo.url, box: photo.box, scale: displayScale, fit: photo.fit) }
+            }
+            for face in first.faces {
+                group.addTask { await FeedCardImageLoader.shared.ready(face, box: FeedPictures.face, scale: displayScale) }
+            }
+            group.addTask { await POILogoCache.shared.ready(first.logos) }
+        }
     }
 
     /// DEBUG-only: `-header-collapsed` pins the bar to its scrolled-away state.
@@ -147,16 +197,12 @@ struct TownView: View {
                 }
                 // The social feed.
                 ZStack(alignment: .top) {
-                    if townFeed.entries != nil {
+                    if showsCards {
                         // Your Event of the day on top, the one Daily shows first: when it's over
                         // the next takes its place within the minute, and with none left it goes.
                         // Scrolled down it holds as the list under it does, and moves on at the top.
                         TimelineView(.everyMinute) { context in
-                            let items = townFeed.column(eventOfTheDay: eventOfTheDay.events ?? [], now: context.date,
-                                                        going: GoingSection.events(model: you, actions: actions,
-                                                                                   now: context.date) ?? [],
-                                                        fits: Set((calendar.order?.ranks ?? [:]).filter(\.value.fits).keys))
-                                .filter { item in justPosted.map { item.id != "post:" + $0.id } ?? true }
+                            let items = column(at: context.date)
                             let top = items.first.flatMap { item -> String? in
                                 if case .eventOfTheDay(let event) = item { return event.id }
                                 return nil
@@ -185,7 +231,7 @@ struct TownView: View {
                         .animation(Motion.sheet, value: townFeed.hides.mutedNames)
                         .environment(townFeed)
                         .transition(.opacity)
-                    } else if townFeed.failed {
+                    } else if showsFailed {
                         PageNote.failed(retries: false) { await townFeed.reload() }
                             .fillsPage()
                             .transition(.opacity)
@@ -203,6 +249,12 @@ struct TownView: View {
             // Your post comes in on top and goes once it's up; the cards make room (town-feed 29).
             .animation(Motion.smooth, value: PostOutbox.shared.sent?.id)
             .animation(Motion.smooth, value: PostOutbox.shared.justPosted)
+            // Under the still nothing comes in: a card still on its way as it lifted would move.
+            .transaction {
+                guard launch.holding else { return }
+                $0.animation = nil
+                $0.disablesAnimations = true
+            }
         }
         // The top bar's come-and-go, off the scroll's DIRECTION. The old value this
         // hands back is the previous offset; the one other thing stored is
@@ -269,12 +321,14 @@ struct TownView: View {
         // does (taste.md: the status bar stays dark along with the bar). Released when
         // an event page covers the feed, so its hero photo keeps a white clock.
         //
-        // Leaving and coming back are also the Town feed's (ticket 11): back within 30
-        // minutes it lands where it was, which a tab switch used to lose, since the
+        // Leaving and coming back are also the Town feed's (ticket 11): back within the
+        // hour it lands where it was, which a tab switch used to lose, since the
         // tab's view was rebuilt. The tab now stays built (TabPages.swift), so these mark the visit.
         .onScreen {
             AppearanceStore.shared.holdClock("town", true)
             townFeed.cameBack()
+            // No Splash screen over it, and a list to show: from here it holds still.
+            if !launch.holding, townFeed.entries != nil { townFeed.uncover() }
             // Back partway down: land there at once, and a turn later leave the bar
             // as a scroll there would, gone and floating once it comes back. The
             // rebuilt view starts with the bar at home, and the jump isn't always
@@ -310,10 +364,6 @@ struct TownView: View {
             refreshPull.scrolled(scroll)
         }
         .scrollPosition($feedPosition)
-        .onScrollPhaseChange { _, phase in
-            townFeed.fingerDown = phase == .tracking || phase == .interacting
-            if phase == .idle { Task { await townFeed.fingerLifted() } }
-        }
         // Apple's pull, trigger and held gap, its swirl hidden (`SwirlHider`); the loop rides at least
         // one lap, so a quick read holds the gap that long.
         // Its own task, as TeamPage's: SwiftUI cancelled the refresh's task as the new cards landed,
@@ -336,6 +386,28 @@ struct TownView: View {
         }
         .tint(.clear)
         .background(Hue.paper)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        // The Splash screen lifts once this has run, or at 2 s; from then on Town's cards keep their places (BP app
+        // backlog 138). With none over it, Town holds still as soon as all is in.
+        .task(id: townFeed.covered && readsIn) {
+            guard townFeed.covered, readsIn else { return }
+            await picturesReady()
+            guard !Task.isCancelled else { return }
+            launch.townReady = true
+            if !launch.holding { townFeed.uncover() }
+        }
+        .onChange(of: launch.holding) { _, holding in if !holding { townFeed.uncover() } }
+        .task(id: townFeed.covered) {
+            guard townFeed.covered, !launch.holding else { return }
+            try? await Task.sleep(for: .seconds(LaunchMotion.longestHold))
+            if !Task.isCancelled, !launch.holding, !townFeed.isAway { townFeed.uncover() }
+        }
+        .task(id: townFeed.entries == nil) {
+            posterLate = false
+            guard townFeed.entries != nil, !showsCards else { return }
+            try? await Task.sleep(for: .seconds(LaunchMotion.longestHold))
+            if !Task.isCancelled { posterLate = true }
+        }
         // Coming back to the tab reads again behind the list already showing.
         .task { await townFeed.refresh() }
         // The Event of the day beside it, which reads again only when its picks may have moved.
@@ -354,7 +426,7 @@ struct TownView: View {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
-                townFeed.cameBack(opened: true)
+                townFeed.cameBack()
                 Task { await townFeed.refresh() }
                 Task { await eventOfTheDay.refresh() }
             case .background:

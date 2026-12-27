@@ -14,6 +14,9 @@ nonisolated enum LaunchFlags {
         /// after launch), through the real setter, so the whole app's live repaint with no relaunch can be recorded.
         /// Each step is a kept write, so the run leaves the choice on System.
         case appearanceDemo = "-appearance-demo"
+        /// `-away-soon` makes 5 seconds away count as the hour after which the Splash screen plays again and Town
+        /// opens on a new top five (`TownTop.after`), so that open can be recorded (BP app backlog 138).
+        case awaySoon = "-away-soon"
         /// `-business-setup` (with `-town-samples`) opens the business setup at Find your business once the app is up,
         /// as the app's Add your business does; `-business-setup kind` at Business or organization?, as a business
         /// sign-up does (business-accounts 27); `-business-setup <entry>` opens it at Confirm it's yours for that Place, as its

@@ -482,6 +482,20 @@ final class YouCalendarTests: XCTestCase {
         XCTAssertNil(model.going)
     }
 
+    /// Town's open draws the Going the phone kept until the read lands; every other screen waits for the read, and
+    /// another account never sees it (BP app backlog 138).
+    func testTheKeptGoingStandsInOnlyUntilTheReadAndOnlyForThisAccount() async {
+        let model = YouModel(read: { _, _ in throw URLError(.notConnectedToInternet) },
+                             kept: { [self.row("k", "2026-10-14", "7 PM")] })
+        await model.refresh(now: town("2026-10-14 12:00"))
+        XCTAssertNil(model.going)
+        XCTAssertEqual(model.kept?.map(\.id), ["k"])
+        model.accountChanged()
+        XCTAssertNil(model.kept)
+        model.showKept()
+        XCTAssertNil(model.kept)
+    }
+
     // MARK: Groups (ticket 09)
 
     private func group(_ id: String, joined: Bool = false) -> TownGroup {
