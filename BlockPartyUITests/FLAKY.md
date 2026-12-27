@@ -45,7 +45,9 @@ flake moves to Fixed, dated, and stays there.
   a02dbd2, the same SQL, green ten minutes before): Big Saturday led 55 of 60 rolls against its floor of 57 · green on
   rerun · no fix yet: its seeds are fixed, so something in the roll still draws at random
 - 2026-12-04 · `AfterFramesTests.testRunsOnceAndNotBeforeTheFrames` · red once on GitHub (run 47272078441, 2b1c61c, a
-  push that changed one comment): its 2-second wait ran out · green at 1c30249 · no fix yet
+  push that changed one comment): its 2-second wait ran out · green at 1c30249 · red again
+  2026-12-27 (run 52088392369, e015dee, BP app inside-cards 46, which changed the Event page's bar only) · cause: a slow
+  GitHub Mac draws no frame for 2 s; the wait is 20 s now, moves to Fixed once GitHub has been green with it
 - 2026-12-02 · `PhoneSignInTests.testLeavingALateVerifyFreesTheScreenAndItsAnswerSignsNobodyIn` · hung 5 minutes in a full
   run on the Mac on feat/post-day-limit (New post's day limit; no sign-in code), at load over 20 with three runs building,
   and the run was interrupted · passed alone straight after, and the other 1,399 passed without it · no fix yet

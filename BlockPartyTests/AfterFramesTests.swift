@@ -17,12 +17,12 @@ final class AfterFramesTests: XCTestCase {
             ran.fulfill()
         }
         XCTAssertEqual(calls, 0, "the work never runs in the same turn")
-        wait(for: [ran], timeout: 2)
+        wait(for: [ran], timeout: 20)
         XCTAssertEqual(calls, 1)
         // A few more frames: the link has stopped.
         let later = expectation(description: "later")
         AfterFrames.run(3) { later.fulfill() }
-        wait(for: [later], timeout: 2)
+        wait(for: [later], timeout: 20)
         XCTAssertEqual(calls, 1)
     }
 }
