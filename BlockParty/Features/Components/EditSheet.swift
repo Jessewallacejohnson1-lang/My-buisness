@@ -159,6 +159,8 @@ private struct EditSheetBar: ViewModifier {
                     Button(role: .close) { state.close(changed: changed) { dismiss() } }
                         .disabled(state.saving)
                         .accessibilityLabel("Close")
+                        // On the X, so "Discard?" points at it, as New post's does.
+                        .modifier(EditSheetAsk(asking: $state.asking, discard: discard) { dismiss() })
                 }
                 ToolbarItem(placement: .principal) { EditSheetTitle(text: title) }
                 ToolbarItem(placement: .confirmationAction) {
@@ -167,7 +169,6 @@ private struct EditSheetBar: ViewModifier {
                     }
                 }
             }
-            .modifier(EditSheetAsk(asking: $state.asking, discard: discard) { dismiss() })
             .interactiveDismissDisabled(EditSheetSave.blocksSwipe(changed: changed, saving: state.saving))
     }
 }
@@ -217,10 +218,10 @@ struct EditSheetTop: View {
             .buttonStyle(.plain)
             .disabled(saving)
             .accessibilityLabel("Close")
+            .modifier(EditSheetAsk(asking: $asking, discard: discard, leave: leave))
             Spacer(minLength: 8)
             EditSheetCheck(ready: ready, saving: saving, failures: failures, label: label, drawn: true, action: save)
         }
         .overlay { if let title { EditSheetTitle(text: title, onDark: onDark) } }
-        .modifier(EditSheetAsk(asking: $asking, discard: discard, leave: leave))
     }
 }
