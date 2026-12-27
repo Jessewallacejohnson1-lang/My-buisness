@@ -354,7 +354,7 @@ final class RealLifeActionsTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(5))
         actions.accountChanged(signedIn: true)
         actions.toggleGoing(item)
-        try await Task.sleep(for: .milliseconds(150))
+        try await waitWhile(server.writes.count < 2)
         XCTAssertEqual(server.writes, [true, true], "the new account's Join is sent, not assumed")
         XCTAssertTrue(actions.going(item).isGoing)
     }

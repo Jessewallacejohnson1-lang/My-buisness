@@ -239,7 +239,7 @@ final class TownFeed {
                 card.game = game
                 return TownFeedEntry(card: card, leavesAt: entry.leavesAt)
             case .news(let news): return hides.isHidden(id: news.id, host: news.place) ? nil : entry
-            case .post(let post): return hides.isHidden(id: post.id, host: "") ? nil : entry
+            case .post(let post): return hides.isHidden(post) ? nil : entry
             }
         }
     }
@@ -532,6 +532,13 @@ final class TownFeed {
             clock = max(clock, now)
             return
         }
+        await readAgain(at: now, freshOrder: false)
+    }
+
+    /// A neighbor blocked or unblocked: their posts go or may come back, and the list, with the one kept on the phone,
+    /// is read again for their Events' cards. Never joins a read already out: it left before the block.
+    func blockChanged(_ id: String, _ blocked: Bool, at now: Date = Date()) async {
+        hides.blockChanged(id, blocked)
         await readAgain(at: now, freshOrder: false)
     }
 

@@ -18,6 +18,8 @@ final class FeedHides {
     /// Events and News said Not interested to and host names muted this session (ticket 21).
     private(set) var hiddenIDs: Set<String> = []
     private(set) var mutedNames: Set<String> = []
+    /// Neighbors blocked this session: their posts go at once, from every list that holds one.
+    private(set) var blockedIDs: Set<String> = []
     /// The card showing "Hidden · Undo" in its place, for 5 seconds.
     private(set) var undo: FeedHide?
     /// How long the Undo line stays.
@@ -69,6 +71,14 @@ final class FeedHides {
     func isHidden(id: String, host: String) -> Bool {
         guard undo?.id != id else { return false }
         return hiddenIDs.contains(id) || (!host.isEmpty && mutedNames.contains(host))
+    }
+
+    func isHidden(_ post: TownPost) -> Bool {
+        blockedIDs.contains(post.poster.id) || isHidden(id: post.id, host: "")
+    }
+
+    func blockChanged(_ id: String, _ blocked: Bool) {
+        if blocked { blockedIDs.insert(id) } else { blockedIDs.remove(id) }
     }
 
     /// An Event's or a neighbour's post's report (ticket 22, town-feed 29), by its id, from its sheet,
@@ -211,6 +221,7 @@ final class FeedHides {
     /// A new account: the last one's hidden cards, mutes, reports and Undo line are not this one's.
     func reset() {
         hiddenIDs = []
+        blockedIDs = []
         reportedIDs = []
         mutedNames = []
         muteKeys = [:]

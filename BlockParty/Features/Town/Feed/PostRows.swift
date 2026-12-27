@@ -36,7 +36,7 @@ final class PostsRead {
 
     /// The posts, less any you took out or deleted since the read (a post's menu has no Mute).
     func shown(_ feed: TownFeed?) -> [TownPost] {
-        (posts ?? []).filter { !(feed?.hides.isHidden(id: $0.id, host: "") ?? false) }
+        (posts ?? []).filter { !(feed?.hides.isHidden($0) ?? false) }
     }
 }
 

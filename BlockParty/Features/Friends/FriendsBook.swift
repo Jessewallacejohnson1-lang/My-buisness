@@ -106,6 +106,9 @@ final class FriendsBook {
     @ObservationIgnored private var suggesting = false
     /// Screens with the button open; a failure only buzzes while one is.
     @ObservationIgnored private var open = 0
+    /// A Block or an Unblock the server took, by the person's id: the Town feed drops or takes back their posts and
+    /// reads again (`AppSession`).
+    @ObservationIgnored var blockChanged: (_ id: String, _ blocked: Bool) -> Void = { _, _ in }
 
     private let read: () async throws -> [(kind: String, neighbor: Neighbor)]
     private let readBlocked: () async throws -> [Neighbor]
@@ -399,6 +402,7 @@ final class FriendsBook {
                 if ask, answer == .sent { PushAsk.shared.reached(.friend(name: person.displayName)) }
                 // Blocked: off the hello pill and the bell at once, as off every list (hello-drop 06).
                 if answer == .blocked { HelloInbox.shared.forget(person.id) }
+                if action == .block || action == .unblock { blockChanged(person.id, answer == .blocked) }
                 withAnimation(.easeInOut(duration: RealLifeActions.flip)) { chosen[person.id] = answer }
                 // Into the kept contacts answer, so a later open of Contacts doesn't offer Add again (break-it 22).
                 if let keep, let account = account() { ContactsKept.note([person.id: answer], account: account, keep: keep) }

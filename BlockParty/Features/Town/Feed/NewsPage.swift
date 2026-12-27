@@ -123,6 +123,8 @@ struct NewsPage: View {
     @State private var photoPage: Int?
     @State private var commentsOpen = false
     @State private var openedComments = false
+    /// Its post opens one at a time, as from its card: two fast taps could raise the browser twice.
+    @State private var tap = NewsTap()
     private var store: NewsPostWords { .shared }
 
     var body: some View {
@@ -263,9 +265,9 @@ struct NewsPage: View {
 
     /// The post in its own app when it's on the phone, else Apple's in-app browser, as the card opened it before.
     private func openPost() {
-        tapped(.link)
         let post = news.post
-        Task {
+        tap.post {
+            tapped(.link)
             if await !UIApplication.shared.open(post, options: [.universalLinksOnly: true]) {
                 InAppBrowser.open(post)
             }

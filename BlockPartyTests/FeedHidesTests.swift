@@ -37,6 +37,36 @@ final class FeedHidesTests: XCTestCase {
             .filter { !hides.isHidden(id: $0.0, host: $0.1) }.map(\.0)
     }
 
+    /// A blocked neighbor's posts leave the feed at once, and it reads again though a read from before the block is
+    /// still out, whose answer is dropped (BP app backlog 145).
+    func testABlockTakesTheirPostsOutAndReadsAgain() async {
+        func post(_ id: String, by who: String) -> TownFeedEntry {
+            TownFeedEntry(item: .post(TownPost(id: id, poster: .init(id: who, name: who), words: id, posted: .now,
+                                               leavesAt: .distantFuture)), leavesAt: .distantFuture)
+        }
+        let (sams, marys) = (post("p1", by: "sam"), post("p2", by: "mary"))
+        var reads = 0
+        var early: CheckedContinuation<Void, Never>?
+        let feed = TownFeed(read: {
+            reads += 1
+            if reads == 2 { await withCheckedContinuation { early = $0 } }
+            return reads < 3 ? [sams, marys] : [marys]
+        })
+        await feed.refresh()
+        XCTAssertEqual(feed.shown.map(\.id), ["p1", "p2"])
+        let before = Task { await feed.refresh() }
+        while early == nil { await Task.yield() }
+        await feed.blockChanged("sam", true)
+        XCTAssertEqual(reads, 3, "its own read, not the one already out")
+        XCTAssertEqual(feed.shown.map(\.id), ["p2"])
+        early?.resume()
+        await before.value
+        XCTAssertEqual(feed.shown.map(\.id), ["p2"])
+        await feed.blockChanged("sam", false)
+        XCTAssertFalse(feed.hides.isHidden(TownPost(id: "p1", poster: .init(id: "sam", name: "sam"), words: "", posted: .now,
+                                                    leavesAt: .distantFuture)))
+    }
+
     func testNotInterestedFoldsTheCardToItsUndoLineThenItGoesAndIsSent() async {
         let chooser = FeedChooser()
         let hides = newHides(chooser)

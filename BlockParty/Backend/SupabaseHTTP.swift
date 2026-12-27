@@ -135,6 +135,9 @@ struct Supabase {
         var keepsSamples: Bool { if case .offline(_, _, true) = self { true } else { false } }
     }
 
+    /// A sample's made-up id, in a live run: the database's are uuids and refuse any other, so nothing is asked.
+    func madeUp(_ id: String) -> Bool { mode == .live && UUID(uuidString: id) == nil }
+
     /// A write this run keeps on the phone, as `perform` answers every write while not live: refused under
     /// `-town-refuse`, failing while offline, else accepted.
     private func keptWrite() throws {

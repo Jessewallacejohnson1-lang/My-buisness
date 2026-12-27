@@ -322,7 +322,7 @@ final class Notices {
             Town.day(Town.gregorian.date(byAdding: .day, value: days, to: day) ?? day)
         }
         let logos = "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/"
-        let kennedy = URL(string: logos + "kennedy-community-school/logo-14e0e9e7e8.webp")
+        let kennedy = URL(string: logos + "kennedy-community-school/logo-d43aad30.webp")
         let apollo = URL(string: logos + "apollo-high-school/logo-c0d84cbf01.webp")
         func game(_ sport: String, _ teams: [String]) -> Game? {
             let list = teams.map { #"{"name":"\#($0)","short":"\#($0)"}"# }.joined(separator: ",")

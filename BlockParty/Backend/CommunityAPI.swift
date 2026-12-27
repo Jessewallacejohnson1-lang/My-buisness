@@ -804,6 +804,7 @@ struct CommunityAPI {
     /// An Event's places after the first (BP app town-feed 54), for its page; none when it has one or the read fails.
     /// The poster's own token when there is one, so their Event reads before it's approved.
     func morePlaces(event id: String) async -> [String] {
+        guard !db.madeUp(id) else { return [] }
         struct Row: Decodable { let morePlaces: [String]? }
         let rows: [Row]? = try? Supabase.decode(await db.rest("club_events", [
             ("select", "more_places"), ("id", "eq.\(id)"),
@@ -813,6 +814,7 @@ struct CommunityAPI {
 
     /// A basketball game's player lines (BP app game-card 35), for its page; nil when it has none or the read fails.
     func playerStats(event id: String) async -> [Game.Box]? {
+        guard !db.madeUp(id) else { return nil }
         struct Row: Decodable { let playerStats: [Game.Box]? }
         let rows: [Row]? = try? Supabase.decode(await db.rest("club_events", [
             ("select", "player_stats"), ("id", "eq.\(id)"),
@@ -823,7 +825,8 @@ struct CommunityAPI {
     /// A long Event's parts for its page's Schedule (BP app happening-now 06), finished by the server
     /// (`get_event_parts`): by start, each with its end and whether it is live. None when the read fails.
     func parts(event id: String) async -> [EventPart] {
-        (try? Self.parts(from: await db.rpc("get_event_parts", ["p_event": id], anon: true))) ?? []
+        guard !db.madeUp(id) else { return [] }
+        return (try? Self.parts(from: await db.rpc("get_event_parts", ["p_event": id], anon: true))) ?? []
     }
 
     static func parts(from data: Data) throws -> [EventPart] {
@@ -888,7 +891,7 @@ struct CommunityAPI {
     func deletePost(_ id: String, photos: Int) async throws {
         try await db.rest("club_events", method: "DELETE", [("id", "eq.\(id)")], prefer: "return=minimal")
         guard photos > 0, let uid = try? db.userID.lowercased() else { return }
-        // ponytail: a photo whose delete fails stays in Storage; sweep orphans if they ever add up.
+        // A photo whose delete fails stays in Storage until the Photo clear-out takes it.
         do { try await db.removeFiles(bucket: "event-images", paths: (1...photos).map { "\(uid)/\(Self.photoName(id: id, n: $0))" }) } catch {
             Log.network("CommunityAPI: post \(id)'s photos left in Storage: \(error)")
         }
@@ -1288,7 +1291,8 @@ struct CommunityAPI {
     /// Who's Going to an Event, as far as you may see (`get_event_going`, inside-cards 36): friends first, four at most until
     /// you're Going too.
     func eventGoing(_ eventID: String) async throws -> [Neighbor] {
-        try Supabase.decode(await db.rpc("get_event_going", ["p_event": eventID]))
+        guard !db.madeUp(eventID) else { return [] }
+        return try Supabase.decode(await db.rpc("get_event_going", ["p_event": eventID]))
     }
 
     // MARK: - My Going (the You tab)
@@ -1397,6 +1401,7 @@ struct CommunityAPI {
     /// feed sends it and with its rules on who sees what; posts made as a Place or a page stay off. Nil: yours.
     func personPosts(_ id: String? = nil) async throws -> [TownPost] {
         let id = try id ?? db.userID
+        guard !db.madeUp(id) else { return [] }
         return try Self.townFeedLines(from: await db.rpc("get_person_posts", ["p_user": id])).compactMap {
             if case .post(let post) = $0 { post } else { nil }
         }
