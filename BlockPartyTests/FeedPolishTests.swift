@@ -489,5 +489,20 @@ final class LogoFitTests: XCTestCase {
         let bordered = LogoFit(logo { $0.fillEllipse(in: $1) })
         let full = LogoFit(logo { ctx, _ in ctx.fillEllipse(in: CGRect(x: 0, y: 0, width: 200, height: 200)) })
         XCTAssertEqual(bordered.across(disc: 60), full.across(disc: 60), accuracy: 2)
+        XCTAssertEqual(bordered.image.size.width, 120, accuracy: 6, "the border is cut, so that size is all ink")
+    }
+
+    /// Notifications, the hello pill, Linked and a team's next game: a square logo keeps its corners on the disc, and a
+    /// round badge and a wordmark their full size.
+    @MainActor
+    func testASmallDiscNeverCutsASquareLogosCorners() {
+        let square = LogoFit(logo { $0.fill($1) })
+        for (side, disc) in [(34, 44), (24, 32), (50, 60), (41.6, 52)] as [(CGFloat, CGFloat)] {
+            XCTAssertLessThanOrEqual(square.inside(side) * square.reach, disc / 2)
+            XCTAssertGreaterThan(square.inside(side), side * 0.75)
+        }
+        XCTAssertEqual(LogoFit(logo { $0.fillEllipse(in: $1) }).inside(34), 34, accuracy: 0.5)
+        let word = LogoFit(logo { ctx, _ in ctx.fill(CGRect(x: 20, y: 90, width: 160, height: 20)) })
+        XCTAssertEqual(word.inside(34), 34, accuracy: 0.5)
     }
 }

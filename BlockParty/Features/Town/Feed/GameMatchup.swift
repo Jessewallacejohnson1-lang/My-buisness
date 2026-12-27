@@ -1383,7 +1383,7 @@ struct LogoDisc: View {
         // The Town's own logo is in the app (a follow of the Town's page, added-pill review): nothing to read.
         let town = logo == Town.logoURL
         let loaded = town ? nil : logo.flatMap(logos.image(for:))
-        // On a white disc a file's empty border is cut too, or a logo with one sits small.
+        // On a white disc a file's empty border is cut too, or a logo with one sits small (`LogoFit.inside`).
         let fit = fits || disc ? loaded.flatMap { image in logo.map { LogoFit.of(image, url: $0) } } : nil
         let image = fit?.image ?? loaded
         ZStack {
@@ -1396,8 +1396,8 @@ struct LogoDisc: View {
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
-            } else if let image, let fit, disc, fits {
-                let width = logoSide / 2 / max(fit.reach, 0.5)
+            } else if let image, let fit, disc {
+                let width = fits ? logoSide / 2 / max(fit.reach, 0.5) : fit.inside(logoSide)
                 Image(uiImage: image)
                     .resizable()
                     .interpolation(.high)

@@ -86,6 +86,13 @@ struct LogoFit {
                           BusinessPage.logoSide / BusinessPage.logoDisc / 2 / max(reach, 0.5))
     }
 
+    /// How wide the ink is as a logo `side` at its longest on a small white disc a fifth wider or more (Notifications,
+    /// the hello pill, Linked, a team's next game): a square goes smaller, so its corners stay on the disc.
+    func inside(_ side: CGFloat) -> CGFloat {
+        let shape = image.size.height > 0 ? min(1, image.size.width / image.size.height) : 1
+        return side * min(shape, 1.15 / 2 / max(reach, 0.5))
+    }
+
     /// `across`, in the middle. With something over the circle's lower right (the Event page's date tile), its top left
     /// corner `corner` from the circle's middle each way: a round badge stays, only its rim goes under, and any other logo
     /// rises up to `rise`, then shrinks, until none of it is hidden, so no name loses a letter.
@@ -150,11 +157,20 @@ struct SeatedLogo: View {
 
     var body: some View {
         let fit = cache.image(for: logo.url).map { LogoFit.of($0, url: logo.url) }
-        let place = seat ?? fit?.seat(disc: disc, corner: corner, rise: rise) ?? .init(width: disc)
-        let shape = fit.map { $0.image.size.height / max($0.image.size.width, 1) } ?? 1
-        CastLogo(logo: logo, side: place.width * max(1, shape), strength: 0, trim: true)
-            .offset(y: -place.lift)
-            // Worked out once: the page redraws as it scrolls.
-            .onChange(of: fit != nil, initial: true) { _, _ in seat = fit?.seat(disc: disc, corner: corner, rise: rise) }
+        ZStack {
+            // Drawn only once its size is known, so a logo that lands late fades in at its size and never shrinks to it.
+            if let fit {
+                let place = seat ?? fit.seat(disc: disc, corner: corner, rise: rise)
+                let shape = fit.image.size.height / max(fit.image.size.width, 1)
+                CastLogo(logo: logo, side: place.width * max(1, shape), strength: 0, trim: true)
+                    .offset(y: -place.lift)
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: disc, height: disc)
+        .animation(Motion.smooth, value: fit != nil)
+        // Worked out once: the page redraws as it scrolls.
+        .onChange(of: fit != nil, initial: true) { _, _ in seat = fit?.seat(disc: disc, corner: corner, rise: rise) }
+        .task(id: logo.url) { cache.prefetch([logo.url]) }
     }
 }
