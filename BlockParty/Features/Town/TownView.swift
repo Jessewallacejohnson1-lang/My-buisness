@@ -145,7 +145,7 @@ struct TownView: View {
         let first = FeedPictures.firstScreen(items, big: TownFeedColumn.big(townFeed.bigFrom), size: size)
         await withTaskGroup(of: Void.self) { group in
             for photo in first.photos {
-                group.addTask { await FeedCardImageLoader.shared.ready(photo.url, box: photo.box, scale: displayScale) }
+                group.addTask { await FeedCardImageLoader.shared.ready(photo.url, box: photo.box, scale: displayScale, fit: photo.fit) }
             }
             for face in first.faces {
                 group.addTask { await FeedCardImageLoader.shared.ready(face, box: FeedPictures.face, scale: displayScale) }

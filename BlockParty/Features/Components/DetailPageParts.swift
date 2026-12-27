@@ -94,7 +94,7 @@ struct PhotoPager: View {
                         .transition(.opacity)
                 }
             }
-            .animation(Motion.smooth, value: isShown)
+            .animation(LaunchStage.shared.holding ? nil : Motion.smooth, value: isShown)
             .accessibilityHidden(true)
     }
 
