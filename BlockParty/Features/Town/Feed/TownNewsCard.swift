@@ -95,6 +95,7 @@ struct TownNewsCard: View {
         .overlay(alignment: .bottomTrailing) {
             if actions.canAct {
                 TownCardHeart(news: news, onWhite: news.photoSource == nil)
+                    .wakesAtLaunch(2)
                     .padding(TownCardHeart.inset)
             }
         }
@@ -684,7 +685,7 @@ private struct NewsCardPhoto: View {
     var body: some View {
         Hue.fill
             .aspectRatio(NewsCardMetric.photoAspect(news), contentMode: .fit)
-            .overlay { FeedCardURLPhoto(url: url, loadingFill: Hue.fill, whole: news.photoIsFlyer ? 0 : nil) }
+            .overlay { FeedCardURLPhoto(url: url, loadingFill: Hue.fill, whole: news.photoIsFlyer ? 0 : nil).settlesAtLaunch() }
             .clipped()
             .overlay(alignment: .bottomLeading) {
                 if !news.place.isEmpty {
@@ -732,6 +733,7 @@ private struct NewsPhotoFace: View {
                 Group {
                     if !failed, let url = photo.url {
                         FeedCardURLPhoto(url: url, onReady: { shown = true; onShown() }, onFailure: { failed = true })
+                            .settlesAtLaunch()
                     } else {
                         Hue.ink
                     }

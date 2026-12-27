@@ -37,9 +37,12 @@ nonisolated struct LaunchMotion {
     /// BlockParty. at the bottom: `LaunchNameWhite`, 179 x 36 pt as Duolingo's word is wide, its bottom this far
     /// above the screen's, which puts its baseline on Duolingo's, 73 pt up. The launch screen holds the same number.
     static let nameLift: CGFloat = 65
-    /// The still holds this long once the app draws: The Fork's measured word hold (Jesse,
+    /// The still holds at least this long once the app draws: The Fork's measured word hold (Jesse,
     /// 2026-12-02: "Yes, I agree").
     static let hold = 0.35
+    /// And no longer than this while Town loads under it (Jesse, 2026-12-26: "if needed we can legthen splash", yes to
+    /// 2 s in all; BP app references/town-ready). Past it Town opens on what the phone kept.
+    static let longestHold = 2.0
     /// With nowhere to go, the yellow fades on the mock's ease-out, cubic-bezier(0.23, 1, 0.32, 1).
     static let yellowFade = 0.30
     static let easeOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.23, y: 1), endControlPoint: UnitPoint(x: 0.32, y: 1))

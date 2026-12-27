@@ -71,9 +71,13 @@ struct TownFeedColumn: View {
     /// round is two reads, so with fewer the end would show its skeleton each time (town-feed 92).
     private static let nearEnd = 15
 
+    static func big(_ items: [TownFeedItem]) -> Set<String> {
+        SmallCards.big(items.compactMap { item in item.eventCard.map { (item.id, $0) } })
+    }
+
     var body: some View {
         // Which Event cards stay big, once for the column (town-feed 87).
-        let big = SmallCards.big((bigFrom ?? items).compactMap { item in item.eventCard.map { (item.id, $0) } })
+        let big = Self.big(bigFrom ?? items)
         LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
             if items.isEmpty {
                 TownFeedEmptyState()

@@ -756,7 +756,7 @@ private struct FollowTileArt: View {
         Circle().fill(Hue.surface)
             .overlay {
                 if let logo = suggestion.logo {
-                    CastLogo(logo: logo, side: Self.side - 2 * Self.inset, strength: 0)
+                    SeatedLogo(logo: logo, disc: Self.side)
                 } else if suggestion.isTown {
                     Image(Town.logo).resizable().interpolation(.high).scaledToFit()
                         .padding(Self.inset)

@@ -65,6 +65,43 @@ struct FeedPictures: Equatable {
     }
 }
 
+extension FeedPictures {
+    /// The photos, logos and faces Town's column shows before any scroll on a screen this size, `big` its big Event cards: the
+    /// Splash screen waits for them (BP app backlog 138).
+    static func firstScreen(_ items: [TownFeedItem], big: Set<String>, size: CGSize) -> FeedPictures {
+        var first = FeedPictures()
+        var room = size.height
+        let square = CGSize(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
+        for item in items where room > 0 {
+            let rows: [FeedCardItem]? = switch item {
+            case .going(let cards), .today(let cards): cards
+            case .event(let card) where card.game.map { !$0.big } ?? !big.contains(item.id): [card]
+            default: nil
+            }
+            guard let rows else {
+                let card = item.pictures(width: size.width, inset: TownFeedMetric.cardInset)
+                first.photos += card.photos
+                first.logos += card.logos
+                first.faces += card.faces
+                room -= card.height
+                continue
+            }
+            for row in rows where room > 0 {
+                let host = row.hostMark.picture
+                if let game = row.game {
+                    first.logos += game.teams.compactMap(\.logo)
+                } else {
+                    first.photos += [row.smallSquare.photo].compactMap { $0 }.map { Photo(url: $0, box: square) }
+                    first.logos += [row.smallSquare.logo, host?.kind == .logo ? host?.url : nil].compactMap { $0 }
+                    first.faces += [host?.kind == .logo ? nil : host?.url].compactMap { $0 }
+                }
+                room -= SmallCardMetric.top + SmallCardMetric.picture
+            }
+        }
+        return first
+    }
+}
+
 extension TownFeedItem {
     /// The pictures this Town card draws in a column `width` points wide, `inset` in from each side.
     func pictures(width: CGFloat, inset side: CGFloat = TownFeedMetric.contentInset) -> FeedPictures {
