@@ -448,4 +448,61 @@ final class LogoFitTests: XCTestCase {
         let corner = CGFloat(80 * 80 + 10 * 10).squareRoot() / 160
         XCTAssertGreaterThanOrEqual(word.reach, corner)
     }
+
+    /// The Event page's host (Jesse, 2026-12-26: Bad Habit's badge sat small and high in its circle): a round badge is the
+    /// Place page's 71 of 96 pt, in the middle, though the date tile covers its rim.
+    @MainActor
+    func testARoundBadgeSitsBigAndInTheMiddleOnTheEventPage() {
+        for clear in [false, true] {
+            let seat = LogoFit(logo(transparent: clear) { $0.fillEllipse(in: $1) })
+                .seat(disc: EventLook.musicFace, corner: EventLook.musicTileCornerIn, rise: EventLook.musicLogoRise)
+            XCTAssertEqual(seat.width, 142, accuracy: 5)
+            XCTAssertEqual(seat.lift, 0)
+        }
+    }
+
+    /// A name along a logo's foot rises or shrinks until the date tile hides none of it, and a wide one that was never
+    /// under it stays in the middle at full size.
+    @MainActor
+    func testTheDateTileNeverCoversALogosName() {
+        let tile = EventLook.musicTileCornerIn, disc = EventLook.musicFace, rise = EventLook.musicLogoRise
+        let square = LogoFit(logo { $0.fill($1) })
+        let seat = square.seat(disc: disc, corner: tile, rise: rise)
+        XCTAssertGreaterThan(seat.width, 92, "bigger than it was")
+        XCTAssertLessThan(min(seat.width / 2, seat.width / 2 - seat.lift) - tile, 5, "at most a hair of its corner is under")
+        let wide = LogoFit(logo { ctx, _ in ctx.fill(CGRect(x: 20, y: 90, width: 160, height: 20)) })
+        XCTAssertEqual(wide.seat(disc: disc, corner: tile, rise: rise), LogoFit.Seat(width: wide.across(disc: disc)))
+    }
+
+    /// A logo's palest part is part of it: Trobec's grey swirl was cut off flat above and below its name.
+    func testAPalePartIsNotTrimmedOff() {
+        let fit = LogoFit(logo { ctx, _ in
+            UIColor(white: 0.96, alpha: 1).setFill(); ctx.fill(CGRect(x: 60, y: 40, width: 80, height: 120))
+            UIColor.black.setFill(); ctx.fill(CGRect(x: 40, y: 90, width: 120, height: 20))
+        })
+        XCTAssertEqual(fit.image.size.height, 120, accuracy: 6)
+    }
+
+    /// One size on every circle: the Place page's, whatever empty border the file carries.
+    @MainActor
+    func testAFilesEmptyBorderNeverChangesTheSize() {
+        let bordered = LogoFit(logo { $0.fillEllipse(in: $1) })
+        let full = LogoFit(logo { ctx, _ in ctx.fillEllipse(in: CGRect(x: 0, y: 0, width: 200, height: 200)) })
+        XCTAssertEqual(bordered.across(disc: 60), full.across(disc: 60), accuracy: 2)
+        XCTAssertEqual(bordered.image.size.width, 120, accuracy: 6, "the border is cut, so that size is all ink")
+    }
+
+    /// Notifications, the hello pill, Linked and a team's next game: a square logo keeps its corners on the disc, and a
+    /// round badge and a wordmark their full size.
+    @MainActor
+    func testASmallDiscNeverCutsASquareLogosCorners() {
+        let square = LogoFit(logo { $0.fill($1) })
+        for (side, disc) in [(34, 44), (24, 32), (50, 60), (41.6, 52)] as [(CGFloat, CGFloat)] {
+            XCTAssertLessThanOrEqual(square.inside(side) * square.reach, disc / 2)
+            XCTAssertGreaterThan(square.inside(side), side * 0.75)
+        }
+        XCTAssertEqual(LogoFit(logo { $0.fillEllipse(in: $1) }).inside(34), 34, accuracy: 0.5)
+        let word = LogoFit(logo { ctx, _ in ctx.fill(CGRect(x: 20, y: 90, width: 160, height: 20)) })
+        XCTAssertEqual(word.inside(34), 34, accuracy: 0.5)
+    }
 }

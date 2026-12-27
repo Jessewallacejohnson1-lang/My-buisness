@@ -174,12 +174,12 @@ enum EventLook {
     /// Apple Music's concert page at the top, measured at 393 pt, then Luma's Location and Host. Positions are the mock's
     /// and Apple's, turned from their line boxes into SwiftUI's frames (an SF Pro `Text` frame is 1.196 times its size,
     /// 20.33 at 17, `lineNatural`). 20 pt from the sides. The host's picture in a 192 pt white circle 113 pt from the
-    /// screen's top, with a soft shadow; a logo in it 92 pt wide, lifted 12 so the date tile never covers it.
+    /// screen's top, with a soft shadow; a logo in it at the Place page's size, in the middle (Jesse, 2026-12-26: too small and too
+    /// high at 92 pt lifted 12), and one that isn't round rises up to 12, then shrinks, to clear the date tile (`LogoFit.seat`).
     static let musicSide: CGFloat = 20
     static let musicTop: CGFloat = 113
     static let musicFace: CGFloat = 192
-    static let musicLogo: CGFloat = 92
-    static let musicLogoLift: CGFloat = 12
+    static let musicLogoRise: CGFloat = 12
     /// Apple's date tile, measured: 63 pt with 10 pt continuous corners, its corner 3.6 and 3.7 past the circle's box;
     /// "Dec" SF Pro Semibold 13 in Apple's red, its frame 4.4 from the top (cap top 7.6), over the day Medium 40, its
     /// frame 14.9 from the top (digits 24.6 down).
@@ -189,6 +189,8 @@ enum EventLook {
     static let musicTileCorner: CGFloat = 10
     static let musicTileOver: CGFloat = 3.6
     static let musicTileBelow: CGFloat = 3.7
+    /// The tile's top left corner from the circle's middle, each way.
+    static let musicTileCornerIn: CGFloat = musicFace / 2 + musicTileOver - musicTile
     static let musicMonth: CGFloat = 13
     static let musicMonthTop: CGFloat = 4.4
     static let musicDay: CGFloat = 40
@@ -665,8 +667,7 @@ struct EventFace: View {
             switch picture {
             case .logo(let logo):
                 let image = cache.image(for: logo.url)
-                CastLogo(logo: logo, side: EventLook.musicLogo, strength: 0, trim: true)
-                    .offset(y: -EventLook.musicLogoLift)
+                SeatedLogo(logo: logo, disc: EventLook.musicFace, corner: EventLook.musicTileCornerIn, rise: EventLook.musicLogoRise)
                     .onChange(of: image != nil, initial: true) { _, _ in
                         if let cgImage = image?.cgImage { onImage(cgImage) }
                     }
