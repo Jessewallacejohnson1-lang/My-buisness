@@ -35,6 +35,8 @@ final class EditSheetSave {
     /// "Discard?" is up.
     var asking = false
 
+    static let notSaved = "Couldn't save. Try again."
+
     /// A change, or a save going, holds the sheet against a swipe down.
     static func blocksSwipe(changed: Bool, saving: Bool) -> Bool { changed || saving }
 
@@ -58,7 +60,8 @@ final class EditSheetSave {
             reason = (error as? EditSheetRefused)?.reason
             failures += 1
             Haptics.error()
-            if let reason { AccessibilityNotification.Announcement(reason).post() }
+            // A lost connection has no words on the sheet; VoiceOver still hears why the check shook.
+            AccessibilityNotification.Announcement(reason ?? Self.notSaved).post()
             return false
         }
     }
@@ -170,6 +173,7 @@ private struct EditSheetBar: ViewModifier {
                 }
             }
             .interactiveDismissDisabled(EditSheetSave.blocksSwipe(changed: changed, saving: state.saving))
+            .background(EditSheetSwipeAsk { state.close(changed: changed) { dismiss() } })
     }
 }
 
@@ -198,14 +202,17 @@ struct EditSheetTop: View {
     let leave: () -> Void
     let save: () -> Void
 
-    @State private var asking = false
+    /// The X's rule, the bar's own: its owner keeps the save.
+    @State private var shell = EditSheetSave()
+
+    private func close() {
+        guard !saving else { return }
+        shell.close(changed: changed, leave: leave)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
-            Button(role: .close) {
-                guard !saving else { return }
-                if changed { asking = true } else { leave() }
-            } label: {
+            Button(role: .close, action: close) {
                 Image(systemName: "xmark")
                     .font(.glyph(EditSheetMetric.glyph, weight: .semibold))
                     .foregroundStyle(onDark ? Color.white : Hue.ink)
@@ -218,10 +225,61 @@ struct EditSheetTop: View {
             .buttonStyle(.plain)
             .disabled(saving)
             .accessibilityLabel("Close")
-            .modifier(EditSheetAsk(asking: $asking, discard: discard, leave: leave))
+            .modifier(EditSheetAsk(asking: $shell.asking, discard: discard, leave: leave))
             Spacer(minLength: 8)
             EditSheetCheck(ready: ready, saving: saving, failures: failures, label: label, drawn: true, action: save)
         }
-        .overlay { if let title { EditSheetTitle(text: title, onDark: onDark) } }
+        .overlay {
+            // Read first: an overlay is read last.
+            if let title { EditSheetTitle(text: title, onDark: onDark).accessibilitySortPriority(1) }
+        }
+        .background(EditSheetSwipeAsk(ask: close))
+    }
+}
+
+/// A swipe down on a held sheet asks "Discard?" too, as the X does (Jesse, 2026-12-25: "closed or swiped"). SwiftUI
+/// only holds the sheet, so this hears UIKit's try through the sheet's presentation controller and hands every other
+/// call on to SwiftUI's own delegate. A full-screen cover never gets the try, so it does nothing there.
+private struct EditSheetSwipeAsk: UIViewControllerRepresentable {
+    let ask: () -> Void
+
+    func makeUIViewController(context: Context) -> Probe { Probe() }
+    func updateUIViewController(_ probe: Probe, context: Context) {
+        probe.relay.ask = ask
+        probe.listen()
+    }
+
+    final class Probe: UIViewController {
+        let relay = Relay()
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            listen()
+        }
+
+        /// SwiftUI can set its delegate again on an update; this puts the relay back in front of it.
+        func listen() {
+            var top: UIViewController = self
+            while let parent = top.parent { top = parent }
+            guard let sheet = top.presentationController, sheet.delegate !== relay else { return }
+            relay.swiftUI = sheet.delegate
+            sheet.delegate = relay
+        }
+    }
+
+    final class Relay: NSObject, UIAdaptivePresentationControllerDelegate {
+        var ask: () -> Void = {}
+        weak var swiftUI: UIAdaptivePresentationControllerDelegate?
+
+        func presentationControllerDidAttemptToDismiss(_ controller: UIPresentationController) {
+            swiftUI?.presentationControllerDidAttemptToDismiss?(controller)
+            ask()
+        }
+
+        override func responds(to selector: Selector!) -> Bool {
+            super.responds(to: selector) || (swiftUI?.responds(to: selector) ?? false)
+        }
+
+        override func forwardingTarget(for selector: Selector!) -> Any? { swiftUI }
     }
 }

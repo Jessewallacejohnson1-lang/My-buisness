@@ -107,7 +107,6 @@ enum PhotoAdjustShape: Equatable {
 }
 
 enum PhotoAdjustCopy {
-    static let close = "Close"
     static let done = "Done"
     static let hint = "Drag to move · Pinch to zoom"
 }

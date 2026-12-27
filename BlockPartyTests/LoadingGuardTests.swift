@@ -27,13 +27,9 @@ final class LoadingGuardTests: XCTestCase {
     /// card, a feed section, an image well — never gets one.
     private static let spinnerAllowlist: Set<String> = [
         "Features/Onboarding/OnboardingChrome.swift", // the Next bar on Log in, mid-request
-        "Features/Profile/EditProfileView.swift", // save button, mid-save
-        "Features/Town/NewPost.swift",            // Post, mid-post; a post on its way (as AddFormView's was)
+        "Features/Components/EditSheet.swift",    // every edit sheet's check, mid-save, inside it (codebase-health-5 10)
+        "Features/Town/NewPost.swift",            // a post on its way (as AddFormView's was)
         "Features/Town/NewEventPage.swift",       // New event's Share, mid-share, in the button tapped (BP app backlog 93)
-        "Features/Groups/StartGroup.swift",       // Create, mid-create, in its own toolbar spot
-        "Features/Groups/EditGroup.swift",        // Save, mid-save, in its own toolbar spot
-        "Features/Business/EditPlace.swift",      // Edit page's Save, mid-save, in its own toolbar spot
-        "Features/Groups/GroupCalendar.swift",    // Add when you meet's Save, mid-save, in its own toolbar spot
         "Features/Friends/FriendsFacebook.swift", // Connect and Disconnect Facebook, mid-request, in the button tapped
         "Features/Onboarding/NoAccountSheet.swift", // Log in another way, mid-delete, in the button tapped
     ]

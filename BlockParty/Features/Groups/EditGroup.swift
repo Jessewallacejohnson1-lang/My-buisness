@@ -229,15 +229,24 @@ struct EditGroupSheet: View {
             }
             .listRowBackground(Hue.groupedFill)
 
+            // Kind, About and Private each in their own capsule, as Start a group's (break-it 48, pick A).
             Section {
                 NavigationLink(value: Route.kind) {
                     LabeledContent("Kind", value: draft.kinds.isEmpty ? "None" : draft.kinds.joined(separator: ", "))
                 }
+            }
+            .listRowBackground(Hue.groupedFill)
+
+            Section {
                 NavigationLink(value: Route.about) {
                     LabeledContent("About") {
                         Text(draft.cleanAbout.isEmpty ? "Add" : draft.cleanAbout).lineLimit(1)
                     }
                 }
+            }
+            .listRowBackground(Hue.groupedFill)
+
+            Section {
                 // Start a group's switch: no lock.
                 Toggle("Private", isOn: Binding { draft.isPrivate || alwaysPrivate } set: { draft.isPrivate = $0 })
                     .disabled(alwaysPrivate)
@@ -287,7 +296,8 @@ struct EditGroupSheet: View {
             .listRowBackground(Hue.groupedFill)
         }
         .tint(Hue.ink)
-        // Start a group's look (break-it 48, pick A): grey cards on the app's white.
+        // Start a group's look (break-it 48, pick A): grey cards on the app's white, its gap between them.
+        .listSectionSpacing(StartGroupSheet.Metric.cardGap)
         .scrollContentBackground(.hidden)
         .background(Hue.paper.ignoresSafeArea())
     }
