@@ -433,13 +433,15 @@ struct YouGroupPicture: View {
     var placePhoto = false
 
     /// Whether it draws the Group's photo, not its logo or the glyph: only a photo takes the Picture press
-    /// (framed-card 04).
-    static func isPhoto(_ group: TownGroup?, placePhoto: Bool = false) -> Bool {
-        group?.logo.flatMap({ FeedCardImageSource($0).logo }) == nil
+    /// (framed-card 04). `glyph`: what `onGlyph` last said.
+    static func isPhoto(_ group: TownGroup?, placePhoto: Bool = false, glyph: Bool = false) -> Bool {
+        !glyph && group?.logo.flatMap({ FeedCardImageSource($0).logo }) == nil
             && (group?.imageUrl != nil || placePhoto && group?.photos.isEmpty == false)
     }
     var logoSide = YouMetric.groupLogo
     var glyph = YouMetric.groupGlyph
+    /// The glyph came on (no photo, or one that couldn't load) or went, so the row's press follows what shows.
+    var onGlyph: (Bool) -> Void = { _ in }
 
     var body: some View {
         if let logo = group?.logo.flatMap({ FeedCardImageSource($0).logo }) {
@@ -455,6 +457,8 @@ struct YouGroupPicture: View {
                 Image(systemName: "person.2")
                     .font(.glyph(glyph))
                     .foregroundStyle(Hue.inkSecondary)
+                    .onAppear { onGlyph(true) }
+                    .onDisappear { onGlyph(false) }
             }
         }
     }

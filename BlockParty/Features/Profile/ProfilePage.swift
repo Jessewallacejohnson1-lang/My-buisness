@@ -253,6 +253,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             .accessibilityAddTraits(.isHeader)
     }
     @State private var showingPhoto = false
+    /// The Groups whose row shows the glyph, by id: a dead photo link's too.
+    @State private var glyphs: [String: Bool] = [:]
 
     /// The words: ink on white, white on glass; the grey ones white at the glass's share.
     private var ink: Color { glass?.ink ?? Hue.ink }
@@ -530,7 +532,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             ForEach(face.groups) { group in
                 Button { openGroup(group) } label: { groupRow(group) }
                     // A logo or the glyph keeps its squish (framed-card 04).
-                    .buttonStyle(.press(YouGroupPicture.isPhoto(group, placePhoto: true) ? .picture(corner: 0) : .squish))
+                    .buttonStyle(.press(YouGroupPicture.isPhoto(group, placePhoto: true, glyph: glyphs[group.id] == true)
+                                        ? .picture(corner: 0) : .squish))
                     .padding(.top, Sizes.rowTop)
             }
             if let startGroup {
@@ -735,7 +738,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     private func groupRow(_ group: TownGroup) -> some View {
         HStack(spacing: Sizes.rowGap) {
             tileFill
-                .overlay { YouGroupPicture(group: group, placePhoto: true) }
+                .overlay { YouGroupPicture(group: group, placePhoto: true, onGlyph: { glyphs[group.id] = $0 }) }
                 .frame(width: Sizes.tile, height: Sizes.tile)
                 .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
