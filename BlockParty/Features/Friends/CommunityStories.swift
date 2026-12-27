@@ -107,33 +107,26 @@ struct CommunityStoriesList: View {
     @Environment(RealLifeActions.self) private var actions
 
     var body: some View {
-        Group {
-            if let items = model.items {
-                if items.isEmpty {
-                    FriendsEmptyLine(words: "No Community stories yet") { EmptyView() }
-                } else {
-                    TownFeedColumn(items: items, entrance: false)
+        PageRead(kept: model.items.map { !$0.isEmpty }, failed: model.failed, retry: read,
+                 empty: PageNote(title: "No Community stories yet")) {
+            // The Town feed's own skeleton of a card (never a spinner).
+            VStack(spacing: TownFeedMetric.cardGap) {
+                ForEach(0..<2, id: \.self) { _ in
+                    SkeletonBlock(cornerRadius: Radius.card).aspectRatio(4.0 / 5.0, contentMode: .fit)
                 }
-            } else if model.failed {
-                ChatFailedLine { await read() }
-            } else {
-                // The Town feed's own skeleton of a card (never a spinner).
-                VStack(spacing: TownFeedMetric.cardGap) {
-                    ForEach(0..<2, id: \.self) { _ in
-                        SkeletonBlock(cornerRadius: Radius.card).aspectRatio(4.0 / 5.0, contentMode: .fit)
-                    }
-                }
-                .padding(.horizontal, TownFeedMetric.cardInset)
-                .padding(.top, 12)
-                .shimmering()
-                .accessibilityLabel("Loading Community stories")
             }
+            .padding(.horizontal, TownFeedMetric.cardInset)
+            .padding(.top, 12)
+            .shimmering()
+            .accessibilityLabel("Loading Community stories")
+        } content: {
+            TownFeedColumn(items: model.items ?? [], entrance: false)
         }
         // On every visit: the tab stays built and now opens here (BP app friends 30), so a plain task read once.
         .visitTask { await read() }
     }
 
-    private func read() async {
+    func read() async {
         await model.read()
         // Their hearts, every account's and yours, as the read sent them.
         if let stories = model.stories { actions.read(news: stories) }

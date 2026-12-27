@@ -163,9 +163,7 @@ struct OnboardingContactsList<Heading: View>: View {
         case .off:
             line("Contacts are off.")
         case .failed:
-            line(FeedStateCopy.retryMessage)
-            OnboardingLink(title: "Try again") { Task { await model.load(again: true) } }
-                .padding(.leading, -12)
+            SectionFailedLine(side: 0, buttonFont: .apple(15, weight: .semibold)) { await model.load(again: true) }
         case .ready(let onApp, let invite):
             // Only people you could still add: a friend, a request either way or a block isn't offered again.
             let people = onApp.filter { $0.relation == .stranger && matches($0.displayName) }

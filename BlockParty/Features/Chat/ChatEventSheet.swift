@@ -28,7 +28,7 @@ struct ChatEventSheet: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let events {
                     if events.isEmpty {
-                        Text("No Events coming up.")
+                        Text(PageNoteCopy.nothingPlanned)
                             .appleFont(14)
                             .foregroundStyle(Hue.chatGrey)
                             .frame(maxWidth: .infinity, minHeight: Self.rowHeight)

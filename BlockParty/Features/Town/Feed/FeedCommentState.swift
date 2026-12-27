@@ -202,7 +202,6 @@ enum CommentCopy {
     static let delete = "Delete"
     static let noAnswer = "Couldn't post that. Try again."
     static let busy = "You've hit today's limit."
-    static let loadFailed = "Couldn't load comments. Tap to try again."
     static let deleteFailed = "Couldn't delete that. Try again."
     static let reported = "Reported. Thanks for telling us."
     static let reportFailed = "Couldn't send that report. Try again."

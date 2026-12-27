@@ -32,6 +32,8 @@ struct OnboardingSchoolsGrid: View {
     /// nil while reading; empty when the read failed.
     let suggestions: [FollowSuggestion]?
     let follows: [FollowTarget]
+    /// The suggestions read again.
+    var retry: () async -> Void = {}
     /// The question has typed: the crests come in, one after another (BP app onboarding 76).
     @Binding var typed: Bool
     @AccessibilityFocusState.Binding var focused: Bool
@@ -92,9 +94,7 @@ struct OnboardingSchoolsGrid: View {
                 }
             }
         } else if suggestions != nil {
-            Text(FeedStateCopy.retryMessage)
-                .font(.apple(15))
-                .foregroundStyle(Hue.deepOffWords)
+            SectionFailedLine(side: 0, ink: Hue.nameOnDark, lineInk: Hue.deepOffWords, buttonFont: .apple(15, weight: .semibold)) { await retry() }
                 .padding(.top, 4)
                 .typedRest(typed)
         } else {
@@ -168,6 +168,7 @@ private struct SchoolPickSheet: View {
 
     private func load() async {
         guard let read = try? await CommunityAPI(.app).teamPage(school.target.id) else { return failed = true }
+        failed = false
         profile = read
     }
 
@@ -234,13 +235,8 @@ private struct SchoolPickSheet: View {
             .padding(.top, SchoolMetric.gap)
             .transition(.opacity)
         } else if failed {
-            Text(FeedStateCopy.retryMessage)
-                .font(.sans(15))
-                .foregroundStyle(Hue.nameOnDark.opacity(0.6))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
-                .schoolCard()
+            SectionFailedLine(side: SchoolMetric.rowPad, ink: Hue.nameOnDark, lineInk: Hue.nameOnDark.opacity(0.6),
+                              buttonFont: .apple(15, weight: .semibold)) { await load() }
                 .padding(.top, SchoolMetric.gap)
         } else {
             SchoolRowsSkeleton(icon: false)

@@ -20,9 +20,12 @@ struct SearchAtRest: View {
                 // The map on its own clock.
                 SearchNowMap(now: TodayBubbleClock.now(context.date))
                 SearchTiles(now: context.date)
-                // Nothing read and the read failed: the Town feed's words, until the next visit reads again, so a map
+                // Nothing read and the read failed: the quiet line, reading again by itself, so a map
                 // with nothing on it isn't taken for a day with nothing on.
-                if townFeed.failed && townFeed.entries == nil { FailedLine() }
+                if townFeed.failed && townFeed.entries == nil {
+                    SectionFailedLine { await townFeed.refresh() }
+                        .padding(.top, FriendsMetric.noteTop)
+                }
             }
         }
     }

@@ -449,7 +449,8 @@ struct MessagesPage: View {
         .padding(.top, ChatMetric.titleTop)
         if chats.chats == nil {
             if chats.failed {
-                ChatFailedLine { await chats.refresh() }
+                PageNote.failed { await chats.refresh() }
+                    .fillsPage()
             } else {
                 ChatLoadingRows()
             }
@@ -734,18 +735,3 @@ private struct ChatLoadingRows: View {
     }
 }
 
-/// A read that failed, with nothing to show: the Town feed's words, and a way to try again.
-struct ChatFailedLine: View {
-    let retry: () async -> Void
-
-    var body: some View {
-        Button { Task { await retry() } } label: {
-            Text(FeedStateCopy.retryMessage)
-                .appleFont(13)
-                .foregroundStyle(Hue.chatGrey)
-                .frame(maxWidth: .infinity, minHeight: PageMetric.tapMin)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.press(.dim))
-    }
-}

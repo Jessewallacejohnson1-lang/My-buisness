@@ -186,12 +186,9 @@ struct TownView: View {
                         .environment(townFeed)
                         .transition(.opacity)
                     } else if townFeed.failed {
-                        FeedUnavailableBody(title: FeedStateCopy.townEventsUnavailable) {
-                            Task { await townFeed.reload() }
-                        }
-                        .padding(.top, 72)
-                        .padding(.horizontal, TownFeedMetric.cardInset)
-                        .transition(.opacity)
+                        PageNote.failed(retries: false) { await townFeed.reload() }
+                            .fillsPage()
+                            .transition(.opacity)
                     } else {
                         TownFeedSkeleton()
                             .transition(.opacity)
@@ -352,18 +349,8 @@ struct TownView: View {
             guard !Task.isCancelled else { return }
             await townFeed.refresh()
         }
-        // While a read has failed (the Offline pill, or the retry with no list), read again on its own, 2 s, then 4, 8,
-        // then every 15 s, so the feed comes back soon after signal does, with no pull or tap (town-feed 47). Not
-        // NWPathMonitor: the simulator never tells it signal came back, so no proof could run.
-        .task(id: townFeed.failed) {
-            var wait = 2.0
-            while townFeed.failed {
-                try? await Task.sleep(for: .seconds(wait))
-                guard !Task.isCancelled else { return }
-                await townFeed.refresh()
-                wait = min(wait * 2, 15)
-            }
-        }
+        // While a read has failed (the Offline pill, or Couldn't load with no list), read again on its own (town-feed 47).
+        .retryWhileFailed(townFeed.failed) { await townFeed.refresh() }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:

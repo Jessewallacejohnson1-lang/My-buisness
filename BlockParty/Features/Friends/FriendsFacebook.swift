@@ -232,9 +232,8 @@ struct FriendsFacebookPage: View {
         case .loading:
             LoadingRows()
         case .failed:
-            ContactsNote(title: nil, line: FeedStateCopy.retryMessage, button: "Try again") {
-                Task { await load() }
-            }
+            PageNote.failed { await load() }
+                .padding(.top, FriendsMetric.emptyTop)
         case .ready:
             if let people, !people.isEmpty {
                 ForEach(people) { ResultRow(person: $0) }

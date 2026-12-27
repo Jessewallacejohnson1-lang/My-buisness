@@ -54,9 +54,6 @@ nonisolated struct SchoolFeed {
 }
 
 nonisolated enum SchoolEvents {
-    /// What the page says when its read failed (offline), and what to do about it.
-    static let tryAgain = "Couldn't load right now. Pull down to try again."
-
     /// A title as the card says it: the middle-school tag dropped, as the mock does, since a school's own page
     /// says its level. Every other level's tag stays.
     static func title(_ title: String) -> String {

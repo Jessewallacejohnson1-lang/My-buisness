@@ -91,15 +91,12 @@ struct JoinRequestsPage: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if let people {
                         if people.isEmpty {
-                            Text("No requests right now.")
-                                .font(.sans(15))
-                                .foregroundStyle(Hue.inkSecondary)
-                                .padding(.horizontal, FriendsMetric.side)
-                                .padding(.top, FriendsMetric.noteTop)
+                            PageNote(title: "No requests right now").fillsPage()
                         }
                         ForEach(people) { row($0) }
                     } else if failed {
-                        FailedLine()
+                        PageNote.failed { await load() }
+                            .fillsPage()
                     } else {
                         LoadingRows()
                     }

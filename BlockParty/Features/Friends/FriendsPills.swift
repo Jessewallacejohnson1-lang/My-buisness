@@ -101,18 +101,6 @@ nonisolated enum FriendsCardMetric {
     static let requestGap: CGFloat = 10
     static let requestTop: CGFloat = 8
     static let requestBottom: CGFloat = 12
-    // An empty pill (`.empty`, `.g3`, `.eimg`, `.eline`, `.cbtn`).
-    static let emptyTop: CGFloat = 70
-    static let emptySide: CGFloat = 40
-    static let ghost: CGFloat = 56
-    static let ghostMid: CGFloat = 72
-    static let ghostOverlap: CGFloat = 8
-    static let ghostRing: CGFloat = 3
-    static let emptyPhoto: CGFloat = 120
-    static let emptyPhotoCorner: CGFloat = 28
-    static let emptyLine: CGFloat = 18
-    static let emptyButton: CGFloat = 46
-    static let emptyButtonSide: CGFloat = 22
 }
 
 /// The tab's picture tabs, in the GLOSSARY's words (BP app friends 16): the four, Going chats while you're Going
@@ -552,7 +540,8 @@ struct ChatsList: View {
             }
             if chats.chats == nil {
                 if chats.failed {
-                    ChatFailedLine { await chats.refresh() }
+                    PageNote.failed { await chats.refresh() }
+                        .fillsPage()
                 } else {
                     ForEach(0..<m.skeletons, id: \.self) { _ in
                         SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
@@ -561,7 +550,7 @@ struct ChatsList: View {
                     .accessibilityHidden(true)
                 }
             } else if chats.messages.isEmpty {
-                FriendsEmptyLine(words: "Your chats show here.") { GhostFaces() }
+                PageNote(title: "Your chats show here").fillsPage()
             } else {
                 TimelineView(.everyMinute) { context in
                     VStack(spacing: m.cardGap) {
@@ -646,6 +635,9 @@ struct GoingChatEntry: Identifiable, Equatable {
 struct GoingChatsList: View {
     /// Your Going still to come (`GoingSection.events`); nil while it's read.
     let going: [DailyEvent]?
+    /// Your Going's read failed with nothing kept (break-it 20), and how to read it again.
+    var failed = false
+    var retry: () async -> Void = {}
     /// Find Events opens the Event calendar on today.
     let findEvents: () -> Void
     @Environment(ChatBook.self) private var chats
@@ -660,27 +652,17 @@ struct GoingChatsList: View {
         let m = FriendsCardMetric.self
         let entries = GoingChatEntry.entries(listed: chats.messages, going: going ?? [], open: open)
         VStack(spacing: m.cardGap) {
-            if entries.isEmpty, going == nil || (chats.chats == nil && !chats.failed) {
+            if entries.isEmpty, going == nil, failed {
+                PageNote.failed(retry: retry)
+                    .fillsPage()
+            } else if entries.isEmpty, going == nil || (chats.chats == nil && !chats.failed) {
                 ForEach(0..<m.skeletons, id: \.self) { _ in
                     SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
                 }
                 .shimmering()
             } else if entries.isEmpty {
-                FriendsEmptyLine(words: "Going to an Event opens its chat here.") {
-                    Hue.fill
-                        .frame(width: m.emptyPhoto, height: m.emptyPhoto)
-                        .overlay {
-                            if let url = Bundle.main.url(forResource: "rocktoberfest", withExtension: "jpg") {
-                                FeedCardURLPhoto(url: url)
-                            }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: m.emptyPhotoCorner, style: .continuous))
-                        .accessibilityHidden(true)
-                } button: {
-                    Button("Find Events", action: findEvents)
-                        .font(.displaySemi(16))
-                        .buttonStyle(MeetupPillStyle(height: m.emptyButton, minWidth: 0, sidePadding: m.emptyButtonSide))
-                }
+                PageNote(title: "Going to an Event opens its chat here", button: "Find Events") { findEvents() }
+                    .fillsPage()
             } else {
                 TimelineView(.everyMinute) { context in
                     VStack(spacing: m.cardGap) {
@@ -891,50 +873,3 @@ struct RequestsLine<Route: Hashable>: View {
     }
 }
 
-// MARK: - Empty pills
-
-/// Three grey faces, the middle one bigger and darker (`.g3`).
-struct GhostFaces: View {
-    var body: some View {
-        let m = FriendsCardMetric.self
-        HStack(alignment: .bottom, spacing: -2 * m.ghostOverlap) {
-            Circle().fill(Hue.ghostFace).frame(width: m.ghost, height: m.ghost)
-                .overlay(Circle().strokeBorder(Hue.paper, lineWidth: m.ghostRing))
-            Circle().fill(Hue.ghostFaceMid).frame(width: m.ghostMid, height: m.ghostMid)
-                .overlay(Circle().strokeBorder(Hue.paper, lineWidth: m.ghostRing))
-                .zIndex(1)
-            Circle().fill(Hue.ghostFace).frame(width: m.ghost, height: m.ghost)
-                .overlay(Circle().strokeBorder(Hue.paper, lineWidth: m.ghostRing))
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// An empty pill: a picture, one line and, when there's one, one button (mock frames 8 to 10).
-struct FriendsEmptyLine<Art: View, Action: View>: View {
-    let words: String
-    @ViewBuilder var art: Art
-    @ViewBuilder var button: Action
-
-    var body: some View {
-        let m = FriendsCardMetric.self
-        VStack(spacing: 0) {
-            art
-            Text(words)
-                .appleFont(17)
-                .foregroundStyle(Hue.cardLabel)
-                .multilineTextAlignment(.center)
-                .padding(.vertical, m.emptyLine)
-            button
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, m.emptySide - m.listSide)
-        .padding(.top, m.emptyTop)
-    }
-}
-
-extension FriendsEmptyLine where Action == EmptyView {
-    init(words: String, @ViewBuilder art: () -> Art) {
-        self.init(words: words, art: art) { EmptyView() }
-    }
-}

@@ -308,15 +308,14 @@ struct CodeScanner: View {
             case .ready: Scanner(seen: seen).ignoresSafeArea()
             case .off:
                 Hue.paper.ignoresSafeArea()
-                ContactsNote(glyph: "camera", title: "Camera is off.",
-                             line: "Allow BlockParty to use the camera to scan a neighbor's code.",
-                             button: "Open Settings") {
+                PageNote(title: "Camera is off", line: "Allow BlockParty to use the camera to scan a neighbor's code.",
+                         button: "Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
                 .frame(maxHeight: .infinity)
             case .missing:
                 Hue.paper.ignoresSafeArea()
-                ContactsNote(glyph: "camera", title: nil, line: "This iPhone can't scan codes.")
+                PageNote(title: "This iPhone can't scan codes")
                     .frame(maxHeight: .infinity)
             }
             // The Event page's white round button, where its back sits.

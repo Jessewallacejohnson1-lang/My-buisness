@@ -1334,13 +1334,13 @@ struct OnboardingFlow: View {
                 typedPage(step)
             case .step(.follow):
                 // Follow 3's question scrolls away with its grid (onboarding 26); Spotify's look (50).
-                OnboardingFollowGrid(suggestions: suggestions, interests: store.interests,
+                OnboardingFollowGrid(suggestions: suggestions, interests: store.interests, retry: readSuggestions,
                                      under18: store.under18, follows: store.follows,
                                      typed: typedBinding(.step(.follow)), focused: $questionFocused,
                                      toggle: { toggleFollow($0) })
             case .step(.schools):
                 // The Town's schools in Follow 3's circles; one opens its activities to star (onboarding 61).
-                OnboardingSchoolsGrid(suggestions: suggestions, follows: store.follows,
+                OnboardingSchoolsGrid(suggestions: suggestions, follows: store.follows, retry: readSuggestions,
                                       typed: typedBinding(.step(.schools)), focused: $questionFocused,
                                       toggle: { toggleFollow($0) })
             case .step(.interests):

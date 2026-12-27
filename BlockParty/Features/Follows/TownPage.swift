@@ -142,7 +142,7 @@ extension TownPageInfo.Event {
 /// Coming up with nothing in it.
 private struct TownNothingYet: View {
     var body: some View {
-        Text("Nothing coming up")
+        Text(PageNoteCopy.nothingPlanned)
             .font(.sans(15))
             .foregroundStyle(Hue.inkSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -625,6 +625,7 @@ private struct TownPageHeader: View {
 /// Coming up, and the City's boards; their rows' shapes while the page reads.
 private struct TownPageLists: View {
     let model: TownPageModel
+    @Environment(RealLifeActions.self) private var actions
     /// A Place page's "Events" under a hairline (07's screen 8), not "Coming up".
     var asPlace = false
 
@@ -640,7 +641,7 @@ private struct TownPageLists: View {
             }
             if page.events.isEmpty {
                 if asPlace {
-                    Text("No Events coming up.")
+                    Text(PageNoteCopy.nothingPlanned)
                         .font(.sans(16))
                         .foregroundStyle(Hue.inkSecondary)
                 } else {
@@ -654,10 +655,9 @@ private struct TownPageLists: View {
                 ForEach(page.boards) { TownBoardRow(board: $0, city: page.name) }
             }
         } else if model.failed.contains(model.shown) {
-            Text(FeedStateCopy.retryMessage)
-                .font(.sans(15))
-                .foregroundStyle(Hue.inkSecondary)
-                .padding(.top, TownPageMetric.sectionTop)
+            // Nothing under the cover loaded: the whole note (Jesse, 2026-12-26).
+            PageNote.failed { await model.load(actions) }
+                .padding(.top, PageNoteMetric.inline)
         } else {
             TownPageSection(title: asPlace ? "Events" : "Coming up")
             TownRowsLoading()
@@ -860,10 +860,8 @@ struct TownBoardPage: View {
                 ForEach(meetings) { TownEventRow(event: $0) }
             }
         } else if failed {
-            Text(FeedStateCopy.retryMessage)
-                .font(.sans(15))
-                .foregroundStyle(Hue.inkSecondary)
-                .padding(.top, TownPageMetric.sectionTop)
+            PageNote.failed { await load() }
+                .padding(.top, PageNoteMetric.inline)
         } else {
             TownPageSection(title: "Coming up")
             TownRowsLoading()
