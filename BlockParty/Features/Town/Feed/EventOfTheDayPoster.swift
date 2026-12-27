@@ -159,6 +159,7 @@ struct EventOfTheDayPoster: View {
                 if let url = picture.url {
                     FeedCardURLPhoto(url: url, onReady: { photoShown = true }, onFailure: { photoFailed = true },
                                      loadingFill: Hue.poster)
+                        .settlesAtLaunch()
                 } else if let logo = picture.logo {
                     FeedCardPlaceLogo(logo: logo, topClear: Metric.chipInset + PhotoChip.height)
                 }
@@ -177,6 +178,7 @@ struct EventOfTheDayPoster: View {
                 if let url = picture.url {
                     FeedCardURLPhoto(url: url, onReady: { photoShown = true }, onFailure: { photoFailed = true },
                                      loadingFill: Hue.poster)
+                        .settlesAtLaunch()
                         .aspectRatio(CGFloat(item.image.ownAspect), contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
                 }

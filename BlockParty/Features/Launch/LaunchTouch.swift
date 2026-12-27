@@ -28,7 +28,7 @@ nonisolated enum LaunchTouch {
 }
 
 extension View {
-    /// A photo inside its clipped card.
+    /// A Town card's photo, before the card clips it. Not every photo: it draws a tiny one a hair softer.
     func settlesAtLaunch() -> some View {
         launchTouch(from: LaunchTouch.photoFrom, after: LaunchTouch.photoAfter, takes: LaunchTouch.photoTakes)
     }

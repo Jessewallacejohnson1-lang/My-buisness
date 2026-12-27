@@ -135,6 +135,7 @@ struct SmallCardPicture: View {
                 }
             }
         }
+        .settlesAtLaunch()
         .frame(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
         .clipShape(RoundedRectangle(cornerRadius: SmallCardMetric.corner, style: .continuous))
         .overlay {

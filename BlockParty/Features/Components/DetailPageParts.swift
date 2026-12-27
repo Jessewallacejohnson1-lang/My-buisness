@@ -83,6 +83,7 @@ struct PhotoPager: View {
                                 loadingFill: loadingFill,
                                 whole: url == flyer ? EventPage.Metric.heroUnderlap : nil, wholeTop: flyerTop,
                                 topBlur: topBlur)
+            .settlesAtLaunch()
             .frame(maxHeight: .infinity)
             .modifier(GrowsWhenOpens(on: open != nil))
             .clipped()
