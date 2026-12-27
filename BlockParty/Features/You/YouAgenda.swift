@@ -253,8 +253,6 @@ struct AgendaCards: View {
     /// Each game's newest score while this list shows it, as the Town card and the Event page have it (`LiveGames`), so
     /// a game's Agenda card and its page never disagree (backlog 47).
     @Environment(LiveGames.self) private var live: LiveGames?
-    /// The get-togethers whose card shows their Group's glyph, by id: a dead photo link's too.
-    @State private var glyphs: [String: Bool] = [:]
     @State private var holder = "agenda-" + UUID().uuidString
 
     struct TakeOff {
@@ -269,10 +267,9 @@ struct AgendaCards: View {
             ForEach(events.map(newest)) { event in
                 Button { tap(event) } label: {
                     AgendaCard(event: event, now: now, withDay: withDay,
-                               friends: faces ? event.item.friendsGoing : [], open: openID == event.id,
-                               onGlyph: { glyphs[event.id] = $0 })
+                               friends: faces ? event.item.friendsGoing : [], open: openID == event.id)
                 }
-                .buttonStyle(.press(AgendaCard.press(event, glyph: glyphs[event.id] == true)))
+                .buttonStyle(.press(AgendaCard.press(event)))
                 .modifier(GroupCardMenu(event: event, takeOff: takeOff))
             }
         }
@@ -344,8 +341,6 @@ private struct AgendaCard: View {
     /// A grey pill after the time ("Tomorrow"), and room kept at the right for Attend: the suggestion (first-look 06).
     var tag: String? = nil
     var room: CGFloat = 0
-    /// Its Group's glyph came on or went (`YouGroupPicture.onGlyph`).
-    var onGlyph: (Bool) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// On your color's glass (BP app backlog 133): white words, frosted fills.
     @Environment(\.pageGlass) private var glass
@@ -366,7 +361,7 @@ private struct AgendaCard: View {
             glass.tile
                 .frame(width: AgendaMetric.photo, height: AgendaMetric.photo)
                 .overlay {
-                    PhotoOr(event.photo) { if let group = event.group { YouGroupPicture(group: group, onGlyph: onGlyph) } }
+                    PhotoOr(event.photo) { if let group = event.group { YouGroupPicture(group: group) } }
                 }
                 .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
@@ -483,9 +478,8 @@ private struct AgendaCard: View {
     }
 
     /// A card with no photo on it keeps its squish (framed-card 04): a game never shows one (backlog 47).
-    /// `glyph`: its Group's glyph shows.
-    static func press(_ event: DailyEvent, glyph: Bool = false) -> Press {
-        !glyph && AgendaGameCard.game(of: event) == nil && (event.photo != nil || YouGroupPicture.isPhoto(event.group))
+    static func press(_ event: DailyEvent) -> Press {
+        AgendaGameCard.game(of: event) == nil && (event.photo != nil || YouGroupPicture.isPhoto(event.group))
             ? .picture(corner: Radius.tile) : .squish
     }
 

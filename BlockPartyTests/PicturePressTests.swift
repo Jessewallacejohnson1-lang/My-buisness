@@ -36,8 +36,7 @@ final class PicturePressRowTests: XCTestCase {
         XCTAssertEqual(ItemRow.press(place, photoFailed: true), .row)
         XCTAssertEqual(ItemRow.press(SearchItem(id: "q", kind: .business, name: "Birdie's"), photoFailed: false), .row)
     }
-    /// Only a Group's own photo takes the Picture press; its logo, or the glyph when it has neither or its photo
-    /// couldn't load, keeps the squish.
+    /// Only a Group's own photo takes the Picture press; its logo, or the glyph when it has neither, keeps the squish.
     func testOnlyAGroupPhotoTakesThePicturePress() {
         let url = URL(string: "https://example.com/g.jpg")!
         var group = TownGroup(id: "g", name: "Book club")
@@ -45,7 +44,6 @@ final class PicturePressRowTests: XCTestCase {
         XCTAssertFalse(YouGroupPicture.isPhoto(nil))
         group.imageUrl = url
         XCTAssertTrue(YouGroupPicture.isPhoto(group))
-        XCTAssertFalse(YouGroupPicture.isPhoto(group, glyph: true), "a dead link shows the glyph")
         group.logo = PlacePicture(url: url, kind: .logo, hue: 7)
         XCTAssertFalse(YouGroupPicture.isPhoto(group))
     }
