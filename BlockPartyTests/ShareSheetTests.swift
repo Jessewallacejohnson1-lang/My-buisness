@@ -195,7 +195,7 @@ final class ShareSheetTests: XCTestCase {
             renderer.scale = 3
             let sent = try XCTUnwrap(renderer.cgImage)
             XCTAssertEqual(sent.width, 790, name)
-            XCTAssertEqual(sent.height, flyer ? 751 : 1117, name)
+            XCTAssertEqual(sent.height, flyer ? 844 : 1210, name)
             for (x, y) in [(0, 0), (sent.width - 1, 0), (0, sent.height - 1), (sent.width - 1, sent.height - 1)] {
                 XCTAssertEqual(Self.alpha(sent, x: x, y: y), 255, "\(name): the corner at \(x), \(y) is the card, not background")
             }

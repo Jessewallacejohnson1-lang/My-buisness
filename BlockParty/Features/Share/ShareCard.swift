@@ -19,7 +19,7 @@ struct ShareCard: View {
     /// With no photo, the mark's logo or profile picture, decoded; nil while it loads (its colour alone).
     var markPicture: CGImage? = nil
     /// The picture that's sent: square corners, so none shows a background (Jesse, 2026-12-02, framed-card 05), and our
-    /// name small at the foot.
+    /// name in a row of its own at the foot.
     var sent = false
 
     /// The picture's room on the card.
@@ -28,7 +28,7 @@ struct ShareCard: View {
     var body: some View {
         VStack(spacing: 0) {
             pictureView
-            words
+            if sent { VStack(spacing: 0) { words; name }.frame(height: ShareMetric.sentWords, alignment: .top) } else { words }
         }
         .padding([.top, .horizontal], ShareMetric.pad)
         .background(LinearGradient(colors: [Color(hex: look.top), Color(hex: look.foot)], startPoint: .top, endPoint: .bottom))
@@ -80,13 +80,6 @@ struct ShareCard: View {
                     .font(.shareLine(ShareMetric.line))
                     .opacity(ShareMetric.lineOpacity)
                     .truncationMode(.tail)
-                if sent {
-                    Spacer(minLength: 0)
-                    BlockPartyWordmark(height: ShareMetric.name)
-                        .opacity(ShareMetric.nameOpacity)
-                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] }
-                        .layoutPriority(1)
-                }
             }
             .tracking(ShareMetric.lineTracking * ShareMetric.line)
             .lineLimit(1)
@@ -96,6 +89,14 @@ struct ShareCard: View {
         .foregroundStyle(Hue.surface)
         .padding(.trailing, ShareMetric.wordsTrail)
         .frame(width: picture.width, height: ShareMetric.words, alignment: .leading)
+    }
+
+    /// Our name on the picture that's sent, on its own row in the middle as Luma's, so the place keeps its line (Jesse,
+    /// 2026-12-27).
+    private var name: some View {
+        BlockPartyWordmark(height: ShareMetric.name)
+            .foregroundStyle(Hue.surface)
+            .opacity(ShareMetric.nameOpacity)
     }
 
     /// A hairline of light round the card, brightest at its top left and bottom right.
@@ -302,8 +303,11 @@ nonisolated enum ShareMetric {
     static let edge: CGFloat = 0.7
     static let edgeBright: Double = 0.5
     static let edgeDim: Double = 0.12
-    /// Our name on the picture that's sent, at its foot's right (picked).
+    /// Our name on the picture that's sent, in a row of its own under the line: as much under it as over it.
     static let name: CGFloat = 13
+    /// The words' room with that row, one number: summed in parts it came out a hair over a pixel, and the picture that's
+    /// sent got a see-through last row.
+    static let sentWords: CGFloat = 449.0 / 3
     static let nameOpacity: Double = 0.8
     static let decodePixels = 900
 
