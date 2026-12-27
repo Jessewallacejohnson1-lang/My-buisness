@@ -80,7 +80,9 @@ final class Opener {
     }
 
     /// The shell's one stack.
-    var path = NavigationPath()
+    var path = NavigationPath() { didSet { pushed = pushed.filter { $0.key <= path.count } } }
+    /// The pages `push` put on the stack that are still there, by their depth; one a `NavigationLink` pushed has none.
+    @ObservationIgnored private var pushed: [Int: AnyHashable] = [:]
     /// The map, full screen over the app (and over a pushed page, inside-cards 19).
     var showMap = false
     /// A Group's link the Town can't see yet.
@@ -202,11 +204,15 @@ final class Opener {
         case .chat(let route): push(route)
         case .friends(let route): push(route)
         case .following: push(FollowingRoute())
-        case .notifications: push(NotificationsRoute())
+        case .notifications:
+            // Already on top (an alert's tap while it is open): no second copy. The alert itself had it read again
+            // (`AppSession.pushArrived`).
+            if onTop(NotificationsRoute()) { return nil }
+            push(NotificationsRoute())
         case .calendar(let day): push(CalendarRoute(day: day))
         case .profile:
             // Already on top (a second tap while it slides in, a claim's alert while it is open): no second copy.
-            if last == .push(AnyHashable(ProfileRoute())), !path.isEmpty { return nil }
+            if onTop(ProfileRoute()) { return nil }
             push(ProfileRoute())
         case .place(let item):
             return openWhole(item)
@@ -398,8 +404,12 @@ final class Opener {
 
     func push(_ page: any Hashable) {
         path.append(page)
+        pushed[path.count] = AnyHashable(page)
         last = .push(AnyHashable(page))
     }
+
+    /// `page` is the one on screen: on top of the stack, back from what was over it too.
+    private func onTop(_ page: any Hashable) -> Bool { pushed[path.count] == AnyHashable(page) }
 
     /// What waited above the account gate (`Waiting`), opened once the launch and the Done island are over, so it
     /// opens where it can be seen (Jesse, 2026-11-06). The answer is the reads some kinds wait on first, for tests.

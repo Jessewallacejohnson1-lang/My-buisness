@@ -409,7 +409,7 @@ extension HelloPill.Reads {
             },
             ready: { townFeed.entries != nil && you.going != nil },
             day: {
-                HelloPill.Day(going: you.going ?? [], groups: groups.all ?? [],
+                HelloPill.Day(going: you.going ?? [], groups: groups.yours,
                               town: townFeed.events,
                               news: townFeed.shown.compactMap { entry -> TownNews? in
                                   if case .news(let post) = entry.item { post } else { nil }

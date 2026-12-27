@@ -56,6 +56,7 @@ final class LinkSiteTests: XCTestCase {
         XCTAssertNil(LinkSite(mail))
         XCTAssertNil(LinkSite(nil))
         XCTAssertNil(LinkSite(URL(string: "https://www./x")), "nothing left once \"www.\" is off")
+        XCTAssertNil(LinkSite(URL(string: "https://m./x")), "nothing left once \"m.\" is off")
         XCTAssertNil(news(mail).via)
         XCTAssertNil(TownNews.postedOn(mail))
         XCTAssertNil(EventPage.sourceLink(mail))

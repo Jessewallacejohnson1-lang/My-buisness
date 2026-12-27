@@ -315,6 +315,28 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.path.count, 1)
     }
 
+    /// A tap on an alert while the bell is the page on top never stacks a second bell (BP app break-it 51), back from
+    /// one of its rows too; with another page over it or in its place, the tap opens it.
+    func testTheBellNeverStacks() async {
+        let (opener, _, _, _, _) = await made(tab: .town)
+        opener.open(.notifications)
+        opener.open(.notifications)
+        XCTAssertEqual(opener.path.count, 1)
+        opener.open(.person(sam))
+        opener.path.removeLast()
+        opener.open(.notifications)
+        XCTAssertEqual(opener.path.count, 1, "back from a row's page")
+
+        opener.path.append(sam)   // a row's own `NavigationLink`, which the opener never hears of
+        opener.open(.notifications)
+        XCTAssertEqual(opener.path.count, 3, "under another page it isn't on top")
+
+        opener.path.removeLast(3)
+        opener.path.append(sam)
+        opener.open(.notifications)
+        XCTAssertEqual(opener.path.count, 2, "the bell left, and another page is where it was")
+    }
+
     /// You's Find Groups: the Friends tab, asked to turn to its Groups tab (you-tab 16).
     func testFindGroupsOpensTheFriendsGroupsTab() async {
         let (opener, _, _, _, box) = await made(tab: .town)
