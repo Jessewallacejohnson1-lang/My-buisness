@@ -538,7 +538,7 @@ def prepare(folder, db, today, league=from_league, wikipedia=from_wikipedia, bou
         im = trimmed(Image.open(raw))
         raw.unlink()
         if t.get("replaces") and shows_already(im, t["replaces"]):
-            missed.append({**t, "why": f"{p['title']}'s page shows the logo it has now"})
+            missed.append({**t, "why": f"{p['title']}'s page shows the logo it has now", "confirmed": True})
             continue
         dest = folder / f"{t['id']}.png"
         dest.write_bytes(png(im))
@@ -650,13 +650,14 @@ def kept_lines(run_, dry_run):
             continue
         lines.append(f"- Logo live: {t['name']}, {whose} from {t['source']} ({t['page']}); its page names it and both readings "
                      f"said yes; {', '.join(did)}. Wrong? Take it down with a migration: {take_down(t)}" + (" (dry run: nothing written)" if dry_run else ""))
-    lines += [f"- {'Keeps the logo called wrong' if m.get('replaces') else 'Still waiting on a logo'}: {m['name']}: {m['why']}"
+    lines += [f"- {'Logo right after all' if m.get('confirmed') else 'Keeps the logo called wrong' if m.get('replaces') else 'Still waiting on a logo'}: {m['name']}: {m['why']}"
               for m in found["missed"]]
     if not dry_run:
         import logo_check
         for t in found["teams"] + found["missed"]:
             if t.get("replaces"):
-                logo_check.tried(run_.db, f"team:{t['id']}", t["replaces"], found["today"])
+                (logo_check.confirmed(run_.db, f"team:{t['id']}", t["replaces"]) if t.get("confirmed")
+                 else logo_check.tried(run_.db, f"team:{t['id']}", t["replaces"], found["today"]))
     if found.get("later"):
         lines.append(f"- Still waiting on a logo: {found['later']} more teams, looked up on another morning")
     if not dry_run:
@@ -1061,6 +1062,14 @@ def selftest():
         ok(lines[0].startswith("- Logo live: Dodge County") and patches[0][1].startswith("teams?id=eq.dodge&logo_url=eq.u%2Fcomet")
            and patches[0][2]["color"] == "#021688" and patches[1][2] == {"tried_on": "2026-12-28"},
            f"its own logo and color replace the wrong one, and the try is remembered: {lines} {patches}")
+        (r.folder / "logos" / "kept.json").unlink()
+        (r.folder / "logos" / "found.json").write_text(json.dumps({"today": "2026-12-28", "later": 0, "teams": [], "missed": [
+            {**got[0], "why": "its page shows the logo it has now", "confirmed": True}]}))
+        r.db.calls.clear()
+        lines = keep(r)
+        ok(lines == ["- Logo right after all: Dodge County: its page shows the logo it has now"]
+           and [c[2]["settled"] for c in r.db.calls if c[0] == "PATCH"] == [True],
+           f"its school's page showing the same logo settles it as right: {lines}")
 
     failed = [why for good, why in checks if not good]
     for why in failed:

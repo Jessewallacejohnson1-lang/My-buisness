@@ -13,7 +13,8 @@ line. A logo Jesse has settled, or an Owner set, is left alone. They go on sheet
 
 `keep`, a step of `morning.py finish`: acts only on what both helpers say (Two-checks, `same`):
 - wrong, a place's: it comes off and its source is refused, so place_logos.py looks for the right one the next morning;
-- wrong, a team's: it stays, as a team with no logo hides its games, and team_logos.py looks for its own the next morning;
+- wrong, a team's: it stays, as a team with no logo hides its games, and team_logos.py looks for its own the next morning
+  (its school's page showing the same one settles it as right: Rogers' big cat, though they are the Royals);
 - cut: it stays, and the same two look for a whole file to put in its place;
 - a Town card's (no finder makes those): a report line.
 Every team looked at also gets its card's color set from its logo when none of the logo's colors is near it: a logo
@@ -97,8 +98,14 @@ def to_replace(db, kind, today, verdicts="wrong,cut"):
 
 
 def tried(db, shows, url, today):
-    db.rest("PATCH", f"logo_looks?shows=eq.{urllib.parse.quote(shows)}&url=eq.{urllib.parse.quote(url)}",
+    db.rest("PATCH", f"logo_looks?shows=eq.{urllib.parse.quote(shows)}&url=eq.{urllib.parse.quote(url, safe='')}",
             {"tried_on": str(today)}, prefer="return=minimal")
+
+
+def confirmed(db, shows, url):
+    """The school's own page shows this very logo: it is right whatever the helpers made of it, and never asked again."""
+    db.rest("PATCH", f"logo_looks?shows=eq.{urllib.parse.quote(shows)}&url=eq.{urllib.parse.quote(url, safe='')}",
+            {"verdict": "ok", "settled": True, "why": "its own page shows the same logo"}, prefer="return=minimal")
 
 
 def called_wrong(db, shows, url):

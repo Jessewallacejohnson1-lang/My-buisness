@@ -25,13 +25,13 @@ Say in a few words what the logo shows (its words, its mark, its colors), then o
     answer `ok` when one of these does: a chain's branch or a franchise shows the brand ("Subway"); a building, office,
     gallery or team shows its school's, church's or company's; initials may count a word the name leaves out
     (University, College, Area, Saint, High School) or stand for a co-op's member schools; a nickname alone
-    ("STORM") is a team's own unless you know the team's is another; a group shows its national or parent body's.
+    ("STORM") is a team's own unless its `nickname` is another; a group shows its national or parent body's.
     A name you can't explain that way is wrong: "it might be an older name" is a guess, not an explanation;
   - a team's logo shows a figure (an animal, a person, or a thing: a flame, a comet, a ship) that is not its `nickname`
     nor its plain symbol, and no words or letters on it are the team's: a lion on the Hawks', a comet on the Wildcats'.
     An anchor fits Lakers, a knight's helmet fits Crusaders, a horse fits Colts. A co-op shows a
-    member school's mascot, so its figure alone proves nothing. With no `nickname`, only when you know the team's own
-    for certain and name it;
+    member school's mascot, so its figure alone proves nothing. With no `nickname` on the line, a figure proves nothing
+    either: don't go by what you remember of the team (Westonka's hawk was called wrong for "the Hornets");
   - it is a stock icon: a website builder's or theme's default, a plain arrow, house, globe or cursor with no words
     and no initials that has nothing to do with what `about` and `name` say, or a social network's, browser's or
     payment card's icon;
