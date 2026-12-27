@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { realDatabase, people } from './fixture.mjs';
 
 const db = await realDatabase();
-const [ME, ANNA] = ['7a', '7b'].map((x) => `00000000-0000-0000-0000-0000000000${x}`);
-await people(db, ME, ANNA);
+const [ME, ANNA, BEN] = ['7a', '7b', '7c'].map((x) => `00000000-0000-0000-0000-0000000000${x}`);
+await people(db, ME, ANNA, BEN);
 // Last week's Monday, Town time: the Town's rates are read at now(), so the story sits in the last 60 days.
 const { rows: [{ week }] } = await db.query(
   `select to_char(date_trunc('week', (now() at time zone 'America/Chicago')::date - 7), 'YYYY-MM-DD') as week`);
@@ -42,6 +42,9 @@ await db.query(`insert into public.event_rsvps (event_id, user_id, created_at) v
 for (let i = 0; i < 40; i++) await did(ANNA, 'view', await card(`Notice ${i}`, ['notice']), -2);
 // A view the week after counts for nothing.
 await did(ANNA, 'view', POETRY, 8);
+// Ben's account is made in the week (feed-learns 31): he opens three readings on its Tuesday and sees another on its Thursday.
+for (const id of readings.slice(1)) { await did(BEN, 'view', id, 1.4); await did(BEN, 'open', id, 1.5); }
+await did(BEN, 'view', await card('Poetry slam', ['poetry']), 3.5);
 await db.exec('refresh materialized view private.town_key_rates');
 // The night's job keeps the week's Town totals (feed-learns 20); twice, as a week is kept again each night until it ends.
 await db.query(`select private.keep_graph_week($1::date)`, [week]);
@@ -55,7 +58,7 @@ async function graph(who, admin) {
   return g;
 }
 
-test("the admin's own cards: the guess at the week's start and whether he touched it", async () => {
+test("the admin's own cards: the guess on the day he first saw it and whether he touched it", async () => {
   const g = await graph(ME, true);
   assert.equal(g.week_start, week);
   const cards = Object.fromEntries(g.me.cards.map((c) => [c.title, c]));
@@ -80,10 +83,11 @@ test('the Town: everyone in bands and weeks, nobody one by one', async () => {
   const g = await graph(ME, true);
   const total = g.town.bands.reduce((n, b) => n + b.cards, 0);
   const touched = g.town.bands.reduce((n, b) => n + b.touched, 0);
-  assert.deepEqual([total, touched], [3, 2], "my two and Anna's jazz night");
+  assert.deepEqual([total, touched], [7, 5], "my two, Anna's jazz night and Ben's four");
   const last = g.town.weeks.at(-1);
   assert.equal(g.town.weeks.length, 8);
-  assert.deepEqual([last.day, last.lifted, last.lifted_touched, last.other, last.other_touched], [week, 1, 1, 2, 1]);
+  assert.deepEqual([last.day, last.lifted, last.lifted_touched, last.other, last.other_touched], [week, 2, 1, 5, 4],
+                   "my poetry night, and Ben's slam: lifted by what he opened earlier that week");
   assert.ok(!JSON.stringify(g).includes(ANNA), 'no one else is named');
 });
 
