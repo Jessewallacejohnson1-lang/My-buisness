@@ -3,9 +3,9 @@
 //  Block Party — the one entry point for every share in the app (BP app share-sheet 01).
 //
 //  Any share calls `ShareCenter.shared.present(...)`. It raises Apple's sheet in a window of its own, above the tab
-//  bar and any sheet already up: the story card (`ShareCard`) in two looks to swipe between, the people to send it to
-//  in a chat, and the apps (`ShareSheet`). Hypelist's share sheet is its Reference
-//  (BP app `references/share-sheet/`).
+//  bar and any sheet already up: the story card (`ShareCard`), the people to send it to in a chat, and the apps
+//  (`ShareSheet`). Its References: Hypelist's share sheet (BP app `references/share-sheet/`), Luma's card
+//  (`references/share-card-simpler/`).
 //
 //  To add a new share anywhere in the app, that's the whole integration:
 //      ShareCenter.shared.present(SharePayload(story: ShareStory(title: "…", line: "…", photo: url, mark: …),
@@ -17,27 +17,28 @@ import UIKit
 import Combine
 import LinkPresentation
 
-/// What a share's card shows: its title and line over its picture; with none, over its mark.
+/// What a share's card shows: its picture, or with none its mark; its title and line under it.
 struct ShareStory: Equatable {
     var title: String
+    /// An Event's day ("Dec 29"), ahead of the line and brighter; nil for anything else.
+    var day: String? = nil
     var line: String
     var photo: URL?
     /// The photos to try, in order, when `photo` doesn't load: an Event's place's, as its page goes on to them
     /// (BP app break-it 10).
     var nextPhotos: [URL] = []
-    /// The picture is a flyer that says its own name: the card is the flyer itself, with no look around it and no
-    /// title of ours (Jesse, 2026-12-01, BP app framed-card 05).
-    var bare = false
+    /// The picture is a flyer: it keeps its shape, so none of its words are cut (Jesse, 2026-12-26, framed-card 09).
+    var flyer = false
     /// What stands where the photo would be when there is none. No default, so no share forgets its own.
     var mark: ShareMark
 
-    /// The same card once its photo didn't load: on its next photo, under our title (a flyer said its own), and with
-    /// none left, its mark's face, so no card shimmers without end (BP app break-it 10).
+    /// The same card once its photo didn't load: on its next photo, cut square, and with none left, its
+    /// mark's picture, so no card shimmers without end (BP app break-it 10).
     var photoFailed: ShareStory {
         var story = self
         story.photo = nextPhotos.first
         story.nextPhotos = Array(nextPhotos.dropFirst())
-        story.bare = false
+        story.flyer = false
         return story
     }
 
@@ -89,7 +90,7 @@ enum ShareMark: Equatable {
         }
     }
 
-    /// The look's colour: a colourful logo's own hue, as a photo's is; anything else, charcoal (nil).
+    /// The ground's colour: a colourful logo's own hue, as a photo's is; anything else, grey (nil).
     var colour: UInt32? {
         guard case .logo(let logo, _) = self, logo.chroma else { return nil }
         return ShareLook.hsv(logo.hue / 360, 1, 1)
@@ -250,15 +251,16 @@ final class ShareCenter: ObservableObject {
         return top
     }
 
-    /// The picture that goes out, drawn at 3x: the card's picture alone, with no look around it and square edges
-    /// (Jesse, 2026-12-02, BP app framed-card 05: "when it is actually sent ... a picture with no background").
+    /// The picture that goes out, drawn at 3x: the card with square corners, so none shows a background (Jesse,
+    /// 2026-12-02, BP app framed-card 05), and our name small at its foot (framed-card 09).
     /// nil while its photo is still on its way, so a loading shimmer is never sent; a mark's picture not yet in, or that
     /// failed, sends its first letter, so a text still gets the card alone.
     func renderedImage() -> UIImage? {
         guard let payload, payload.story.photo == nil || shownPhoto != nil else { return nil }
         let story = payload.story.photo == nil && payload.story.mark.url != nil && shownMark == nil
             ? payload.story.lettered : payload.story
-        let r = ImageRenderer(content: ShareCard(story: story, look: nil, photo: shownPhoto, markPicture: shownMark))
+        let look = ShareCard.look(story, photo: shownPhoto, cancelled: payload.card?.cancelled == true)
+        let r = ImageRenderer(content: ShareCard(story: story, look: look, photo: shownPhoto, markPicture: shownMark, sent: true))
         r.scale = 3
         return r.uiImage
     }
@@ -374,25 +376,36 @@ extension SharePayload {
         if let time, !time.isEmpty { text += " at \(time)" }
         if let location, !location.isEmpty { text += ", \(location)" }
         text += ". Shared from BlockParty."
-        let line = [dateLabel, time].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
-        var payload = SharePayload(story: ShareStory(title: title, line: line, mark: .letter(title)), shareText: text)
+        var payload = SharePayload(story: ShareStory(title: title, day: dateLabel, line: location ?? "", mark: .letter(title)),
+                                   shareText: text)
         payload.isEvent = true
         return payload
     }
 
-    /// A feed card's Event: the card's share, and its Event page's. The card's line writes the day out
-    /// ("Thu, Nov 19 · 6:30 PM"), never "Today": it's a picture that's kept.
+    /// A feed card's Event: the card's share, and its Event page's. The card says the day and the place, as Luma's
+    /// does, and no time (Jesse, 2026-12-26, framed-card 09).
     static func event(_ item: FeedCardItem) -> SharePayload {
         var payload = SharePayload.event(title: item.title, dateLabel: item.dateChip, time: item.shareTime,
                                          location: item.shareLocation)
-        let when = FeedWhenLine(eventDate: item.eventDate, startTime: item.shareTime, fallbackDate: item.dateChip,
-                                relative: false)
         let picture = photo(item.image)
-        payload.story = ShareStory(title: item.title, line: when?.text ?? "", photo: picture, nextPhotos: nextPhotos(item),
-                                   bare: picture != nil && item.flyerSaysIt, mark: mark(item))
+        payload.story = ShareStory(title: item.title, day: day(item), line: place(item), photo: picture,
+                                   nextPhotos: nextPhotos(item), flyer: picture != nil && item.whole, mark: mark(item))
         payload.eventID = item.id
         payload.card = item
         return payload
+    }
+
+    /// "Dec 29", never "Today": it's a picture that's kept. Its year when it's more than half a year off, as
+    /// `EventWhen.date`.
+    static func day(_ item: FeedCardItem, now: Date = .now) -> String {
+        guard let date = item.eventDate.flatMap(Town.midnight) else { return item.dateChip }
+        return Town.format(date, abs(Town.days(from: now, to: date)) > 183 ? "MMMdyyyy" : "MMMd")
+    }
+
+    /// The place as its Town card says it, "Sal's Bar & Grill"; with none written, its host, unless that's a calendar.
+    static func place(_ item: FeedCardItem) -> String {
+        let venue = FeedCardItem.shortPlace(item.whereLine).venue
+        return venue.isEmpty && !item.hostName.hasSuffix("Events") ? item.hostName : venue
     }
 
     /// The photos an Event's card goes on to when its own doesn't load, in its page's order: an exhibit's other pieces

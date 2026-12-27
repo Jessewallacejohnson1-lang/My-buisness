@@ -83,6 +83,8 @@ allowlist of the palettes named below). A call split across lines is still caugh
     `Features/Onboarding/`, the Welcome and Done included, is Apple's system font via
     `Font.apple`/`appleFont` (Jesse, 2026-11-09; BP app onboarding 34), but for its typed pages: their question,
     answer line and gender pills are Inter Tight SemiBold (Jesse's yes to mock v6, 2026-12-24; BP app onboarding 73).
+    **The share card is the other:** its words are Google Sans via `Font.shareTitle`/`shareLine`, as Luma's card
+    (Jesse, 2026-12-26; BP app framed-card 09).
   - **PostScript names must be used exactly** `[prose]` — `FontDubai-Black`,
     `InterTight-SemiBold`. A wrong name falls back to the
     system font **silently**; `testEveryFaceIsBundled` catches it.
