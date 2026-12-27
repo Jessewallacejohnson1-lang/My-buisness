@@ -34,22 +34,29 @@ nonisolated enum TypedScript {
         var ticks: [Double]
         /// The last letter has started; the answer and Next come `answerAfter` later.
         var end: Double
-        var answer: Double { end + TypedScript.answerAfter }
+        /// When the page counts as typed: its answer and Next come in.
+        var answer: Double
     }
 
-    /// The welcome, which asks nothing (Jesse, 2026-12-24). The 48% is Fancourt and Tymoszuk, British Journal of
+    /// The welcome's first page, which goes by itself: `hold` after its last letter it gives way to `study` (Jesse,
+    /// 2026-12-26, BP app onboarding 78; Stella's first page does the same).
+    static let welcome = [
+        Paragraph(lines: [Line(words: "Hey!"), Line(words: "Welcome to", logo: true)]),
+        Paragraph(lines: [Line(words: "Connecting socially is a human need.")]),
+    ]
+
+    /// The welcome's second page, which asks nothing (Jesse, 2026-12-24). The 48% is Fancourt and Tymoszuk, British Journal of
     /// Psychiatry 214(4), 2019: adults 50 and over, a link, not proof of cause; "community event" is Jesse's word. The
     /// loneliness is Tymoszuk, Perkins, Fancourt and Williamon, Social Psychiatry and Psychiatric Epidemiology 55(7),
     /// 2019: 6,222 adults of the same English ageing study, going every few months or more went with lower odds of
     /// loneliness; also a link. The 48% is depression's alone, so it never sits on loneliness (Jesse, 2026-12-25).
-    static let welcome = [
-        Paragraph(lines: [Line(words: "Hey!"), Line(words: "Welcome to", logo: true)]),
+    static let study = [
         Paragraph(lines: [Line(words: "Going to a community event once a month is linked to less loneliness and a 48% lower risk of depression.")],
                   source: "University College London, 2019 · adults 50+"),
     ]
 
-    /// What VoiceOver reads on the welcome, as one run.
-    static let welcomeSpoken = "Hey! Welcome to Block Party. Going to a community event once a month is linked to less loneliness and a 48% lower risk of depression. University College London, 2019. Adults over 50."
+    /// What VoiceOver reads on the welcome, both pages as one run.
+    static let welcomeSpoken = "Hey! Welcome to Block Party. Connecting socially is a human need. Going to a community event once a month is linked to less loneliness and a 48% lower risk of depression. University College London, 2019. Adults over 50."
 
     /// One letter each 34 ms, each fading in over 100 ms; 1.35 s between paragraphs; the answer 0.3 s after the last
     /// letter. A tap shows every word over 0.15 s.
@@ -57,6 +64,8 @@ nonisolated enum TypedScript {
     static let fade = 0.1
     static let pause = 1.35
     static let answerAfter = 0.3
+    /// How long the welcome's first page stays once its words are whole.
+    static let hold = 1.4
     static let skip = 0.15
     /// Before the welcome's first letter; before a question's, counted from the tap that left the page before it
     /// (that page fades out over `leave` first); after "Hey!"; and before a paragraph's source line.
@@ -92,7 +101,7 @@ nonisolated enum TypedScript {
         name?.split(separator: " ").first.map(String.init)
     }
 
-    static func timed(_ script: [Paragraph], lead: Double) -> Timed {
+    static func timed(_ script: [Paragraph], lead: Double, answerAfter: Double = TypedScript.answerAfter) -> Timed {
         var clock = lead
         var letters: [Double] = []
         var paragraphs = script
@@ -115,7 +124,16 @@ nonisolated enum TypedScript {
             clock += pause
         }
         let ticks = letters.enumerated().filter { $0.offset % tickEvery == 0 }.map(\.element)
-        return Timed(paragraphs: paragraphs, ticks: ticks, end: clock - pause)
+        let end = clock - pause
+        return Timed(paragraphs: paragraphs, ticks: ticks, end: end, answer: end + answerAfter)
+    }
+
+    /// Every word at once, with no ticks: Reduce Motion, VoiceOver, and the UI tests.
+    static func atOnce(reduceMotion: Bool, voiceOver: Bool) -> Bool {
+        #if DEBUG
+        if LaunchFlags.has(.uiTests) { return true }
+        #endif
+        return reduceMotion || voiceOver
     }
 
     /// How strongly letter `n` of a line shows at `clock`: nothing till its turn, full `fade` later.
@@ -297,14 +315,6 @@ struct TypedWords: View {
 
     private var all: Double { typed ? 1 : 0 }
 
-    /// Every word at once, with no ticks: Reduce Motion, VoiceOver, and the UI tests.
-    private var atOnce: Bool {
-        #if DEBUG
-        if LaunchFlags.has(.uiTests) { return true }
-        #endif
-        return reduceMotion || voiceOver
-    }
-
     var body: some View {
         VStack(alignment: alignment, spacing: TypedMetric.line) {
             ForEach(Array(script.paragraphs.enumerated()), id: \.offset) { _, paragraph in
@@ -352,7 +362,7 @@ struct TypedWords: View {
     /// Runs the clock and ticks once for each letter, then shows what comes after the words.
     private func type() async {
         guard !typed else { return }
-        guard !atOnce else { typed = true; return }
+        guard !TypedScript.atOnce(reduceMotion: reduceMotion, voiceOver: voiceOver) else { typed = true; return }
         Haptics.prepare()
         let began = ContinuousClock.now
         withAnimation(.linear(duration: script.end + TypedScript.fade)) { clock = script.end + TypedScript.fade }
@@ -376,6 +386,8 @@ struct OnboardingTypedPage<Answer: View>: View {
     /// The typing is over, by itself or by a tap: the answer shows, and the flow brings Next.
     @Binding var typed: Bool
     @AccessibilityFocusState.Binding var focused: Bool
+    /// What a tap does once the words are whole: nothing, but on the welcome's first page.
+    var onward: (() -> Void)? = nil
     @ViewBuilder let answer: Answer
 
     @State private var came = Date.now
@@ -402,8 +414,56 @@ struct OnboardingTypedPage<Answer: View>: View {
     /// A tap anywhere: every word now, over a short fade, and the answer. Not while the page before is still leaving,
     /// so Next's second tap skips nothing.
     private func skip() {
-        guard !typed, Date.now.timeIntervalSince(came) > TypedScript.leave else { return }
+        guard !typed else { onward?(); return }
+        guard Date.now.timeIntervalSince(came) > TypedScript.leave else { return }
         withAnimation(.easeOut(duration: TypedScript.skip)) { typed = true }
+    }
+}
+
+/// The typed welcome (BP app onboarding 78): its greeting types and holds, fades out whole, and the study types in its
+/// place, as Stella's first page gives way to its second. A tap shows the greeting whole, and a second goes on. With
+/// every word at once (Reduce Motion, VoiceOver) both are one page, so nothing leaves by itself.
+struct OnboardingTypedWelcome: View {
+    var short = false
+    /// The study is whole: the flow brings Next.
+    @Binding var typed: Bool
+    @AccessibilityFocusState.Binding var focused: Bool
+
+    @State private var greeted = false
+    @State private var studying = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    private static let greeting = TypedScript.timed(TypedScript.welcome, lead: TypedScript.lead, answerAfter: 0)
+    private static let study = TypedScript.timed(TypedScript.study, lead: TypedScript.pageLead)
+    private static let whole = TypedScript.timed(TypedScript.welcome + TypedScript.study, lead: TypedScript.lead)
+
+    var body: some View {
+        ZStack {
+            if TypedScript.atOnce(reduceMotion: reduceMotion, voiceOver: voiceOver) {
+                page(Self.whole, typed: $typed)
+            } else if studying {
+                page(Self.study, typed: $typed)
+                    .transition(.identity)
+            } else {
+                page(Self.greeting, typed: $greeted, onward: goOn)
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                    .task(id: greeted) {
+                        guard greeted else { return }
+                        try? await Task.sleep(for: .seconds(TypedScript.hold))
+                        if !Task.isCancelled { goOn() }
+                    }
+            }
+        }
+    }
+
+    private func page(_ script: TypedScript.Timed, typed: Binding<Bool>, onward: (() -> Void)? = nil) -> some View {
+        OnboardingTypedPage(script: script, spoken: TypedScript.welcomeSpoken, short: short, typed: typed,
+                            focused: $focused, onward: onward) { EmptyView() }
+    }
+
+    private func goOn() {
+        withAnimation(.linear(duration: TypedScript.leave)) { studying = true }
     }
 }
 

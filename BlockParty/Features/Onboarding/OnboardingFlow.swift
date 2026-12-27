@@ -52,7 +52,7 @@ enum OnboardingStep: Int, CaseIterable {
         }
     }
 
-    /// The step's question. The welcome's words are `TypedScript.welcome`; the color and event questions lead with
+    /// The step's question. The welcome's words are `TypedScript.welcome` and `study`; the color and event questions lead with
     /// the name (`OnboardingStore.typedQuestion`).
     var question: String {
         switch self {
@@ -1450,14 +1450,20 @@ struct OnboardingFlow: View {
     private var picked: OnboardingColor? { store.color.flatMap(OnboardingColor.init(rawValue:)) }
 
     /// A typed page: its words, then what the person answers with, which comes in once the words have typed.
-    private func typedPage(_ step: OnboardingStep) -> some View {
-        let welcome = step == .greeting
-        let question = store.typedQuestion(step)
-        let script = TypedScript.timed(welcome ? TypedScript.welcome : TypedScript.question(question),
-                                       lead: welcome ? TypedScript.lead : TypedScript.pageLead)
+    @ViewBuilder private func typedPage(_ step: OnboardingStep) -> some View {
         let typed = Binding(get: { typedOver }, set: { typedFor = $0 ? .step(step) : nil })
+        if step == .greeting {
+            OnboardingTypedWelcome(short: short, typed: typed, focused: $questionFocused)
+        } else {
+            typedQuestion(step, typed: typed)
+        }
+    }
+
+    private func typedQuestion(_ step: OnboardingStep, typed: Binding<Bool>) -> some View {
+        let question = store.typedQuestion(step)
+        let script = TypedScript.timed(TypedScript.question(question), lead: TypedScript.pageLead)
         let caret = OnboardingColor.tint(store.color)
-        return OnboardingTypedPage(script: script, spoken: welcome ? TypedScript.welcomeSpoken : question,
+        return OnboardingTypedPage(script: script, spoken: question,
                                    short: short, typed: typed, focused: $questionFocused) {
             switch step {
             case .name:
