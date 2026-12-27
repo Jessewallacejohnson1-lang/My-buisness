@@ -362,7 +362,8 @@ final class FriendsBook {
         failed = false
         dot = false
         pageSeen = false
-        menu = nil
+        asking = nil
+        reporting = nil
         blockedRead = []
         blockedLoaded = false
         blockedFailed = false
