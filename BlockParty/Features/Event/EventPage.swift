@@ -98,32 +98,13 @@ struct EventPage: View {
     @Environment(\.openURL) private var openURL
     /// The small map is open under Map.
     @State private var smallMap = false
-    /// The small map's still, made the first time it opens: a page whose Map is never tapped makes none.
-    @State private var mapShot: UIImage?
-    /// The still was asked for and came back, made or not: with none (offline, no style), the pin lands on the plain ground.
-    @State private var mapTried = false
-    /// Location's weather for the Event's hour and Apple's mark, read as the page opens (inside-cards 38).
-    @State private var weather: EventWeather?
-    /// WeatherKit or Apple's mark failed for this hour: the place gets its full width back.
-    @State private var weatherFailed = false
-    /// A neighbour's Event's places after the first (BP app town-feed 54), read as the page opens.
-    @State private var morePlaces: [String] = []
-    /// A long Event's parts (BP app happening-now 06), read as the page opens: its Schedule under Map.
-    @State private var parts: [EventPart] = []
-    /// A basketball game's player lines as the page read them on opening (game-card 35); a live game's realtime row
-    /// brings newer ones on `game`.
-    @State private var players: [Game.Box]?
+    /// The page's reads and what they brought: its Schedule's parts, a neighbour's Event's other places, a game's player
+    /// lines, the weather and the small map's still (codebase-health-5 14).
+    @State private var model = EventPageModel()
     /// The small map's top, and the foot of what shows above the bar (the home bar with none), both in the page's
     /// own coordinates: whether opening it scrolls it clear of the bar.
     @State private var smallMapTop: CGFloat = 0
     @State private var visibleBottom: CGFloat = 0
-    /// A finger or a fling is moving the page: the Schedule waits (`waitingParts`) and `holdStill` lets the page be, as
-    /// moving it then makes it jump (card-opens-luma 02). Read only in closures.
-    @State private var moving = false
-    /// The Schedule's parts, read while the page moved: they land once it rests, with what's read held still.
-    @State private var waitingParts: [EventPart]?
-    /// The Schedule's read has just landed, so its next change in height is held still (a picked day's isn't).
-    @State private var partsLanding = false
     /// A game's scoring plays' top in the page's own coordinates, where "Show less" lands the page (game-card 34).
     @State private var playsTop: CGFloat = 0
     /// How far the page can scroll now, as its scroll offset counts it: "Show less" lands no lower than the shorter
@@ -295,11 +276,7 @@ struct EventPage: View {
         // A finger on the page ends the landing, and so does a second: "Read more" mustn't jump it later.
         .onScrollPhaseChange { _, phase in
             if phase == .tracking { landAt = nil }
-            moving = phase != .idle
-            if !moving, let waiting = waitingParts {
-                waitingParts = nil
-                land(waiting)
-            }
+            model.scroll(moving: phase != .idle)
         }
         .task {
             guard landAt != nil else { return }
@@ -309,55 +286,15 @@ struct EventPage: View {
         .scrollPosition($position)
         // The small map's still, the first time it opens (until then its ground and the photo show), and again once
         // the page's width is known or a try failed.
-        .task(id: item.id) {
-            #if DEBUG
-            if let names = LaunchFlags.value(.eventMorePlaces) { morePlaces = names.split(separator: "|").map(String.init); return }
-            #endif
-            // Only a neighbour's own Event can have more (a found one or a game never does).
-            guard game == nil, !item.found else { return }
-            morePlaces = await CommunityAPI(.app).morePlaces(event: item.id)
-        }
+        .task(id: item.id) { await model.open(item, game: game, animation: reduceMotion ? nil : Motion.smooth) }
         // The weather: Location's on the no-photo page (inside-cards 38), the row under the date and place on the
         // photo page (inside-cards 42); again when its hour turns.
-        .task(id: weatherAsk) {
-            // Its hour gone (over while open): no weather, so no mark either.
-            weather = nil
-            weatherFailed = false
-            guard let ask = weatherAsk else { return }
-            #if DEBUG
-            if LaunchFlags.has(.eventWeather) { weather = .sample(dark: ask.photo); return }
-            #endif
-            let read = await EventWeather.load(at: CLLocationCoordinate2D(latitude: ask.latitude, longitude: ask.longitude),
-                                               hour: ask.hour, day: ask.day, dark: ask.photo)
-            withAnimation(reduceMotion ? nil : Motion.smooth) {
-                weather = read
-                weatherFailed = read == nil
-            }
-        }
-        .task(id: item.id) {
-            #if DEBUG
-            if let late = LaunchFlags.value(.lateRows).flatMap(Double.init) { try? await Task.sleep(for: .seconds(late)) }
-            if LaunchFlags.has(.townPartDay) { land(EventSchedule.oneDaySamples(.now)); return }
-            if LaunchFlags.has(.townPart) { land(EventSchedule.samples(.now)); return }
-            #endif
-            // A game never has parts.
-            guard game == nil else { return }
-            land(await CommunityAPI(.app).parts(event: item.id))
-        }
-        .task(id: item.id) {
-            // Only a college basketball game's file has player lines, and its plays come first: a high school game has
-            // neither.
-            guard let game, game.isBasketball, !game.plays.isEmpty, game.players == nil else { return }
-            let read = await CommunityAPI(.app).playerStats(event: item.id)
-            withAnimation(reduceMotion ? nil : Motion.smooth) { players = read }
-        }
+        .task(id: weatherAsk) { await model.readWeather(weatherAsk, animation: reduceMotion ? nil : Motion.smooth) }
         .task(id: smallMap || sun ? width : nil) {
-            guard smallMap || sun, mapShot == nil, case .ourMap(let at)? = EventMapRoute.route(item) else { return }
+            guard smallMap || sun, case .ourMap(let at)? = EventMapRoute.route(item) else { return }
             let size = sun ? CGSize(width: width - 2 * EventLook.musicSide, height: EventLook.lumaMap)
                            : CGSize(width: width - 2 * EventLook.side, height: EventLook.smallMap)
-            mapShot = await SmallMapShot.make(at: at, size: size, scale: displayScale)
-            // A width not laid out yet makes no still and tries nothing.
-            mapTried = size.width > 0
+            await model.map(at: at, size: size, scale: displayScale)
         }
         // The picture runs up under the status bar, and the white page lays out from the screen's top too; a
         // game's page starts below it.
@@ -879,7 +816,7 @@ struct EventPage: View {
     private func shown(_ url: URL) {
         // On a spring, so a card that takes its own shape as it lands moves the words under it smoothly; at once on a page
         // read further down, which `holdStill` keeps where it is (an Event's own photo has no stored shape, card-opens-luma 02).
-        if !moving, (LeftOff.pageY[item.id] ?? 0) > Metric.scrolledAfter {
+        if !model.moving, (LeftOff.pageY[item.id] ?? 0) > Metric.scrolledAfter {
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) { _ = shownPhotos.insert(url) }
@@ -926,7 +863,7 @@ struct EventPage: View {
 
             // The small map, right below the buttons, opening and closing in place.
             if case .ourMap(let at)? = map {
-                EventSmallMap(item: item, shot: mapShot, tried: mapTried) { openFullMap(at) }
+                EventSmallMap(item: item, shot: model.mapShot, tried: model.mapTried) { openFullMap(at) }
                     .padding(.top, EventLook.smallMapTop)
                     .frame(height: smallMap ? EventLook.smallMapTop + EventLook.smallMap : 0, alignment: .top)
                     .clipped()
@@ -935,13 +872,13 @@ struct EventPage: View {
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).minY } action: { smallMapTop = $0 }
             }
 
-            // A long Event's parts (happening-now 06): none, no section. Held still as the read lands (`land`), never as a
+            // A long Event's parts (happening-now 06): none, no section. Held still as the read lands (`partsLanding`), never as a
             // day is picked: that row is under the finger.
-            EventScheduleSection(parts: parts, ink: ink, tint: tint, picked: Hue.onBrandDisc)
-                .animation(reduceMotion ? nil : Motion.smooth, value: parts)
+            EventScheduleSection(parts: model.parts, ink: ink, tint: tint, picked: Hue.onBrandDisc)
+                .animation(reduceMotion ? nil : Motion.smooth, value: model.parts)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { old, new in
-                    guard partsLanding else { return }
-                    partsLanding = false
+                    guard model.partsLanding else { return }
+                    model.partsLanding = false
                     holdStill(old: old, new: new)
                 }
 
@@ -982,18 +919,13 @@ struct EventPage: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// The Schedule's parts are here: now, or once the page rests (`waitingParts`).
-    private func land(_ read: [EventPart]) {
-        if moving { waitingParts = read } else if read != parts { partsLanding = true; parts = read }
-    }
-
     /// The late rows (or the photo card, taking its shape) changed height on a page scrolled down far enough that what's
     /// under them shows: the page moves by the same amount at once, so About and what's under it don't jump
     /// (card-opens-luma 02). At the page's top, or with them still below the screen, they land as before. Not while the page
-    /// moves: a recording showed the page jump, then slide back over 1.5 s (the Schedule waits for rest instead, `land`).
+    /// moves: a recording showed the page jump, then slide back over 1.5 s (the Schedule waits for rest instead, `EventPageModel.scroll`).
     private func holdStill(old: CGRect, new: CGRect) {
         let grew = new.height - old.height
-        guard abs(grew) > 0.5, abs(new.minY - old.minY) < 0.5, !moving, landAt == nil,
+        guard abs(grew) > 0.5, abs(new.minY - old.minY) < 0.5, !model.moving, landAt == nil,
               let y = LeftOff.pageY[item.id], y > Metric.scrolledAfter, old.maxY < visibleBottom else { return }
         var still = Transaction()
         still.disablesAnimations = true
@@ -1051,7 +983,7 @@ struct EventPage: View {
                 }
                 // Each place on its own line, in the order its host picked them (town-feed 54, Uber's Route order).
                 if let place {
-                    ForEach(Array(([place] + morePlaces).enumerated()), id: \.offset) { _, name in
+                    ForEach(Array(([place] + model.morePlaces).enumerated()), id: \.offset) { _, name in
                         Text(name)
                     }
                 }
@@ -1069,7 +1001,7 @@ struct EventPage: View {
             .multilineTextAlignment(.center)
             .foregroundStyle(tint)
             .animation(reduceMotion ? nil : Motion.smooth, value: pageColor)
-            .animation(reduceMotion ? nil : Motion.smooth, value: morePlaces)
+            .animation(reduceMotion ? nil : Motion.smooth, value: model.morePlaces)
             .frame(maxWidth: .infinity)
             .padding(.top, EventLook.linesTop)
             // More places come with a read: on a page read further down, what's under them holds still (card-opens-luma 02).
@@ -1080,9 +1012,9 @@ struct EventPage: View {
 
         // The weather on its own row (inside-cards 42): Search's map card pill and Apple's mark in the credit's chip.
         // Its height is kept from the first frame while a read may come; a failed read closes it.
-        if weatherAsk != nil && !weatherFailed {
+        if weatherAsk != nil && !model.weatherFailed {
             HStack(spacing: EventLook.weatherRowGap) {
-                if let weather {
+                if let weather = model.weather {
                     Button {} label: { WeatherPillWords(weather: weather) }
                         .buttonStyle(MeetupPillStyle(height: NowMapFrame.pill, minWidth: 0, sidePadding: NowMapFrame.pillPad))
                         .allowsHitTesting(false)
@@ -1141,9 +1073,9 @@ struct EventPage: View {
                 EventHostRow(item: item, top: EventLook.lumaHostTop, plain: true, sun: true)
             }
             // A long Event's parts (happening-now 06): none, no section.
-            EventScheduleSection(parts: parts, ink: .white, tint: .white.opacity(EventLook.lumaGrey), picked: Hue.onBrandDisc,
+            EventScheduleSection(parts: model.parts, ink: .white, tint: .white.opacity(EventLook.lumaGrey), picked: Hue.onBrandDisc,
                                  sun: true)
-                .animation(reduceMotion ? nil : Motion.smooth, value: parts)
+                .animation(reduceMotion ? nil : Motion.smooth, value: model.parts)
             // Who's going, as Luma's (inside-cards 36).
             if !reviewing { EventGoingSection(item: current, sun: true) }
             // Somewhere to go next, never a dead end (first-look 08). None: no section.
@@ -1332,17 +1264,17 @@ struct EventPage: View {
             let shape = RoundedRectangle(cornerRadius: EventLook.musicCardCorner, style: .continuous)
             VStack(spacing: 0) {
                 if let place {
-                    placeRows(place, weather: weatherAsk != nil && !weatherFailed)
+                    placeRows(place, weather: weatherAsk != nil && !model.weatherFailed)
                         .padding(.horizontal, EventLook.musicRowInset)
                         .padding(.top, EventLook.lumaCardTop)
                         .padding(.bottom, EventLook.lumaCardMap)
                         .accessibilityElement(children: .combine)
                 }
-                EventSmallMap(item: item, shot: mapShot, tried: mapTried, corner: 0, height: EventLook.lumaMap, rim: false) {
+                EventSmallMap(item: item, shot: model.mapShot, tried: model.mapTried, corner: 0, height: EventLook.lumaMap, rim: false) {
                     openFullMap(at)
                 }
                 .overlay(alignment: .bottomLeading) {
-                    if let weather { WeatherCredit(weather: weather) }
+                    if let weather = model.weather { WeatherCredit(weather: weather) }
                 }
             }
             .background(.black.opacity(EventLook.musicCardFill), in: shape)
@@ -1370,7 +1302,7 @@ struct EventPage: View {
     /// as Luma's, which fade in when they come, so nothing wraps or moves (inside-cards 38).
     private func placeRows(_ place: String, weather shows: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(([place] + morePlaces).enumerated()), id: \.offset) { index, line in
+            ForEach(Array(([place] + model.morePlaces).enumerated()), id: \.offset) { index, line in
                 let lines = Self.placeLines(line)
                 let column = shows && index == 0
                 HStack(spacing: EventLook.lumaWeatherGap) {
@@ -1399,29 +1331,29 @@ struct EventPage: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(reduceMotion ? nil : Motion.smooth, value: morePlaces)
+        .animation(reduceMotion ? nil : Motion.smooth, value: model.morePlaces)
     }
 
     /// The hour's icon, WeatherKit's own SF Symbol, held at the place line's height so a tall one moves nothing.
     private var weatherIcon: some View {
-        Image(systemName: weather?.symbol ?? "cloud")
+        Image(systemName: model.weather?.symbol ?? "cloud")
             .font(.glyph(EventLook.lumaWeather))
             .foregroundStyle(.white)
-            .opacity(weather == nil ? 0 : 1)
+            .opacity(model.weather == nil ? 0 : 1)
             .frame(width: EventLook.lumaWeatherColumn, height: EventLook.lumaPlace, alignment: .trailing)
             .accessibilityHidden(true)
     }
 
     /// "22°" in the address's look; VoiceOver says the hour whole, "Snow, 22 degrees Fahrenheit".
     private var temperature: some View {
-        Text(weather?.temperature ?? "00°")
+        Text(model.weather?.temperature ?? "00°")
             .appleFont(EventLook.lumaAddress, weight: .semibold)
             .foregroundStyle(.white.opacity(EventLook.lumaGrey))
             .lineLimit(1)
-            .opacity(weather == nil ? 0 : 1)
+            .opacity(model.weather == nil ? 0 : 1)
             .frame(width: EventLook.lumaWeatherColumn, alignment: .trailing)
-            .accessibilityLabel(weather?.spoken ?? "")
-            .accessibilityHidden(weather == nil)
+            .accessibilityLabel(model.weather?.spoken ?? "")
+            .accessibilityHidden(model.weather == nil)
     }
 
 
@@ -1596,7 +1528,7 @@ struct EventPage: View {
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).minY } action: { playsTop = $0 }
 
                 // Each player's line under the plays (game-card 35): fading in when the read lands after the page opened.
-                if let boxes = game.players ?? players {
+                if let boxes = game.players ?? model.players {
                     GamePlayers(game: game, boxes: boxes, top: Metric.sectionTop)
                         .transition(.opacity)
                 }

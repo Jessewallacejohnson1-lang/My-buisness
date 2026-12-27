@@ -33,6 +33,87 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(EventPage.barPlace(offset: 500, end: 900, titleFoot: 0, barFoot: 106), .foot, "no name laid out yet")
     }
 
+    // MARK: The page's reads (codebase-health-5 14)
+
+    /// What the fake reads were asked, by read.
+    private final class Asked {
+        var parts: [String] = []
+        var places: [String] = []
+        var players: [String] = []
+    }
+
+    private func model(parts: [EventPart] = [], places: [String] = [], asked: Asked) -> EventPageModel {
+        EventPageModel(reads: .init(parts: { asked.parts.append($0); return parts },
+                                    morePlaces: { asked.places.append($0); return places },
+                                    players: { asked.players.append($0); return nil },
+                                    weather: { _ in nil }, map: { _, _, _ in nil }))
+    }
+
+    private func readsCard(found: Bool = false) -> FeedCardItem {
+        var item = FeedCardItem(id: "e9", title: "Winter Fest", dateChip: "", metaLine: "", image: .fallback, recurrence: nil,
+                                goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false)
+        item.found = found
+        return item
+    }
+
+    private func readsGame() throws -> Game {
+        let json = """
+        {"sport": "Boys Basketball", "occasion": null,
+         "teams": [{"name": "Albany", "short": "Albany", "logo": "https://x/albany.png"},
+                   {"name": "ROCORI", "short": "ROCORI", "logo": "https://x/rocori.png", "local": true}]}
+        """
+        return try JSONDecoder().decode(Game.self, from: Data(json.utf8))
+    }
+
+    /// The Schedule's parts read while a finger moves the page land once it rests, and only once (card-opens-luma 02): a
+    /// page that lands rows under the finger jumps.
+    func testLateRowsLandOnceThePageRests() async {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let read = [EventPart(title: "Santa arrives", start: now, end: now.addingTimeInterval(3600))]
+        let asked = Asked()
+        let page = model(parts: read, asked: asked)
+        page.scroll(moving: true)
+        await page.open(readsCard(), game: nil, animation: nil)
+        XCTAssertEqual(page.parts, [], "held while the page moves")
+        XCTAssertFalse(page.partsLanding)
+        page.scroll(moving: false)
+        XCTAssertEqual(page.parts, read, "lands at rest")
+        XCTAssertTrue(page.partsLanding, "its change in height is held still")
+        page.partsLanding = false
+        page.scroll(moving: true)
+        page.scroll(moving: false)
+        XCTAssertFalse(page.partsLanding, "lands once: a second rest lands nothing")
+
+        let still = model(parts: read, asked: Asked())
+        await still.open(readsCard(), game: nil, animation: nil)
+        XCTAssertEqual(still.parts, read, "a page at rest lands them at once")
+        XCTAssertTrue(still.partsLanding)
+    }
+
+    /// A game never has parts or other places, so its page asks for neither.
+    func testAGameAsksForNoParts() async throws {
+        let asked = Asked()
+        await model(asked: asked).open(readsCard(), game: try readsGame(), animation: nil)
+        XCTAssertEqual(asked.parts, [])
+        XCTAssertEqual(asked.places, [])
+        XCTAssertEqual(asked.players, [], "a game with no plays has no player lines to ask for")
+    }
+
+    /// Only a neighbour's own Event can be at more places (town-feed 54): a found one never is, so it asks for its parts alone.
+    func testANeighboursEventAsksForMorePlaces() async {
+        let asked = Asked()
+        let page = model(places: ["Millstream Park"], asked: asked)
+        await page.open(readsCard(), game: nil, animation: nil)
+        XCTAssertEqual(asked.places, ["e9"])
+        XCTAssertEqual(page.morePlaces, ["Millstream Park"])
+        XCTAssertEqual(asked.parts, ["e9"])
+
+        let found = Asked()
+        await model(places: ["Millstream Park"], asked: found).open(readsCard(found: true), game: nil, animation: nil)
+        XCTAssertEqual(found.places, [])
+        XCTAssertEqual(found.parts, ["e9"])
+    }
+
     /// Luma's temperature in whole degrees, in the unit the phone's region uses (inside-cards 38).
     func testTheTemperatureReadsAsLumasInThePhonesUnit() {
         let cold = Measurement(value: -5.6, unit: UnitTemperature.celsius)
