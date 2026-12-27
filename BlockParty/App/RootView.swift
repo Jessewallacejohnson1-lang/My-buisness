@@ -487,8 +487,8 @@ struct MainTabsView: View {
         // The Event of the day's picks, for the You Agenda's empty day (first-look 06).
         .environment(session.eventOfTheDay)
         .environment(session.dayPicks)
-        // The friend sheet and its refusals (follows 05).
-        .friendSurfaces(friendsBook, actions: actions)
+        // The friend menu's questions and its refusals (follows 05).
+        .friendSurfaces(friendsBook)
         // Each list the Town feed lands, kept or read: Events of what you follow found since the
         // last look go to the hello pill and the bell (hello-drop 07), and ask for their pictures (added-pill 05).
         .onChange(of: townFeed.entries?.map(\.id)) {
