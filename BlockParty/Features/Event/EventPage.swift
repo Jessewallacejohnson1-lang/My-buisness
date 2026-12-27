@@ -1903,12 +1903,16 @@ struct EventPage: View {
             [first, second?.replacingOccurrences(of: " – ", with: " to ")].compactMap { $0 }.joined(separator: ", ")
         }
 
-        /// Both on one line, as the Event page's centred date line prints them.
-        var oneLine: String { [first, second].compactMap { $0 }.joined(separator: ", ") }
+        /// Both on one line, as the Event page's centred date line prints them, a dot between the day and its hours
+        /// (Jesse's pick A on BP app break-it 43), a comma before "until".
+        var oneLine: String {
+            guard let second else { return first }
+            return first + (second.hasPrefix("until ") ? ", " : " · ") + second
+        }
     }
 
     /// The Event page's one date line (inside-cards 17), Apple Invites' "Sat, 8 Feb, 6:00–8:00 PM" in the
-    /// app's words: the short day, its hours, then how it repeats: "Thu, Nov 19, 6 – 8 PM", "Sun, Nov 8,
+    /// app's words: the short day, its hours, then how it repeats: "Thu, Nov 19 · 6 – 8 PM", "Sun, Nov 8 ·
     /// 9 AM · Every Sunday", "Mon, Nov 16, until Wednesday, November 25". The year past six months off.
     static func dateLine(_ item: FeedCardItem, now: Date = .now) -> FactLines? {
         guard let lines = dayAndHours(item, now: now) else { return nil }

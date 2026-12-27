@@ -219,7 +219,7 @@ struct ChatPage: View {
         .onChange(of: townGroup.map { actions.member($0).isMember }) { _, member in
             if member == false { close() }
         }
-        // Blocked, by you or from the friend sheet: this chat is gone.
+        // Blocked, by you or from the friend menu: this chat is gone.
         .onChange(of: !isGroup && others.first.map { book.relation($0) } == .blocked) { _, gone in
             if gone { close() }
         }
@@ -723,7 +723,8 @@ private struct ChatMessages: View {
                     }
                     if !thread.loaded {
                         if thread.failed {
-                            ChatFailedLine { await thread.read() }
+                            PageNote.failed { await thread.read() }
+                                .fillsPage()
                         } else {
                             ChatLoadingBubbles()
                         }

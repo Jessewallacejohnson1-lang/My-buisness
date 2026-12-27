@@ -785,6 +785,8 @@ struct PhotoCard: View {
 /// Neighbours for the typed words, untitled after the one list (search-helpful 03).
 struct PeopleResults: View {
     let state: NeighborSearch.State
+    /// The same words asked again.
+    let again: () -> Void
 
     var body: some View {
         switch state {
@@ -794,12 +796,7 @@ struct PeopleResults: View {
                 ResultRow(person: person, face: SearchMetric.avatar, nameFont: .sansSemibold(14))
             }
         case .failed:
-            // The Town feed's words for a read that failed, as on the Friends page.
-            Text(FeedStateCopy.retryMessage)
-                .font(.sans(13))
-                .foregroundStyle(Hue.inkSecondary)
-                .padding(.horizontal, SearchMetric.side)
-                .frame(height: SearchMetric.row)
+            SectionFailedLine(side: SearchMetric.side) { again() }
         default:
             EmptyView()
         }
@@ -1063,7 +1060,7 @@ struct NoMatch: View {
     let pick: (String) -> Void
 
     var body: some View {
-        Text("No match for \u{201C}\(words)\u{201D}")
+        Text(PageNoteCopy.noResults(words))
             .font(.sansSemibold(15))
             .foregroundStyle(Hue.ink)
             .lineLimit(2)

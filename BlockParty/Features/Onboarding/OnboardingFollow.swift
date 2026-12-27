@@ -314,6 +314,8 @@ struct OnboardingFollowGrid: View {
     /// nil while reading; empty when the read failed.
     let suggestions: [FollowSuggestion]?
     let interests: [String]
+    /// The suggestions read again.
+    var retry: () async -> Void = {}
     let under18: Bool
     let follows: [FollowTarget]
     /// The question has typed: the search and the circles come in, one after another (BP app onboarding 76).
@@ -418,7 +420,7 @@ struct OnboardingFollowGrid: View {
             let shown = q.isEmpty ? order
                 : FollowSuggestions.search(FollowSuggestions.ordered(suggestions ?? [], picked: interests, under18: under18), q)
             if shown.isEmpty {
-                Text("No places found")
+                Text(PageNoteCopy.noResults(q))
                     .font(.apple(15))
                     .foregroundStyle(Hue.deepOffWords)
                     .padding(.top, 4)
@@ -430,10 +432,7 @@ struct OnboardingFollowGrid: View {
                 }
             }
         } else if suggestions != nil {
-            // The Town feed's words for a read that failed.
-            Text(FeedStateCopy.retryMessage)
-                .font(.apple(15))
-                .foregroundStyle(Hue.deepOffWords)
+            SectionFailedLine(side: 0, ink: Hue.nameOnDark, lineInk: Hue.deepOffWords, buttonFont: .apple(15, weight: .semibold)) { await retry() }
                 .padding(.top, 4)
                 .typedRest(typed)
         } else {

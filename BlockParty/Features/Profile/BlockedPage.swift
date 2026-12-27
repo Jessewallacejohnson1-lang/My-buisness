@@ -20,13 +20,10 @@ struct BlockedPage: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if !book.blockedLoaded {
-                    if book.blockedFailed {
-                        FailedLine()
-                    } else {
-                        LoadingRows()
-                    }
-                } else {
+                PageRead(kept: book.blockedLoaded ? !book.blocked.isEmpty : nil, failed: book.blockedFailed,
+                         retry: { await book.refreshBlocked() }, empty: PageNote(title: "You haven't blocked anyone")) {
+                    LoadingRows()
+                } content: {
                     ForEach(book.blocked) { row($0) }
                 }
             }
@@ -36,13 +33,6 @@ struct BlockedPage: View {
         .refreshable { await book.refreshBlocked() }
         // `blocked-row`
         .safeAreaInset(edge: .top, spacing: 0) { PageBar(title: "Blocked") { dismiss() } }
-        // `blocked-empty`: Apple's empty page, in the middle, once a read has said so.
-        .overlay {
-            if book.blockedLoaded, book.blocked.isEmpty {
-                ContentUnavailableView("You haven't blocked anyone", systemImage: "hand.raised")
-                    .allowsHitTesting(false)
-            }
-        }
         .background(Hue.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await book.refreshBlocked() }

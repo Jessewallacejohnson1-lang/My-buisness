@@ -1162,9 +1162,10 @@ struct EventMoreThisWeek: View {
             }
             ForEach(events) { event in
                 // A Place page row's time ("Still on", "All day", the host's words), the day before it.
-                let time = PlaceEvents.time(event, now: Date())
-                let when = time.still ? time.text : "\(Town.format(event.starts, "EEEMMMd")) · \(time.text)"
-                let spoken = time.still ? time.spoken : "\(Town.format(event.starts, "EEEEMMMMd")), \(time.spoken)"
+                let now = Date()
+                let time = PlaceEvents.time(event, now: now)
+                let when = time.still ? time.text : "\(EventWhen.date(event.starts, now: now)) · \(time.text)"
+                let spoken = time.still ? time.spoken : "\(EventWhen.date(event.starts, now: now, long: true)), \(time.spoken)"
                 NavigationLink(value: event.item) {
                     HStack(alignment: .top, spacing: Size.listPhotoGap) {
                         Color.white.opacity(0.12)

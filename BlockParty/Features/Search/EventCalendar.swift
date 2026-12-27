@@ -239,7 +239,7 @@ enum EventCalendar {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return [] }
         return events.filter { $0.starts >= today && !$0.isOver(now) && $0.item.title.localizedStandardContains(words) }
-            .map { CalendarLine(event: $0, time: Town.format($0.starts, "MMMd") + " · " + $0.startTime(now: now)) }
+            .map { CalendarLine(event: $0, time: $0.ownWhen.listDay(now) + " · " + $0.startTime(now: now)) }
     }
 
     /// "Friday, November 13, 3 Events"; "Today, …" for today. No count before the read is in (nil).
@@ -601,7 +601,7 @@ struct EventCalendarView: View {
                 LazyHStack(spacing: 0) {
                     ForEach(pages, id: \.self) { page in
                         list(dayLines(page, byDay: byDay, now: now).filter { EventCalendar.fits($0.event, kind) },
-                             now: now, empty: kind == nil ? "Nothing on this day" : "No Events match", fold: page == day)
+                             now: now, empty: kind == nil ? PageNoteCopy.nothingPlanned : "No Events match", fold: page == day)
                             .containerRelativeFrame(.horizontal)
                             // VoiceOver reads the day shown; the month takes it to another.
                             .accessibilityHidden(page != day)
@@ -624,7 +624,7 @@ struct EventCalendarView: View {
                 withAnimation(reduceMotion || !near ? nil : Motion.smooth) { listDay = day }
             }
         } else if model.failed {
-            FeedRetryButton { Task { await model.load() } }
+            SectionFailedLine { await model.load() }
                 .padding(.vertical, YouMetric.emptyLine)
             Spacer(minLength: 0)
         } else {

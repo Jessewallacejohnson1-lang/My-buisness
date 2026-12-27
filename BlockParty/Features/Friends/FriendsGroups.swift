@@ -144,26 +144,43 @@ struct FriendsAllPage: View {
     var requests = false
     @Environment(FriendsBook.self) private var book
     @Environment(GroupsModel.self) private var townGroups
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let people = requests ? book.requests : book.friends
         ZStack(alignment: .top) {
             Hue.paper.ignoresSafeArea()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if groups {
-                        ForEach(townGroups.everyGroup(now: Date())) { GroupJoinRow(group: $0) }
+                        let all = townGroups.everyGroup(now: Date())
+                        PageRead(kept: townGroups.all == nil ? nil : !all.isEmpty, failed: townGroups.failed,
+                                 retry: { _ = await townGroups.read(fresh: true) }) {
+                            LoadingRows()
+                        } content: {
+                            ForEach(all) { GroupJoinRow(group: $0) }
+                        }
                     } else {
-                        ForEach(requests ? book.requests : book.friends) { PersonRow(person: $0, waiting: requests) }
+                        // Loading rows, Couldn't load, or "No friends yet" (break-it 21, Jesse 2026-12-23).
+                        PageRead(kept: book.loaded ? !people.isEmpty : nil, failed: book.failed, retry: book.refresh,
+                                 empty: requests ? nil : PageNote(title: "No friends yet")) {
+                            LoadingRows()
+                        } content: {
+                            ForEach(people) { PersonRow(person: $0, waiting: requests) }
+                        }
                     }
                 }
                 .padding(.top, PageMetric.bar + FriendsMetric.resultsTop)
             }
+            .refreshable { if groups { _ = await townGroups.read(fresh: true) } else { await book.refresh() } }
             FriendsTitleBar(title: groups ? "Groups" : requests ? "Friend requests" : "Your friends", titleUnder: true)
                 .accessibilitySortPriority(1)
         }
         .toolbar(.hidden, for: .navigationBar)
         // Opened from your profile's friends count, the Friends tab may never have read them.
         .task { if !groups, !book.loaded { await book.refresh() } }
+        // The last request confirmed or deleted: the page goes back by itself (break-it 21).
+        .onChange(of: book.requests.isEmpty) { _, none in if requests, none, book.loaded { dismiss() } }
     }
 }
 
@@ -201,7 +218,6 @@ nonisolated enum GroupsTabCardMetric {
     static let starGap: CGFloat = 4
     /// No match: the mock's words, 40 pt down, 30 pt in.
     static let noneTop: CGFloat = 40
-    static let noneSide: CGFloat = 30
 }
 
 /// The Groups tab: every Group in town as Meetup's card, yours first, then invited, then soonest get-together. A tap
@@ -228,22 +244,17 @@ struct GroupCardsList: View {
         let found = Self.found(words, groups: groups, programs: programs)
         LazyVStack(spacing: m.gap) {
             if townGroups.all == nil {
-                SkeletonBlock(cornerRadius: m.corner).frame(height: m.photo)
-                    .padding(.horizontal, m.side)
+                if townGroups.failed {
+                    PageNote.failed { _ = await townGroups.read(fresh: true) }
+                        .fillsPage()
+                } else {
+                    SkeletonBlock(cornerRadius: m.corner).frame(height: m.photo)
+                        .padding(.horizontal, m.side)
+                }
             } else if found.groups.isEmpty, found.programs.isEmpty,
                       !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                VStack(spacing: 4) {
-                    Text("No groups match \u{201C}\(words.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}")
-                        .appleFont(17, weight: .semibold)
-                        .foregroundStyle(Hue.ink)
-                    Text("Try another word, or start one.")
-                        .appleFont(15)
-                        .foregroundStyle(Hue.inkSecondary)
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, m.noneSide)
-                .padding(.top, m.noneTop - m.listTop)
+                PageNote(title: PageNoteCopy.noResults(words), line: "Try another word, or start one.")
+                    .padding(.top, m.noneTop - m.listTop)
             }
             if !found.programs.isEmpty {
                 TimelineView(.everyMinute) { context in

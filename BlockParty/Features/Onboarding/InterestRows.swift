@@ -32,6 +32,8 @@ struct InterestRows<Heading: View>: View {
     @Binding var picked: [String]
     /// What Schools can show: nil while reading, empty when the read failed.
     let schools: [FollowSuggestion]?
+    /// The schools read again, after a read that failed.
+    var retrySchools: () async -> Void = {}
     let isFollowing: (FollowTarget) -> Bool
     let toggleFollow: (FollowTarget) -> Void
     /// Schools opened: onboarding's Follow 3 then leads with schools, and a failed read tries again.
@@ -219,10 +221,7 @@ struct InterestRows<Heading: View>: View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: Metric.tileGap, alignment: .top), count: 3)
         if let schools {
             if schools.isEmpty {
-                // The Town feed's words for a read that failed.
-                Text(FeedStateCopy.retryMessage)
-                    .font(.apple(15))
-                    .foregroundStyle(Hue.inkSecondary)
+                SectionFailedLine(side: 0, buttonFont: .apple(15, weight: .semibold)) { await retrySchools() }
                     .padding(.leading, Metric.indent - 16)
             } else {
                 LazyVGrid(columns: columns, alignment: .center, spacing: FollowGridMetric.rowGap) {

@@ -312,10 +312,11 @@ struct TeamPage: View {
                 ForEach(past) { card($0, now: now, order: order) }
             }
             if coming.isEmpty && past.isEmpty {
-                quiet("No events yet")
+                quiet(PageNoteCopy.nothingPlanned)
             }
         } else if model.failed {
-            quiet(SchoolEvents.tryAgain)
+            PageNote.failedOnDark { await model.load(actions) }
+                .padding(.vertical, PageNoteMetric.inline)
         } else {
             SchoolFeedSkeleton()
                 .transition(.opacity)

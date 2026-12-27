@@ -97,14 +97,8 @@ struct FeedCommentSheet: View {
                     if thread.loading && thread.comments.isEmpty {
                         CommentListSkeleton()
                     } else if thread.failed {
-                        Button { Task { await thread.load() } } label: {
-                            Text(CommentCopy.loadFailed)
-                                .font(.sans(15))
-                                .foregroundStyle(Hue.inkSecondary)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.top, 80)
+                        PageNote.failed { await thread.load() }
+                            .padding(.top, 80)
                     } else if thread.comments.isEmpty {
                         empty
                     } else {

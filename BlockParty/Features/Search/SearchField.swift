@@ -142,6 +142,11 @@ struct SearchResults: View {
         if matches.isEmpty && !people.hasRows && chip.resultKinds.contains(where: model.isLoading) {
             // The page's own rows are still being read: their shapes, never an empty page.
             ResultRowsSkeleton()
+        } else if matches.isEmpty, case .failed = people {
+            // Nothing found and the neighbours' read failed: the whole page's Couldn't load, as every tab
+            // (BP app codebase-health-5 08).
+            PageNote.failed { model.people.search(model.words) }
+                .fillsPage()
         } else if matches.isEmpty && !people.hasRows {
             // Nothing here yet: wait for the neighbours' answer and the pill's rows before saying so.
             if people != .loading && !model.findsMoreSoon(in: chip) {
@@ -155,7 +160,7 @@ struct SearchResults: View {
                 QueryRow(words: said, glyph: "magnifyingglass", removable: false) { submit() }
             }
             ForEach(matches) { ItemRow(item: $0) }
-            PeopleResults(state: people)
+            PeopleResults(state: people) { model.people.search(model.words) }
         }
     }
 }

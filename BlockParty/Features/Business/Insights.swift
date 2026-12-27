@@ -134,11 +134,14 @@ enum InsightsWords {
         return "\(day(noon.addingTimeInterval(-Double(insights.days) * 86_400))) – \(day(noon.addingTimeInterval(-86_400)))"
     }
 
-    /// "Sat, Nov 28, 1 PM": an Event's day and its time without ":00"; a News story's day.
+    /// An Event's dated form, "Sat, Nov 28 · 1 PM" (`EventWhen.dated`, BP app break-it 43); a News story's day.
     static func when(_ item: Insights.Item) -> String {
-        let shown = item.day.flatMap { date($0) }.map { weekday.string(from: $0) } ?? ""
-        guard item.isEvent, let time = item.time?.replacing(":00", with: ""), !time.isEmpty else { return shown }
-        return shown.isEmpty ? time : "\(shown), \(time)"
+        guard let day = item.day else { return item.isEvent ? item.time ?? "" : "" }
+        guard item.isEvent else { return date(day).map { weekday.string(from: $0) } ?? "" }
+        let line = EventWhen.dated(date: String(day.prefix(10)), time: item.time)
+        // A time it can't read stays as written.
+        guard let time = item.time, !time.isEmpty, EventWhen.minutes(time) == nil else { return line }
+        return line.isEmpty ? time : "\(line) · \(time)"
     }
 
     /// The change from the period before, as Instagram shows it: nil ("—") until there is a period before with

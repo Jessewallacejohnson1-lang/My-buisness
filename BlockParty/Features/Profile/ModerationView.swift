@@ -523,8 +523,8 @@ struct ModerationView: View {
                     if model.loading && pendingCount == 0 {
                         ModerationQueueSkeleton()
                     } else if model.failed {
-                        emptyState(icon: "wifi.slash", title: "Couldn't load the queue",
-                                   detail: "Check your connection, then pull to refresh.")
+                        PageNote.failed { await model.load(api) }
+                            .padding(.vertical, PageNoteMetric.inline)
                     } else if pendingCount == 0 {
                         emptyState(icon: "checkmark.circle", title: "All caught up",
                                    detail: "Nothing is waiting for review.")
