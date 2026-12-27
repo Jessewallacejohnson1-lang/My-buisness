@@ -687,15 +687,7 @@ struct TeamSeasonPage: View {
             .opacity(folded ? 1 : 0)
             .accessibilityHidden(true)
             HStack {
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.glyph(20, weight: .semibold))
-                        .foregroundStyle(Hue.nameOnDark)
-                        .frame(width: SchoolMetric.bar, height: SchoolMetric.bar)
-                        .glassEffect(.regular.tint(colors.glass).interactive(), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Back")
+                TopBack(.glass(tint: colors.glass)) { dismiss() }
                 Spacer()
                 // Once the season says whose team it is, so a college's Follow never shows a star first; a failed read
                 // still gets the star.

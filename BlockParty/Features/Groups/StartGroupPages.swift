@@ -15,9 +15,9 @@ struct SheetPageTop: View {
     let title: String
     @Environment(\.dismiss) private var dismiss
 
-    /// Music's sheet bar: 44 pt circles, 16 pt in and 16 pt under the sheet's top.
-    static let circle: CGFloat = 44
-    static let inset: CGFloat = 16
+    /// Music's sheet bar: Back's 44 pt, 16 pt in (`PageMetric.backLead`) and 16 pt under the sheet's top.
+    static let circle: CGFloat = PageMetric.bar
+    static let inset: CGFloat = PageMetric.backLead
 
     var body: some View {
         ZStack {
@@ -28,18 +28,8 @@ struct SheetPageTop: View {
                 .padding(.horizontal, Self.circle + 12)
                 .accessibilityAddTraits(.isHeader)
             HStack {
-                Button {
-                    Haptics.selection()
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.glyph(19, weight: .semibold))
-                        .foregroundStyle(Hue.ink)
-                        .frame(width: Self.circle, height: Self.circle)
-                        .glassEffect(.regular.interactive(), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Back")
+                // Bare on a page with a title (break-it 39).
+                BackButton { dismiss() }
                 Spacer()
             }
         }

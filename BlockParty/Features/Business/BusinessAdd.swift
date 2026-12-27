@@ -20,17 +20,10 @@ struct AddQuestion: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { Haptics.selection(); flow.addBack() } label: {
-                Image(systemName: "chevron.left")
-                    .font(.glyph(20, weight: .medium))
-                    .foregroundStyle(Hue.ink)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.press(.squish))
-            .accessibilityLabel("Back")
-            .padding(.leading, -12)
-            .padding(.top, 8)
+            // Back's one spot, at the top; the question stays where it was (break-it 39).
+            BackButton { flow.addBack() }
+                .padding(.leading, PageMetric.backLead - 20)
+                .padding(.bottom, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content }
             }

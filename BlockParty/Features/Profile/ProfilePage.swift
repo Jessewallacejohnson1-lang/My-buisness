@@ -168,20 +168,12 @@ enum ProfileMetric {
     static let rowText: CGFloat = 3
     /// Posts (backlog 71): on glass the frosted cards 12 pt apart (the mock's `.list .card`); on white the Town feed's 8.
     static let postGap: CGFloat = 12
-    /// The top circles, Hypelist's measured: 42 pt in a 44 pt tap box, 16 pt from the side, 8 pt
-    /// apart, their tops at the safe area's top.
-    static let glass: CGFloat = 42
-    static let glassSide: CGFloat = 16
-    static let glassGap: CGFloat = 8
-    /// Between two tap boxes, so the circles sit `glassGap` apart.
-    static let glassBoxGap: CGFloat = glassGap - (PageMetric.tapMin - glass)
-    /// The glass over a Place's cover, the mock's CSS: white at 74% with a white rim at 70%, or black at
-    /// 60% with a white rim at 16%, over the thin material, a 1 pt rim; each lifted by black at 12%, 2 pt
-    /// down with a 10 pt blur (SwiftUI's radius is half of it).
+    /// Between two round top buttons (Hypelist's 8; their circles fill their tap boxes).
+    static let glassBoxGap: CGFloat = 8
+    /// The frost over a Place's cover (`TopGround.frost`), the mock's CSS: white at 74% with a white rim at 70% over the
+    /// thin material, a 1 pt rim; lifted by black at 12%, 2 pt down with a 10 pt blur (SwiftUI's radius is half of it).
     static let whiteGlass: Double = 0.74
     static let whiteRim: Double = 0.7
-    static let darkGlass: Double = 0.6
-    static let darkRim: Double = 0.16
     static let glassRim: CGFloat = 1
     static let glassShadow: Double = 0.12
     static let glassBlur: CGFloat = 5
@@ -221,7 +213,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var canSwitch = false
     /// Your own page with no Groups, once they're read: Find Groups over Start a group, every Group to join (you-tab 16).
     var findGroups: (() -> Void)? = nil
-    /// The flat white circles at the top (`ProfileGlassButton`): your ☰ (and an Owner's paper plane), or a
+    /// The flat white circles at the top (`TopButton`): your ☰ (and an Owner's paper plane), or a
     /// neighbour's Back and •••.
     @ViewBuilder let buttons: () -> Buttons
     /// The equal buttons under the bio: your Edit profile and Share profile, or a neighbour's
@@ -368,8 +360,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         // circles' tops at the safe area's, 16 pt from the sides; their tap boxes reach 1 pt past.
         .overlay(alignment: .top) {
             buttons()
-                .padding(.horizontal, ProfileMetric.glassSide - (PageMetric.tapMin - ProfileMetric.glass) / 2)
-                .padding(.top, -(PageMetric.tapMin - ProfileMetric.glass) / 2)
+                .padding(.horizontal, PageMetric.backLead)
                 .accessibilityElement(children: .contain)
                 .accessibilitySortPriority(1)
         }
@@ -862,80 +853,6 @@ struct SideCircle<Glyph: View>: View {
                             y: ProfileMetric.sideDrop)
             }
             .contentShape(TapArea())
-    }
-}
-
-/// A round button at the top of a page, Hypelist's (BP app references/profile-middle): a 42 pt circle in
-/// a 44 pt tap box. On a Profile (profile-left 01) and a Place with no photo it is `flat`: solid white with
-/// a hairline. Over a Place's cover it is glass: white glass carries an ink glyph, dark glass (•••) a white one. A tint over the thin material, as the Event page's `EventGlassButton`, not
-/// Liquid Glass: neither may change with the photo under it (taste.md, "Chrome over content"; Liquid
-/// Glass went dark over a dark photo, `EventPage.circleButton`). Both pin the material's light scheme,
-/// whatever the phone's mode: the dark one's black tint over the dark material came out nearly solid
-/// black, where the mock's black at 60% lets the photo through.
-struct ProfileGlassButton<Glyph: View>: View {
-    let glyph: Glyph
-    let label: String
-    var dark = false
-    var flat = false
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            ProfileGlassCircle(glyph: glyph, dark: dark, flat: flat)
-        }
-        .buttonStyle(.press(.squish))
-        .accessibilityLabel(label)
-    }
-}
-
-/// The glass circle in its 44 pt tap box, alone, so a menu's label draws it too (a place's •••, place-pages
-/// 11). `flat`: on a page with no photo under it, solid white with a hairline round it, the mock's.
-struct ProfileGlassCircle<Glyph: View>: View {
-    let glyph: Glyph
-    var dark = false
-    var flat = false
-    /// On a page on glass (a neighbour's, BP app backlog 92) a `flat` one is frosted instead: white at 16% over the thin
-    /// material, a 1 pt white rim at 26%, a white glyph, no lift.
-    @Environment(\.pageGlass) private var glass
-
-    private var frosted: Bool { flat && glass != nil }
-
-    var body: some View {
-        glyph
-            .font(.glyph(17, weight: .semibold))
-            .foregroundStyle(dark || frosted ? Hue.glassInk : Hue.ink)
-            .frame(width: ProfileMetric.glass, height: ProfileMetric.glass)
-            // Over a pressed cover it dims with the page (the Picture press).
-            .dimsOverPicture()
-            .background {
-                if frosted {
-                    Circle()
-                        .fill(Hue.glassInk.opacity(GlassMetric.circle))
-                        // The material's dark look, so it frosts the dark page rather than greying it.
-                        .background(.ultraThinMaterial, in: Circle())
-                        .environment(\.colorScheme, .dark)
-                        .overlay { Circle().strokeBorder(Hue.glassInk.opacity(GlassMetric.circleRim), lineWidth: GlassMetric.rim) }
-                } else if flat {
-                    Circle()
-                        .fill(Hue.surface)
-                        .overlay { Circle().strokeBorder(Hue.hairline, lineWidth: ProfileMetric.glassRim) }
-                        .shadow(color: .black.opacity(ProfileMetric.glassShadow), radius: ProfileMetric.glassBlur,
-                                y: ProfileMetric.glassDrop)
-                } else {
-                    Circle()
-                        .fill(dark ? Color.black.opacity(ProfileMetric.darkGlass) : Color.white.opacity(ProfileMetric.whiteGlass))
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay {
-                            Circle().strokeBorder(.white.opacity(dark ? ProfileMetric.darkRim : ProfileMetric.whiteRim),
-                                                  lineWidth: ProfileMetric.glassRim)
-                        }
-                        .shadow(color: .black.opacity(ProfileMetric.glassShadow), radius: ProfileMetric.glassBlur,
-                                y: ProfileMetric.glassDrop)
-                }
-            }
-            .environment(\.colorScheme, .light)
-            .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
-            .contentShape(Rectangle())
     }
 }
 

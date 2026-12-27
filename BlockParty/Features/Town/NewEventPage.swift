@@ -74,8 +74,14 @@ struct NewEventPage: View {
 
     private var bar: some View {
         HStack(spacing: 0) {
-            RoundGlyphButton(systemName: root ? "xmark" : "chevron.left", label: root ? "Close" : "Back") {
-                if root && model.edited { discarding = true } else { back() }
+            Group {
+                if root {
+                    RoundGlyphButton(systemName: "xmark", label: "Close") { if model.edited { discarding = true } else { back() } }
+                } else {
+                    // Bare on a page with a title, in the X's 44 pt (break-it 39).
+                    BackButton(action: back)
+                        .padding(.leading, PageMetric.backLead - NewEventPageMetric.barSide + (NewPostMetric.tap - NewPostMetric.round) / 2)
+                }
             }
             .disabled(model.sharing)
             Spacer(minLength: 8)

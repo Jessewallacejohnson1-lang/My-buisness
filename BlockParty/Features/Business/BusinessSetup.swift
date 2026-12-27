@@ -399,7 +399,7 @@ struct BusinessSetup: View {
 
     private var kind: some View {
         VStack(alignment: .leading, spacing: 0) {
-            topButton("chevron.left", label: "Close") { done(nil) }
+            back("Close") { done(nil) }
             title("Is it a business or an organization?")
             VStack(spacing: 0) {
                 kindRow("Business", "A shop, restaurant or service", page: false)
@@ -446,9 +446,9 @@ struct BusinessSetup: View {
     private var find: some View {
         VStack(alignment: .leading, spacing: 0) {
             if flow.kindAsked {
-                topButton("chevron.left", label: "Back") { naming = false; flow.backToKind() }
+                back { naming = false; flow.backToKind() }
             } else {
-                topButton("chevron.left", label: "Close") { done(nil) }
+                back("Close") { done(nil) }
             }
             // From sign-up, the question alone: the kind screen just asked (business-accounts 27).
             let hello = flow.kindAsked ? nil : ClaimFlow.hello(profile.displayName)
@@ -602,7 +602,7 @@ struct BusinessSetup: View {
     @ViewBuilder private var match: some View {
         if let place = flow.picked {
             VStack(spacing: 0) {
-                topButton("chevron.left", label: "Back") { flow.back() }
+                back { flow.back() }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Spacer()
                 logo(side: 120)
@@ -636,7 +636,7 @@ struct BusinessSetup: View {
         if let place = flow.picked {
             VStack(alignment: .leading, spacing: 0) {
                 if flow.fromFind {
-                    topButton("chevron.left", label: "Back") { flow.back() }
+                    back { flow.back() }
                 } else {
                     topButton("xmark", label: "Close") { done(nil) }
                 }
@@ -837,6 +837,12 @@ struct BusinessSetup: View {
         }
     }
 
+    /// Back's shared chevron at Back's one spot, at the top (break-it 39); the question stays where it was.
+    private func back(_ label: String = "Back", action: @escaping () -> Void) -> some View {
+        BackButton(label: label, action: action).topSpot()
+    }
+
+    /// Close's X, where Back sits.
     private func topButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button { Haptics.selection(); action() } label: {
             Image(systemName: symbol)
@@ -847,8 +853,7 @@ struct BusinessSetup: View {
         }
         .buttonStyle(.press(.squish))
         .accessibilityLabel(label)
-        .padding(.leading, -12)
-        .padding(.top, 8)
+        .topSpot()
     }
 
     /// The setup's button, the business question's light blue glass Yes (business-accounts 30): a spinner while the
@@ -1123,4 +1128,9 @@ struct QuestionLogoRows: View {
         .offset(x: x)
         .frame(width: width, height: Self.side, alignment: .leading)
     }
+}
+
+private extension View {
+    /// Back's spot inside the setup's 20 pt sides, the question 8 pt under it as before.
+    func topSpot() -> some View { padding(.leading, PageMetric.backLead - 20).padding(.bottom, 8) }
 }
