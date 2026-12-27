@@ -169,7 +169,7 @@ struct FollowedNeighborPage: View {
 }
 
 /// A Place's or person's round picture: a person's photo (Instagram's blank picture without one), a
-/// Place's photo (its initial without one), or its logo inset on white, as the mock draws a Place with no photo. The Town's own page
+/// Place's photo (its initial without one), or its logo on white, sized as a host's mark. The Town's own page
 /// draws the app's Town logo (follows 04). With `corner`, a rounded square instead (an Event's host card).
 struct FollowPicture: View {
     let row: FollowRow
@@ -188,18 +188,15 @@ struct FollowPicture: View {
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         } else if row.pictureKind == "logo" {
-            // A logo that can't load: what a row with no picture shows.
-            PhotoOr(url) { url, failed in
-                shape
-                    .fill(Hue.surface)
-                    .overlay { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.surface).padding(size * 0.16) }
-                    .frame(width: size, height: size)
-                    .clipShape(shape)
-                    .overlay(shape.strokeBorder(Hue.hairline, lineWidth: FriendsMetric.hairline))
-                    .accessibilityHidden(true)
-            } fallback: {
-                face(nil, shape)
-            }
+            // As a Town card's host mark: the file's empty border cut, a round badge filling the circle; its first letter
+            // until it's in, or when it can't load.
+            LogoDisc(logo: url, initial: row.name.initial, logoSide: size - 2 * HostMarkDisc.ring,
+                     letter: .sansSemibold(size * 0.4), fits: true)
+                .frame(width: size, height: size)
+                .background(Hue.surface)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(Hue.hairline, lineWidth: FriendsMetric.hairline))
+                .accessibilityHidden(true)
         } else {
             face(url, shape)
         }
