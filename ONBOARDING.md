@@ -166,7 +166,7 @@ picked color rising from the bottom (BP yellow until one is picked), white Inter
 a tap finishes it. Then the answer, the keyboard or wheel and the pill come in. Next fades the page out over 0.25 s
 and the next starts typing 0.7 s later. The welcome is two pages (BP app onboarding 78, Jesse, 2026-12-26): "Hey!
 Welcome to BlockParty. Connecting socially is a human need." holds 1.4 s, fades by itself, and the study types in its
-place; a tap on the whole greeting goes on at once, and Reduce Motion and VoiceOver get both as one page. Reduce Motion and VoiceOver show each page whole, at once and silent.
+place; a tap on the whole greeting goes on at once. Reduce Motion and VoiceOver show both as one page, whole, at once and silent.
 Nothing typed here leaves the phone before Birthday has passed, so nothing an under-13 answers is sent. The gender
 (four answers) and the color go up with the finishing stamp, private as the birthday is.
 
