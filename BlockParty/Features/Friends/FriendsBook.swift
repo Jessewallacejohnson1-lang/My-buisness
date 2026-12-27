@@ -81,10 +81,9 @@ final class FriendsBook {
     var thanked: Neighbor?
 
     /// A question from the friend menu: which, and about whom.
-    struct Question: Identifiable, Equatable {
+    struct Question: Equatable {
         let action: Action
         let person: Neighbor
-        var id: String { person.id }
     }
     /// Profile's Blocked list as the last read gave it.
     private(set) var blockedRead: [Neighbor] = []

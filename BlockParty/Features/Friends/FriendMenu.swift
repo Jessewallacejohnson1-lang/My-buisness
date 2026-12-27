@@ -35,12 +35,12 @@ struct FriendMenu: View {
     }
 
     /// `friend-unfollow`: "Unfollow Sam", "Stay friends" under it, as Facebook's. Unfollowed, it offers Follow back.
-    /// One tap, no question. A friend counts as followed until a read says otherwise (their page reads it).
+    /// One tap, no question. Before a read (their page reads it), a friend counts as followed and anyone else not.
     private func followRow(friends: Bool) -> some View {
         let follow = FollowTarget(type: .profile, id: person.id)
-        let following = actions.follow(follow, unread: true).isFollowing
+        let following = actions.follow(follow, unread: friends).isFollowing
         // A menu row reads its first Text as the title, a second as the line under it, and the Image as its icon.
-        return Button { actions.toggleFollow(follow, unread: true) } label: {
+        return Button { actions.toggleFollow(follow, unread: friends) } label: {
             Text("\(following ? "Unfollow" : "Follow") \(person.firstName)")
             if following && friends { Text("Stay friends") }
             Image(systemName: following ? "person.badge.minus" : "person.badge.plus")
