@@ -346,7 +346,6 @@ struct EditProfileView: View {
 
     private var interestsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Interests").font(.mono(11)).tracking(1.5).foregroundStyle(Hue.inkSecondary)
             if interestLabels.isEmpty {
                 Text("Choose a few to see events, groups, and trails that match.")
                     .font(.sans(14)).foregroundStyle(Hue.inkSecondary)
@@ -356,18 +355,24 @@ struct EditProfileView: View {
                     ForEach(interestLabels, id: \.self) { interestChip($0) }
                 }
             }
+            // Start a group's Kind capsule (break-it 48, pick A: "Interests ›").
             Button { Haptics.selection(); showInterests = true } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "slider.horizontal.3").font(.sansSemibold(14))
-                    Text(chosen == 0 ? "Choose interests" : "Edit interests · \(chosen)")
-                        .font(.displaySemi(15))
+                    Text("Interests").foregroundStyle(Hue.ink)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.glyph(14, weight: .semibold))
+                        .foregroundStyle(.tertiary)
                 }
-                .foregroundStyle(Hue.ink)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-                .background(Hue.fill.opacity(0.9), in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                .font(.sans(17))
+                .padding(.horizontal, StartGroupSheet.Metric.side)
+                .frame(height: StartGroupSheet.Metric.row)
+                .background(Hue.groupedFill)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.press(.squish))
+            .buttonStyle(.press(.row))
+            .clipShape(RoundedRectangle(cornerRadius: StartGroupSheet.Metric.corner, style: .continuous))
+            .accessibilityValue(chosen == 0 ? "None" : "\(chosen) chosen")
         }
     }
 }
