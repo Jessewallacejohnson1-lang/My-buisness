@@ -184,6 +184,8 @@ struct ShareSheet: View {
         ShareCard(story: markFailed ? payload.story.lettered : payload.story, look: look, photo: photo, markPicture: markPicture)
             .frame(height: ShareMetric.cardRoom)
             .animation(reduceMotion ? nil : Motion.smooth, value: look)
+            // A flyer landing on a grey ground keeps its look: its card still eases from the square to its shape.
+            .animation(reduceMotion ? nil : Motion.smooth, value: photo == nil)
     }
 
     private func loadPhoto() async {
