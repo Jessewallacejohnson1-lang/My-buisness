@@ -219,10 +219,10 @@ private struct FeedCardDownsampledPhoto: View {
                 onFailure?()
             }
         }
-        // Town is ready and the Splash screen lifts: a photo still reading its own size takes the one decoded for its
-        // card. A flyer's wash came in 0.8 s after its flyer (BP app backlog 138).
-        .onChange(of: LaunchStage.shared.townReady) { _, ready in
-            guard ready, loaded == nil, let image else { return }
+        // The Splash screen lifts: a photo still reading its own size takes the one decoded for its card. A flyer's
+        // wash came in 0.8 s after its flyer (BP app backlog 138).
+        .onChange(of: LaunchStage.shared.holding) { _, holding in
+            guard !holding, loaded == nil, let image else { return }
             loaded = (request.url, image)
             FeedCardImageLoader.shared.showing(request.url, image)
         }
@@ -402,7 +402,8 @@ final class FeedCardImageLoader {
     func showing(_ url: URL, _ image: CGImage) { onScreen[url, default: []].append(image) }
 
     func gone(_ url: URL, _ image: CGImage) {
-        onScreen[url]?.removeAll { $0 === image }
+        // One view's only: a flyer and its wash can draw the same one.
+        if let one = onScreen[url]?.firstIndex(where: { $0 === image }) { onScreen[url]?.remove(at: one) }
         if onScreen[url]?.isEmpty == true { onScreen[url] = nil }
     }
 
