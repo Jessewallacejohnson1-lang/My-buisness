@@ -950,7 +950,8 @@ private struct MatchMark: View {
     var body: some View {
         Group {
             if circled, let item, let logo = item.logo {
-                CastLogo(logo: logo, side: side, strength: 0)
+                SeatedLogo(logo: logo, disc: side)
+                    .frame(width: side, height: side)
                     // Its letter until the logo is in (or when it can't load), as Search's letter disc.
                     .background { if logos.image(for: logo.url) == nil { LetterDisc(initial: item.initial, side: side) } else { Hue.fill } }
                     .clipShape(Circle())
