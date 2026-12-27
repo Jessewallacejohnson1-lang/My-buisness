@@ -559,9 +559,9 @@ struct TeamSeasonPage: View {
 
     // MARK: Top
 
-    /// The photo on show's credit ("Saint John's Athletics"), as the mock drew it.
+    /// The photo on show's credit ("Saint John's Athletics"), once the photo itself is there.
     private func credit(_ urls: [URL]) -> String? {
-        guard urls.indices.contains(page ?? 0) else { return nil }
+        guard urls.indices.contains(page ?? 0), PhotoPager.isShown(urls[page ?? 0], in: shown) else { return nil }
         let url = urls[page ?? 0].absoluteString
         return model.season?.photos.first { $0.url == url }?.credit
     }
@@ -590,14 +590,8 @@ struct TeamSeasonPage: View {
                 PhotoPager(urls: urls, page: $page, shown: $shown, value: "Photo \((page ?? 0) + 1) of \(urls.count)",
                            onFailure: { gone.insert($0) })
             }
-            // Under the clock and the bar's buttons alone: the photo ends in a straight line, no fade (team-pages 13,
-            // Jesse, 2026-12-26), so the dots and the credit bring their own dark chips, as an Event page's do.
-            if !noPhoto {
-                LinearGradient(colors: [Hue.nameShadow.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 110)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .allowsHitTesting(false)
-            }
+            // The photo ends in a straight line, no fade (team-pages 13, Jesse, 2026-12-26), so the dots and the credit
+            // bring their own dark chips, as an Event page's do.
             if urls.count > 1 {
                 EventPageDots(count: urls.count, page: CGFloat(page ?? 0))
                     .padding(.bottom, TeamSeasonMetric.chipFoot)
@@ -657,6 +651,15 @@ struct TeamSeasonPage: View {
                 .overlay(colors.deep.opacity(0.55))
                 .opacity(folded ? 1 : 0)
                 .ignoresSafeArea(edges: .top)
+        }
+        // Until the bar folds, a shade under the clock and the buttons: it holds still as a pale photo scrolls under it.
+        .background {
+            if !noPhoto {
+                LinearGradient(colors: [Hue.nameShadow.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
+                    .opacity(folded ? 0 : 1)
+                    .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
+            }
         }
         .animation(.easeOut(duration: reduceMotion ? 0 : 0.2), value: pinned)
     }
