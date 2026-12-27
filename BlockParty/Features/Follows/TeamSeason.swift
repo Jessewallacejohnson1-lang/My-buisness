@@ -467,7 +467,8 @@ nonisolated enum TeamSeasonMetric {
     static let bigLogo: CGFloat = 132
     static let opponent: CGFloat = 32
     static let side: CGFloat = 52
-    static let dot: CGFloat = 6
+    /// The dots' and the credit's chips above the photo's foot.
+    static let chipFoot: CGFloat = 12
     /// The schedule (theScore's, the mock): a 42 pt day disc, a 26 pt logo, 62 pt rows, the tabs' 46 pt row.
     static let dayDisc: CGFloat = 42
     static let rowLogo: CGFloat = 26
@@ -589,36 +590,24 @@ struct TeamSeasonPage: View {
                 PhotoPager(urls: urls, page: $page, shown: $shown, value: "Photo \((page ?? 0) + 1) of \(urls.count)",
                            onFailure: { gone.insert($0) })
             }
-            // Under the clock and the bar's buttons, and into the team's colour at the foot.
-            if !noPhoto { VStack(spacing: 0) {
+            // Under the clock and the bar's buttons alone: the photo ends in a straight line, no fade (team-pages 13,
+            // Jesse, 2026-12-26), so the dots and the credit bring their own dark chips, as an Event page's do.
+            if !noPhoto {
                 LinearGradient(colors: [Hue.nameShadow.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: 110)
-                Spacer()
-                LinearGradient(colors: [.clear, colors.lit], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 120)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .allowsHitTesting(false)
             }
-            .allowsHitTesting(false) }
             if urls.count > 1 {
-                HStack(spacing: 5) {
-                    ForEach(urls.indices, id: \.self) { i in
-                        Circle()
-                            .fill(Hue.nameOnDark.opacity(i == (page ?? 0) ? 1 : 0.45))
-                            .frame(width: TeamSeasonMetric.dot, height: TeamSeasonMetric.dot)
-                    }
-                }
-                .padding(.bottom, 12)
-                .animation(.easeOut(duration: 0.2), value: page)
-                .accessibilityHidden(true)
+                EventPageDots(count: urls.count, page: CGFloat(page ?? 0))
+                    .padding(.bottom, TeamSeasonMetric.chipFoot)
+                    .animation(.easeOut(duration: 0.2), value: page)
             }
             if let credit = credit(urls) {
-                Text(credit)
-                    .font(.sans(11))
-                    .foregroundStyle(Hue.nameOnDark.opacity(0.7))
-                    .lineLimit(1)
-                    .padding(.trailing, SchoolMetric.side)
-                    .padding(.bottom, 8)
+                PhotoCredit(names: [credit])
+                    .padding(.trailing, SchoolMetric.side - PhotoCredit.edgeInset)
+                    .padding(.bottom, TeamSeasonMetric.chipFoot - PhotoCredit.edgeInset)
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    .allowsHitTesting(false)
             }
         }
         .frame(height: TeamSeasonMetric.photos)
@@ -643,7 +632,7 @@ struct TeamSeasonPage: View {
         }
         .frame(minHeight: TeamSeasonMetric.logo)
         .padding(.horizontal, 5)
-        .padding(.top, 4)
+        .padding(.top, SchoolMetric.gap)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
