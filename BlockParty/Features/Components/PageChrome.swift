@@ -11,11 +11,15 @@ import SwiftUI
 nonisolated enum PageMetric {
     /// The top bar's height, and the back chevron's square.
     static let bar: CGFloat = 44
-    /// The back chevron's square in from the page's left edge.
-    static let backLead: CGFloat = 6
+    /// Back's square in from the page's left edge, bare or round, and a round top button's from either edge: one spot on
+    /// every page (BP app break-it 39, the Same feel page's A).
+    static let backLead: CGFloat = 16
     /// The smallest tap area, Apple's 44: smaller marks get theirs grown to it.
     static let tapMin: CGFloat = 44
-
+    /// A round top button: 44 pt drawn, its own tap box (the Same feel page's A).
+    static let circle: CGFloat = 44
+    /// Back's chevron, bare or in its circle, and a round top button's glyph (the Same feel page's A: 17 pt tall).
+    static let glyph: CGFloat = 17
 }
 
 /// A tap area at least `side` each way, centred on what's drawn, for a mark whose size isn't fixed
@@ -75,8 +79,12 @@ struct PageBar: View {
     }
 }
 
-/// The back chevron: 44pt, fades while pressed.
+/// The back chevron, bare, on a page with a title: 44pt, fades while pressed. The one chevron of every Back (break-it 39);
+/// a page with a photo or a face at the top has it in a circle (`TopBack`).
 struct BackButton: View {
+    /// Its colour where the page's isn't ink (white on Interests' deep backdrop).
+    var ink: Color? = nil
+    var label = "Back"
     let action: () -> Void
     /// White on a page on glass (BP app backlog 92).
     @Environment(\.pageGlass) private var glass
@@ -84,13 +92,130 @@ struct BackButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "chevron.left")
-                .font(.glyph(20, weight: .semibold))
-                .foregroundStyle(glass?.ink ?? Hue.ink)
+                .font(.glyph(PageMetric.glyph, weight: .semibold))
+                .foregroundStyle(ink ?? glass?.ink ?? Hue.ink)
                 .frame(width: PageMetric.bar, height: PageMetric.bar)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press(.dim))
-        .accessibilityLabel("Back")
+        .accessibilityLabel(label)
+    }
+}
+
+/// What a round top button sits on: each page keeps the ground it had (break-it 39).
+enum TopGround: Equatable {
+    /// Apple's Liquid Glass, pinned light, an ink glyph (a Group); tinted on a school's colour, a light glyph.
+    case glass(tint: Color? = nil)
+    /// Town's grey glass over a photo, a white glyph (an Event, Joetown): the Town card heart's.
+    case dim
+    /// White frost over a Place's cover, an ink glyph.
+    case frost
+    /// Solid white with a hairline and a soft lift, an ink glyph (a Profile, a page with no photo); frosted on a page on glass.
+    case white
+    /// See-through white on a game's colours, a white glyph, as Apple Sports'.
+    case team
+}
+
+/// The round top button's circle in its 44 pt, alone, so a menu's label draws it too. Not Liquid Glass but on
+/// `.glass`: glass takes its colour from what's under it and went dark over a dark photo (taste.md, Chrome over content).
+struct TopCircle<Glyph: View>: View {
+    let glyph: Glyph
+    var ground: TopGround = .white
+    @Environment(\.pageGlass) private var pageGlass
+
+    /// `.white` on a page on glass: white at 16% over the dark material, a white rim, a white glyph, no lift (backlog 92).
+    private var frosted: Bool { ground == .white && pageGlass != nil }
+
+    private var ink: Color {
+        switch ground {
+        case .glass(let tint): tint == nil ? Hue.ink : Hue.nameOnDark
+        case .dim, .team: .white
+        case .frost: Hue.ink
+        case .white: frosted ? Hue.glassInk : Hue.ink
+        }
+    }
+
+    var body: some View {
+        let drawn = glyph
+            .font(.glyph(PageMetric.glyph, weight: .semibold))
+            .foregroundStyle(ink)
+            .frame(width: PageMetric.circle, height: PageMetric.circle)
+            // Over a pressed cover it dims with the page (the Picture press).
+            .dimsOverPicture()
+        Group {
+            if case .glass(let tint?) = ground {
+                // On a school's colour the page's own scheme, as the season page's glass had.
+                drawn.glassEffect(.regular.tint(tint).interactive(), in: Circle())
+            } else if case .glass = ground {
+                drawn.glassEffect(.regular.interactive(), in: Circle()).environment(\.colorScheme, .light)
+            } else {
+                drawn.background { circle }.environment(\.colorScheme, .light)
+            }
+        }
+        .contentShape(Circle())
+    }
+
+    @ViewBuilder private var circle: some View {
+        switch ground {
+        case .glass: EmptyView()
+        case .dim:
+            Circle()
+                .fill(.black.opacity(EventLook.glassFill))
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay { Circle().strokeBorder(.white.opacity(EventLook.glassLine), lineWidth: 0.5) }
+                .environment(\.colorScheme, .dark)
+        case .frost:
+            Circle()
+                .fill(Color.white.opacity(ProfileMetric.whiteGlass))
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay { Circle().strokeBorder(.white.opacity(ProfileMetric.whiteRim), lineWidth: ProfileMetric.glassRim) }
+                .shadow(color: .black.opacity(ProfileMetric.glassShadow), radius: ProfileMetric.glassBlur, y: ProfileMetric.glassDrop)
+        case .white where frosted:
+            Circle()
+                .fill(Hue.glassInk.opacity(GlassMetric.circle))
+                .background(.ultraThinMaterial, in: Circle())
+                .environment(\.colorScheme, .dark)
+                .overlay { Circle().strokeBorder(Hue.glassInk.opacity(GlassMetric.circleRim), lineWidth: GlassMetric.rim) }
+        case .white:
+            Circle()
+                .fill(Hue.surface)
+                .overlay { Circle().strokeBorder(Hue.hairline, lineWidth: ProfileMetric.glassRim) }
+                .shadow(color: .black.opacity(ProfileMetric.glassShadow), radius: ProfileMetric.glassBlur, y: ProfileMetric.glassDrop)
+        case .team:
+            Circle().fill(.white.opacity(0.14)).overlay(Circle().strokeBorder(.white.opacity(0.14)))
+        }
+    }
+}
+
+/// The one round button at a page's top (break-it 39): Back on a page with a photo or a face, and what sits beside it.
+/// It squishes; on Apple's glass, Apple's own press.
+struct TopButton<Glyph: View>: View {
+    let glyph: Glyph
+    let label: String
+    var ground: TopGround = .white
+    let action: () -> Void
+
+    var body: some View {
+        let button = Button(action: action) { TopCircle(glyph: glyph, ground: ground) }
+        Group {
+            if case .glass = ground { button.buttonStyle(.plain) } else { button.buttonStyle(.press(.squish)) }
+        }
+        .accessibilityLabel(label)
+    }
+}
+
+/// Back in its circle: the bare `BackButton`'s chevron.
+struct TopBack: View {
+    let ground: TopGround
+    let action: () -> Void
+
+    init(_ ground: TopGround = .white, action: @escaping () -> Void) {
+        self.ground = ground
+        self.action = action
+    }
+
+    var body: some View {
+        TopButton(glyph: Image(systemName: "chevron.left"), label: "Back", ground: ground, action: action)
     }
 }
 

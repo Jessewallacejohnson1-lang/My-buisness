@@ -47,10 +47,8 @@ nonisolated enum SchoolMetric {
 nonisolated enum SchoolFeedMetric {
     static let row: CGFloat = 58
     static let foldedRow: CGFloat = 44
-    /// Back's 44 pt target, 6 pt in from the left, as the PageBar's.
-    static let backInset: CGFloat = 6
-    /// The name's left edge from the screen's.
-    static let nameX: CGFloat = 52
+    /// The name's left edge from the screen's: 8 pt past Back's circle.
+    static let nameX: CGFloat = 68
     static let name: CGFloat = 22
     /// A long name shrinks to this, then takes two lines.
     static let nameSmall: CGFloat = 18
@@ -140,7 +138,7 @@ struct TeamPage: View {
         .background(colors.deep.ignoresSafeArea())
         .overlay(alignment: .top) {
             SchoolFeedBar(fold: fold, name: title, logo: profile?.logo.flatMap(URL.init(string:)) ?? team.logo,
-                          initial: team.initial, ground: colors.deep, chipsShown: chipsShown, back: { dismiss() }) {
+                          initial: team.initial, ground: colors.deep, tint: colors.glass, chipsShown: chipsShown, back: { dismiss() }) {
                 chips(colors, now: now)
             }
         }
@@ -751,6 +749,8 @@ struct SchoolFeedBar<Chips: View>: View {
     let logo: URL?
     let initial: String
     let ground: Color
+    /// Back's glass, the school's colour (the season page's).
+    let tint: Color
     let chipsShown: Bool
     let back: () -> Void
     @ViewBuilder let chips: Chips
@@ -760,16 +760,10 @@ struct SchoolFeedBar<Chips: View>: View {
         let logoSide = SchoolFeedMetric.logo - (SchoolFeedMetric.logo - SchoolFeedMetric.foldedLogo) * p
         VStack(spacing: SchoolFeedMetric.chipsTop) {
             HStack(spacing: 0) {
-                Button(action: back) {
-                    Image(systemName: "chevron.left")
-                        .font(.glyph(20, weight: .semibold))
-                        .foregroundStyle(Hue.nameOnDark)
-                        .frame(width: PageMetric.tapMin, height: PageMetric.tapMin)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.press(.squish))
-                .accessibilityLabel("Back")
-                .padding(.leading, SchoolFeedMetric.backInset)
+                // In a circle on the school's colour, at Back's one spot whatever the row's fold (break-it 39).
+                TopBack(.glass(tint: tint), action: back)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .padding(.leading, PageMetric.backLead)
                 ZStack(alignment: .leading) {
                     SchoolFeedName(name: name)
                         .opacity(1 - p)
@@ -780,7 +774,7 @@ struct SchoolFeedBar<Chips: View>: View {
                         .opacity(p)
                         .accessibilityHidden(true)
                 }
-                .padding(.leading, SchoolFeedMetric.nameX - SchoolFeedMetric.backInset - PageMetric.tapMin)
+                .padding(.leading, SchoolFeedMetric.nameX - PageMetric.backLead - PageMetric.circle)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 LogoDisc(logo: logo, initial: initial, logoSide: logoSide, letter: .display(20), fits: true, disc: false,
                          lift: .page)

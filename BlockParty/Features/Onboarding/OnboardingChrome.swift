@@ -166,25 +166,6 @@ struct OnboardingScrollEdge: View {
     }
 }
 
-/// The back chevron at the top left of every question step: Luma's thin ink chevron, 44 pt to tap,
-/// sinking under the finger.
-struct OnboardingBackChevron: View {
-    /// White on Interests' deep backdrop (onboarding 48).
-    var color = Hue.ink
-    let action: () -> Void
-    var body: some View {
-        Button(action: { Haptics.selection(); action() }) {
-            Image(systemName: "chevron.left")
-                .font(.glyph(20, weight: .medium))
-                .foregroundStyle(color)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.press(.squish))
-        .accessibilityLabel("Back")
-    }
-}
-
 /// One dash for each step (BP app onboarding 43, mock v2 `.dash`; Posh's tracker): 4 pt tall, 4 pt
 /// apart, ink on a track of ink at 14%. This step's dash fills from its start over 0.42 s as the step
 /// arrives, and the next one empties on Back. Reduce Motion changes them at once.

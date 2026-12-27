@@ -1205,7 +1205,8 @@ struct OnboardingFlow: View {
             }
 
             HStack(spacing: 4) {
-                OnboardingBackChevron(color: screen.deep || screen.typed ? .white : Hue.ink, action: go { flow.back() })
+                // The shared chevron (break-it 39); its spot stays with the dashes (onboarding 76).
+                BackButton(ink: screen.deep || screen.typed ? .white : Hue.ink, action: go { flow.back() })
                     // Not while Log in or Create account waits on the server: its answer moves on.
                     .disabled(form.busy || form.signingIn || flow.closing)
                     // On the first question it signs out, so VoiceOver says so.
