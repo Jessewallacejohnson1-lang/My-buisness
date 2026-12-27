@@ -433,9 +433,11 @@ struct TownNewsCard: View {
     }
 
     private func openPost() {
-        taps?.tapped(news.id, .link, news: true)
+        // The browser is up, or on its way up.
+        guard link == nil else { return }
         let post = news.post
-        Task {
+        tap.post {
+            taps?.tapped(news.id, .link, news: true)
             if await !UIApplication.shared.open(post, options: [.universalLinksOnly: true]) {
                 link = SafariLink(url: post)
             }
@@ -462,6 +464,7 @@ struct TownNewsCard: View {
 /// A tap on a News whose post has a page of its own (town-feed 65): its News page when its words are read, waiting up
 /// to a second for a read still on its way, else its post. While one tap waits, another does nothing: it once went
 /// past the wait and opened the post outside the app, under the page the first tap then pushed (BP app break-it 11).
+/// The post itself opens one at a time too: two fast taps could raise the browser twice (BP app post-card 11).
 @MainActor
 final class NewsTap {
     private var waiting = false
@@ -477,6 +480,17 @@ final class NewsTap {
             let read = await words()
             waiting = false
             if read { page() } else { post() }
+        }
+    }
+
+    /// Its post, `open` being the wait for the app or the browser it goes to. The answer is that wait, for tests.
+    @discardableResult
+    func post(_ open: @escaping () async -> Void) -> Task<Void, Never>? {
+        guard !waiting else { return nil }
+        waiting = true
+        return Task {
+            await open()
+            waiting = false
         }
     }
 }
