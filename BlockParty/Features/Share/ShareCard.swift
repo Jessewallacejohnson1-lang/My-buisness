@@ -25,12 +25,21 @@ struct ShareCard: View {
     /// The picture's room on the card.
     private var picture: CGSize { ShareShape.picture(aspect: story.flyer ? ShareShape.aspect(of: photo) : nil) }
 
+    /// The card's own size, as one number a side. Left to add its parts up, an older iOS came out a hair over a pixel on
+    /// a narrow flyer, and the picture that's sent got a see-through last column (GitHub, 2026-12-27).
+    private var size: CGSize {
+        func whole(_ side: CGFloat) -> CGFloat { (side * 3).rounded() / 3 }
+        return CGSize(width: whole(picture.width + ShareMetric.pad * 2),
+                      height: whole(ShareMetric.pad + picture.height + (sent ? ShareMetric.sentWords : ShareMetric.words)))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             pictureView
             if sent { VStack(spacing: 0) { words; name }.frame(height: ShareMetric.sentWords, alignment: .top) } else { words }
         }
         .padding([.top, .horizontal], ShareMetric.pad)
+        .frame(width: size.width, height: size.height)
         .background(LinearGradient(colors: [Color(hex: look.top), Color(hex: look.foot)], startPoint: .top, endPoint: .bottom))
         .overlay { if !sent { edge } }
         .clipShape(RoundedRectangle(cornerRadius: sent ? 0 : Radius.shareCard, style: .continuous))
@@ -305,8 +314,7 @@ nonisolated enum ShareMetric {
     static let edgeDim: Double = 0.12
     /// Our name on the picture that's sent, in a row of its own under the line: as much under it as over it.
     static let name: CGFloat = 13
-    /// The words' room with that row, one number: summed in parts it came out a hair over a pixel, and the picture that's
-    /// sent got a see-through last row.
+    /// The words' room with that row.
     static let sentWords: CGFloat = 449.0 / 3
     static let nameOpacity: Double = 0.8
     static let decodePixels = 900
