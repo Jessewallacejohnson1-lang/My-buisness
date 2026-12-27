@@ -111,7 +111,8 @@ struct WhatsHappeningPage: View {
                     let days = calendar.days.map { WhatsHappening.pick($0, order: calendar.order, now: now) }
                     LazyVStack(alignment: .leading, spacing: TownFeedMetric.cardGap) {
                         if days == nil, calendar.failed {
-                            SectionFailedLine(side: SmallCardMetric.side) { await calendar.load() }
+                            // Nothing under the photo loaded: the whole note (Jesse, 2026-12-26).
+                            PageNote.failed { await calendar.load() }
                                 .padding(.top, WhatsHappeningMetric.stateTop)
                         } else if days == nil {
                             // The rows' shape while the calendar reads, as the Today page's, never a spinner.
