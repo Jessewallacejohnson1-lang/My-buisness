@@ -474,6 +474,15 @@ final class LogoFitTests: XCTestCase {
         XCTAssertEqual(wide.seat(disc: disc, corner: tile, rise: rise), LogoFit.Seat(width: wide.across(disc: disc)))
     }
 
+    /// A logo's palest part is part of it: Trobec's grey swirl was cut off flat above and below its name.
+    func testAPalePartIsNotTrimmedOff() {
+        let fit = LogoFit(logo { ctx, _ in
+            UIColor(white: 0.96, alpha: 1).setFill(); ctx.fill(CGRect(x: 60, y: 40, width: 80, height: 120))
+            UIColor.black.setFill(); ctx.fill(CGRect(x: 40, y: 90, width: 120, height: 20))
+        })
+        XCTAssertEqual(fit.image.size.height, 120, accuracy: 6)
+    }
+
     /// One size on every circle: the Place page's, whatever empty border the file carries.
     @MainActor
     func testAFilesEmptyBorderNeverChangesTheSize() {
