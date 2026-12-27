@@ -98,4 +98,26 @@ final class ReportTests: XCTestCase {
         XCTAssertNil(sheet.thanks)
         XCTAssertEqual(below.thanks?.writer, dale)
     }
+
+    /// break-it 60: a neighbour's own Event gives the thanks a Block, as their post does; a Place's, an Organizer page's,
+    /// a found one and your own give none.
+    func testAnEventsWriterIsTheNeighbourWhoPostedItAsThemself() {
+        func card(_ type: FollowTargetType?, _ id: String = "Dale", found: Bool = false) -> FeedCardItem {
+            var card = FeedCardItem(id: "e", title: "Yard sale", dateChip: "", metaLine: "", image: .fallback,
+                                    recurrence: nil, goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false,
+                                    isJoined: false)
+            card.host = type.map { FollowRow(targetType: $0, targetId: id, name: "Dale Moore", kind: nil, picture: nil,
+                                             pictureKind: nil) }
+            card.found = found
+            return card
+        }
+        let writer = card(.profile).writer(me: "me")
+        XCTAssertEqual(writer?.userId, "Dale")
+        XCTAssertEqual(writer?.firstName, "Dale")
+        XCTAssertNil(card(.place, "entry-1").writer(me: "me"), "a Place's Event")
+        XCTAssertNil(card(.page, "page-1").writer(me: "me"), "an Organizer page's Event")
+        XCTAssertNil(card(.board, "board-1").writer(me: "me"), "a Group's Event")
+        XCTAssertNil(card(nil, found: true).writer(me: "me"), "a found Event, which the server sends with no person")
+        XCTAssertNil(card(.profile, "ME").writer(me: "me"), "your own Event")
+    }
 }

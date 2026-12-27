@@ -656,6 +656,9 @@ nonisolated enum LaunchFlags {
         /// Brewing's real id), and its Comments show the box though the sample run has no account, so the box's
         /// words for a Place's post can be shot: "Add a comment for Bad Habit Brewing" (BP app break-it 26).
         case townPostsPlace = "-town-posts-place"
+        /// `-town-neighbor-event` (with `-town-samples`) has the first sample Event posted by a neighbour as themself, Marlene
+        /// Ostendorf, as `private.card_host` sends one, so Report's thanks after it shows Block (BP app break-it 60).
+        case townNeighborEvent = "-town-neighbor-event"
         /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
         /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending
         /// nothing, so its "Couldn't save your profile" shows; every Join, heart and save gets no answer, so it stays

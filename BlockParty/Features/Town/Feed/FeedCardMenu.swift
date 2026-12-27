@@ -60,7 +60,7 @@ struct FeedCardMenu: View {
     var asksNote = false
     /// A neighbour's post (backlog 80): its glass menu in place of the grey one.
     var post: PostMenu? = nil
-    /// Who wrote it, for the thanks' Block: a neighbour's post's poster; nil for an Event.
+    /// Who wrote it, for the thanks' Block: a neighbour's post's poster, or the neighbour who posted an Event as themself.
     var writer: Neighbor? = nil
 
     private enum Pane { case menu, reasons, note }
@@ -406,7 +406,8 @@ struct FeedCardMenu: View {
         guard let onReport, !reporter.sending else { return }
         picked = reason
         reporter.thanksBelow = below
-        let ask = ReportAsk(writer: writer) { try await onReport($0, words) }
+        // Block only after a report that hides the card (break-it 60): Wrong photo keeps the card, so it keeps the note bare.
+        let ask = ReportAsk(writer: reason.hides ? writer : nil) { try await onReport($0, words) }
         Task { if await reporter.send(ask, reason) { dismiss() } }
     }
 
@@ -562,7 +563,8 @@ struct FeedCardMenuSheet: ViewModifier {
                          reasons: card.map { ReportReason.offered(photo: report != nil, found: $0.found) }
                             ?? (post == nil ? [] : ReportReason.offered(photo: false, found: false)),
                          onReport: onReport, opensOnReasons: reasonsFirst, asksNote: actions.hasAccount,
-                         post: post.map(postMenu), writer: post?.poster.neighbor)
+                         post: post.map(postMenu),
+                         writer: post?.poster.neighbor ?? card?.writer(me: AuthStore.shared.userId))
         }
     }
 

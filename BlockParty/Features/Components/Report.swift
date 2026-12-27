@@ -16,7 +16,7 @@ struct ReportAsk: Identifiable {
     var question = "Why are you reporting this?"
     /// A line under the question.
     var message: String? = nil
-    /// The neighbour who wrote it, for the thanks' Block; nil on an Event or News card.
+    /// The neighbour who wrote it, for the thanks' Block; nil on News and an Event no neighbour posted as themself.
     var writer: Neighbor? = nil
     /// A person was reported ("them"), not a thing they wrote ("it").
     var person = false
@@ -233,6 +233,17 @@ struct ReportThanks: View {
         .accessibilityAction(.escape) { reporter.thanks = nil }
         // It waits under VoiceOver, so VoiceOver gets a way to send it off, as AgendaToast's "Not now".
         .accessibilityAction(named: "Close") { reporter.thanks = nil }
+    }
+}
+
+extension FeedCardItem {
+    /// Who posted it, for the thanks' Block (BP app break-it 60): its host when that is a neighbour's own page, which the
+    /// server sends only for an Event a neighbour posted as themself (`private.card_host`), and never you. nil for an
+    /// Event posted as a Place, an Organizer's page or a Group, a found one, and News.
+    func writer(me: String?) -> Neighbor? {
+        guard let host, host.targetType == .profile, host.targetId.lowercased() != me?.lowercased() else { return nil }
+        return Neighbor(userId: host.targetId, displayName: host.name, avatarUrl: nil, since: nil, relation: .stranger,
+                        mutualFriends: 0)
     }
 }
 
