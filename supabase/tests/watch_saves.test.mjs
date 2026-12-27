@@ -450,6 +450,33 @@ test("place logos: a place's first logo, its file kept, and the Sunday remake", 
     and name = 'st-joseph/angels-touch/flat/theirs.png'`)).length, 1);
 });
 
+// The morning's look at every live logo (logo_check.py, BP app logo-cutouts 11): what the app shows is read, each look
+// is remembered, a place's wrong logo comes off with its source refused, and a finder's try is marked.
+test('logo check: the live logos read, a wrong one off, each look remembered', async () => {
+  await db.query(`insert into public.places (entry_id, name, lat, lon, family, search_logo, logo_url)
+    values ('tint', 'Tint', 45.56, -94.32, 'business', '{"url": "https://x/arrow.webp"}', 'https://x/arrow.png')`);
+  await asJob('logo check: places', `select place_id, entry_id, name, category, links, search_logo, logo_url, owner_set
+    from public.places where closed_at is null order by entry_id`);
+  await asJob('logo check: teams', 'select id, name, logo_url, color, colors, nickname, aliases from public.teams where logo_url is not null order by id');
+  await asJob('logo check: cards', `select id, entry_id, url from public.place_photos where kind = 'logo' and status = 'live' order by id`);
+  const off = async (logo) => (await asJob('logo check: a wrong one off', 'select public.take_logo_off($1, $2, $3) as off',
+    ['tint', logo, 'https://t.test/icon.png']))[0].off;
+  assert.equal(await off('https://x/another.png'), false);  // another logo since the look: left alone
+  assert.equal(await off('https://x/arrow.png'), true);
+  assert.deepEqual((await db.query(`select search_logo, logo_url, logo_refused from public.places where entry_id = 'tint'`)).rows,
+    [{ search_logo: null, logo_url: null, logo_refused: ['https://t.test/icon.png'] }]);
+  const look = (on) => asJob('logo check: the look', `insert into public.logo_looks (shows, url, looked_on, verdict, why)
+    select shows, url, looked_on, verdict, why from jsonb_populate_recordset(null::public.logo_looks, $1)
+    on conflict (shows, url) do update set shows = excluded.shows, url = excluded.url, looked_on = excluded.looked_on,
+      verdict = excluded.verdict, why = excluded.why`, [JSON.stringify([
+    { shows: 'place:tint', url: 'https://x/arrow.webp', looked_on: on, verdict: 'wrong', why: 'a stock arrow' }])]);
+  await look('2026-12-28');
+  await look('2026-12-29');
+  await asJob('logo check: a finder tried', `update public.logo_looks set tried_on = '2026-12-30' where shows = 'place:tint'`);
+  assert.deepEqual(await asJob('logo check: read back', `select shows, looked_on::text, tried_on::text, settled from public.logo_looks`),
+    [{ shows: 'place:tint', looked_on: '2026-12-29', tried_on: '2026-12-30', settled: false }]);
+});
+
 // The weekly step for what has nothing scheduled (BP app nothing-scheduled 04): the Sunday finish counts the things due
 // (nothing_scheduled.read_rows and last_walks), and a walk remembers each thing it walked.
 test('nothing scheduled: the Sunday count reads, and each thing walked is remembered', async () => {

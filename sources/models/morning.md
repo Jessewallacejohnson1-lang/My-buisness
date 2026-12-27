@@ -59,7 +59,8 @@ wait on one, on a sheet in `.runs/morning/logos/` (game-card 17). Then run `pyth
 action photos found for our teams with a Saint John's or Saint Ben's game tomorrow, or a high school's Big game, in
 `.runs/morning/game-photos/batch.txt` (BP app game-card 41; no batch: nothing to do). Then run `python3 sources/scripts/place_logos.py prepare`:
 it reads the website of each place with no logo, at most 8, and lays its logo files on a sheet in
-`.runs/morning/place-logos/` (BP app logo-cutouts 06; none: nothing to do). Then run `python3 sources/scripts/venue_spots.py prepare`: it
+`.runs/morning/place-logos/` (BP app logo-cutouts 06; none: nothing to do). Then run `python3 sources/scripts/logo_check.py prepare`:
+it lays the live logos due for a look, at most 24, on sheets in `.runs/morning/logo-check/batch-N.txt` (BP app logo-cutouts 11; none: nothing to do). Then run `python3 sources/scripts/venue_spots.py prepare`: it
 takes the place lines of upcoming Events that have no spot, and Events held elsewhere with no place words, at most 8, into `.runs/morning/venues/batch.txt` (BP app
 inside-cards 20; `skipped` or no batch: nothing to do). Then run `python3 sources/scripts/audience.py prepare`: it lays out the upcoming Events with no age that no helper has judged
 for who they're for, games aside, in `.runs/morning/audience/batch-N.txt` (BP app inside-cards 35; none: nothing to do). Then run
@@ -98,6 +99,10 @@ together, at most 10 running at once:
   words: "Read `sources/models/place-logo.md` and follow it for `.runs/morning/place-logos/batch.txt`. Answer with the
   JSON lines only." The first's lines go to `.runs/morning/place-logos.jsonl`, the second's to
   `.runs/morning/place-logos-2.jsonl`. The script settles their two answers (Two-checks): never answer for them yourself.
+- for each `.runs/morning/logo-check/batch-N.txt`, two helpers on your own model, each on its own and with the same
+  words: "Read `sources/models/logo-check.md` and follow it for `.runs/morning/logo-check/batch-N.txt`. Answer with the
+  JSON lines only." The first's lines go to `.runs/morning/logo-check.jsonl`, the second's to
+  `.runs/morning/logo-check-2.jsonl`. The script settles their two answers (Two-checks): never answer for them yourself.
 - for each `.runs/morning/audience/batch-N.txt`, two helpers on the cheap model (Haiku), each on its own and with the
   same words: "Read `sources/models/audience.md` and follow it for `.runs/morning/audience/batch-N.txt`. Answer with the
   JSON lines only." The first's lines go to `.runs/morning/audience.jsonl`, the second's to
@@ -189,6 +194,6 @@ dropped that a neighbour might have wanted, and why. Nothing else.
   and read what it printed (Nov 24's hand run chained seven commands and outran the cloud's 10 minutes: BP app smooth-mornings 19).
 - Pages are fetched only by `morning.py`, `event_photos.py`, `team_logos.py`, `game_photos.py`, `place_logos.py`, `event_parts.py` and `signups.py` (the registry's fetcher obeys robots
   rules and Crawl-delay). WebFetch, curl and the like stay unused: some sites refuse them.
-- The database is written only by `morning.py save` and `finish` (which includes `game_photos.py keep`, `venue_spots.py keep`, `audience.py keep`, `card_tags.py keep`, `importance.py keep`, `event_parts.py keep` and `place_logos.py keep`, and on Sundays its `check`), and `event_photos.py keep`, `dig-keep` and `judge-keep`. SQL by
+- The database is written only by `morning.py save` and `finish` (which includes `game_photos.py keep`, `venue_spots.py keep`, `audience.py keep`, `card_tags.py keep`, `importance.py keep`, `event_parts.py keep`, `logo_check.py keep` and `place_logos.py keep`, and on Sundays its `check`), and `event_photos.py keep`, `dig-keep` and `judge-keep`. SQL by
   hand stays unused.
 - Nothing is committed or pushed; `.runs/` is scratch.
