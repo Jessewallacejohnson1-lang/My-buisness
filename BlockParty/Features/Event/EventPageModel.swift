@@ -24,8 +24,9 @@ final class EventPageModel {
         var map: @MainActor (_ at: CLLocationCoordinate2D, _ size: CGSize, _ scale: CGFloat) async -> UIImage?
 
         /// The server's, WeatherKit's and Mapbox's, or what a DEBUG flag gives any page in their place, sample or live.
-        static func live(_ api: CommunityAPI = CommunityAPI(.app)) -> Reads {
-            Reads(parts: { id in
+        @MainActor static func live() -> Reads {
+            let api = CommunityAPI(.app)
+            return Reads(parts: { id in
                 #if DEBUG
                 if let late = LaunchFlags.value(.lateRows).flatMap(Double.init) { try? await Task.sleep(for: .seconds(late)) }
                 if LaunchFlags.has(.townPartDay) { return EventSchedule.oneDaySamples(.now) }
@@ -71,8 +72,9 @@ final class EventPageModel {
 
     private let reads: Reads
 
-    init(reads: Reads = .live()) {
-        self.reads = reads
+    /// `reads`: a test's fakes; nil for the app's (`Reads.live`).
+    init(reads: Reads? = nil) {
+        self.reads = reads ?? .live()
     }
 
     /// The reads as the page opens, side by side: a long Event's parts (a game has none), a neighbour's own Event's other
