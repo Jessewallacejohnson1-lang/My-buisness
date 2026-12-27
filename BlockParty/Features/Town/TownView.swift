@@ -42,15 +42,25 @@ struct TownView: View {
     @State private var size = CGSize.zero
     /// Its still waits for what Town opens with (BP app backlog 138).
     private let launch = LaunchStage.shared
+    /// The list has been in 2 s and the Event of the day still isn't: the cards show without it.
+    @State private var posterLate = false
 
     /// Your post the check just let up, on top for the session (`PostOutbox.justPosted`), while the feed has it.
     private var justPosted: TownPost? {
         PostOutbox.shared.justPosted.flatMap { townFeed.post($0) }
     }
 
+    /// The list, with the poster that tops it: on a slow first open the grey cards stay until both are in, since a poster
+    /// landing later would push the cards down (BP app backlog 138).
+    private var showsCards: Bool {
+        townFeed.entries != nil && (eventOfTheDay.events != nil || eventOfTheDay.landed || posterLate)
+    }
+
+    private var showsFailed: Bool { townFeed.failed && townFeed.entries == nil }
+
     /// Skeleton, retry or cards: what the Town feed's cross-fade keys on.
     private var townFeedPhase: Int {
-        townFeed.entries != nil ? 2 : townFeed.failed ? 1 : 0
+        showsCards ? 2 : showsFailed ? 1 : 0
     }
 
     init(onCreate: @escaping () -> Void = {}, townFeed: TownFeed, tappedAgain: Int = 0) {
@@ -137,6 +147,9 @@ struct TownView: View {
             for photo in first.photos {
                 group.addTask { await FeedCardImageLoader.shared.ready(photo.url, box: photo.box, scale: displayScale) }
             }
+            for face in first.faces {
+                group.addTask { await FeedCardImageLoader.shared.ready(face, box: FeedPictures.face, scale: displayScale) }
+            }
             group.addTask { await POILogoCache.shared.ready(first.logos) }
         }
     }
@@ -184,7 +197,7 @@ struct TownView: View {
                 }
                 // The social feed.
                 ZStack(alignment: .top) {
-                    if townFeed.entries != nil {
+                    if showsCards {
                         // Your Event of the day on top, the one Daily shows first: when it's over
                         // the next takes its place within the minute, and with none left it goes.
                         // Scrolled down it holds as the list under it does, and moves on at the top.
@@ -218,7 +231,7 @@ struct TownView: View {
                         .animation(Motion.sheet, value: townFeed.hides.mutedNames)
                         .environment(townFeed)
                         .transition(.opacity)
-                    } else if townFeed.failed {
+                    } else if showsFailed {
                         PageNote.failed(retries: false) { await townFeed.reload() }
                             .fillsPage()
                             .transition(.opacity)
@@ -388,6 +401,12 @@ struct TownView: View {
             guard townFeed.covered, !launch.holding else { return }
             try? await Task.sleep(for: .seconds(LaunchMotion.longestHold))
             if !Task.isCancelled, !launch.holding, !townFeed.isAway { townFeed.uncover() }
+        }
+        .task(id: townFeed.entries == nil) {
+            posterLate = false
+            guard townFeed.entries != nil, !showsCards else { return }
+            try? await Task.sleep(for: .seconds(LaunchMotion.longestHold))
+            if !Task.isCancelled { posterLate = true }
         }
         // Coming back to the tab reads again behind the list already showing.
         .task { await townFeed.refresh() }

@@ -300,6 +300,28 @@ final class LaunchMotionTests: XCTestCase {
         XCTAssertEqual(RootView.scheme(launchHolds: true, choice: .dark, requested: .dark), .dark)
     }
 
+    /// Back after an hour the whole launch is due again, waits for Town, and is over as the first one was (BP app
+    /// backlog 138); one still playing is left alone.
+    @MainActor func testTheLaunchPlaysAgain() {
+        let stage = LaunchStage.shared
+        stage.finish()
+        let run = stage.run
+        stage.replay()
+        XCTAssertEqual(stage.run, run + 1)
+        XCTAssertTrue(stage.plays && stage.holding && stage.waits)
+        XCTAssertFalse(stage.finished)
+        XCTAssertEqual(stage.awake, stage.reduceMotion)
+        stage.replay()
+        XCTAssertEqual(stage.run, run + 1, "one at a time")
+        stage.townReady = true
+        XCTAssertFalse(stage.waits)
+        stage.setOff(.fade)
+        XCTAssertTrue(stage.awake && stage.landed)
+        stage.finish()
+        XCTAssertTrue(stage.finished)
+        XCTAssertFalse(stage.holding)
+    }
+
     /// The yellow only ever goes one way.
     func testTheYellowNeverComesBack() {
         for motion in [close, fade, shoot] {

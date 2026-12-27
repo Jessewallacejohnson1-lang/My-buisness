@@ -30,7 +30,7 @@ import SwiftUI
     /// DEBUG: a moment to hold (`-launch-at <ms>`), for a still frame of the close.
     let frozenAt: Double?
     /// Reduce Motion: the still fades, and nothing moves.
-    let reduceMotion: Bool
+    private(set) var reduceMotion: Bool
     /// The launch is over and gone.
     private(set) var finished: Bool
     /// The Post button shows: the launch's circle has become it, so two never show.
@@ -52,7 +52,7 @@ import SwiftUI
     /// Town has its list, poster, Going and Today, and its first screen's photos are drawn (`TownView`).
     var townReady = false
     /// The hold is over: the photos on screen settle and the buttons wake (`LaunchTouch`).
-    private(set) var awake: Bool
+    var awake: Bool { !holding || reduceMotion }
 
     private init() {
         frozenAt = LaunchFlags.value(.launchAt).flatMap(Double.init).map { $0 / 1000 }
@@ -63,7 +63,6 @@ import SwiftUI
         finished = !plays
         landed = !plays || reduceMotion
         holding = plays
-        awake = !plays || reduceMotion
     }
 
     /// The still holds on for Town.
@@ -74,6 +73,7 @@ import SwiftUI
     func replay() {
         guard finished, frozenAt == nil, !LaunchFlags.has(.uiTests) else { return }
         withTransaction(Transaction(animation: nil)) {
+            reduceMotion = UIAccessibility.isReduceMotionEnabled
             run += 1
             clock = LaunchClock()
             plays = true
@@ -82,7 +82,6 @@ import SwiftUI
             closing = false
             under = false
             landed = reduceMotion
-            awake = reduceMotion
             holding = true
             finished = false
         }
@@ -92,7 +91,6 @@ import SwiftUI
     /// rather than popping in as the yellow goes.
     func setOff(_ ending: LaunchMotion.Ending) {
         holding = false
-        awake = true
         if case .button = ending { closing = true } else { landed = true }
         if ending == .under { under = true }
     }
@@ -102,7 +100,6 @@ import SwiftUI
             landed = true
             finished = true
             holding = false
-            awake = true
             button = nil
         }
     }
@@ -173,7 +170,7 @@ struct LaunchHost<Content: View>: View {
         }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
         .onChange(of: stage.finished) { _, done in if done { backScale = 1 } }
-        .onAppear {
+        .onChange(of: stage.run, initial: true) {
             guard stage.plays || LeftOff.current != nil, UIAccessibility.isVoiceOverRunning else { return }
             AccessibilityNotification.Announcement("Block Party").post()
         }

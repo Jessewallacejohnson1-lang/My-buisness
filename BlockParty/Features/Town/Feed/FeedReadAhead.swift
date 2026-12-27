@@ -66,7 +66,7 @@ struct FeedPictures: Equatable {
 }
 
 extension FeedPictures {
-    /// The photos and logos Town's column shows before any scroll on a screen this size, `big` its big Event cards: the
+    /// The photos, logos and faces Town's column shows before any scroll on a screen this size, `big` its big Event cards: the
     /// Splash screen waits for them (BP app backlog 138).
     static func firstScreen(_ items: [TownFeedItem], big: Set<String>, size: CGSize) -> FeedPictures {
         var first = FeedPictures()
@@ -75,20 +75,26 @@ extension FeedPictures {
         for item in items where room > 0 {
             let rows: [FeedCardItem]? = switch item {
             case .going(let cards), .today(let cards): cards
-            case .event(let card) where card.game == nil && !big.contains(item.id): [card]
+            case .event(let card) where card.game.map { !$0.big } ?? !big.contains(item.id): [card]
             default: nil
             }
             guard let rows else {
                 let card = item.pictures(width: size.width, inset: TownFeedMetric.cardInset)
                 first.photos += card.photos
                 first.logos += card.logos
+                first.faces += card.faces
                 room -= card.height
                 continue
             }
             for row in rows where room > 0 {
-                first.photos += [row.smallSquare.photo].compactMap { $0 }.map { Photo(url: $0, box: square) }
-                first.logos += [row.smallSquare.logo, row.hostMark.picture?.kind == .logo ? row.hostMark.picture?.url : nil]
-                    .compactMap { $0 }
+                let host = row.hostMark.picture
+                if let game = row.game {
+                    first.logos += game.teams.compactMap(\.logo)
+                } else {
+                    first.photos += [row.smallSquare.photo].compactMap { $0 }.map { Photo(url: $0, box: square) }
+                    first.logos += [row.smallSquare.logo, host?.kind == .logo ? host?.url : nil].compactMap { $0 }
+                    first.faces += [host?.kind == .logo ? nil : host?.url].compactMap { $0 }
+                }
                 room -= SmallCardMetric.top + SmallCardMetric.picture
             }
         }
