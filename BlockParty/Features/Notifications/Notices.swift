@@ -271,9 +271,10 @@ final class Notices {
         failed = fresh == nil && list == nil
     }
 
-    /// The page drew them: the dot goes.
+    /// The page drew them: the dot goes. Not when their account has just left the phone with the page up: what it saw
+    /// is nobody else's.
     func opened() {
-        guard list != nil || !named.isEmpty else { return }
+        guard seenBy == account(), list != nil || !named.isEmpty else { return }
         seen.formUnion((list ?? []).map(\.id) + named.map(\.id))
         keep.set(Array(seen).sorted(), forKey: Self.seenKey(account()))
     }
