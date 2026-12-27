@@ -162,14 +162,8 @@ final class CommentThread {
         }
     }
 
-    func report(_ comment: PostComment, _ reason: ReportReason) async -> Bool {
-        do {
-            try await api.reportComment(comment.id, reason: reason)
-            return true
-        } catch {
-            Log.network("CommentThread.report: \(error)")
-            return false
-        }
+    func report(_ comment: PostComment, _ reason: ReportReason) async throws {
+        try await api.reportComment(comment.id, reason: reason)
     }
 
     /// The box's words for `me`: "Add a comment…" on a News, your own post and a post of a Place you run.
@@ -178,12 +172,14 @@ final class CommentThread {
     }
 
     /// Who a reply's `@` offers before your friends: the poster (a post's) and everyone who wrote here, newest writer
-    /// first, never you.
+    /// first, never you. Never a Place that posted it: `AtName.Kind.user` would open no page, and the `@` row offers
+    /// places itself (BP app break-it 26).
     func people(me: String?) -> [AtCandidate] {
         var seen: Set<String> = [me ?? ""]
         var out: [AtCandidate] = []
         let writers = comments.reversed().filter { !$0.posting }.map { ($0.author, $0.authorPhoto) }
-        for (person, photo) in writers + (poster.map { [($0, posterPhoto)] } ?? []) where seen.insert(person.id).inserted {
+        let posted: [(TownPost.Person, URL?)] = place ? [] : poster.map { [($0, posterPhoto)] } ?? []
+        for (person, photo) in writers + posted where seen.insert(person.id).inserted {
             out.append(AtCandidate(name: AtName(kind: .user, id: person.id, name: person.name),
                                    picture: .person(photo?.absoluteString)))
         }
@@ -203,8 +199,6 @@ enum CommentCopy {
     static let noAnswer = "Couldn't post that. Try again."
     static let busy = "You've hit today's limit."
     static let deleteFailed = "Couldn't delete that. Try again."
-    static let reported = "Reported. Thanks for telling us."
-    static let reportFailed = "Couldn't send that report. Try again."
 
     /// "Add a comment for Marlene", or "Add a comment…" on your own post (the mock's two). A Place's whole name:
     /// "Add a comment for Bad Habit Brewing", never its first word (BP app break-it 26).

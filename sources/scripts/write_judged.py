@@ -1115,14 +1115,27 @@ def entries():
     return _ENTRIES
 
 
-def person_page(url):
+def person_page(url, source_name=None):
     """The page a person opens for a link: a source whose url is data a page loads (La Playette's event list, Tix.com's
-    JSON) names that page as its `page`, and the Website button opens it, never the data (watch-every-place 51)."""
+    JSON) names that page as its `page`, and the Website button opens it, never the data (watch-every-place 51). The
+    front page of a site none of `source_name`'s pages are on is no link of its own: a model wrote "badhabitbrewing.com",
+    which does not exist, for Bad Habit's calendar (BP app town-data-loop, 2026-12-25); its first page opens instead."""
     global _PERSON_PAGES
     if _PERSON_PAGES is None:
         _PERSON_PAGES = {s["url"]: s["page"] for e in entries() for s in e.get("sources") or []
                          if s.get("page") and s.get("url")}
-    return _PERSON_PAGES.get(url.strip(), url.strip())
+    url = url.strip()
+    u, name = urlsplit(url), (source_name or "").strip().lower()
+    host = link_key(url)
+    # A bare name.tld only: a subdomain can be a page of its own ("better-with-age-2027.eventbrite.com").
+    if name and u.path in ("", "/") and not u.query and host.count(".") == 1:
+        mine = next((e.get("sources") or [] for e in entries()
+                     if name in {n.strip().lower() for n in [e["_name"], *(e.get("aka") or [])]}), [])
+        sites = {link_key(v).split("/")[0] for s in mine for v in s.values() if isinstance(v, str) and v.startswith("http")}
+        page = next((s.get("page") or s["url"] for s in mine if s.get("url") and (s.get("kind") == "website" or s.get("page"))), None)
+        if page and host not in sites:  # Stearns County's own home is its token_page: kept
+            url = page
+    return _PERSON_PAGES.get(url, url)
 
 
 def newsroom(source_name):
@@ -1282,7 +1295,7 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
            # The last day to sign up, as its source says it: the Event page's line under the price (watch-every-place 51).
            "signup_by": signup.isoformat() if signup else None,
            "gender": gender_of(it.get("gender")),
-           "source_name": it["source_name"].strip(), "source_url": person_page(it["source_url"]),
+           "source_name": it["source_name"].strip(), "source_url": person_page(it["source_url"], it["source_name"]),
            "source_uid": uid, "category": interest, "shows_from": shows.isoformat(),
            "place_entry_id": entry, "sport": None, "team_ids": None, "team_names": None, "team_shorts": None,
            "occasion": None, "followers_only": it.get("followers_only") is True, "activity_team": school,
@@ -1413,7 +1426,7 @@ def news_of(it, interests, notes, today, titles=None):
     if interest is not None and interest not in interests:
         notes.append(f"interest {interest!r} is not on the list ({it['title']!r}): left empty")
         interest = None
-    url = clean_link(it["source_url"])
+    url = clean_link(person_page(it["source_url"], it["source_name"]))
     title = tidy_title(it["title"], it["source_name"], event=False)
     short = (titles or {}).get(title)
     # A short title keeps the long one's numbers, initials and dates, so tomorrow's read of the same story, long
@@ -1476,7 +1489,7 @@ def own_link(url):
 
 
 def mention(it, uid):
-    return {"source_name": it["source_name"].strip(), "source_url": person_page(it["source_url"]),
+    return {"source_name": it["source_name"].strip(), "source_url": person_page(it["source_url"], it["source_name"]),
             "source_uid": uid, "trust": TRUST[it["trust"]], "sure": it.get("sure") is not False, "new": True}
 
 
@@ -2546,6 +2559,16 @@ def t_website_opens_a_page_for_people():
     got = run([item(source_name="The La Playette", source_url="https://laplayette.com/api/trpc/events.list")])["events"][0]
     assert got["row"]["source_url"] == "https://laplayette.com/", got["row"]["source_url"]
     assert person_page("https://example.org/x ") == "https://example.org/x", "a link with no page stays as it is"
+    # Bad Habit's Trivia Ninjas linked "badhabitbrewing.com", a site that does not exist; the brewery's calendar is
+    # badhabitbeer.com/events (BP app town-data-loop, 2026-12-25). Another site's front page is no link of the post's own.
+    bad = dict(source_name="Bad Habit Brewing", place="Bad Habit Brewing", source_url="https://badhabitbrewing.com")
+    assert run([item(**bad)])["events"][0]["row"]["source_url"] == "https://www.badhabitbeer.com/events"
+    news = run([item(**bad, kind="news", title="New Year's Day hours: 12-10", category="business", start=None, end=None)])
+    assert news["news"][0]["source_url"] == "https://www.badhabitbeer.com/events", news["news"][0]["source_url"]
+    assert person_page("https://www.facebook.com/events/1/", "Bad Habit Brewing") == "https://www.facebook.com/events/1/"
+    assert person_page("https://www.badhabitbeer.com/", "Bad Habit Brewing") == "https://www.badhabitbeer.com/", "its own home"
+    assert person_page("https://www.stearnscountymn.gov/", "Stearns County") == "https://www.stearnscountymn.gov/", "a page it names"
+    assert person_page("https://x-2027.eventbrite.com", "Bad Habit Brewing") == "https://x-2027.eventbrite.com", "a subdomain"
 
 
 def t_price_kept_whole():

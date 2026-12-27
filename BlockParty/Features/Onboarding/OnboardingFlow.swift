@@ -257,6 +257,9 @@ final class OnboardingStore {
     }
     /// The event answer's read while it is out.
     private(set) var eventRead: Task<Void, Never>?
+    /// The Facebook friends read that is out, or that last went (`SignInFlow`). A clean Welcome (`reset`) cancels it, so
+    /// a late answer is never the next sign-up's friends.
+    @ObservationIgnored var friendsRead: Task<Void, Never>?
     /// The server's read of the event answer (`event-answer`, onboarding 74): the Interests it names, none when it
     /// can't tell, nil when it gave no answer. A test run sends nothing.
     var readEvent: (String) async -> [String]? = { answer in
@@ -758,6 +761,7 @@ final class OnboardingStore {
         eventSent = nil
         eventRead?.cancel()
         facebookLinked = false
+        friendsRead?.cancel()
         facebookFriends = []
         follows = []
         requests = []
@@ -881,14 +885,25 @@ final class OnboardingStore {
     }
 }
 
-/// Shut while a step slides in: Next, Skip and Not now take no tap till the slide ends, so a fast double tap answers
-/// one step only. Next sits in one spot from step to step, and its second tap pressed the next step's button before
-/// that step was seen: Apple's contacts or alerts question with no reason shown, or Schools skipped (BP app break-it
-/// 17). A time, not a flag, so nothing can leave it shut.
+/// Shut while a step slides in: Next, Skip, Not now and Back take no tap till the slide ends, so a fast double tap
+/// answers one step only. Next sits in one spot from step to step, and its second tap pressed the next step's button
+/// before that step was seen: Apple's contacts or alerts question with no reason shown, or Schools skipped; Back's
+/// signed out on the first question (BP app break-it 17). A time, not a flag, so nothing can leave it shut: `limit` opens it when a slide never says it ended. The slide's
+/// own end opens it, as a slow phone draws the step before the slide starts, and the second tap waited that out.
 struct SlideLock {
+    static let limit: TimeInterval = 1.5
     private(set) var opens = Date.distantPast
+    private var began = Date.distantPast
 
-    mutating func shut(for seconds: TimeInterval, from now: Date = .now) { opens = now.addingTimeInterval(seconds) }
+    mutating func shut(from start: Date = .now) {
+        began = start
+        opens = start.addingTimeInterval(Self.limit)
+    }
+
+    /// The slide that began at `start` ended: open, but never sooner than its own length. A later slide keeps it shut.
+    mutating func ended(_ start: Date, length: TimeInterval) {
+        if start == began { opens = start.addingTimeInterval(length) }
+    }
 
     func open(at now: Date = .now) -> Bool { now >= opens }
 }
@@ -1194,7 +1209,8 @@ struct OnboardingFlow: View {
             }
 
             HStack(spacing: 4) {
-                OnboardingBackChevron(color: screen.deep || screen.typed ? .white : Hue.ink, action: go { flow.back() })
+                // The shared chevron (break-it 39); its spot stays with the dashes (onboarding 76).
+                BackButton(ink: screen.deep || screen.typed ? .white : Hue.ink, action: once(go { flow.back() }))
                     // Not while Log in or Create account waits on the server: its answer moves on.
                     .disabled(form.busy || form.signingIn || flow.closing)
                     // On the first question it signs out, so VoiceOver says so.
@@ -1627,17 +1643,20 @@ struct OnboardingFlow: View {
         Task { await flow.signIn(way, on: here) }
     }
 
-    /// A move between steps, on the slide's timing. Next, Skip and Not now take no tap till it ends (`SlideLock`).
+    /// A move between steps, on the slide's timing. Next, Skip, Not now and Back take no tap till it ends (`SlideLock`).
     private func go(_ move: @escaping () -> Void) -> () -> Void {
         {
             naming = nil
             // The slide's length with Reduce Motion too: its 0.2 s fade is shorter than a double tap.
-            sliding.shut(for: Self.slideTime)
-            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Self.slide) { move() }
+            let start = Date.now
+            sliding.shut(from: start)
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Self.slide) { move() } completion: {
+                sliding.ended(start, length: Self.slideTime)
+            }
         }
     }
 
-    /// A tap on Skip, Not now or No thanks: nothing while a step slides in (`SlideLock`).
+    /// A tap on Skip, Not now, No thanks or Back: nothing while a step slides in (`SlideLock`).
     private func once(_ action: @escaping () -> Void) -> () -> Void {
         { if sliding.open() { action() } }
     }

@@ -93,7 +93,7 @@ final class EventScheduleTests: XCTestCase {
     /// The time column: the short day and the Town's clock, spoken in full.
     func testTheTimeReadsShortAndSpeaksInFull() {
         let row = EventSchedule.rows([part("Artist talk", 12, 15)], at: at(10, 12))[0]
-        XCTAssertEqual(row.time, "Thu 3 PM")
+        XCTAssertEqual(row.time, "Thu · 3 PM")
         XCTAssertEqual(row.spoken, "Thursday 3 PM, Artist talk")
         let soon = EventSchedule.rows([part("Artist talk", 10, 15)], at: at(10, 14, 40))[0]
         XCTAssertEqual(soon.spoken, "Tuesday 3 PM, Artist talk, starts in 20 minutes")

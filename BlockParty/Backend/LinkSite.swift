@@ -25,7 +25,7 @@ nonisolated struct LinkSite: Sendable {
     /// Facebook or Instagram; nil for any other website.
     let app: App?
     /// The host without "www." or "m.", its letters as written: "krewemn.com", "facebook.com". A host that is
-    /// only "m." and an ending keeps it ("m.me").
+    /// only "m." and an ending keeps it ("m.me"), and one that is only "m." or "www." is no site.
     let name: String
 
     /// The name without its ending, as a photo's credit and a post's last line say it: "krewemn".
@@ -37,7 +37,10 @@ nonisolated struct LinkSite: Sendable {
     /// nil for a link with no host: mail, a file, a bare word.
     init?(_ url: URL?) {
         var name = Self.bare(url?.host() ?? "")
-        if name.lowercased().hasPrefix("m."), name.dropFirst(2).contains(".") { name = String(name.dropFirst(2)) }
+        if name.lowercased().hasPrefix("m.") {
+            let rest = name.dropFirst(2)
+            if rest.isEmpty || rest.contains(".") { name = String(rest) }
+        }
         guard !name.isEmpty else { return nil }
         let host = name.lowercased()
         app = App.allCases.first { $0.hosts.contains { host == $0 || host.hasSuffix("." + $0) } }

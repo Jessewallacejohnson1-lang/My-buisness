@@ -384,7 +384,7 @@ struct EditPlaceSheet: View {
             if let logo {
                 Image(uiImage: logo).resizable().scaledToFit().padding(6)
             } else if let mark = item.logo {
-                CastLogo(logo: mark, side: Metric.logo - 8, strength: 0)
+                SeatedLogo(logo: mark, disc: Metric.logo)
             } else {
                 LetterDisc(initial: item.initial, side: Metric.logo)
             }

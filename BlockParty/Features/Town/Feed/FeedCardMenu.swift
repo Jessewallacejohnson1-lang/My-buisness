@@ -26,8 +26,9 @@
 //  then Copy link and Report, then Something went wrong (`PostMenu`).
 //
 //  Report (ticket 22, mock https://claude.ai/artifact/JrbAPcf2yQaf8bfH1CKppP) ends that group in
-//  red, as Instagram's does (BP app references/report/). It slides the same sheet to the reasons,
-//  then to a thank-you once the report has gone; one that doesn't go shakes the list and stays.
+//  red, as Instagram's does (BP app references/report/). It slides the same sheet to the reasons; once the report has
+//  gone the sheet closes on Report's thanks note, and one that doesn't go says so and stays (`Report.swift`,
+//  codebase-health-5 09).
 //  Where Report shows, Report photo is its Wrong photo reason.
 //
 //  On a Town card the ••• went (inside-cards 24, Jesse 2026-11-07): holding the card opens Apple's
@@ -59,14 +60,19 @@ struct FeedCardMenu: View {
     var asksNote = false
     /// A neighbour's post (backlog 80): its glass menu in place of the grey one.
     var post: PostMenu? = nil
+    /// Who wrote it, for the thanks' Block: a neighbour's post's poster; nil for an Event.
+    var writer: Neighbor? = nil
 
-    private enum Pane { case menu, reasons, note, thanks }
+    private enum Pane { case menu, reasons, note }
 
     @State private var height: CGFloat = 220
     /// nil until a row moves it: the menu, or the reasons when it opens on them.
     @State private var pane: Pane?
-    @State private var sending: ReportReason?
-    @State private var failures = 0
+    /// The reason on its way, which stays while the others fade back.
+    @State private var picked: ReportReason?
+    /// Report's one send and its failure, in the sheet; the thanks go to the screen under it as the sheet closes.
+    @State private var reporter = Reporter()
+    @Environment(Reporter.self) private var below: Reporter?
     @State private var note = ""
     /// Which way the last move went: back slides a pane out the way it came (taste.md, Motion).
     @State private var backward = false
@@ -90,7 +96,6 @@ struct FeedCardMenu: View {
             case .menu: menu
             case .reasons: reasonList.transition(slide)
             case .note: notePane.transition(slide)
-            case .thanks: thanks.transition(slide)
             }
         }
         .padding(.horizontal, 16)
@@ -101,6 +106,7 @@ struct FeedCardMenu: View {
         .presentationDetents([pane == .note ? .large : .height(height)])
         .presentationDragIndicator(.visible)
         .modifier(MenuGround(glass: post != nil))
+        .reports(reporter)
     }
 
     private var slide: AnyTransition {
@@ -307,8 +313,8 @@ struct FeedCardMenu: View {
                         }
                         .foregroundStyle(Hue.ink)
                         // While a report is on its way, the other reasons fade back.
-                        .opacity(sending == nil || sending == reason ? 1 : 0.35)
-                        .animation(.easeOut(duration: 0.2), value: sending)
+                        .opacity(!reporter.sending || picked == reason ? 1 : 0.35)
+                        .animation(.easeOut(duration: 0.2), value: reporter.sending)
                         .padding(.horizontal, 20)
                         .frame(minHeight: 61)
                         .contentShape(Rectangle())
@@ -318,8 +324,7 @@ struct FeedCardMenu: View {
                 Rectangle().fill(Hue.hairline).frame(height: 1)
             }
             .padding(.horizontal, -16)
-            .disabled(sending != nil)
-            .turnBackShake(failures: failures, shakes: !reduceMotion)
+            .disabled(reporter.sending)
         }
     }
 
@@ -362,60 +367,21 @@ struct FeedCardMenu: View {
                     .foregroundStyle(Hue.paper)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(Hue.ink, in: Capsule())
-                    .opacity(sending == nil ? 1 : 0.45)
+                    .opacity(reporter.sending ? 0.45 : 1)
             }
             .buttonStyle(.press(.squish))
-            .disabled(sending != nil)
-            .turnBackShake(failures: failures, shakes: !reduceMotion)
+            .disabled(reporter.sending)
             .padding(.top, 14)
         }
         .onAppear { noteFocused = true }
-    }
-
-    /// The thanks once the report has gone: a check, one line, Done. From the reasons it keeps their height, so the sheet
-    /// doesn't jump; from the full-height note it settles to the note's own height as the keyboard goes.
-    private var thanks: some View {
-        VStack(spacing: 0) {
-            reportBar()
-            VStack(spacing: 20) {
-                Image(systemName: "checkmark")
-                    .font(.sansSemibold(28))
-                    .foregroundStyle(Hue.ink)
-                    .frame(width: 75, height: 75)
-                    .background(Hue.fill, in: Circle())
-                    .accessibilityHidden(true)
-                Text("Thanks for reporting")
-                    .font(.display(22))
-                    .foregroundStyle(Hue.ink)
-            }
-            .padding(.top, 48)
-            Spacer(minLength: 24)
-            Button { dismiss() } label: {
-                Text("Done")
-                    .font(.displaySemi(17))
-                    .foregroundStyle(Hue.paper)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Hue.ink, in: Capsule())
-            }
-            .buttonStyle(.press(.squish))
-        }
-        .frame(height: max(height - 16, 0), alignment: .top)
     }
 
     /// "Report" with its close, and on the note a back that slides it to the reasons the way it came.
     private func reportBar(back: (() -> Void)? = nil) -> some View {
         ZStack {
             if let back {
-                Button(action: back) {
-                    Image(systemName: "chevron.left")
-                        .font(.sansSemibold(17))
-                        .foregroundStyle(Hue.ink)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.press(.squish))
-                .accessibilityLabel("Back")
-                .frame(maxWidth: .infinity, alignment: .leading)
+                BackButton(action: back)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text("Report")
                 .font(.displaySemi(17))
@@ -437,22 +403,11 @@ struct FeedCardMenu: View {
     }
 
     private func send(_ reason: ReportReason, note words: String? = nil) {
-        guard let onReport, sending == nil else { return }
-        sending = reason
-        Task {
-            do {
-                try await onReport(reason, words)
-                sending = nil
-                Haptics.success()
-                go(.thanks)
-            } catch {
-                Log.network("FeedCardMenu: report not sent: \(error)")
-                sending = nil
-                failures += 1
-                Haptics.error()
-                AccessibilityNotification.Announcement("Couldn't send. Try again.").post()
-            }
-        }
+        guard let onReport, !reporter.sending else { return }
+        picked = reason
+        reporter.thanksBelow = below
+        let ask = ReportAsk(writer: writer) { try await onReport($0, words) }
+        Task { if await reporter.send(ask, reason) { dismiss() } }
     }
 
     private func hideRow(_ icon: String, _ title: String, action: @escaping () -> Void) -> some View {
@@ -607,7 +562,7 @@ struct FeedCardMenuSheet: ViewModifier {
                          reasons: card.map { ReportReason.offered(photo: report != nil, found: $0.found) }
                             ?? (post == nil ? [] : ReportReason.offered(photo: false, found: false)),
                          onReport: onReport, opensOnReasons: reasonsFirst, asksNote: actions.hasAccount,
-                         post: post.map(postMenu))
+                         post: post.map(postMenu), writer: post?.poster.neighbor)
         }
     }
 

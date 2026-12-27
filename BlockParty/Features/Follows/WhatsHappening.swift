@@ -174,21 +174,20 @@ struct WhatsHappeningPage: View {
     /// Back at the left, the ••• at the right (Share, the City's page), the Event page's glass circles.
     private var top: some View {
         HStack(spacing: 0) {
-            EventGlassButton(glyph: "arrow.left", label: "Back") { dismiss() }
+            TopBack(.dim) { dismiss() }
             Spacer(minLength: 0)
             Menu {
                 // Words alone, as the mock's menu.
                 Button("Share") { ShareCenter.shared.present(.appInvite()) }
                 Button(Town.cityPage) { opener?.open(.townPage(.city)) }
             } label: {
-                EventGlassButton.circle("ellipsis")
+                TopCircle(glyph: Image(systemName: "ellipsis"), ground: .dim)
             }
             .menuStyle(.button)
             .buttonStyle(.press(.squish))
             .accessibilityLabel("More")
         }
-        .padding(.horizontal, EventLook.backInset - (MeetupPillStyle.minTarget - EventLook.glass) / 2)
-        .padding(.top, EventLook.glassTop - (MeetupPillStyle.minTarget - EventLook.glass) / 2)
+        .padding(.horizontal, PageMetric.backLead)
         .padding(.bottom, 4)
         .background { Hue.paper.ignoresSafeArea(edges: .top).opacity(pastHero ? 1 : 0) }
         .animation(Motion.smooth, value: pastHero)

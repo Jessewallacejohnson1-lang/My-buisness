@@ -195,6 +195,35 @@ extension EventWhen {
         return minutes(time).map { "\(day) \(Town.clock(minutes: $0))" } ?? day
     }
 
+    /// How a list says a day a week or more away in `listLine`.
+    enum Far {
+        /// "Jan 14 · 4 PM": Search's rows (BP app break-it 30).
+        case date
+        /// "Jan 14": the Friends tab's cards, whose room holds no time.
+        case dateAlone
+        /// "Thu · 4 PM": Daily's poster, whose week above names the date.
+        case weekday
+    }
+
+    /// A list's day and time, the one form every list row reads (BP app break-it 43, Jesse's pick A): a dot between
+    /// them and the day's word: "Today · 10 AM", "Tonight · 7 PM", "Tomorrow · 7 PM", "Fri · 7 PM" within the week,
+    /// then as `far` says. The day alone when it has no time (`listDay`).
+    func listLine(_ now: Date, far: Far = .date, wholeDay: Bool = false) -> String {
+        let day = listDay(now, far: far, wholeDay: wholeDay)
+        guard timed, far != .dateAlone || Town.days(from: now, to: start) < 7 else { return day }
+        return "\(day) · \(Town.clock(start))"
+    }
+
+    /// `listLine`'s day: "Today", "Tonight", "Tomorrow", "Fri", then as `far` says; `wholeDay` writes an untimed one's
+    /// in full, "Saturday" (Daily's poster, daily-tab 18). An earlier day reads as today: each list says "Now" or
+    /// "Until" first. A place's row says its next Event's day with it (Search).
+    func listDay(_ now: Date, far: Far = .date, wholeDay: Bool = false) -> String {
+        let days = Town.days(from: now, to: start)
+        if let word = dayWord(now) ?? (days <= 0 ? "Today" : nil) { return word }
+        if days >= 7, far != .weekday { return Town.format(start, "MMMd") }
+        return Town.format(start, !timed && wholeDay ? "EEEE" : "EEE")
+    }
+
     /// The dated form, never "Today" and never a year: "Tue, Oct 28 · 6 PM", the day alone when its time can't be
     /// read. A City board's next meeting and a Group's get-together say it (BP app codebase-health-3 09).
     static func dated(date: String, time: String?) -> String {

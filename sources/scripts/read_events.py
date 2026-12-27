@@ -924,6 +924,11 @@ def field(data, name):
     return value.get("iv", value.get("en")) if isinstance(value, dict) else None
 
 
+# A notice that a quorum of commissioners may attend another group's meeting: nothing a neighbour goes to or acts on
+# (Stearns County, taken out by hand Dec 1, 10 and 25; BP app town-data-loop, ledger 5).
+QUORUM = re.compile(r"\bquorum\b", re.I)
+
+
 def hcms_items(news, events, entry, src, today, town):
     out, page = [], src["token_page"]
     for x in news.get("items") or []:
@@ -931,6 +936,8 @@ def hcms_items(news, events, entry, src, today, town):
         if utc_local(field(d, "Date")).date() < today - timedelta(days=7):
             continue  # News older than 7 days leaves the Town feed anyway
         title = plain(field(d, "title"))
+        if QUORUM.search(title):
+            continue
         out.append(judged(entry, src, kind="news", title=title, sure=not CRIME.search(title),
                           blurb=news_line(plain(field(d, "description"))), source_url=page, source_uid=x["id"]))
     for x in events.get("items") or []:
@@ -942,6 +949,8 @@ def hcms_items(news, events, entry, src, today, town):
         if not ahead(start.date(), today):
             continue
         title = plain(field(d, "title"))
+        if QUORUM.search(title):
+            continue
         place = ", ".join(p for p in (loc.get("address1"), loc.get("city")) if p)
         if (loc.get("address1") or "").startswith("2850 Abbey Plaza") and OUTDOOR_U.search(plain(field(d, "description"))):
             place = "Outdoor U, SJU"
@@ -2572,6 +2581,16 @@ def t_county():
         "Open 8 a.m. to 4:30 p.m. Monday."
     crime = {"items": [{"id": "x", "data": {"title": {"en": "Someone Indicted for Assault"}, "Date": {"iv": "2026-10-13T05:00:00Z"}}}]}
     assert hcms_items(crime, {}, {"_name": "Stearns County"}, src, TODAY, TOWNS["st-joseph-mn"])[0]["sure"] is False
+    # "Possible quorum at meeting": a legal notice that commissioners may attend someone else's meeting, nothing for a
+    # neighbour; taken out by hand on Dec 1, 10 and 25 (BP app town-data-loop, ledger 5). A meeting's own notice stays.
+    quorum = lambda kind, title: {"items": [{"id": "q", "data": {"title": {"en": title}, "Date": {"iv": "2026-10-13T05:00:00Z"},
+        "eventdate": {"iv": {"startDate": "2026-10-14T18:00:00Z", "endDate": "2026-10-14T20:00:00Z"}},
+        "location": {"iv": {"address1": "29709 Kipper Road", "city": "St Joseph", "zip": "56374"}}}}]}
+    for title in ("Notice of Possible Quorum of Stearns County Board of Commissioners", "Possible Quorum at Legislators Meet"):
+        assert hcms_items(quorum("news", title), {}, {"_name": "Stearns County"}, src, TODAY, TOWNS["st-joseph-mn"]) == [], title
+        assert hcms_items({}, quorum("event", title), {"_name": "Stearns County"}, src, TODAY, TOWNS["st-joseph-mn"]) == [], title
+    assert len(hcms_items({}, quorum("event", "Park Commission Meeting"), {"_name": "Stearns County"}, src, TODAY,
+                          TOWNS["st-joseph-mn"])) == 1, "the event case reaches the title check"
     older = hcms_items(news, {}, {"_name": "Stearns County"}, src, date(2026, 8, 21), TOWNS["st-joseph-mn"])
     assert "Public Notice of Regional Rail Authority Board Meeting" in [i["title"] for i in older]
     # Outdoor U's programs at SJU's street address land at Outdoor U (2026-11-03); the address alone stays as read.

@@ -77,13 +77,14 @@ final class FriendsPillsTests: XCTestCase {
     func testACardSaysTodayADayOfTheWeekOrADate() {
         let morning = Town.gregorian.startOfDay(for: Date()).addingTimeInterval(6 * 3600)
         let trivia = DailyEvent.suggestionSamples(on: morning)[5]
-        XCTAssertEqual(FriendsChatWords.when(trivia, now: morning), "Today \(Town.clock(trivia.starts))")
+        // The words are the list form's (its table: EventWordsTests); a card a week or more off says the date alone.
+        XCTAssertEqual(FriendsChatWords.when(trivia, now: morning), trivia.ownWhen.listLine(morning, far: .dateAlone))
 
         var later = trivia
+        later.when = nil
         later.starts = trivia.starts.addingTimeInterval(3 * 86_400)
         later.ends = later.starts.addingTimeInterval(3600)
-        XCTAssertEqual(FriendsChatWords.when(later, now: morning),
-                       "\(Town.format(later.starts, "EEE")) \(Town.clock(later.starts))")
+        XCTAssertEqual(FriendsChatWords.when(later, now: morning), later.ownWhen.listLine(morning, far: .dateAlone))
 
         later.starts = trivia.starts.addingTimeInterval(10 * 86_400)
         later.ends = later.starts.addingTimeInterval(3600)

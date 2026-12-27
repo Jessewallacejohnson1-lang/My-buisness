@@ -162,6 +162,10 @@ struct RootView: View {
         waiting.tapped(tap)
     }
 
+    private var opensTown: Bool {
+        MainTabsView.firstTab == .town && (auth.booting || (!flowUp && waiting.kinds.isEmpty))
+    }
+
     /// Onboarding's steps and answers on the phone; its finish hands them to Your profile, which
     /// stamps and saves them once an account exists (BP app codebase-health-2 10).
     @State private var onboarding = OnboardingStore()
@@ -193,6 +197,9 @@ struct RootView: View {
             }
         }
         .animation(.smooth(duration: 0.35), value: flowUp)
+        // The Splash screen's still waits for Town where Town comes next: not for the Welcome, nor for what a link or
+        // an alert opens (BP app backlog 138).
+        .onChange(of: opensTown, initial: true) { _, opens in LaunchStage.shared.opensTown = opens }
         // The launch plays on over whatever a link opened.
         .onOpenURL { url in waiting.opened(url, signedOut: signedOut) }
         .onChange(of: Push.taps.waiting, initial: true) { openTap() }
@@ -288,7 +295,7 @@ struct MainTabsView: View {
         }
     }
 
-    private static var firstTab: Tab {
+    fileprivate static var firstTab: Tab {
         #if DEBUG
         if let tab = Opener.launchTab() { return tab }
         #endif
@@ -458,6 +465,9 @@ struct MainTabsView: View {
         // After Join group: "Add to your Agenda?" (rsvp-and-groups 09), over the Group page's bar
         // or the tab bar.
         .overlay(alignment: .bottom) { AgendaToast() }
+        // Report's question, its thanks note and its failure, for every screen but a sheet's (codebase-health-5 09).
+        // Inside the friends book's environment, which the note's Block reads.
+        .reports()
         // Send to went: "Sent" drops from the top as the share sheet goes down (backlog 48).
         .overlay(alignment: .top) { SentPill() }
         // The iPhone Calendar follows the Going (ticket 05).
@@ -510,6 +520,11 @@ struct MainTabsView: View {
             if phase == .background { session.wentAway() }
             if phase == .active { session.cameForward(on: tab) }
         }
+        // Back after an hour or more, on Town with nothing over it: the Splash screen plays again while the new top
+        // five loads (Jesse, 2026-12-26). The notification, not `scenePhase`: its still has to be up in the first frame.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            if session.comingForward(), tab == .town, opener.path.isEmpty, !Self.sheetUp { launch.replay() }
+        }
         // The notification, not `scenePhase`: that waits on a redraw, and on a busy phone iOS can
         // suspend the app first (measured, 2026-11-06).
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
@@ -518,6 +533,12 @@ struct MainTabsView: View {
         // An alert while the app is open goes to the iPhone's list; the dots read again (notifications 03).
         .onReceive(NotificationCenter.default.publisher(for: Push.arrived)) { _ in session.pushArrived() }
         .environment(\.openURL, opensLinks)
+    }
+
+    /// A sheet or a cover over the shell, any of them. Every scene, not the active one: none is as the app comes forward.
+    private static var sheetUp: Bool {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+            .contains { $0.rootViewController?.presentedViewController != nil }
     }
 
     /// The tabs this account's bar shows (five-tabs 17).

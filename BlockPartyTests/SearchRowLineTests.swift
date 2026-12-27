@@ -26,24 +26,24 @@ final class SearchRowLineTests: XCTestCase {
 
     func testAnEventSaysWhenThenItsPlace() {
         let monday = at(16, 10, 40)
-        XCTAssertEqual(event(day: "2026-11-16", time: "7 PM").rowLine(monday), "Tonight 7 PM · The House Food & Tap")
-        XCTAssertEqual(event(day: "2026-11-16", time: "1 PM").rowLine(monday), "Today 1 PM · The House Food & Tap")
-        XCTAssertEqual(event(day: "2026-11-17", time: "6:30 PM").rowLine(monday), "Tomorrow 6:30 PM · The House Food & Tap")
-        XCTAssertEqual(event(day: "2026-11-19", time: "6:30 PM").rowLine(monday), "Thu 6:30 PM · The House Food & Tap")
+        XCTAssertEqual(event(day: "2026-11-16", time: "7 PM").rowLine(monday), "Tonight · 7 PM · The House Food & Tap")
+        XCTAssertEqual(event(day: "2026-11-16", time: "1 PM").rowLine(monday), "Today · 1 PM · The House Food & Tap")
+        XCTAssertEqual(event(day: "2026-11-17", time: "6:30 PM").rowLine(monday), "Tomorrow · 6:30 PM · The House Food & Tap")
+        XCTAssertEqual(event(day: "2026-11-19", time: "6:30 PM").rowLine(monday), "Thu · 6:30 PM · The House Food & Tap")
         XCTAssertEqual(event(day: "2026-11-16", time: "11 AM").rowLine(monday), "In 20 min · The House Food & Tap")
-        XCTAssertEqual(event(day: "2026-11-28", time: "7 PM").rowLine(monday), "Nov 28, 7 PM · The House Food & Tap")
+        XCTAssertEqual(event(day: "2026-11-28", time: "7 PM").rowLine(monday), "Nov 28 · 7 PM · The House Food & Tap")
         XCTAssertEqual(event(day: "2026-11-19", time: nil, location: nil).rowLine(monday), "Thu", "no time, no place")
     }
 
     func testFriendsGoingBeatACountWhichBeatsThePlace() {
         let monday = at(16, 10, 40)
         XCTAssertEqual(event(day: "2026-11-17", time: "6:30 PM", going: 12, friends: ["Sam", "Maria"]).rowLine(monday),
-                       "Tomorrow 6:30 PM · Sam and Maria going")
+                       "Tomorrow · 6:30 PM · Sam and Maria going")
         XCTAssertEqual(event(day: "2026-11-17", time: "6:30 PM", going: 12, friends: ["Sam", "Maria", "Ana"]).rowLine(monday),
-                       "Tomorrow 6:30 PM · Sam and 2 friends going")
-        XCTAssertEqual(event(day: "2026-11-19", time: "6:30 PM", going: 12).rowLine(monday), "Thu 6:30 PM · 12 Going")
+                       "Tomorrow · 6:30 PM · Sam and 2 friends going")
+        XCTAssertEqual(event(day: "2026-11-19", time: "6:30 PM", going: 12).rowLine(monday), "Thu · 6:30 PM · 12 Going")
         XCTAssertEqual(event(day: "2026-11-19", time: "6:30 PM", going: 2).rowLine(monday),
-                       "Thu 6:30 PM · The House Food & Tap", "under 3 Going says the place")
+                       "Thu · 6:30 PM · The House Food & Tap", "under 3 Going says the place")
     }
 
     /// Gary's Pizza's real week: 3:30 to 10 most days, to 1:30 AM Friday and Saturday.

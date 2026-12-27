@@ -348,6 +348,9 @@ struct AttendPill: View {
                 Image(systemName: checking ? "calendar.badge.checkmark" : "calendar")
                     .font(.glyph(size.calendar, weight: .semibold))
                     .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace.magic(fallback: .downUp.byLayer)))
+                    // A new size alone (the Event page's bar going up beside Back) snaps: animated, the replace
+                    // drew two calendars for a few frames (inside-cards 46).
+                    .transaction(value: size) { $0.animation = nil }
                     .accessibilityHidden(true)
                 // A question on an Event page's bar (Jesse, BP app inside-cards 39: "make the \"attend?\" with a
                 // question mark"); the poster and a game's page keep Attend.

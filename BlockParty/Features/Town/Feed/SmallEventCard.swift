@@ -121,7 +121,10 @@ struct SmallCardPicture: View {
     let name: String
 
     var body: some View {
-        PhotoOr(photo, loadingFill: Hue.fill, centered: true, anchor: flyer ? .top : nil) {
+        PhotoOr(photo) { url, failed in
+            FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.fill, centered: true, anchor: flyer ? .top : nil)
+                .settlesAtLaunch()
+        } fallback: {
             if let logo {
                 Hue.surface.overlay {
                     LogoDisc(logo: logo, initial: name.initial, logoSide: SmallCardMetric.picture * 0.75,

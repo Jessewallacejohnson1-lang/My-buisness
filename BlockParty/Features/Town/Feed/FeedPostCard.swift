@@ -526,6 +526,7 @@ struct FeedPostCard: View {
     /// Edge to edge in its own shape (4:5 to 1.91:1), known before it loads.
     private func photo(_ url: URL) -> some View {
         FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
+            .settlesAtLaunch()
             .aspectRatio(CGFloat(post.photoAspect), contentMode: .fit)
             .frame(maxWidth: .infinity)
             .clipped()
@@ -627,6 +628,7 @@ struct PostPhotos: View {
                 .accessibilityLabel(label)
         } else if let url = urls.first {
             FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
+                .settlesAtLaunch()
                 .clipped()
                 .accessibilityLabel(label == "Photos" ? "Photo" : label)
         } else {

@@ -169,7 +169,7 @@ final class EventNowRuleTests: XCTestCase {
                        "later today")
         let tomorrow = card("Pancakes", date: "2026-11-16", time: "8 AM")
         XCTAssertEqual(tomorrow.row(at: now), tomorrow.when.map { .later($0) })
-        XCTAssertEqual(event(tomorrow).dayLine(now: now).map(plain), "Mon · 8 AM", "tomorrow, as a day row says it")
+        XCTAssertEqual(event(tomorrow).dayLine(now: now).map(plain), "Tomorrow · 8 AM", "tomorrow, as every list says it")
         XCTAssertNil(card("No date", date: "").row(at: now))
     }
 

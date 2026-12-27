@@ -36,14 +36,19 @@ final class OnboardingStoreTests: XCTestCase {
         var lock = SlideLock()
         let tap = Date(timeIntervalSinceReferenceDate: 1_000)
         XCTAssertTrue(lock.open(at: tap), "shut before any step moved")
-        lock.shut(for: 0.34, from: tap)
+        lock.shut(from: tap)
         XCTAssertFalse(lock.open(at: tap), "the same tap's twin got through")
+        // A slow phone starts the slide late: still shut past the slide's own length till it says it ended.
+        XCTAssertFalse(lock.open(at: tap.addingTimeInterval(0.6)), "a slow phone's second tap got through")
+        lock.ended(tap, length: 0.34)
         XCTAssertFalse(lock.open(at: tap.addingTimeInterval(0.3)), "a double tap's second tap got through")
         XCTAssertTrue(lock.open(at: tap.addingTimeInterval(0.34)), "still shut once the slide has ended")
-        // A later move shuts it again from its own start.
-        lock.shut(for: 0.2, from: tap.addingTimeInterval(1))
-        XCTAssertFalse(lock.open(at: tap.addingTimeInterval(1.1)))
-        XCTAssertTrue(lock.open(at: tap.addingTimeInterval(1.2)))
+        // A later move shuts it again, and the first slide's end doesn't open it.
+        let later = tap.addingTimeInterval(1)
+        lock.shut(from: later)
+        lock.ended(tap, length: 0.34)
+        XCTAssertFalse(lock.open(at: later.addingTimeInterval(0.6)), "an older slide's end opened it")
+        XCTAssertTrue(lock.open(at: later.addingTimeInterval(SlideLock.limit)), "shut for good when no end came")
     }
 
     func testBackGoesToThePreviousStepAndStopsAtTheFirstQuestion() {

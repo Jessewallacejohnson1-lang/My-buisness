@@ -41,7 +41,7 @@ or its `docs/rules/` file and leaves here.
 
 - 2026-11-06 — **Back within 10 minutes of iOS shutting the app down, it opens as you left it** (Jesse: "the app constantly refeshes
   when you leave it and replays splash screen"; yes to all at Check-in 1): no launch, the same tab, the same Event page at its spot,
-  the same feed in its order (`LeftOff`). Swiped away or longer away: launch, Town, a fresh order. Other pages land on their tab. A
+  the same feed in its order (`LeftOff`). Swiped away or longer away: launch, Town, a new order under the Splash screen, which holds until Town is all in, 2 s at most; an hour or more away without a restart plays it again (Jesse, 2026-12-26, BP app backlog 138). Other pages land on their tab. A
   website opens in the in-app browser (`InAppBrowser`), and Facebook and Instagram in their own apps.
 
 - Block Party is a hyperlocal community app: local Events, clubs, neighbours, around-town and

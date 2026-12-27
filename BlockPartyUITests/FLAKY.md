@@ -10,6 +10,9 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-26 · `EventCardPhotoTapTests.testAHeldCardOpensItsMenuAndItsButtonsKeepTheirTaps` · red, then green on its
+  second try on GitHub (run 52033936303, BP app codebase-health-5 08's Ship, which changed no Town card) · cause not
+  found
 - 2026-12-25 · `EventCalendarPageTests.testTheCalendarsButtonsAnswer` · red, then green on its second try in
   `xc.sh test` on the Mac (BP app break-it 22's Ship after merging main 05b5371; the change is the Friends Contacts
   page, no Calendar code; load over 30, other chats building beside it) · cause not found

@@ -283,6 +283,20 @@ final class CommentsTests: XCTestCase {
         XCTAssertEqual(CommentCopy.placeholder(poster: nil), "Add a comment…")
     }
 
+    /// A Place's post offers who wrote there, never the Place as a person (BP app break-it 26).
+    func testAReplyOnAPlacesPostLeavesThePlaceOut() async {
+        let server = FakeServer()
+        server.answers["rpc/get_post_comments"] = .init(body: """
+        [{"id":"c1","body":"a","created_at":"\(posted)","author":{"id":"ana","name":"Ana Nguyen"}}]
+        """)
+        var post = post()
+        post.host = FollowRow(targetType: .place, targetId: "marlene", name: "Marlene's Diner", kind: nil, picture: nil,
+                              pictureKind: nil)
+        let thread = CommentThread(post: post, api: api(server))
+        await thread.load()
+        XCTAssertEqual(thread.people(me: "me").map(\.name.name), ["Ana Nguyen"])
+    }
+
     /// A Place's post (`TownPost.host`) says the Place's whole name, never its first word ("Add a comment for Bad",
     /// BP app break-it 26); a neighbour's keeps the first name, and a post of a Place you run is your own.
     func testTheBoxNamesAPlaceWhole() {

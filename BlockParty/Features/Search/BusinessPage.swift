@@ -122,8 +122,7 @@ struct BusinessPage: View {
         let fit = LogoFit.of(image, url: url)
         let ink = fit.image.size, file = max(image.size.width, image.size.height)
         guard ink.width > 0, ink.height > 0, file > 0 else { return 1 }
-        let across = min(logoInk * min(1, ink.width / ink.height), logoSide / 2 / max(fit.reach, 0.5))
-        return across * file / ink.width / logoSide
+        return fit.across(disc: logoDisc) * file / ink.width / logoSide
     }
 
     /// Where the logo's middle sits: on the cover's foot (the blurred band and the photo under it), or with
@@ -814,12 +813,12 @@ private struct TopButtons: View {
     var body: some View {
         let flat = !page.hasPhotos
         HStack(spacing: ProfileMetric.glassBoxGap) {
-            ProfileGlassButton(glyph: Image(systemName: "arrow.left"), label: "Back", flat: flat, action: back)
+            TopBack(flat ? .white : .frost, action: back)
             Spacer(minLength: 0)
             // Opened as your Profile, switched to it (business-accounts 14, you-tab 17): Messages at the right too, as on
             // your Profile, since an Owner's bar has no Friends tab.
             if ownerYou { MessagesPlane(circled: true, flat: flat) }
-            ProfileGlassButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share \(item.name)", flat: flat) {
+            TopButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share \(item.name)", ground: flat ? .white : .frost) {
                 ShareCenter.shared.present(.place(item))
             }
             Menu {
@@ -833,14 +832,14 @@ private struct TopButtons: View {
                     }
                 }
             } label: {
-                ProfileGlassCircle(glyph: Image(systemName: "ellipsis"), flat: flat)
+                TopCircle(glyph: Image(systemName: "ellipsis"), ground: flat ? .white : .frost)
             }
             .menuStyle(.button)
             .buttonStyle(.press(.squish))
             .accessibilityLabel("More options, \(item.name)")
         }
-        .padding(.horizontal, ProfileMetric.glassSide - (PageMetric.tapMin - ProfileMetric.glass) / 2)
-        .padding(.top, top - (PageMetric.tapMin - ProfileMetric.glass) / 2)
+        .padding(.horizontal, PageMetric.backLead)
+        .padding(.top, top)
         // Every photo failing turns the glass solid white with the page, not in one frame.
         .animation(Motion.smooth, value: flat)
         // VoiceOver reads them first, as they sit.
@@ -944,7 +943,7 @@ struct CastLogo: View {
     var shadow: Color? = nil
     var stretch: CGFloat = 1
     var strength: Double = 1
-    /// Cut the file's empty margin first, so `side` is the logo's own size: the Event page's circle (inside-cards 39).
+    /// Cut the file's empty margin first, so `side` is the logo's own size: on a white circle (`SeatedLogo`).
     var trim = false
 
     @ObservedObject private var cache = POILogoCache.shared
@@ -953,7 +952,7 @@ struct CastLogo: View {
     @Environment(PhoneTilt.self) private var tilt: PhoneTilt?
 
     var body: some View {
-        let image = cache.image(for: logo.url).map { trim ? $0.inked : $0 }
+        let image = cache.image(for: logo.url).map { trim ? LogoFit.of($0, url: logo.url).image : $0 }
         ZStack {
             if let image {
                 Image(uiImage: image)

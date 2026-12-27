@@ -115,4 +115,29 @@ final class NewsPageTests: XCTestCase {
         await none?.value
         XCTAssertEqual([pages, posts], [2, 1], "no words: its post once, not twice")
     }
+
+    /// Two fast taps on a card's post line open the post once (BP app post-card 11), a tap that waited for its words
+    /// first too; once it has opened, a tap opens it again.
+    func testTwoFastTapsOpenThePostOnce() async {
+        let tap = NewsTap()
+        var opened = 0
+        func post() -> Task<Void, Never>? {
+            tap.post {
+                try? await Task.sleep(for: .milliseconds(50))
+                opened += 1
+            }
+        }
+        let first = post()
+        XCTAssertNil(post(), "the second tap while the first opens it")
+        await first?.value
+        XCTAssertEqual(opened, 1)
+        await post()?.value
+        XCTAssertEqual(opened, 2, "a later tap opens it again")
+
+        var after: Task<Void, Never>?
+        await tap.open(read: false, words: { false }, page: {}, post: { after = post() })?.value
+        XCTAssertNotNil(after, "its words never came: the wait lets its own post through")
+        await after?.value
+        XCTAssertEqual(opened, 3)
+    }
 }

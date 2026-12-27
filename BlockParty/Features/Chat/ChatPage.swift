@@ -50,13 +50,11 @@ struct ChatPage: View {
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Report's question, thanks and failure (codebase-health-5 09), on the app's root.
+    @Environment(Reporter.self) private var reporter: Reporter?
     @State private var thread: ChatThread?
     @State private var words = ""
     @State private var pick: PhotosPickerItem?
-    @State private var reporting: ChatMessage?
-    /// Who the ••• is reporting: the friend, or the one picked from a group's list (break-it 05).
-    @State private var reportingPerson: Neighbor?
-    @State private var reported = false
     /// Who Block is asking about: the friend, or someone in a group from a long press.
     @State private var blocking: Neighbor?
     @State private var askingLeave = false
@@ -172,23 +170,6 @@ struct ChatPage: View {
         #if DEBUG
         .onAppear { if let draft = LaunchFlags.value(.chatDraft) { words = draft } }
         #endif
-        .confirmationDialog(reportQuestion, isPresented: reportAsked, titleVisibility: .visible) {
-            ForEach(ReportReason.allCases.filter(\.hides)) { reason in
-                Button(reason.label) { report(reason) }
-            }
-            Button("Cancel", role: .cancel) { reporting = nil; reportingPerson = nil }
-        } message: {
-            // A person's report takes their name, photo and bio, not what they wrote here.
-            if reportingPerson != nil { Text("To report one message, hold it.") }
-        }
-        .alert("Thanks for telling us", isPresented: $reported) {
-            if !isGroup, let other = others.first {
-                Button("Block \(other.firstName)", role: .destructive) { book.act(.block, other) }
-            }
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("We'll look at it. Nobody is told you reported it.")
-        }
         .alert("Block \(blocking?.firstName ?? "")?", isPresented: blockAsked, presenting: blocking) { person in
             Button("Block", role: .destructive) {
                 book.act(.block, person)
@@ -230,16 +211,23 @@ struct ChatPage: View {
         if let tab { tab.close() } else { dismiss() }
     }
 
-    private var reportAsked: Binding<Bool> {
-        Binding { reporting != nil || reportingPerson != nil } set: { if !$0 { reporting = nil; reportingPerson = nil } }
+    /// Report a held message: "Why are you reporting Dale's message?". Block on the thanks blocks who wrote it.
+    private func reportAsk(_ message: ChatMessage, id: String) -> ReportAsk {
+        let who = name(of: message.senderID, fallback: message.sender?.displayName)?
+            .split(separator: " ").first.map(String.init)
+        let writer = others.first { $0.id.lowercased() == message.senderID } ?? message.sender
+        let api = chats.api
+        return ReportAsk(question: who.map { "Why are you reporting \($0)'s message?" } ?? "Why are you reporting this?",
+                         writer: writer, blocked: writer.map { person in { thread?.dropMessages(from: person.id) } }) {
+            try await api.report(message: id, reason: $0)
+        }
     }
 
-    /// The reasons' question names who: "Why are you reporting Dale?", or "Dale's message?" from a hold.
-    private var reportQuestion: String {
-        if let person = reportingPerson { return "Why are you reporting \(person.firstName)?" }
-        let who = reporting.flatMap { name(of: $0.senderID, fallback: $0.sender?.displayName) }?
-            .split(separator: " ").first.map(String.init)
-        return who.map { "Why are you reporting \($0)'s message?" } ?? "Why are you reporting this?"
+    /// Report a person by name, from the •••: their name, photo and bio, not what they wrote here.
+    private func reportAsk(_ person: Neighbor) -> ReportAsk {
+        .person(person, message: "To report one message, hold it.", blocked: { thread?.dropMessages(from: person.id) }) {
+            try await CommunityAPI(.app).reportPerson(person.id, reason: $0)
+        }
     }
 
     private var blockAsked: Binding<Bool> {
@@ -313,8 +301,8 @@ struct ChatPage: View {
         if case .text(let words) = message.content {
             items.append(ChatHeldItem(title: "Copy", icon: "doc.on.doc", red: false) { UIPasteboard.general.string = words })
         }
-        if !mine, message.serverID != nil {
-            items.append(ChatHeldItem(title: "Report", icon: "flag", red: true) { reporting = message })
+        if !mine, let id = message.serverID {
+            items.append(ChatHeldItem(title: "Report", icon: "flag", red: true) { reporter?.asking = reportAsk(message, id: id) })
         }
         if !mine, isGroup, let sender = held.sender {
             items.append(ChatHeldItem(title: "Block \(sender.firstName)", icon: "hand.raised", red: true) { blocking = sender })
@@ -333,7 +321,8 @@ struct ChatPage: View {
     /// by name, then Block or a group's Leave. Flat white, a line under it.
     private func bar(_ thread: ChatThread) -> some View {
         HStack(spacing: 0) {
-            ChatBackButton { dismiss() }
+            BackButton { dismiss() }
+                .padding(.leading, PageMetric.backLead)
             Group {
                 if let card = goingCard {
                     NavigationLink(value: card) { who(opens: true) }
@@ -349,7 +338,7 @@ struct ChatPage: View {
                     who(opens: false)
                 }
             }
-            .padding(.leading, ChatMetric.barFaceLead - ChatMetric.backLead - PageMetric.tapMin)
+            .padding(.leading, max(0, ChatMetric.barFaceLead - PageMetric.backLead - PageMetric.tapMin))
             Spacer(minLength: 0)
             Menu {
                 // A person, by name (break-it 05): a friend's chat reports them, a group asks who. A message is
@@ -358,11 +347,11 @@ struct ChatPage: View {
                     if isGroup, !others.isEmpty {
                         Menu {
                             ForEach(others) { person in
-                                Button(person.displayName) { reportingPerson = person }
+                                Button(person.displayName) { reporter?.asking = reportAsk(person) }
                             }
                         } label: { Label("Report", systemImage: "flag") }
                     } else if let other = others.first {
-                        Button { reportingPerson = other } label: {
+                        Button { reporter?.asking = reportAsk(other) } label: {
                             Label("Report \(other.firstName)", systemImage: "flag")
                         }
                     }
@@ -620,25 +609,6 @@ struct ChatPage: View {
         let k = min(1, ChatMetric.photoUpload / max(image.size.width * image.scale, 1))
         let size = CGSize(width: image.size.width * image.scale * k, height: image.size.height * image.scale * k)
         await thread.send(photo: await image.byPreparingThumbnail(ofSize: size) ?? image)
-    }
-
-    private func report(_ reason: ReportReason) {
-        let person = reportingPerson, id = reporting?.serverID
-        reporting = nil
-        reportingPerson = nil
-        guard person != nil || id != nil else { return }
-        Task {
-            do {
-                if let person {
-                    try await CommunityAPI(.app).reportPerson(person.id, reason: reason)
-                } else if let id {
-                    try await chats.api.report(message: id, reason: reason)
-                }
-                reported = true
-            } catch {
-                problem = FeedStateCopy.retryMessage
-            }
-        }
     }
 
     private func leave() {

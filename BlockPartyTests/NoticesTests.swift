@@ -201,6 +201,10 @@ final class NoticesTests: XCTestCase {
         await notices.refresh(now: now)
         XCTAssertFalse(notices.dot, "Sam's seen is still his")
         XCTAssertNil(keep.stringArray(forKey: Notices.seenKey), "the phone-wide seen went to Sam")
+
+        who = nil   // the server ended the session with the bell up; the page leaves before the list is cleared
+        notices.opened()
+        XCTAssertNil(keep.stringArray(forKey: Notices.seenKey), "Sam's seen went to the next account")
     }
 
     func testAFailedReadKeepsWhatItHadAndOneOverLeaves() async {

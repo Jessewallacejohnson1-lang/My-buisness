@@ -42,3 +42,23 @@ test('the doubled Duluth East game on Dec 29 shows once', async () => {
   assert.deepEqual(rows.map((r) => [r.id, r.status, r.review_reason]),
                    [[kept, 'approved', null], [doubled, 'rejected', 'other']]);
 });
+
+// Town data loop 630: three Bad Habit Events' mentions linked badhabitbrewing.com, a site that does not exist; the
+// brewery's calendar is badhabitbeer.com/events (supabase/migrations/20261227113931_loop_bad_habit_mention_links.sql).
+test("Bad Habit's three mentions open the brewery's own calendar", async () => {
+  const ids = ['4f138db2-1c7e-4c2a-a970-4afc46f62c3c', 'a3831a11-62d7-4c99-b3c0-424bdbf0f1ea', '386dd848-9d3b-4b34-9243-5c1e2acd04e8'];
+  await db.query(`delete from public.club_events where id = any($1)`, [ids]);
+  for (const [i, id] of ids.entries()) {
+    await db.query(`insert into public.club_events (id, title, event_date, status, source_name, source_url)
+        values ($1, $2, '2026-12-30', 'approved', 'Bad Habit Brewing', 'https://www.badhabitbeer.com/events')`, [id, `Bad Habit ${i}`]);
+    await db.query(`insert into public.event_mentions (event_id, source_name, source_url, trust, sure)
+        values ($1, 'Bad Habit Brewing', 'https://badhabitbrewing.com', 'official', true)`, [id]);
+  }
+  await db.query(`insert into public.event_mentions (event_id, source_name, source_url, trust, sure)
+      values ($1, 'Bad Habit Brewing', 'https://www.instagram.com/p/DhTb5-Oj9-8/', 'official', true)`, [ids[0]]);
+  await db.exec(readFileSync(new URL('../migrations/20261227113931_loop_bad_habit_mention_links.sql', import.meta.url), 'utf8'));
+  const { rows } = await db.query(`select source_url, count(*)::int n from public.event_mentions where event_id = any($1)
+                                   group by 1 order by 1`, [ids]);
+  assert.deepEqual(rows.map((r) => [r.source_url, r.n]),
+                   [['https://www.badhabitbeer.com/events', 3], ['https://www.instagram.com/p/DhTb5-Oj9-8/', 1]]);
+});

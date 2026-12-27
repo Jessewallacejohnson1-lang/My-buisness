@@ -139,9 +139,8 @@ struct GroupPage: View {
         static let pillBottom: CGFloat = 1
         static let fadeAbovePill: CGFloat = 23
 
-        /// The glass back and •••: 44 pt, 16 pt in, 5 pt under the status bar, on the picture's line.
+        /// The glass back and •••' room (`TopButton`), the picture 5 pt under the status bar.
         static let circle: CGFloat = 44
-        static let circleGlyph: CGFloat = 17
         static let side: CGFloat = 16
         static let barTop: CGFloat = 5
         /// The picture, the name 14 pt under it in Dubai 30, the line 6 pt under that, the Kinds 12 pt under that.
@@ -563,14 +562,7 @@ struct GroupPage: View {
     /// Apple's glass circles on white, pinned light (taste.md, Chrome over content): back, and the ••• menu.
     private var topBar: some View {
         HStack(spacing: 0) {
-            Button {
-                Haptics.selection()
-                dismiss()
-            } label: {
-                circle("chevron.left")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back")
+            TopBack(.glass()) { dismiss() }
             Spacer(minLength: 0)
             // A turned-down Group has none: `edit_group` refuses it, and there's nothing to share or leave.
             if group.status != .rejected {
@@ -591,24 +583,14 @@ struct GroupPage: View {
                         }
                     }
                 } label: {
-                    circle("ellipsis")
+                    TopCircle(glyph: Image(systemName: "ellipsis"), ground: .glass())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("More")
             }
         }
-        .padding(.horizontal, Metric.side)
-        .padding(.top, Metric.barTop)
+        .padding(.horizontal, PageMetric.backLead)
         .environment(\.colorScheme, .light)
-    }
-
-    private func circle(_ glyph: String) -> some View {
-        Image(systemName: glyph)
-            .font(.glyph(Metric.circleGlyph, weight: .semibold))
-            .foregroundStyle(Hue.ink)
-            .frame(width: Metric.circle, height: Metric.circle)
-            .glassEffect(.regular.interactive(), in: Circle())
-            .environment(\.colorScheme, .light)
     }
 
     /// The picture blurred behind the top, scrolling with the page; none for the grey glyph or under Reduce

@@ -222,8 +222,13 @@ struct NotificationsPage: View {
             // Jesse may have decided your Claim since the last open (business-accounts 04).
             await pill.readClaims()
         }
-        // One found while the page was up was shown on it too.
-        .onDisappear { if looking { inbox.toldAll() } }
+        // One found while the page was up was shown on it too, and an alert's tap opens no second page to say so.
+        .onDisappear {
+            if looking {
+                inbox.toldAll()
+                notices.opened()
+            }
+        }
     }
 
     private func readAlerts() async {

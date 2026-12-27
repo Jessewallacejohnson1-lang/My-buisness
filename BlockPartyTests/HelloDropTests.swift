@@ -870,10 +870,8 @@ final class HelloDropTests: XCTestCase {
     }
 
     func testYourGroupMeetsToday() {
-        var lions = TownGroup(id: "l", name: "Lions Club",
+        let lions = TownGroup(id: "l", name: "Lions Club",
                               meetings: [TownGroup.Meeting(what: "Meeting", day: "2026-10-21", time: "19:00")])
-        XCTAssertNil(message("2026-10-21 09:00", groups: [lions]), "only groups you joined")
-        lions.joined = true
         XCTAssertEqual(message("2026-10-21 09:00", groups: [lions]), "Lions Club meets tonight at 7")
     }
 
@@ -881,7 +879,6 @@ final class HelloDropTests: XCTestCase {
     func testAGroupsRunOutOfTownIsNoHello() {
         var runners = TownGroup(id: "r", name: "St. Cloud River Runners", meetings: [
             TownGroup.Meeting(what: "Old Timers Run/Walk", day: "2026-10-21", time: "10:00", away: true)])
-        runners.joined = true
         XCTAssertNil(message("2026-10-21 09:00", groups: [runners]))
         runners.meetings[0].away = false
         XCTAssertEqual(message("2026-10-21 09:00", groups: [runners]), "St. Cloud River Runners meets today at 10",

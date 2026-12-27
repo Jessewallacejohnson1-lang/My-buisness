@@ -59,7 +59,7 @@ struct DailyEvent: Identifiable {
     }
 
     /// The `when` of its row, else its own `starts` to `ends`.
-    private var ownWhen: EventWhen { when ?? EventWhen(start: starts, end: ends, timed: timed) }
+    var ownWhen: EventWhen { when ?? EventWhen(start: starts, end: ends, timed: timed) }
 
     /// Started and not yet over (`EventWhen.isOn`, the Town card's rule).
     func isOn(_ now: Date) -> Bool { ownWhen.isOn(now) }
@@ -107,12 +107,12 @@ struct DailyEvent: Identifiable {
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
-    /// Another day's when, as Daily's poster says it in yellow: the day short, since the week
-    /// above already names the date, "Sat · 4 PM", or "Saturday" with no clock (Jesse at
-    /// daily-tab 18's Check-in 1). nil for today's, which keeps the Town feed's "Today · 4 PM".
+    /// Another day's when, as Daily's poster says it: the list form with the day short, since the week above
+    /// already names the date, "Tomorrow · 4 PM", "Sat · 4 PM", or "Saturday" with no clock (Jesse at daily-tab 18's
+    /// Check-in 1; "Tomorrow" by his pick A on break-it 43). nil for today's, which keeps the Town feed's "Today · 4 PM".
     func dayLine(now: Date) -> String? {
         guard Town.day(starts) > Town.day(now) else { return nil }
-        return timed ? "\(Town.format(starts, "EEE")) · \(Town.clock(starts))" : Town.format(starts, "EEEE")
+        return ownWhen.listLine(now, far: .weekday, wholeDay: true)
     }
 
     #if DEBUG
@@ -201,6 +201,8 @@ extension DailyEvent {
 final class EventOfTheDay {
     /// nil until the first read lands.
     private(set) var events: [DailyEvent]?
+    /// The picks are this open's: a read has come back or failed, or none was due. The Splash screen waits for it.
+    private(set) var landed = false
     @ObservationIgnored private var readAt: Date?
     /// Numbers each read, so one an account change overtook never lands.
     @ObservationIgnored private var latestRead = 0
@@ -254,6 +256,7 @@ final class EventOfTheDay {
     /// `force`: a pull to refresh reads again even inside `rereadAfter`.
     func refresh(now: Date = Date(), force: Bool = false) async {
         showKept(now: now)
+        defer { landed = true }
         guard force || needsRead(now: now) else { return }
         if let readOut, now.timeIntervalSince(readOut.since) < TownFeed.joinFor {
             await readOut.task.value
@@ -281,6 +284,9 @@ final class EventOfTheDay {
         readOut = nil
     }
 
+    /// The app is back after an hour or more: the open waits for the picks again.
+    func comingForward() { landed = false }
+
     func needsRead(now: Date) -> Bool {
         guard let readAt, let events else { return true }
         // (A failed first read leaves `events` empty and `readAt` nil: read again.)
@@ -295,5 +301,6 @@ final class EventOfTheDay {
         latestRead += 1
         readAt = nil
         readOut = nil
+        landed = false
     }
 }

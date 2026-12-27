@@ -268,6 +268,17 @@ struct EventPage: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
             LeftOff.pageY[item.id] = y
         }
+        // The Attend bar's place (inside-cards 46), a switch and never a size: the inset under it stays as tall.
+        .onScrollGeometryChange(for: BarPlace.self) { [scrolled] in
+            // Back's middle is 0 until it's laid out: no line to count from before.
+            scrolled.backMiddle == 0 ? .foot : Self.barPlace(offset: $0.contentOffset.y,
+                          // The furthest it rests: the container is already inside the insets (measured: an
+                          // Event page under the bar stops at its content less its container, 233 of 1053 - 820).
+                          end: $0.contentSize.height - $0.containerSize.height - $0.contentInsets.top,
+                          titleFoot: scrolled.titleFoot, barFoot: scrolled.backMiddle + EventLook.barTopHalf)
+        } action: { _, place in
+            if place != .between { scrolled.barUp = place == .top }
+        }
         .onScrollGeometryChange(for: CGFloat.self) { $0.visibleRect.maxY - $0.contentInsets.bottom } action: { _, foot in
             visibleBottom = foot
         }
@@ -402,6 +413,10 @@ struct EventPage: View {
                 }
                 .allowsHitTesting(false)
                     .accessibilityHidden(true)
+                // Deeper once the Attend bar is up there, so the Event's name reads over what scrolls under it.
+                if game == nil {
+                    EventBarUpFade(scrolled: scrolled, color: top)
+                }
             }
         }
         .overlay(alignment: .top) {
@@ -1024,6 +1039,7 @@ struct EventPage: View {
             .padding(.top, EventLook.titleTop)
             // Without the flyer's credit, the title still sits where it does under a flyer alone (town-feed 59).
             .padding(.top, swipeFlyer == nil || item.flyerCredit != nil ? 0 : EventLook.creditLine * flyerIn)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).maxY } action: { scrolled.titleFoot = $0 }
 
         let date = Self.dateLine(current)
         let price = Self.priceLine(ages: item.ages, price: item.price)
@@ -1177,6 +1193,7 @@ struct EventPage: View {
                 // Called off, VoiceOver says so with the title: the bar's red pill comes last.
                 .accessibilityValue(item.cancelled ? "Canceled" : "")
                 .padding(.top, EventLook.musicTitleTop)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).maxY } action: { scrolled.titleFoot = $0 }
             musicButtons
         }
     }
@@ -1493,29 +1510,25 @@ struct EventPage: View {
     /// Back, in Apple Invites' round glass over the picture. No calendar button (Jesse, 2026-11-15: "remove calender
     /// in top right corner").
     private var lookButtons: some View {
-        EventGlassButton(glyph: "arrow.left", label: "Back") { dismiss() }
+        TopBack(.dim) { dismiss() }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { scrolled.backMiddle = $0 }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, EventLook.backInset - (MeetupPillStyle.minTarget - EventLook.glass) / 2)
-            .padding(.top, EventLook.glassTop - (MeetupPillStyle.minTarget - EventLook.glass) / 2)
+            .padding(.leading, PageMetric.backLead)
     }
 
     // MARK: Buttons
 
     private var topButtons: some View {
-        HStack(spacing: 0) {
-            Self.circleButton(
-                glyph: Image(systemName: "arrow.left"),
-                label: "Back",
-                onColor: game != nil
-            ) { dismiss() }
+        HStack(spacing: ProfileMetric.glassBoxGap) {
+            TopBack(.team) { dismiss() }
 
             Spacer(minLength: 0)
 
             if !reviewing {
                 // The card's share reveal. 15, not the row's 17: the Reference's share
                 // mark is 14 x 17 pt.
-                Self.circleButton(glyph: Image(systemName: "square.and.arrow.up").font(.sansSemibold(15)), label: "Share",
-                                  onColor: game != nil) {
+                TopButton(glyph: Image(systemName: "square.and.arrow.up").font(.sansSemibold(15)), label: "Share",
+                          ground: .team) {
                     ShareCenter.shared.present(.event(item))
                 }
 
@@ -1524,9 +1537,8 @@ struct EventPage: View {
                 // A game's page keeps it here for good (inside-cards 21), red too.
                 let heart = actions.heart(item)
                 let failures = actions.heartFailureCount(item.id)
-                Self.circleButton(
-                    glyph: HeartPumpGlyph(hearted: heart.isHearted, size: Metric.heart, tint: game != nil ? .white : Hue.ink),
-                    label: "Like", onColor: game != nil, action: toggleHeart)
+                TopButton(glyph: HeartPumpGlyph(hearted: heart.isHearted, size: Metric.heart, tint: .white),
+                          label: "Like", ground: .team, action: toggleHeart)
                     .turnBackShake(failures: failures, shakes: !reduceMotion && heartTappedAt != failures)
                     .accessibilityValue(heart.isHearted ? "Liked" : "Not liked")
                     .accessibilityAddTraits(heart.isHearted ? .isSelected : [])
@@ -1552,12 +1564,11 @@ struct EventPage: View {
                 // "Boys Basketball · 7th Grade" still fits between the buttons, as on the white card.
                 .minimumScaleFactor(0.8)
                 .shadow(color: .black.opacity(onPhoto ? 0.45 : 0), radius: 3, y: 1)
-                .padding(.horizontal, 2 * Metric.tapBox + Metric.inset)
+                .padding(.horizontal, 2 * PageMetric.circle + ProfileMetric.glassBoxGap + Metric.inset)
                 .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, Metric.inset - (Metric.tapBox - Metric.button) / 2)
-        .padding(.top, Metric.buttonTop - (Metric.tapBox - Metric.button) / 2)
+        .padding(.horizontal, PageMetric.backLead)
     }
 
     /// A heart gets the light tap (taste.md, from `RealLifeActions`) and pumps, as on the Town card.
@@ -1566,40 +1577,6 @@ struct EventPage: View {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.5)) {
             actions.toggleHeart(item)
         }
-    }
-
-    /// A white circle with an ink glyph, lifted by the map's floating-button shadow
-    /// (Jesse's pick, 2026-09-26; the Reference's heart is solid white). Not Liquid Glass: glass takes
-    /// its colour from what is under it and went dark with white glyphs over a dark
-    /// photo, even with the scheme pinned (measured 2026-09-26), and chrome never takes
-    /// its colour from what is under it (taste.md).
-    /// The same circle on a business's page in Search (`BusinessPage`).
-    static func circleButton(
-        glyph: some View,
-        label: String,
-        onColor: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            glyph
-                .font(.sansSemibold(17))
-                .foregroundStyle(onColor ? .white : Hue.ink)
-                .frame(width: Metric.button, height: Metric.button)
-                // The shadow on the circle alone: on the whole button it also lands
-                // under each glyph and dulled the old bookmark's yellow to #F8E404. On a game's colors
-                // (`onColor`, game-card 08) the circle is see-through white, as Apple Sports' are.
-                .background {
-                    if onColor {
-                        Circle().fill(.white.opacity(0.14)).overlay(Circle().strokeBorder(.white.opacity(0.14)))
-                    } else {
-                        Circle().fill(Hue.surface).mapFloatShadow()
-                    }
-                }
-                .frame(width: Metric.tapBox, height: Metric.tapBox)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.press(.squish))
-        .accessibilityLabel(label)
     }
 
     // MARK: A game's sheet
@@ -1718,21 +1695,35 @@ struct EventPage: View {
 
     // MARK: The bar
 
+    /// Where the Attend bar goes (inside-cards 46): `between` keeps it where it is, so it never flickers at the line.
+    nonisolated enum BarPlace { case foot, between, top }
+
+    /// Beside Back once the Event's name has gone under it, as the App Store's Get; back at the foot 24 pt before that.
+    /// A page that ends too soon keeps it at the foot, a bounce past its end not counting. Every value in the
+    /// page's own points.
+    nonisolated static func barPlace(offset: CGFloat, end: CGFloat, titleFoot: CGFloat, barFoot: CGFloat) -> BarPlace {
+        guard titleFoot > 0 else { return .foot }
+        let past = min(offset, end) - (titleFoot - barFoot)
+        return past > 0 ? .top : past > -EventLook.barTopSlack ? .between : .foot
+    }
+
     /// Meetup's capsule floating over the page: an Event's faces, send and white Attend (`EventBar`), a game's
     /// RSVP words and its team's Attend as before (`RSVPArea`, inside-cards 21). The send and Invite open what
     /// the top share did. Under it the page fades to its foot, so words never run hard into its edge or the
     /// home bar.
-    private func rsvpBar(_ words: RSVPWords) -> some View {
-        Group {
-            if game == nil {
-                EventBar(item: current, words: words) { ShareCenter.shared.present(.event(item)) }
-            } else {
-                RSVPArea(item: current, words: words, size: .page, yellow: true, tint: game.flatMap { GameMatchup.attend($0) }) {
-                    ShareCenter.shared.present(.event(item))
-                }
-                .padding(.leading, Metric.barWordsInset)
+    @ViewBuilder private func rsvpBar(_ words: RSVPWords) -> some View {
+        // A game's page and an Event's fade to their near-black foot (game-card 08); a no-photo Event's to its
+        // ground's foot.
+        let foot = sun ? Color(hex: musicGround.low) : Hue.gameNight
+        if game == nil {
+            EventBarMover(item: current, words: words, scrolled: scrolled, foot: foot) {
+                ShareCenter.shared.present(.event(item))
             }
-        }
+        } else {
+            RSVPArea(item: current, words: words, size: .page, yellow: true, tint: game.flatMap { GameMatchup.attend($0) }) {
+                ShareCenter.shared.present(.event(item))
+            }
+            .padding(.leading, Metric.barWordsInset)
             .padding(.trailing, Metric.barPillInset)
             // 57 pt at the default text size; larger text grows it rather than spilling out.
             .padding(.vertical, Metric.barPillInset)
@@ -1751,15 +1742,8 @@ struct EventPage: View {
             }
             .padding(.horizontal, Metric.inset)
             .padding(.bottom, Metric.barBottom)
-            .background {
-                // A game's page and an Event's fade to their near-black foot (game-card 08); a no-photo Event's to its
-                // ground's foot.
-                let foot = sun ? Color(hex: musicGround.low) : Hue.gameNight
-                LinearGradient(colors: [foot.opacity(0), foot], startPoint: .top, endPoint: .bottom)
-                    .padding(.top, -Metric.fadeAboveBar)
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
-            }
+            .background { EventBarFade(foot: foot) }
+        }
     }
 
     /// Takes a picture that failed out, so the next takes its place.
@@ -1903,12 +1887,16 @@ struct EventPage: View {
             [first, second?.replacingOccurrences(of: " – ", with: " to ")].compactMap { $0 }.joined(separator: ", ")
         }
 
-        /// Both on one line, as the Event page's centred date line prints them.
-        var oneLine: String { [first, second].compactMap { $0 }.joined(separator: ", ") }
+        /// Both on one line, as the Event page's centred date line prints them, a dot between the day and its hours
+        /// (Jesse's pick A on BP app break-it 43), a comma before "until".
+        var oneLine: String {
+            guard let second else { return first }
+            return first + (second.hasPrefix("until ") ? ", " : " · ") + second
+        }
     }
 
     /// The Event page's one date line (inside-cards 17), Apple Invites' "Sat, 8 Feb, 6:00–8:00 PM" in the
-    /// app's words: the short day, its hours, then how it repeats: "Thu, Nov 19, 6 – 8 PM", "Sun, Nov 8,
+    /// app's words: the short day, its hours, then how it repeats: "Thu, Nov 19 · 6 – 8 PM", "Sun, Nov 8 ·
     /// 9 AM · Every Sunday", "Mon, Nov 16, until Wednesday, November 25". The year past six months off.
     static func dateLine(_ item: FeedCardItem, now: Date = .now) -> FactLines? {
         guard let lines = dayAndHours(item, now: now) else { return nil }
@@ -2109,8 +2097,16 @@ private struct AddToCalendar: UIViewControllerRepresentable {
 }
 
 extension EventPage {
-    /// Whether the page has left its top (`Metric.scrolledAfter`).
-    @Observable final class Scrolled { var on = false }
+    /// Whether the page has left its top (`Metric.scrolledAfter`), and whether its Attend bar is up beside Back
+    /// (`barPlace`).
+    @Observable final class Scrolled {
+        var on = false
+        var barUp = false
+        /// The foot of the Event's name in the page's own coordinates, and Back's middle on the screen: what the bar's
+        /// place is counted from.
+        @ObservationIgnored var titleFoot: CGFloat = 0
+        var backMiddle: CGFloat = 0
+    }
 }
 
 /// A top fade that comes in once the page leaves its top. Its own view, so only it runs again at the switch.
