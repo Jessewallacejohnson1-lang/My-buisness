@@ -1323,8 +1323,18 @@ struct EventBarMover: View {
                 // The whole capsule takes a touch, so one between the words and the pill never reaches
                 // the page under it (rsvp-and-groups 06 found a Group page's link opening that way).
                 .contentShape(Capsule())
-                // Removed, never dimmed: it's glass (swift-traps).
-                .background { if !up { EventBarGlass().transition(.opacity) } }
+                // A little glass, as Meetup's (Jesse at Check-in 2): the words behind it show through blurred and
+                // faint. Apple's Liquid Glass over a white layer that keeps it light, the tab bar's way (TabBar), since
+                // the glass alone darkens over dark content. None beside Back: `.identity`, so the bar stays one view.
+                .glassEffect(up ? .identity : .regular, in: Capsule())
+                .background {
+                    if !up {
+                        Capsule()
+                            .fill(Hue.surface.opacity(Metric.barWhite))
+                            .allowsHitTesting(false)
+                            .transition(.opacity)
+                    }
+                }
                 .padding(.leading, up ? EventLook.barTopLeading : Metric.inset)
                 .padding(.trailing, up ? EventLook.barTopTrailing : Metric.inset)
                 .offset(y: up ? scrolled.backMiddle - middle : 0)
@@ -1359,18 +1369,6 @@ struct EventBarUpFade: View {
             .animation(reduceMotion ? nil : Motion.smooth, value: scrolled.barUp)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-    }
-}
-
-/// The bar's ground: a little glass, as Meetup's (Jesse at Check-in 2): the words behind it show through blurred and
-/// faint. Apple's Liquid Glass over a white layer that keeps it light, the tab bar's way (TabBar), since the glass
-/// alone darkens over dark content.
-struct EventBarGlass: View {
-    var body: some View {
-        Capsule()
-            .fill(Hue.surface.opacity(EventPage.Metric.barWhite))
-            .overlay { Color.clear.glassEffect(.regular, in: Capsule()) }
-            .allowsHitTesting(false)
     }
 }
 
