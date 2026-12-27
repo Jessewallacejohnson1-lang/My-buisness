@@ -421,6 +421,27 @@ final class NewEventTests: XCTestCase {
         XCTAssertEqual(server.requests.last?.url?.lastPathComponent, "get_event_card")
     }
 
+    /// An Event page's and a Profile's reads too: a sample's id is answered empty, never sent (BP app backlog 145).
+    func testAMadeUpIDIsNeverSent() async throws {
+        let server = FakeServer()
+        let db = Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send)
+        let api = CommunityAPI(db)
+        func readAll(_ id: String) async {
+            _ = await api.parts(event: id)
+            _ = await api.morePlaces(event: id)
+            _ = await api.playerStats(event: id)
+            _ = try? await api.eventGoing(id)
+            _ = try? await api.personPosts(id)
+            _ = try? await ProfileAPI(db).getProfile(id)
+        }
+        await readAll("sample-swap")
+        XCTAssertTrue(server.requests.isEmpty, "a made-up id: no read")
+        let going = try await api.eventGoing("sample-swap")
+        XCTAssertEqual(going, [], "empty, not a failure")
+        await readAll("3F2504E0-4F89-11D3-9A0C-0305E82C3301")
+        XCTAssertEqual(server.requests.count, 6, "a real one asks each time")
+    }
+
     // MARK: New post (town-feed 29)
 
     func testPostLightsUpWithWordsOrAPhoto() {

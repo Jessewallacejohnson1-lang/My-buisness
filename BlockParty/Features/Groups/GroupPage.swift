@@ -67,6 +67,8 @@ struct GroupPage: View {
     @State private var calendar = GroupCalendar.Read()
     /// `get_group_calendar` has answered, so When you meet opens on its rule, not blank (BP app backlog 20).
     @State private var calendarRead = false
+    /// Both of its reads have answered; until then the Calendar's page reads again as it opens (BP app break-it 54).
+    @State private var calendarWhole = false
     @State private var newEvent = false
     /// The day New event opens on: a day on Coming up's week, or today from Plan an Event; nil for its usual time.
     @State private var newEventDay: Date?
@@ -495,10 +497,12 @@ struct GroupPage: View {
             calendar.rule = group.isAdmin && !empty ? sample.rule : nil
             calendar.takesOff = group.isAdmin ? Set(events.map(\.id)) : []
             calendarRead = true
+            calendarWhole = true
             return
         }
         #endif
         let read = await groups.calendar(group.id)
+        if read.events != nil, read.calendar != nil { calendarWhole = true }
         if let found = read.events { events = found }
         if let read = read.calendar {
             calendar = read
@@ -1199,6 +1203,7 @@ struct GroupPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: events)
+        .task { if !calendarWhole { await loadCalendar() } }
         .sheet(isPresented: $settingMeets) {
             GroupMeetsSheet(group: group, rule: calendar.rule, places: places) { schedule, place in
                 var met = group

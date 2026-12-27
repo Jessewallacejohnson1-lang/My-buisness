@@ -317,7 +317,7 @@ struct PostPage: View {
 
     var body: some View {
         let folded = feed?.hides.undo?.id == post.id
-        let gone = feed?.hides.isHidden(id: post.id, host: "") == true
+        let gone = feed?.hides.isHidden(post) == true
         ZStack(alignment: .top) {
             Hue.paper.ignoresSafeArea()
             ScrollView {

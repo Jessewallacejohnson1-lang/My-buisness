@@ -564,6 +564,25 @@ final class FriendsBookTests: XCTestCase {
         XCTAssertNil(b.failures["Sam Rivera"], "said in words, not shaken")
     }
 
+    /// The Town feed hears of a Block or an Unblock only once the server took it (BP app backlog 145).
+    func testABlockThatWentTellsTheFeed() async throws {
+        let server = Server()
+        let b = book(server)
+        var told: [String] = []
+        b.blockChanged = { told.append("\($0) \($1)") }
+        let sam = Self.person("Sam", .friends)
+        server.failing = URLError(.notConnectedToInternet)
+        b.act(.block, sam)
+        try await waitWhile(b.problem == nil)
+        XCTAssertEqual(told, [], "one that didn't go changes nothing")
+        server.failing = nil
+        b.act(.block, sam)
+        try await waitWhile(told.isEmpty)
+        b.act(.unblock, sam)
+        try await waitWhile(told.count < 2)
+        XCTAssertEqual(told, ["Sam true", "Sam false"])
+    }
+
     func testTheBlockedListUnblocksAtOnce() async {
         let server = Server()
         server.blocked = [Self.person("Hank", .blocked), Self.person("Tess", .blocked)]

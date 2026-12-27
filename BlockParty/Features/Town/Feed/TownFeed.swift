@@ -239,7 +239,7 @@ final class TownFeed {
                 card.game = game
                 return TownFeedEntry(card: card, leavesAt: entry.leavesAt)
             case .news(let news): return hides.isHidden(id: news.id, host: news.place) ? nil : entry
-            case .post(let post): return hides.isHidden(id: post.id, host: "") ? nil : entry
+            case .post(let post): return hides.isHidden(post) ? nil : entry
             }
         }
     }
@@ -535,6 +535,13 @@ final class TownFeed {
         await readAgain(at: now, freshOrder: false)
     }
 
+    /// A neighbor blocked or unblocked: their posts go or may come back, and the list, with the one kept on the phone,
+    /// is read again for their Events' cards. Never joins a read already out: it left before the block.
+    func blockChanged(_ id: String, _ blocked: Bool, at now: Date = Date()) async {
+        hides.blockChanged(id, blocked)
+        await readAgain(at: now, freshOrder: false)
+    }
+
     /// Retry, a new account: the new order, whatever is on screen. With no list, the skeleton shows
     /// while it reads; a quiet read (`refresh`) keeps the retry up instead (town-feed 47).
     func reload(at now: Date = Date()) async {
@@ -613,8 +620,11 @@ final class TownFeed {
                 // Scrolled down, a card the read no longer has (called off, say) keeps its place,
                 // marked to leave at the top with the finished ones. At the top one on screen stays, and goes with a
                 // read once it is off it; one below the screen goes now, which moves nothing you see.
+                // A neighbor you blocked goes now, wherever you are: their Friends Event is one the read no longer has.
                 entries = entries?.compactMap {
-                    byID[$0.id] ?? (holding ? TownFeedEntry(item: $0.item, leavesAt: min($0.leavesAt, now))
+                    if byID[$0.id] == nil, let host = $0.card?.host, host.targetType == .profile,
+                       hides.blockedIDs.contains(host.targetId) { return nil }
+                    return byID[$0.id] ?? (holding ? TownFeedEntry(item: $0.item, leavesAt: min($0.leavesAt, now))
                                         : onScreen[$0.id] != nil ? $0 : nil)
                 }
             }

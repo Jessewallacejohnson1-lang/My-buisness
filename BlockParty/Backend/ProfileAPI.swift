@@ -27,6 +27,7 @@ struct ProfileAPI {
     /// One profile's page extras (`get_profile`), yours or a neighbour's; nil for someone you
     /// may not find. Only a real account may ask.
     func getProfile(_ userId: String) async throws -> ProfileExtras? {
+        guard !db.madeUp(userId) else { return nil }
         let rows: [ProfileExtras] = try Supabase.decode(await db.rpc("get_profile", ["p_user": userId]))
         return rows.first
     }

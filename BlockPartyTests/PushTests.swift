@@ -94,18 +94,20 @@ final class PushTests: XCTestCase {
         let delegate = PushDelegate()
         nonisolated(unsafe) let unsafeNote = note, unsafeResponse = response
         let tapped = expectation(description: "tap answered"), shown = expectation(description: "alert answered")
-        DispatchQueue.global().async {
+        // The alert first: the tap hands the host app's shell a page to open, which can hold the main thread before a
+        // later answer (backlog 145's guess at why GitHub sometimes never saw the alert's).
+        DispatchQueue.global(qos: .userInitiated).async {
+            delegate.userNotificationCenter(.current(), willPresent: unsafeNote) { _ in
+                XCTAssertTrue(Thread.isMainThread); shown.fulfill()
+            }
             delegate.userNotificationCenter(.current(), didReceive: unsafeResponse) {
                 XCTAssertTrue(Thread.isMainThread)
                 // Read before the host app's shell takes it on its next turn (`RootView.openTap`).
                 MainActor.assumeIsolated { XCTAssertEqual(Push.taps.waiting, .you) }
                 tapped.fulfill()
             }
-            delegate.userNotificationCenter(.current(), willPresent: unsafeNote) { _ in
-                XCTAssertTrue(Thread.isMainThread); shown.fulfill()
-            }
         }
-        // 10 s: the answers come at once on the Mac, but GitHub's machine passed 2 s twice (FLAKY.md, 2026-12-23).
+        // 10 s: the answers come at once on the Mac, but GitHub's machine passed 2 s twice (FLAKY.md, 2026-12-27).
         await fulfillment(of: [tapped, shown], timeout: 10)
     }
 

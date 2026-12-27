@@ -908,8 +908,9 @@ struct NeighborPage: View {
         .onChange(of: book.relation(neighbor) == .blocked) { _, gone in
             if gone { dismiss() }
         }
-        .onAppear { book.screenOpened() }
-        .onDisappear { book.screenClosed() }
+        // Follow is a row in their •••, so the page itself says when one is refused.
+        .onAppear { book.screenOpened(); actions.followOpened(follow) }
+        .onDisappear { book.screenClosed(); actions.followClosed(follow) }
         .task(id: book.relation(neighbor)) { await read() }
     }
 

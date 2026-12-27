@@ -10,7 +10,8 @@ import XCTest
 @MainActor
 final class ProfilePostsTests: XCTestCase {
     private let server = FakeServer()
-    private lazy var api = CommunityAPI(Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+    private static let me = "3F2504E0-4F89-11D3-9A0C-0305E82C3301"
+    private lazy var api = CommunityAPI(Supabase(auth: FakeTokenProvider(userId: Self.me), send: server.send))
 
     private static let rows = """
     [{"id":"p1","title":"Downtown was packed tonight","created_at":"2026-12-20T15:00:00+00:00",
@@ -28,14 +29,15 @@ final class ProfilePostsTests: XCTestCase {
     func testYourPostsAskForYouAndKeepTheFeedsPosts() async throws {
         server.answers["rpc/get_person_posts"] = .init(body: Self.rows)
         let posts = try await api.personPosts()
-        XCTAssertEqual(try asked(), "me")
+        XCTAssertEqual(try asked(), Self.me)
         XCTAssertEqual(posts.map(\.id), ["p1", "p2"], "newest first, as the server sends them")
         XCTAssertEqual(posts.map(\.friendsOnly), [false, true])
     }
 
     func testANeighboursPostsAskForThem() async throws {
-        _ = try await api.personPosts("sam")
-        XCTAssertEqual(try asked(), "sam")
+        let sam = "3F2504E0-4F89-11D3-9A0C-0305E82C3302"
+        _ = try await api.personPosts(sam)
+        XCTAssertEqual(try asked(), sam)
     }
 
     func testAFailedReadKeepsWhatItHadAndSaysSo() async {
