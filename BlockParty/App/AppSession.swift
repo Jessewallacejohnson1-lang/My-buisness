@@ -213,9 +213,8 @@ final class AppSession {
             profile.accountChanged()
             // A first launch makes its account after the shell appears: today's open.
             if old == nil, signedIn { recordOpen() }
-            // The feed reads again for who's going as this account sees it. The launch's saved account coming in is not
-            // a new order: once the Splash screen has lifted, its cards keep their places (BP app backlog 138).
-            reads.append(Task { await old == nil ? townFeed.reread() : townFeed.reload() })
+            // The feed reads again for who's going as this account sees it.
+            reads.append(Task { await townFeed.reload() })
             reads.append(Task { await you.refresh() })
             // Whether you're in each Group, and your asks, this account's.
             reads.append(Task { await groups.read() })
