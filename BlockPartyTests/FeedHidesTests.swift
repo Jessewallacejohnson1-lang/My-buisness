@@ -79,6 +79,7 @@ final class FeedHidesTests: XCTestCase {
         var list = [event("e1", by: "sam"), event("e2", by: "mary"), event("e3", by: "ann")]
         let feed = TownFeed(read: { list })
         await feed.refresh()
+        feed.uncover()
         feed.scrolled(to: 640, at: .now)
         XCTAssertTrue(feed.holding)
         list = [event("e3", by: "ann")]
