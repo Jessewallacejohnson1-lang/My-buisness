@@ -73,6 +73,9 @@ final class FeedHides {
         return hiddenIDs.contains(id) || (!host.isEmpty && mutedNames.contains(host))
     }
 
+    /// What the lists move on as a card leaves.
+    var gone: Set<String> { hiddenIDs.union(blockedIDs) }
+
     func isHidden(_ post: TownPost) -> Bool {
         blockedIDs.contains(post.poster.id) || isHidden(id: post.id, host: "")
     }

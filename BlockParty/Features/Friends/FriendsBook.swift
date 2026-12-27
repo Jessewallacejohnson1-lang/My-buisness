@@ -394,6 +394,7 @@ final class FriendsBook {
         Haptics.light()
         withAnimation(.easeInOut(duration: RealLifeActions.flip)) { chosen[person.id] = shown }
         writing.insert(person.id)
+        let asker = account()
         Task {
             do {
                 let answer = try await write(action, person.id)
@@ -402,7 +403,8 @@ final class FriendsBook {
                 if ask, answer == .sent { PushAsk.shared.reached(.friend(name: person.displayName)) }
                 // Blocked: off the hello pill and the bell at once, as off every list (hello-drop 06).
                 if answer == .blocked { HelloInbox.shared.forget(person.id) }
-                if action == .block || action == .unblock { blockChanged(person.id, answer == .blocked) }
+                // Only for the account that asked: the next one's feed keeps them.
+                if action == .block || action == .unblock, account() == asker { blockChanged(person.id, answer == .blocked) }
                 withAnimation(.easeInOut(duration: RealLifeActions.flip)) { chosen[person.id] = answer }
                 // Into the kept contacts answer, so a later open of Contacts doesn't offer Add again (break-it 22).
                 if let keep, let account = account() { ContactsKept.note([person.id: answer], account: account, keep: keep) }

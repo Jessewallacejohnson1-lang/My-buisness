@@ -89,7 +89,10 @@ final class AppSession {
         self.searchModel = searchModel
         calendar = searchModel.calendar
         self.friendsBook = friendsBook
-        friendsBook.blockChanged = { [weak townFeed] id, blocked in Task { await townFeed?.blockChanged(id, blocked) } }
+        friendsBook.blockChanged = { [weak townFeed, weak calendar = searchModel.calendar] id, blocked in
+            calendar?.reread()
+            Task { await townFeed?.blockChanged(id, blocked) }
+        }
         self.you = you
         self.likes = likes
         self.eventOfTheDay = eventOfTheDay

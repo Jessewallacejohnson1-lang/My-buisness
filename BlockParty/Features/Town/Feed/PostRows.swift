@@ -65,6 +65,6 @@ struct PostRows: View {
             }
         }
         .animation(Motion.sheet, value: feed?.hides.undo)
-        .animation(Motion.sheet, value: feed?.hides.hiddenIDs)
+        .animation(Motion.sheet, value: feed?.hides.gone)
     }
 }

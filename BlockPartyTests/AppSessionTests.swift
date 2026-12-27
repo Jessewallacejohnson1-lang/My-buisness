@@ -75,6 +75,9 @@ final class AppSessionTests: XCTestCase {
             }(), phone: phone)
     }
 
+    /// A Profile's read asks only for a real account id (BP app backlog 145).
+    private static let real = "3f2504e0-4f89-11d3-9a0c-0305e82c3301"
+
     private func signIn(_ id: String) {
         auth.userId = id
         auth.token = "token-\(id)"
@@ -396,7 +399,7 @@ final class AppSessionTests: XCTestCase {
     /// Profile reads through the client it is handed, as the account on it, and its sign-out is
     /// the one it is handed.
     func testProfileGoesThroughTheClientItIsHanded() async {
-        signIn("b")
+        signIn(Self.real)
         var signedOut = false
         let model = ProfileModel(supabase: Supabase(auth: auth, send: server.send), signOut: { signedOut = true })
         await model.load()
@@ -405,14 +408,14 @@ final class AppSessionTests: XCTestCase {
         // Its row first, then the counts and the Business & networking Going together (onboarding-fixes 08).
         XCTAssertEqual(functions(from: 0).first, "town_profiles")
         XCTAssertEqual(Set(functions(from: 0)), ["town_profiles", "get_profile", "event_rsvps"])
-        XCTAssertEqual(Set(server.requests.map { $0.value(forHTTPHeaderField: "Authorization") }), ["Bearer token-b"])
+        XCTAssertEqual(Set(server.requests.map { $0.value(forHTTPHeaderField: "Authorization") }), ["Bearer token-\(Self.real)"])
         XCTAssertTrue(signedOut)
     }
 
     /// Your counts hold their place while `get_profile` is out, and let go when it answers or fails,
     /// never staying up; the quiet account never asks, so it never waits (BP app profile-middle).
     func testProfileCountsWaitOnlyWhileTheirReadIsOut() async {
-        signIn("b")
+        signIn(Self.real)
         server.answers["rpc/get_profile"] = .init(body: #"[{"bio":null,"cover_url":null,"friends":3,"group_ids":[],"both_going":[],"following":2}]"#)
         let answered = ProfileModel(supabase: Supabase(auth: auth, send: server.send), phone: phone)
         XCTAssertTrue(answered.countsLoading)

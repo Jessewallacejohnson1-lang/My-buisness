@@ -107,7 +107,7 @@ final class PushTests: XCTestCase {
                 tapped.fulfill()
             }
         }
-        // 10 s: the answers come at once on the Mac, but GitHub's machine passed 2 s twice (FLAKY.md, 2026-12-23).
+        // 10 s: the answers come at once on the Mac, but GitHub's machine passed 2 s twice (FLAKY.md, 2026-12-27).
         await fulfillment(of: [tapped, shown], timeout: 10)
     }
 

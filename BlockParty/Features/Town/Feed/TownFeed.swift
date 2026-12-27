@@ -620,8 +620,11 @@ final class TownFeed {
                 // Scrolled down, a card the read no longer has (called off, say) keeps its place,
                 // marked to leave at the top with the finished ones. At the top one on screen stays, and goes with a
                 // read once it is off it; one below the screen goes now, which moves nothing you see.
+                // A neighbor you blocked goes now, wherever you are: their Friends Event is one the read no longer has.
                 entries = entries?.compactMap {
-                    byID[$0.id] ?? (holding ? TownFeedEntry(item: $0.item, leavesAt: min($0.leavesAt, now))
+                    if byID[$0.id] == nil, let host = $0.card?.host, host.targetType == .profile,
+                       hides.blockedIDs.contains(host.targetId) { return nil }
+                    return byID[$0.id] ?? (holding ? TownFeedEntry(item: $0.item, leavesAt: min($0.leavesAt, now))
                                         : onScreen[$0.id] != nil ? $0 : nil)
                 }
             }

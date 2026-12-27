@@ -67,6 +67,25 @@ final class FeedHidesTests: XCTestCase {
                                                     leavesAt: .distantFuture)))
     }
 
+    /// Their Friends Event, which the read after the block no longer has, goes though Town is scrolled down; a card
+    /// called off the same moment keeps its place (BP app backlog 145).
+    func testABlockTakesTheirFriendsEventOutWhileScrolledDown() async {
+        func event(_ id: String, by who: String) -> TownFeedEntry {
+            var card = FeedCardItem(id: id, title: id, dateChip: "", metaLine: "", image: .fallback, recurrence: nil,
+                                    goingCount: 0, goingAvatars: [], likeCount: 0, isLiked: false, isJoined: false)
+            card.host = FollowRow(targetType: .profile, targetId: who, name: who, kind: nil, picture: nil, pictureKind: nil)
+            return TownFeedEntry(card: card, leavesAt: .distantFuture)
+        }
+        var list = [event("e1", by: "sam"), event("e2", by: "mary"), event("e3", by: "ann")]
+        let feed = TownFeed(read: { list })
+        await feed.refresh()
+        feed.scrolled(to: 640, at: .now)
+        XCTAssertTrue(feed.holding)
+        list = [event("e3", by: "ann")]
+        await feed.blockChanged("sam", true)
+        XCTAssertEqual(feed.entries?.map(\.id), ["e2", "e3"])
+    }
+
     func testNotInterestedFoldsTheCardToItsUndoLineThenItGoesAndIsSent() async {
         let chooser = FeedChooser()
         let hides = newHides(chooser)

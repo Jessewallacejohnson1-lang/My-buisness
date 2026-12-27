@@ -275,9 +275,10 @@ final class SupabaseRequestTests: XCTestCase {
     }
 
     func testWhosGoingAsksForThatEvent() async throws {
-        let people = try await community.eventGoing("e1")
+        let event = "3F2504E0-4F89-11D3-9A0C-0305E82C3301"
+        let people = try await community.eventGoing(event)
         XCTAssertEqual(last.url!.absoluteString, "\(rest)/rpc/get_event_going")
-        XCTAssertEqual(lastBody, ["p_event": "e1"])
+        XCTAssertEqual(lastBody, ["p_event": event])
         XCTAssertTrue(people.isEmpty)
     }
 
