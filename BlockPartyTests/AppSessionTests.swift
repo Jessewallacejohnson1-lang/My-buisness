@@ -349,6 +349,23 @@ final class AppSessionTests: XCTestCase {
         XCTAssertEqual(session.searchModel.groups.map(\.name), ["St. Joe Lions"], "an edit, on Search at once")
     }
 
+    /// The day's hello says the meetings of the Groups you're in now: one joined since the last read is in, one left is
+    /// out (BP app codebase-health-5 05).
+    func testTheHellosGroupsAreTheOnesYoureInNow() async {
+        signIn("a")
+        var lions = TownGroup(id: "lions", name: "Lions Club")
+        lions.joined = true
+        let quilts = TownGroup(id: "quilts", name: "Quilters")
+        let session = session(groups: [lions, quilts])
+        await session.groups.read()
+        let hello = HelloPill.Reads.live(you: session.you, groups: session.groups, townFeed: session.townFeed,
+                                         friendsBook: session.friendsBook, supabase: Supabase(auth: auth, send: server.send))
+        XCTAssertEqual(hello.day().groups.map(\.id), ["lions"])
+        session.actions.toggleMember(quilts)
+        session.actions.toggleMember(lions)
+        XCTAssertEqual(hello.day().groups.map(\.id), ["quilts"])
+    }
+
     /// The shell's real models, not stand-ins, handed the session's one client: after a switch
     /// every one's reads arrive at the fake server as the new account, so none goes around the
     /// session to the live network or the last account's token.

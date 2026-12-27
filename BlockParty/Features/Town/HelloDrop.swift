@@ -215,7 +215,7 @@ enum HelloDrop {
     /// your last open, then today's, the weekend's (Thu to Sun) and the week's count. A count that
     /// would say `yesterday`'s words gives way to the next one down (hello-drop 08). nil when the
     /// Town has nothing coming this week, or every count would repeat. `going` is your Going,
-    /// `town` the Town feed's cards as the screen shows them.
+    /// `groups` the Groups you're in (`GroupsModel.yours`), `town` the Town feed's cards as the screen shows them.
     static func message(now: Date, lastSeen: Date?, going: [DailyEvent], groups: [TownGroup],
                         town: [DailyEvent], news: [TownNews] = [], waiting: Message? = nil,
                         yesterday: String = "") -> Message? {
@@ -229,7 +229,7 @@ enum HelloDrop {
             let at = event.timed && !event.isOn(now) ? " at \(clock(event.starts))" : ""
             return Message(text: "\(event.item.title) is today\(at)", target: .event(event.item))
         }
-        let meetings = groups.filter(\.joined).compactMap { group in
+        let meetings = groups.compactMap { group in
             group.meetings.first { $0.day == today && $0.away != true }.map { (group, $0) }
         }
         if let (group, meeting) = meetings.first {
