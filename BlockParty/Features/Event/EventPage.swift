@@ -1501,7 +1501,7 @@ struct EventPage: View {
     // MARK: Buttons
 
     private var topButtons: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: ProfileMetric.glassBoxGap) {
             TopBack(.team) { dismiss() }
 
             Spacer(minLength: 0)
@@ -1546,7 +1546,7 @@ struct EventPage: View {
                 // "Boys Basketball · 7th Grade" still fits between the buttons, as on the white card.
                 .minimumScaleFactor(0.8)
                 .shadow(color: .black.opacity(onPhoto ? 0.45 : 0), radius: 3, y: 1)
-                .padding(.horizontal, 2 * Metric.tapBox + Metric.inset)
+                .padding(.horizontal, 2 * PageMetric.circle + ProfileMetric.glassBoxGap + Metric.inset)
                 .accessibilityHidden(true)
             }
         }
