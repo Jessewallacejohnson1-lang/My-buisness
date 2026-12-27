@@ -881,10 +881,10 @@ final class OnboardingStore {
     }
 }
 
-/// Shut while a step slides in: Next, Skip and Not now take no tap till the slide ends, so a fast double tap answers
-/// one step only. Next sits in one spot from step to step, and its second tap pressed the next step's button before
-/// that step was seen: Apple's contacts or alerts question with no reason shown, or Schools skipped (BP app break-it
-/// 17). A time, not a flag, so nothing can leave it shut: `limit` opens it when a slide never says it ended. The slide's
+/// Shut while a step slides in: Next, Skip, Not now and Back take no tap till the slide ends, so a fast double tap
+/// answers one step only. Next sits in one spot from step to step, and its second tap pressed the next step's button
+/// before that step was seen: Apple's contacts or alerts question with no reason shown, or Schools skipped; Back's
+/// signed out on the first question (BP app break-it 17). A time, not a flag, so nothing can leave it shut: `limit` opens it when a slide never says it ended. The slide's
 /// own end opens it, as a slow phone draws the step before the slide starts, and the second tap waited that out.
 struct SlideLock {
     static let limit: TimeInterval = 1.5
@@ -1206,7 +1206,7 @@ struct OnboardingFlow: View {
 
             HStack(spacing: 4) {
                 // The shared chevron (break-it 39); its spot stays with the dashes (onboarding 76).
-                BackButton(ink: screen.deep || screen.typed ? .white : Hue.ink, action: go { flow.back() })
+                BackButton(ink: screen.deep || screen.typed ? .white : Hue.ink, action: once(go { flow.back() }))
                     // Not while Log in or Create account waits on the server: its answer moves on.
                     .disabled(form.busy || form.signingIn || flow.closing)
                     // On the first question it signs out, so VoiceOver says so.
@@ -1639,7 +1639,7 @@ struct OnboardingFlow: View {
         Task { await flow.signIn(way, on: here) }
     }
 
-    /// A move between steps, on the slide's timing. Next, Skip and Not now take no tap till it ends (`SlideLock`).
+    /// A move between steps, on the slide's timing. Next, Skip, Not now and Back take no tap till it ends (`SlideLock`).
     private func go(_ move: @escaping () -> Void) -> () -> Void {
         {
             naming = nil
@@ -1652,7 +1652,7 @@ struct OnboardingFlow: View {
         }
     }
 
-    /// A tap on Skip, Not now or No thanks: nothing while a step slides in (`SlideLock`).
+    /// A tap on Skip, Not now, No thanks or Back: nothing while a step slides in (`SlideLock`).
     private func once(_ action: @escaping () -> Void) -> () -> Void {
         { if sliding.open() { action() } }
     }

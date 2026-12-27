@@ -1,9 +1,9 @@
 //
 //  OnboardingDoubleTapTests.swift
-//  Block Party — a fast double tap on onboarding's Next answers one step only (BP app break-it 17). The pill sits in
+//  Block Party — a fast double tap on onboarding's Next or Back answers one step only (BP app break-it 17). The pill sits in
 //  the same spot from step to step, and its second tap used to press the next step's button while that step slid in:
 //  Follow any schools? was skipped unseen, and its Skip asked Apple for contacts before Find your friends had shown
-//  why (ONBOARDING.md: permissions are asked in context).
+//  why (ONBOARDING.md: permissions are asked in context). Back's second tap on the first question signed out.
 //
 //  Run on the "BlockParty Tests" simulator, never the screenshot one (`sim-guard.sh`).
 //
@@ -63,5 +63,22 @@ final class OnboardingDoubleTapTests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         XCTAssertFalse(ContactsPrompt.isUp, "the second tap asked for contacts while Find your friends slid in")
         XCTAssertTrue(notNow.exists, "the second tap left Find your friends")
+    }
+
+    /// Back on the second question, twice: the name page comes up and stays, where Back is Log out. One tap there still
+    /// goes to the Welcome.
+    func testADoubleTapOnBackStopsOnTheFirstQuestion() {
+        let app = launch(on: "color")
+        let back = app.buttons["Back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 15), "no Back on the color page")
+
+        back.doubleTap()
+        let logOut = app.buttons["Log out"], welcome = app.buttons["Already have an account? Log in"]
+        XCTAssertTrue(logOut.waitForExistence(timeout: 3), "never reached the name page")
+        XCTAssertFalse(welcome.waitForExistence(timeout: 1), "the second tap signed out to the Welcome")
+        XCTAssertTrue(logOut.exists, "the second tap left the name page")
+
+        logOut.tap()
+        XCTAssertTrue(welcome.waitForExistence(timeout: 3), "one tap on Log out didn't reach the Welcome")
     }
 }
