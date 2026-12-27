@@ -884,11 +884,22 @@ final class OnboardingStore {
 /// Shut while a step slides in: Next, Skip and Not now take no tap till the slide ends, so a fast double tap answers
 /// one step only. Next sits in one spot from step to step, and its second tap pressed the next step's button before
 /// that step was seen: Apple's contacts or alerts question with no reason shown, or Schools skipped (BP app break-it
-/// 17). A time, not a flag, so nothing can leave it shut.
+/// 17). A time, not a flag, so nothing can leave it shut: `limit` opens it when a slide never says it ended. The slide's
+/// own end opens it, as a slow phone draws the step before the slide starts, and the second tap waited that out.
 struct SlideLock {
+    static let limit: TimeInterval = 1.5
     private(set) var opens = Date.distantPast
+    private var began = Date.distantPast
 
-    mutating func shut(for seconds: TimeInterval, from now: Date = .now) { opens = now.addingTimeInterval(seconds) }
+    mutating func shut(from start: Date = .now) {
+        began = start
+        opens = start.addingTimeInterval(Self.limit)
+    }
+
+    /// The slide that began at `start` ended: open, but never sooner than its own length. A later slide keeps it shut.
+    mutating func ended(_ start: Date, length: TimeInterval) {
+        if start == began { opens = start.addingTimeInterval(length) }
+    }
 
     func open(at now: Date = .now) -> Bool { now >= opens }
 }
@@ -1632,8 +1643,11 @@ struct OnboardingFlow: View {
         {
             naming = nil
             // The slide's length with Reduce Motion too: its 0.2 s fade is shorter than a double tap.
-            sliding.shut(for: Self.slideTime)
-            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Self.slide) { move() }
+            let start = Date.now
+            sliding.shut(from: start)
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Self.slide) { move() } completion: {
+                sliding.ended(start, length: Self.slideTime)
+            }
         }
     }
 
