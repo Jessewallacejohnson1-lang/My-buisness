@@ -542,6 +542,12 @@ final class TownFeed {
         await readAgain(at: now, freshOrder: true)
     }
 
+    /// The launch's saved account came in: a read of its own, never one already out for no account, that lands as any
+    /// other does (`land`): the new order while the Splash screen covers the list, in place after.
+    func reread(at now: Date = Date()) async {
+        await readAgain(at: now, freshOrder: false)
+    }
+
     /// Pull to refresh: what you just saw goes up first, so the new order knows it, without holding
     /// the read up on a bad network. `beside`: the reads the column draws from beside the list, in before the new
     /// order lands and takes them with it.

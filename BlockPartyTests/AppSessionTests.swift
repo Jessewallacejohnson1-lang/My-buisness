@@ -34,6 +34,8 @@ final class AppSessionTests: XCTestCase {
 
     /// The day every read's Events are on.
     private var eventDay = "2026-10-12"
+    /// The Town's Events, in the order the next read answers.
+    private var townIDs = ["e1"]
 
     private func event(_ id: String, going: Bool = false) -> UpcomingEvent {
         UpcomingEvent(id: id, title: "Trivia night", eventDate: eventDay, startTime: "7 PM", location: nil,
@@ -49,7 +51,7 @@ final class AppSessionTests: XCTestCase {
             actions: actions,
             townFeed: TownFeed(read: {
                 let who = try await self.read("get_town_feed")
-                return [TownFeedEntry(card: FeedCardItem(self.event("e1", going: who == "a")), leavesAt: .distantFuture)]
+                return self.townIDs.map { TownFeedEntry(card: FeedCardItem(self.event($0, going: who == "a")), leavesAt: .distantFuture) }
             }, actions: actions),
             searchModel: SearchModel(supabase: Supabase(auth: auth, send: server.send), defaults: phone, actions: actions),
             friendsBook: FriendsBook(read: { [] }, readDot: { _ = try await self.read("friends_dot"); return true },
@@ -194,6 +196,30 @@ final class AppSessionTests: XCTestCase {
         XCTAssertEqual(session.townFeed.views.unsent.map(\.itemID), ["e1"])
         XCTAssertNotNil(phone.object(forKey: HelloInbox.seenKey))
         XCTAssertEqual(session.you.going?.map(\.id), ["going-a"])
+    }
+
+    /// The saved account comes in as the app opens: under the Splash screen its read is the new order; once that has
+    /// lifted, the cards keep their places and only read as this account sees them (BP app backlog 138). Another account's
+    /// own order lands whenever it comes.
+    func testTheSavedAccountMovesNoCardOnceTownShows() async {
+        auth.userId = nil
+        townIDs = ["e1", "e2"]
+        let session = session()
+        await session.townFeed.refresh()
+
+        signIn("a")
+        townIDs = ["e2", "e1"]
+        await session.accountChanged(from: nil, to: "a", signedIn: true).value
+        XCTAssertEqual(session.townFeed.cards.map(\.id), ["e2", "e1"], "covered: the new order")
+
+        session.townFeed.uncover()
+        townIDs = ["e1", "e2"]
+        await session.accountChanged(from: nil, to: "a", signedIn: true).value
+        XCTAssertEqual(session.townFeed.cards.map(\.id), ["e2", "e1"], "on screen: nothing moves")
+
+        signIn("b")
+        await session.accountChanged(from: "a", to: "b", signedIn: true).value
+        XCTAssertEqual(session.townFeed.cards.map(\.id), ["e1", "e2"], "b's own order")
     }
 
     /// A chat's + is the session's (codebase-health-4 04), not the shell's: it reads your Going and your hearts through
