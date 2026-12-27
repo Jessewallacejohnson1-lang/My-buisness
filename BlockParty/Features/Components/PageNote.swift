@@ -112,7 +112,8 @@ struct PageNote: View {
         var note = failed(retry: retry)
         note.tint = Hue.nameOnDark
         note.lineInk = Hue.nameOnDark.opacity(0.6)
-        note.onTint = Hue.ink
+        // Fixed, as the page's white Follow pill: `ink` turns light on a dark page.
+        note.onTint = Hue.onBrandDisc
         return note
     }
 
