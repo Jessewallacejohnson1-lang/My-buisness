@@ -586,6 +586,10 @@ enum TownFixtures {
             card["place_picture"] = ["url": logos + logo, "kind": "logo", "hue": 35] as [String: Any]
         }
         if hostAvatar, let face = avatarURL(id) { card["host_picture"] = ["url": face.absoluteString, "kind": "photo"] }
+        if id == "e1", LaunchFlags.has(.townNeighborEvent) {
+            card["club_name"] = "Marlene Ostendorf"
+            card["host"] = ["target_type": "profile", "target_id": "sample:Marlene Ostendorf", "name": "Marlene Ostendorf"]
+        }
         // `-town-cancelled`: the first card and the photo-less council meeting are called
         // off, for the red Canceled pill on a card and an Event page with a photo and with none.
         card["cancelled"] = ["e1", "e5"].contains(id) && LaunchFlags.has(.townCancelled)
