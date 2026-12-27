@@ -17,8 +17,9 @@ struct LogoFit {
 
     /// Side of the copy the ink is read from: enough to find the border, cheap enough for a feed.
     private static let sample = 96
-    /// How far from white a pixel must be to count as ink (out of 255), on a white ground.
-    private static let inkStep = 24
+    /// How far from white a pixel must be to count as ink (out of 255), on a white ground: low enough for a logo's palest
+    /// part, which was cut off flat at 24 (Trobec's grey swirl, Golden Hour's rays; 2026-12-26).
+    private static let inkStep = 5
 
     @MainActor private static var cache: [URL: LogoFit] = [:]
 
