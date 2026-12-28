@@ -134,6 +134,9 @@ struct RSVPArea: View {
     var yellow = false
     /// A game's Attend in our team's color instead of the yellow (`GameMatchup.attend`, game-card 12).
     var tint: UInt32?
+    /// A game's page's bar up beside Back (inside-cards 47): the pill alone, the Town card's size; the faces and the
+    /// words go, "Can't go?" with them.
+    var up = false
     /// Invite opens the invite card.
     let onInvite: (() -> Void)?
 
@@ -147,9 +150,30 @@ struct RSVPArea: View {
     var body: some View {
         let going = actions.going(item)
         HStack(spacing: 8) {
+            if !up { wordsSide(count: going.count) }
+
+            Spacer(minLength: up ? 0 : 12)
+
+            if words.pill != nil {
+                AttendPill(item: item, words: words, size: up ? .card : size, onInvite: onInvite, yellow: yellow, tint: tint)
+            }
+        }
+        // The pill's height with no pill too, so a game's "212 went" on its page sits where its Attend did.
+        .frame(minHeight: up ? Size.card.pillHeight : size.pillHeight)
+        // The words cross-fade over `RealLifeActions.flip`, both ways, a failed Attend's turn back
+        // included, as the pill turns; a count that moves rolls.
+        .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: going.isGoing)
+        // A final that comes in while it's on screen fades Attend out and "went" in (game-card 02).
+        .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: words.pill)
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: going.count)
+    }
+
+    /// The faces and the words at the pill's left; they fade as an Event's bar's do when it goes up (`EventBar`).
+    private func wordsSide(count: Int) -> some View {
+        HStack(spacing: 8) {
             // Faces only beside words: a called-off card with no "You're going!" has none.
             if words.top != nil {
-                faces(count: going.count)
+                faces(count: count)
             }
 
             VStack(alignment: .leading, spacing: 1) {
@@ -177,21 +201,9 @@ struct RSVPArea: View {
             }
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
             .layoutPriority(1)
-
-            Spacer(minLength: 12)
-
-            if words.pill != nil {
-                AttendPill(item: item, words: words, size: size, onInvite: onInvite, yellow: yellow, tint: tint)
-            }
         }
-        // The pill's height with no pill too, so a game's "212 went" on its page sits where its Attend did.
-        .frame(minHeight: size.pillHeight)
-        // The words cross-fade over `RealLifeActions.flip`, both ways, a failed Attend's turn back
-        // included, as the pill turns; a count that moves rolls.
-        .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: going.isGoing)
-        // A final that comes in while it's on screen fades Attend out and "went" in (game-card 02).
-        .animation(.easeInOut(duration: reduceMotion ? 0.15 : RealLifeActions.flip), value: words.pill)
-        .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: going.count)
+        .layoutPriority(1)
+        .transition(.opacity.animation(.easeOut(duration: EventLook.barTopSwap)))
     }
 
     /// Friends' faces lead, as on Facebook's event card (town-feed 28), else neighbours' photos.

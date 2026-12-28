@@ -1297,13 +1297,14 @@ struct EventBar: View {
 /// Event's name, as the App Store's Get (inside-cards 46; Jesse, 2026-12-26: "goes to top when scrolled down", mock B).
 /// One bar that glides between the two, so a scroll that turns round turns it round. It holds its place at the foot
 /// while it's up: the page's inset is that place, and it must not change with the scroll (swift-traps). Its own view,
-/// so only it runs again at the switch.
-struct EventBarMover: View {
-    let item: FeedCardItem
-    let words: RSVPWords
+/// so only it runs again at the switch. A game's page moves its own bar the same way (inside-cards 47): `bar` draws
+/// either, at the foot or up.
+struct EventBarMover<Bar: View>: View {
     let scrolled: EventPage.Scrolled
     let foot: Color
-    let onShare: () -> Void
+    /// False keeps it at the foot: a game whose final is in has words and no Attend to take up.
+    var moves = true
+    @ViewBuilder let bar: (_ up: Bool) -> Bar
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The bar's place at the foot, on the screen: its middle and its height.
@@ -1313,9 +1314,9 @@ struct EventBarMover: View {
 
     var body: some View {
         // Back's middle is 0 until it's laid out: no travel before.
-        let up = scrolled.barUp && scrolled.backMiddle > 0
+        let up = moves && scrolled.barUp && scrolled.backMiddle > 0
         ZStack {
-            EventBar(item: item, words: words, up: up, onShare: onShare)
+            bar(up)
                 .padding(.trailing, up ? 0 : Metric.barPillInset)
                 // 57 pt at the default text size; larger text grows it rather than spilling out.
                 .padding(.vertical, up ? 0 : Metric.barPillInset)

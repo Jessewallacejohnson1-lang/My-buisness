@@ -33,6 +33,25 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(EventPage.barPlace(offset: 500, end: 900, titleFoot: 0, barFoot: 106), .foot, "no name laid out yet")
     }
 
+    /// Between the teams at a game's top once its score is under it (inside-cards 47): the score, final or live, as the
+    /// page's own; before it starts, its start time; with no time known, "VS".
+    func testAGamesTopSaysItsScoreOrItsStartTime() throws {
+        func card(_ game: String, time: String? = "13:00") throws -> FeedCardItem {
+            var item = readsCard()
+            item.eventDate = "2026-10-31"
+            item.startTime = time
+            item.game = try JSONDecoder().decode(Game.self, from: Data("""
+            {"sport": "Football", "occasion": null, \(game)
+             "teams": [{"name": "Saint John's", "short": "Saint John's"}, {"name": "Gustavus", "short": "Gustavus"}]}
+            """.utf8))
+            return item
+        }
+        XCTAssertEqual(EventPage.topScore(try card(#""final": [24, 21],"#)), "24 – 21")
+        XCTAssertEqual(EventPage.topScore(try card(#""live": {"score": [14, 3], "period": "Q3", "complete": false},"#)), "14 – 3")
+        XCTAssertEqual(EventPage.topScore(try card("")), "1 PM", "before it starts")
+        XCTAssertEqual(EventPage.topScore(try card("", time: nil)), "VS", "no time known")
+    }
+
     // MARK: The page's reads (codebase-health-5 14)
 
     /// What the fake reads were asked, by read.
