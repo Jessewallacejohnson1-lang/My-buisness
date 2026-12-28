@@ -542,7 +542,7 @@ def make(src, o=None):
     out = cut(im, o.get('keep', False), o.get('keep_box'))
     # Joetown's white disc has no line round it, so the cut took it for the page and the app's shadow showed through the
     # holes (Jesse, 2026-12-27: "It's supposed to have that white inside"; BP app logo-cutouts 12)
-    own = o.get('own') is not False and cut_out(theirs) and drawn_white(theirs) - drawn_white(out) > .02
+    own = o.get('own') is not False and cut_out(theirs) and drawn_white(theirs) - drawn_white(out) > .01
     wall = WALL
     if own:  # sized by its ink as every logo is, not by the white it keeps
         ink, out = alpha(out).sum(), as_drawn(im, theirs)
