@@ -325,8 +325,6 @@ struct MainTabsView: View {
     @State private var reveal = PostReveal()
     /// The Post button's New post opens with this Event in it: yours, turned down in Review (BP app break-it 03).
     @State private var again: HelloItem.Posted?
-    /// Your post Review turned down, for New post to open with (BP app break-it 55).
-    @State private var againPost: HelloItem.Post?
     /// The Town feed is reading down (`TabBarCompactKey`): the tab bar rests small.
     @State private var tabBarCompact = false
     /// Your profile: New post's name line.
@@ -383,8 +381,7 @@ struct MainTabsView: View {
         .task { await PushAsk.shared.debugLaunch() }
         #endif
         .sheet(isPresented: $creating) {
-            NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted,
-                         againPost: againPost)
+            NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted)
                 .presentationDragIndicator(.visible)
         }
         // The Post button's New post: presented with no slide of its own over its circle, fading in and out on it.
@@ -457,9 +454,9 @@ struct MainTabsView: View {
             // "Your post didn't go up", its pill or its bell row: New post again with why while it still waits (backlog
             // 64); once the phone no longer holds it, New post as it opens fresh, so the tap is never dead
             // (codebase-health-5 15).
-            opener.newPost = { [self] in againPost = nil; PostOutbox.shared.reopen(); create() }
+            opener.newPost = { [self] in PostOutbox.shared.again = nil; PostOutbox.shared.reopen(); create() }
             // Your post turned down in Review: New post with its words and photos (break-it 55).
-            opener.postAgain = { [self] in againPost = $0; create() }
+            opener.postAgain = { [self] in PostOutbox.shared.again = $0; create() }
             // Your Event turned down in Review: New post with Event on, from the Post button's circle (break-it 03).
             opener.newEvent = { [self] in openPost(again: $0) }
             // A turned-down request's "send a new one" (business-accounts 21).

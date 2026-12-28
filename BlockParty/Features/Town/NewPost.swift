@@ -830,6 +830,9 @@ final class PostOutbox {
     private(set) var justPosted: String?
     /// Picked up by New post as it opens.
     var back: Back?
+    /// Your post Review turned down, for the New post the bell's row opens to take as it opens (BP app break-it 55),
+    /// as `back` is taken: a value handed to the sheet itself could reach it a frame late, and it opened empty.
+    var again: HelloItem.Post?
 
     /// Your post on its way, faded on top of Town: until the check's yes puts the post itself there in one step (a feed
     /// read that lands first moves nothing), or until Review let it up while it waited. One you deleted never comes
@@ -1039,8 +1042,6 @@ struct NewPostSheet: View {
     /// Opens on New event with this Event's name, day, time and place: yours, turned down in Review, to share it
     /// again (BP app break-it 03).
     var again: HelloItem.Posted? = nil
-    /// Opens with this post's words and photos: yours, turned down in Review, to post again (BP app break-it 55).
-    var againPost: HelloItem.Post? = nil
     /// Opened by the Post button, New post closes the way it came: the shell runs the circle back into the button
     /// (BP app backlog 45). Else it closes as a sheet does.
     var close: (() -> Void)? = nil
@@ -1146,7 +1147,8 @@ struct NewPostSheet: View {
             if model.draft.poll != nil { path = [.poll] }
         } else if let again {
             model.eventModel.draft.again(again)
-        } else if let againPost {
+        } else if let againPost = PostOutbox.shared.again {
+            PostOutbox.shared.again = nil
             Task { await model.again(againPost) }
         }
         #if DEBUG
