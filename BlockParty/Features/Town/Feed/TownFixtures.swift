@@ -226,9 +226,9 @@ enum TownFixtures {
                             "photo": storePicture(String(comment.0.prefix { $0 != " " }))] as [String: Any]]
             }
         }
-        [("Sam Rivera", "What a night. See you at the next one #JoeTownNights", 95.0),
-         ("Ana Nguyen", "The band was so good #LiveMusic", 60.0),
-         ("Dale Brunner", "Saved us a table by the window, thanks Marlene", 20.0)].enumerated().map { n, comment in
+        return [("Sam Rivera", "What a night. See you at the next one #JoeTownNights", 95.0),
+                ("Ana Nguyen", "The band was so good #LiveMusic", 60.0),
+                ("Dale Brunner", "Saved us a table by the window, thanks Marlene", 20.0)].enumerated().map { n, comment in
             ["id": "sample-comment-\(n + 1)", "body": comment.1,
              "created_at": stamp(now.addingTimeInterval(-comment.2 * 60)),
              "author": ["id": "sample:\(comment.0)", "name": comment.0],
