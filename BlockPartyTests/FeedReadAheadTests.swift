@@ -65,6 +65,13 @@ final class FeedReadAheadTests: XCTestCase {
         let white = FeedPictures.of(card(.placeLogo(PlacePicture(url: logo, kind: .logo))), width: 370)
         XCTAssertEqual(white.photos, [])
         XCTAssertEqual(white.logos, [logo])
+        // A place's cover never shows on a small card, so its place's logo is read instead (town-feed 102).
+        var covered = card(.placePhoto(photo, credit: nil, aspect: 1.5))
+        covered.place = covered.image
+        covered.placeCover = true
+        covered.placeLogo = logo
+        XCTAssertEqual(FeedPictures.of(covered, width: 370).photos, [])
+        XCTAssertEqual(FeedPictures.of(covered, width: 370).logos, [logo])
         let hostLogo = URL(string: "https://x/host.png")!
         item.host = FollowRow(targetType: .place, targetId: "h", name: "Host", kind: nil,
                               picture: hostLogo.absoluteString, pictureKind: "logo")

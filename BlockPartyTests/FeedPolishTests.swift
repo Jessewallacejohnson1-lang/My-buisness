@@ -483,6 +483,16 @@ final class LogoFitTests: XCTestCase {
         XCTAssertEqual(fit.image.size.height, 120, accuracy: 6)
     }
 
+    /// A cut-out logo's white is part of it: on the Schools step's dark glass a white outline was cut off flat, and a
+    /// white-letter logo lost its name.
+    func testACutOutLogosWhiteIsNotTrimmedOff() {
+        let fit = LogoFit(logo(transparent: true) { ctx, box in
+            UIColor.white.setFill(); ctx.fill(box)
+            UIColor.black.setFill(); ctx.fill(box.insetBy(dx: 30, dy: 30))
+        })
+        XCTAssertEqual(fit.image.size.width, 120, accuracy: 6)
+    }
+
     /// One size on every circle: the Place page's, whatever empty border the file carries.
     @MainActor
     func testAFilesEmptyBorderNeverChangesTheSize() {
