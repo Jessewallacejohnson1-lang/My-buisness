@@ -45,6 +45,9 @@ the one Event an Event page or a held Town card asked for, whatever its day (BP 
   cover another stack's cards or title hides (`MapCardStack.titled`, worked out with the merge). Drawn at 40 pt and
   scaled by the zoom: 34 pt zoomed out, 40 at the opening zoom (14.6), 64 two steps in. `MapZoom` carries the zoom so
   a pinch redraws only the cards; the title keeps its size. No glass, no breath, no countdown.
+  The card itself is `MapPhotoCard`, and Search's small map and an Event page's small map (`EventSmallMap`) draw the same one.
+  Both small maps show the weather in one glass chip, `MapGlassChip`; an Event page shows it nowhere else
+  (Jesse, 2026-12-27, BP app inside-cards 48). `EventMapGuardTests` fails on a round picture or weather off the map.
 - **`MapEventCard`** — Airbnb's map card, measured off Mobbin: photo, then title (with Now), place,
   time, and the friends Going, or else the going count. Heart and close on the photo; it pages
   through a bubble's events, opening on the first one friends are Going to.

@@ -42,10 +42,10 @@ final class EventPageModel {
             }, players: { await api.playerStats(event: $0) },
             weather: { ask in
                 #if DEBUG
-                if LaunchFlags.has(.eventWeather) { return .sample(dark: ask.photo) }
+                if LaunchFlags.has(.eventWeather) { return .sample() }
                 #endif
                 return await EventWeather.load(at: CLLocationCoordinate2D(latitude: ask.latitude, longitude: ask.longitude),
-                                               hour: ask.hour, day: ask.day, dark: ask.photo)
+                                               hour: ask.hour, day: ask.day)
             }, map: { await SmallMapShot.make(at: $0, size: $1, scale: $2) })
         }
     }
@@ -55,8 +55,6 @@ final class EventPageModel {
     /// As the page read them on opening; a live game's realtime row brings newer ones on its `game`.
     private(set) var players: [Game.Box]?
     private(set) var weather: EventWeather?
-    /// WeatherKit or Apple's mark failed for this hour: the place gets its full width back.
-    private(set) var weatherFailed = false
     /// Made the first time the small map opens: a page whose Map is never tapped makes none.
     private(set) var mapShot: UIImage?
     /// The still was asked for and came back, made or not: with none (offline, no style), the pin lands on the plain ground.
@@ -121,13 +119,9 @@ final class EventPageModel {
     /// The weather for this ask, read again when the hour turns; none once its hour has gone (over while open).
     func readWeather(_ ask: EventPage.WeatherAsk?, animation: Animation?) async {
         weather = nil
-        weatherFailed = false
         guard let ask else { return }
         let read = await reads.weather(ask)
-        withAnimation(animation) {
-            weather = read
-            weatherFailed = read == nil
-        }
+        withAnimation(animation) { weather = read }
     }
 
     /// The small map's still, until one is made (a width not laid out yet makes none and tries nothing).

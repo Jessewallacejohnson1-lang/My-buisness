@@ -173,7 +173,6 @@ final class EventPageTests: XCTestCase {
         let later = try XCTUnwrap(Town.gregorian.date(byAdding: .hour, value: 3, to: now))
         XCTAssertEqual(EventPage.weatherAsk(today, game: false, photo: true, now: now),
                        EventPage.weatherAsk(today, game: false, photo: true, now: later))
-        XCTAssertEqual(EventPage.weatherAsk(card(), game: false, photo: true, now: now)?.photo, true)
     }
 
     /// The circle's logo is cut to what's drawn (inside-cards 39): a mark in the middle of an empty file comes out alone,
