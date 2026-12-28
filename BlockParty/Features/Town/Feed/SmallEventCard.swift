@@ -280,7 +280,7 @@ struct SmallEventCard: View {
             .padding(.bottom, SmallCardMetric.titleBottom)
         let place = school?.place ?? Self.place(item)
         if let when = when(at: now) {
-            let time = line("clock", when.text, now: item.isNow(at: now))
+            let time = line("clock", when.text, tight: tight(at: now), now: item.isNow(at: now))
             if place.isEmpty {
                 time
             } else {
@@ -325,13 +325,14 @@ struct SmallEventCard: View {
     /// On now, "HAPPENING NOW" in the small line's grey, as every Town card says it (BP app happening-now 08); a game,
     /// which reaches a small card only as a Going row, says "Now" (BP app codebase-health-4 11).
     @ViewBuilder
-    private func line(_ glyphName: String, _ text: String, now: Bool) -> some View {
+    private func line(_ glyphName: String, _ text: String, tight: String?, now: Bool) -> some View {
         if now {
             HappeningNow(item: item, onPicture: false)
         } else {
             HStack(spacing: SmallCardMetric.glyphGap) {
                 glyph(glyphName)
-                Text(text)
+                // A Friends Event's line ends with the Friends mark (BP app backlog 113).
+                WhenWords(text: text, tight: tight, friends: item.friendsOnly)
                     .font(.sansSemibold(15))
                     .foregroundStyle(secondary)
                     .lineLimit(1)
@@ -349,6 +350,11 @@ struct SmallEventCard: View {
     /// Its when line at `now`; under Today, without its day (`timeOnly`).
     private func when(at now: Date) -> FeedWhenLine? {
         item.cardWhen(at: now).map { timeOnly ? TodaySection.timeAlone($0, anyDay: anyDay) : $0 }
+    }
+
+    /// Its when line without its age, which gives way when a Friends Event's mark has no room.
+    private func tight(at now: Date) -> String? {
+        item.whenLine(at: now).map { timeOnly ? TodaySection.timeAlone($0, anyDay: anyDay) : $0 }?.text
     }
 
     /// The when and place words, and their glyphs: the Town feed's greys, a school page's light on its colour.

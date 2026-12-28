@@ -250,6 +250,25 @@ final class FeedWhenLineTests: XCTestCase {
         XCTAssertEqual(line?.spoken, (bash.whenLine(at: at(20, 12))?.spoken ?? "") + ", 21+")
     }
 
+    /// A Friends Event's time line ends with the Friends mark, drawn after its words (BP app backlog 113): the words
+    /// stay a Public Event's, so the age can give way first, and VoiceOver says "Friends only" last. A Public Event's
+    /// line is as it was.
+    func testAFriendsEventsTimeLineSaysFriends() {
+        var walk = card("2026-09-24", "7 PM")
+        let plain = walk.whenLine(at: at(20, 12))
+        walk.friendsOnly = true
+        XCTAssertEqual(walk.cardWhen(at: at(20, 12))?.text, plain?.text, "the mark is drawn after the words")
+        XCTAssertEqual(walk.cardWhen(at: at(20, 12))?.spoken, (plain?.spoken ?? "") + ", Friends only")
+        walk.ages = "21+"
+        XCTAssertEqual(walk.cardWhen(at: at(20, 12))?.text, (plain?.text ?? "") + " · 21+")
+        XCTAssertEqual(walk.cardWhen(at: at(20, 12))?.spoken, (plain?.spoken ?? "") + ", 21+, Friends only")
+        walk.friendsOnly = false
+        XCTAssertEqual(walk.cardWhen(at: at(20, 12))?.spoken, (plain?.spoken ?? "") + ", 21+", "a Public Event says nothing new")
+
+        XCTAssertEqual(WhenWords.words("Fri · 7 PM", friends: false), Text("Fri · 7 PM"), "a Public Event's line is its words alone")
+        XCTAssertNotEqual(WhenWords.words("Fri · 7 PM", friends: true), Text("Fri · 7 PM"))
+    }
+
     /// From 60 minutes before a real happening's start, the time line counts down by the minute, then the
     /// card's Now takes over at the start minute (BP app happening-now 01).
     func testTheHourBeforeARealHappeningCountsDown() {

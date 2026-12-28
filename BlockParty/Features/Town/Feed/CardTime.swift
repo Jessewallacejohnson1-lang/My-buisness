@@ -26,6 +26,10 @@ struct CardTime: View {
     var onPicture = true
     /// Lines at the default text sizes, one more at accessibility sizes: the game card's day over its time is 2.
     var lines = 1
+    /// A Friends Event: the line ends with the Friends mark (`WhenWords`), after `tight` when `text` and the mark
+    /// have no room.
+    var friends = false
+    var tight: String? = nil
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -58,11 +62,47 @@ struct CardTime: View {
     }
 
     private func words(_ text: String, spoken: String) -> some View {
-        Text(text)
+        WhenWords(text: text, tight: tight, friends: friends)
             .font(.sansSemibold(14))
             .foregroundStyle(color)
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? lines + 1 : lines)
             .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
+    }
+}
+
+/// A time line's words, ending on a Friends Event with the Friends mark, "Fri · 7 PM · (three people) Friends": Apple's
+/// three people as the Friends tab, and the word a Friends post says, in the line's own size and colour (Jesse,
+/// 2026-12-27, BP app backlog 113). A Public Event's line is its words alone. The line's age gives way when the mark
+/// has no room (`tight`, the line without it), and the mark stays joined to the word before it, never on a line alone.
+struct WhenWords: View {
+    let text: String
+    /// `text` without its age; nil when it has none.
+    var tight: String? = nil
+    let friends: Bool
+
+    /// What VoiceOver says of the mark, after the line's own words.
+    static let spoken = "Friends only"
+
+    var body: some View {
+        if friends, let tight, tight != text {
+            ViewThatFits(in: .horizontal) {
+                Self.words(text, friends: true)
+                Self.words(tight, friends: true)
+            }
+        } else {
+            Self.words(text, friends: friends)
+        }
+    }
+
+    /// `words`, then on a Friends Event a dot, the three people and "Friends", held to `words` by spaces that don't break.
+    static func words(_ words: String, friends: Bool) -> Text {
+        guard friends else { return Text(words) }
+        return Text("\(Text(words))\u{00A0}·\u{00A0}\(Image(systemName: "person.3"))\u{00A0}\(Text(NewPostCopy.friends))")
+    }
+
+    /// `spoken`, with the mark's words after it on a Friends Event.
+    static func spoken(_ spoken: String, friends: Bool) -> String {
+        friends ? "\(spoken), \(Self.spoken)" : spoken
     }
 }

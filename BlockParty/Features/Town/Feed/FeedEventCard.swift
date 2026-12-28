@@ -295,6 +295,7 @@ struct FeedEventCard: View {
                         name: whiteCardFace.name.isEmpty ? item.title : whiteCardFace.name,
                         when: line?.text, whenSpoken: line?.spoken, now: item.isNow(at: context.date),
                         part: item.partOn(at: context.date)?.title,
+                        friends: item.friendsOnly, whenTight: item.whenLine(at: context.date)?.text,
                         title: item.title, factsTries: item.smallLines,
                         trailingRoom: actions.canAct ? Self.whiteHeartRoom : 0, drawsMark: !marksHost)
         }
@@ -556,7 +557,8 @@ struct FeedEventCard: View {
                     // Who it's for by age after the time, "Tonight · 7 PM · 21+" (inside-cards 30).
                     let line = item.cardWhen(at: context.date) ?? when
                     CardTime(text: line.text, spoken: line.spoken, now: item.isNow(at: context.date),
-                             part: item.partOn(at: context.date)?.title, item: item, color: .white)
+                             part: item.partOn(at: context.date)?.title, item: item, color: .white,
+                             friends: item.friendsOnly, tight: item.whenLine(at: context.date)?.text)
                 }
             }
 

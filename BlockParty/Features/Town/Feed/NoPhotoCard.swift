@@ -26,6 +26,9 @@ struct NoPhotoCard: View {
     var now = false
     /// A long Event's part on now: "Now · Artist talk" (happening-now 04).
     var part: String? = nil
+    /// A Friends Event: `when` ends with the Friends mark, after `whenTight` (it without its age) when there's no room.
+    var friends = false
+    var whenTight: String? = nil
     let title: String
     var titleLines = 2
     var facts: String? = nil
@@ -67,7 +70,7 @@ struct NoPhotoCard: View {
                 // In the small line's grey, read after the title as on a photo card.
                 if now || !(when ?? "").isEmpty {
                     CardTime(text: when ?? "", spoken: whenSpoken, now: now, part: part, item: nil, color: Hue.inkSecondary.onLightCanvas,
-                             onPicture: false, lines: 2)
+                             onPicture: false, lines: 2, friends: friends, tight: whenTight)
                         .padding(.top, Metric.lineGap)
                 }
                 if !factsTries.isEmpty {
