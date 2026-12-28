@@ -335,7 +335,7 @@ def white_of(rgb):
     return (rgb @ np.float32([.2126, .7152, .0722]) > .9) & (rgb.max(-1) - rgb.min(-1) < .08)
 
 
-def cut(im, keep=False, box=None, hull=0):
+def cut(im, keep=False, box=None, hull=0, margin=True):
     """A logo off its white page. White is un-blended from every pixel near it ("colour to
     alpha"), so edges keep no pale rim, and white the logo encloses (the inside of a b or an
     o) goes too, unless `keep`: a badge's white fill is part of the logo. Even then a letter's
@@ -349,6 +349,14 @@ def cut(im, keep=False, box=None, hull=0):
     A file already cut out goes on white first: many sit on their own white square."""
     s = np.asarray(on_white(im).convert('RGB'), np.float32) / 255
     white = white_of(s)
+    m = round(max(im.size) / 100) + 4
+    if margin and outside(white).any():
+        # page all round first: where a round logo touches its picture's edge there was none to cut its soft edge from,
+        # and a pale dash stayed (Minneapolis North's ring, North Tartan's oval)
+        w, h = im.size
+        if box:
+            box = [(v * n + m) / (n + 2 * m) for v, n in zip(box, (w, h, w, h))]
+        return cut(ImageOps.expand(on_white(im), m, (255,) * 4), keep, box, hull, False).crop((m, m, m + w, m + h))
     bg = white
     if keep:
         bg = outside(white)
@@ -421,7 +429,7 @@ def drawn_share(s, bg, near):
     # ... or the darkest along a pale line too thin for a flat patch (The Whole You's ring came out in dashes); paler than
     # .16 is a shadow's end or the page's own noise
     flat = spread(Image.fromarray((s * 255).round().astype(np.uint8), 'RGB')) < 26
-    flat = (flat & ~grow(bg) | (blend > top - .06) & (top < .5)) & (blend > .16)
+    flat = (flat & ~grow(bg) | (blend > top - .06) & (top < .65)) & (blend > .16)
     # a line about as pale as that shows only in bits: they go, so it stays thinned the same from end to end
     lab, n = labels(flat & (blend < .3))
     flat &= ~((np.bincount(lab.ravel(), minlength=n + 1) < .001 * bg.size) & (np.arange(n + 1) > 0))[lab]
@@ -1043,6 +1051,11 @@ def _white_checks(tmp):
             f'the pale outline stays whole: {at(1200, 240)}'
         sky = np.array([at(x, 1300) for x in range(600, 1800, 10)] + [at(x, 1470) for x in range(620, 1780, 10)])
         assert np.abs(sky - [130, 212, 232, 255]).max() < 14, 'no ghost line in the sky beside a dark line'
+    # a disc that touches its picture's edge keeps no pale dash there
+    d = Image.new('RGBA', (1600, 1600), (255, 255, 255, 255))
+    ImageDraw.Draw(d).ellipse([-3, -3, 1603, 1603], fill=(20, 30, 90, 255))
+    d = np.asarray(cut(d.resize((400, 400), Image.LANCZOS).crop((1, 1, 399, 399)), True))
+    assert d[0, :, :3][d[0, :, 3] > 60].max() < 110, 'no pale dash where the logo meets the edge'
     # a big empty o on the page is open, the same ring with a word in it is a badge
     ring = Image.new('RGBA', (800, 800), (255, 255, 255, 255))
     ImageDraw.Draw(ring).ellipse([100, 100, 700, 700], outline=(20, 30, 90, 255), width=34)
