@@ -194,6 +194,17 @@ enum TownFixtures {
         LaunchFlags.value(.storeShots).map { "\($0)/\(name.lowercased()).jpg" as Any } ?? NSNull()
     }
 
+    /// `<folder>/rows.json`, when `-store-shots`' folder holds one: the samples' answer to a read, by its path
+    /// (`rpc/get_town_feed`), so a new App Store picture needs no build. `{folder}` in it is the folder, `{now-2h}` two
+    /// hours ago.
+    static func storeAnswer(_ path: String, now: Date) -> Any? {
+        guard let folder = LaunchFlags.value(.storeShots), let url = URL(string: folder + "/rows.json"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        let filled = text.replacing("{folder}", with: folder)
+            .replacing(/\{now([+-][0-9.]+)h\}/) { stamp(now.addingTimeInterval((Double($0.1) ?? 0) * 3600)) }
+        return (try? JSONSerialization.jsonObject(with: Data(filled.utf8)) as? [String: Any])?[path]
+    }
+
     /// The App Store page's neighbour's post: hearts, yours among them, and `storeComments`.
     private static func storePost(now: Date) -> [String: Any] {
         ["id": "sample-post-1", "kind": "post", "created_at": stamp(now.addingTimeInterval(-2 * 3600)),
