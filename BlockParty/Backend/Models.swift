@@ -330,11 +330,17 @@ nonisolated struct PlacePicture: Decodable, Hashable, Sendable {
     /// A photo of its place's kind of Event, not of this one (`place_photos.kind = 'scene'`): it shows on the card,
     /// but never makes it a big Town card (BP app town-feed 87). nil on every other picture.
     var scene: Bool? = nil
+    /// A cover's place's logo, for the small card, which never shows a cover (BP app town-feed 102). nil when the place
+    /// has none, and on every other picture.
+    var logoBox: Box? = nil
 
     private enum CodingKeys: String, CodingKey {
         case url, kind, credit, site, hue, cover, whole, lineup, scene
-        case width = "w", height = "h", others = "more", flyerBox = "flyer", morePieces = "pieces"
+        case width = "w", height = "h", others = "more", flyerBox = "flyer", morePieces = "pieces", logoBox = "logo"
     }
+
+    /// The logo of the place this is a cover of, when it decodes.
+    var logo: PlacePicture? { logoBox?.value }
 
     /// The Event's other pieces, in order, the ones that decode.
     var pieces: [PlacePicture] { morePieces?.compactMap(\.value) ?? [] }
