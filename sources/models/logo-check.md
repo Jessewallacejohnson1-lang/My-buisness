@@ -38,7 +38,8 @@ Say in a few words what the logo shows (its words, its mark, its colors), then o
   - it is another company's product or supplier mark, an award or a member badge;
   - it is a photograph or a screenshot with no logo in it.
 - **cut**: it is this name's, but damaged: letters or a drawing sliced by the picture's edge, a part plainly missing,
-  words melted or blurred so they can't be read at this size, or a leftover strip of a page around it. A logo that
+  words melted or blurred so they can't be read at this size, or a leftover strip of a page around it. So is white gone
+  wrong: a white letter, eye, tooth or outline turned smoky grey, patchy, or see-through so the grey sheet shows inside. A logo that
   fills its square to the edge is not cut, nor is one with tiny fine print. The enamel shine on a team's logo is ours.
 - **unsure**: its words half fit this name, or you can't read them. A mascot or a mark with no words that could be
   theirs is not off: you can't check it, and it was checked when it went live. Answer `ok`.
