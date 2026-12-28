@@ -686,11 +686,12 @@ def make(src, o=None):
     # White the logo draws is the logo (Joetown's disc, a ball's eyes, a pipe's words were holes; Jesse, 2026-12-27:
     # "It's supposed to have that white inside"; BP app logo-cutouts 12): off its white page it loses the page and its
     # letters' holes only. A file its owner cut out keeps their silhouette, but one with a pale rim left from their cut
-    # (Obbink Distilling, Bruno Press) is cut again, if that takes no drawn part.
+    # (Obbink Distilling, Bruno Press) is cut again, if that takes no drawn part;
+    # `own: true` says that rim is drawn (Hi-tec Electric's white outline).
     own = o.get('own') is not False and cut_out(theirs)
     keep, wall = o.get('keep', o.get('own') is not False), WALL
     out = None
-    if not own or pale_rim(theirs):
+    if not own or o.get('own') is not True and pale_rim(theirs):
         im = work_size(sharp(on_white(im) if own else im))
         out = cut(im, keep, o.get('keep_box'), soft=o.get('soft', False))
     if own:
