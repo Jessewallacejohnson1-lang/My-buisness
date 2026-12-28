@@ -438,7 +438,7 @@ struct ChatPage: View {
         if current?.request == true, let current {
             ChatRequestBar(chat: current, name: others.first?.firstName ?? "") { done in
                 if done { close() }
-            } block: { others.first.map(ask(block:)) }
+            } block: { if let person = others.first { ask(block: person) } }
         } else if current?.waiting == true {
             Text("Sent as a request. You can write more once \(others.first?.firstName ?? "they") accepts.")
                 .appleFont(13)
