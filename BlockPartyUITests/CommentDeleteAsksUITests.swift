@@ -43,13 +43,10 @@ final class CommentDeleteAsksUITests: XCTestCase {
         // Cancel, or on iOS 26, where Apple's list shows none, a tap outside it: the comment stays.
         var ask = askToDelete(comment)
         let cancel = ask.buttons["Cancel"]
-        let outside = app.otherElements["PopoverDismissRegion"]
         if cancel.exists {
             cancel.tap()
-        } else if outside.exists {
-            outside.tap()
         } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
         }
         XCTAssertTrue(ask.waitForNonExistence(timeout: 5), "the ask didn't close")
         XCTAssertTrue(comment.exists, "Cancel took the comment away")
