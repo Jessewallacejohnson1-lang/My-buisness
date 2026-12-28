@@ -221,6 +221,7 @@ def selftest():
     ok(done == ["as drawn: thin"], f"line art ships as drawn, not lit: {done}")
     global x4
     real, small = x4, badge(side=100)
+    real_x4 = logo.x4
     try:
         x4 = lambda rgb: None  # no Real-ESRGAN, as on GitHub
         out, done = clean(small)
@@ -234,6 +235,7 @@ def selftest():
         ok(max(out.size) == OUT and a[0, 0, 3] == 0 and mid[3] == 255 and mid[:3].min() > 230
            and done[:2] == ["drawn at 4x", "cut off its white box"],
            f"a small boxed logo is drawn at 4x, then cut off its box at {OUT} px, its white fill kept: {done}")
+        logo.x4 = x4  # logo.x4_apart draws with its own
         tiny = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
         ImageDraw.Draw(tiny).polygon([(50, 7), (93, 87), (7, 87)], fill=(20, 60, 160, 255))
         out, done = clean(tiny)
@@ -244,6 +246,7 @@ def selftest():
            f"{ink_.mean():.0%} inked")
     finally:
         x4 = real
+        logo.x4 = real_x4
     blank = Image.new("RGBA", (300, 300), (255, 255, 255, 255))
     ImageDraw.Draw(blank).rectangle([0, 0, 299, 299], outline=(150, 150, 150, 255))
     try:
