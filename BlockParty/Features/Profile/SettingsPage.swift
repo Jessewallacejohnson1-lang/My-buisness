@@ -164,7 +164,8 @@ struct SettingsPage: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your profile, posts, messages and photos will be erased. This can't be undone.")
+            // Switched, the business's name tops this page: say its page isn't what goes (Jesse, 2026-12-28).
+            Text(Self.deleteLine(place: place != nil))
         }
     }
 
@@ -177,6 +178,10 @@ struct SettingsPage: View {
             }
             return credential.authorizationCode
         }
+    }
+
+    static func deleteLine(place: Bool) -> String {
+        "Your profile, posts, messages and photos will be erased. " + (place ? "Your business's page stays. " : "") + "This can't be undone."
     }
 
     /// DEBUG-only: `-profile-bottom` scrolls to the sign-out row on appear so the

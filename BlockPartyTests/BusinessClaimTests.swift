@@ -198,6 +198,13 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertFalse(owner.asPlace, "nor does it post as the last account's Place")
     }
 
+    func testDeleteAccountSaysTheBusinesssPageStaysOnlyWhileSwitched() {
+        XCTAssertEqual(SettingsPage.deleteLine(place: true),
+                       "Your profile, posts, messages and photos will be erased. Your business's page stays. This can't be undone.")
+        XCTAssertEqual(SettingsPage.deleteLine(place: false),
+                       "Your profile, posts, messages and photos will be erased. This can't be undone.")
+    }
+
     func testAWrongCodeStaysAndShakes() async {
         let server = FakeServer()
         server.answers["rpc/check_claim_code"] = .init(body: #""wrong""#)
