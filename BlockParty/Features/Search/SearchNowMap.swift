@@ -79,6 +79,9 @@ struct MapGlassChip: View {
             .glassEffect(.regular, in: .rect(cornerRadius: NowMapFrame.chipCorner, style: .continuous))
             .accessibilityShowsLargeContentViewer()
         }
+        // The map is light in dark mode too: on the Event page's dark ground the glass would come in dark grey and
+        // lighten after half a second.
+        .environment(\.colorScheme, .light)
         .padding(NowMapFrame.inset)
     }
 }
