@@ -9277,6 +9277,23 @@ at: [45.58365, -94.40224]  # Overture's point; the Census geocoder's is 70 m off
 ```
 Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.92). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website moved 2026-10-19: https://stjohnthebaptistparish.org/ no longer opens; https://www.benedictinecatholiccommunities.org/saint-john-the-baptist is its site now (found by search; not opened from the Mac, whose network filter blocked it that day; the old domain's name servers stopped answering by 2026-10-16) (place-photos 07, Jesse's yes). Not watched: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 1 and 2 of 10, both 5 or below: Its calendar page is an empty placeholder and its flyers are images; Church Center, the diocese paper and its Facebook already cover it.
 
+## Sacred Heart Parish in Sauk Rapids
+```yaml
+id: sacred-heart-parish-sauk-rapids
+status: active
+tier: listed
+category: "christian_place_of_worship"
+place_type: "Church"
+address: "2875 10th Ave NE, Sauk Rapids, MN 56379"
+added_by: agent:claude
+sources:
+  - url: https://www.sacredheartsaukrapids.org/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-28 on Jesse's yes (BP app town-feed 104), so its Events carry its own logo; it has no page in the app. The diocese's calendar calls it "Sacred Heart Church" (`host_entries`). No `aka` for that name, nor a comma in this one, on purpose: a name is matched up to its comma, and Freeport's Sacred Heart would land here. The address is its own site's.
+
 ## Greater Minnesota Mentoring Academy
 ```yaml
 id: greater-minnesota-mentoring-academy
@@ -10067,7 +10084,7 @@ sources:
     method: search_snippet
     trust: official
 ```
-Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). St. Cloud chapter of the Twin Cities run club Run Beer Repeat; 2nd and 4th Thursday runs from St. Cloud breweries. The page that hosts its Facebook events is the chapter's own; web search doesn't list it, so both checks missed it on 2026-12-06 (corrected 2026-12-28, BP app town-feed 104). The parent club's pages are not the chapter's.
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). St. Cloud chapter of the Twin Cities run club Run Beer Repeat; 2nd and 4th Thursday runs from St. Cloud breweries. The page that hosts its Facebook events is the chapter's own; web search doesn't list it, so both checks missed it on 2026-12-06 (corrected 2026-12-28, BP app town-feed 104). The parent club's pages are not the chapter's. Its events give no place, but each one's picture is that night's brewery's logo: right on all 4 past runs whose place its words or Facebook gave (2026-12-28).
 
 ## St. Cloud Symphony Orchestra
 ```yaml

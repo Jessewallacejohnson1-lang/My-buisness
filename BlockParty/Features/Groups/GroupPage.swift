@@ -41,6 +41,9 @@ struct GroupPage: View {
     /// "Leave this chat?" from the ••• while the chat tab is up, and its Leave, for the chat to act on.
     @State private var askingLeaveChat = false
     @State private var leavingChat = false
+    /// "Block Marlene?" from the ••• for a message held in the chat tab, and its Block, for the chat to act on.
+    @State private var blockingInChat: Neighbor?
+    @State private var blockedInChat: Neighbor?
     /// Whether the chat shows for you, and its birthday ask (`ChatGate`, as an Event's Going chat row).
     @State private var gate = ChatGate()
     @Environment(ChatBook.self) private var chats: ChatBook?
@@ -369,6 +372,7 @@ struct GroupPage: View {
             } else {
                 ChatPage(chat: nil, club: group,
                          tab: ChatTab(shown: onChat, close: closeChat, leaving: $leavingChat,
+                                      blocking: $blockingInChat, blocked: $blockedInChat,
                                       hello: ChatHello(faces: faces.members, name: group.name,
                                                        created: DateHelpers.timestamp(group.created))))
             }
@@ -596,6 +600,7 @@ struct GroupPage: View {
                 .modifier(LeaveChatQuestion(asking: $askingLeaveChat, why: LeaveChatQuestion.stillInGroup) {
                     leavingChat = true
                 })
+                .modifier(BlockChatQuestion(blocking: $blockingInChat) { blockedInChat = $0 })
             }
         }
         .padding(.horizontal, PageMetric.backLead)
