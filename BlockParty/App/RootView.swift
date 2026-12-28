@@ -451,8 +451,10 @@ struct MainTabsView: View {
             let tabs = tabs
             opener.tab = { tabs.tab }
             opener.select = { [self] in select($0) }
-            // The pill's "Your post didn't go up": New post again with why, while it still waits (backlog 64).
-            opener.newPost = { [self] in if PostOutbox.shared.reopen() { create() } }
+            // "Your post didn't go up", its pill or its bell row: New post again with why while it still waits (backlog
+            // 64); once the phone no longer holds it, New post as it opens fresh, so the tap is never dead
+            // (codebase-health-5 15).
+            opener.newPost = { [self] in PostOutbox.shared.reopen(); create() }
             // Your Event turned down in Review: New post with Event on, from the Post button's circle (break-it 03).
             opener.newEvent = { [self] in openPost(again: $0) }
             // A turned-down request's "send a new one" (business-accounts 21).
