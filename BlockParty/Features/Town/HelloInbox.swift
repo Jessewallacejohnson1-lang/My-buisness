@@ -841,7 +841,7 @@ final class HelloInbox {
             #"{"eventId": "sample-gone", "team": "Gusties", "text": "Gusties beat Tommies 3–1"}"#.utf8)) {
             items.append(HelloItem(what: .final(final), at: now - 6 * 86_400, told: true))
         }
-        items.append(HelloItem(what: .post(HelloItem.Post(id: "sample-post", picture: nil, photo: false, up: false)),
+        items.append(HelloItem(what: .post(HelloItem.Post(id: "sample-post", picture: photo, photo: true, up: false)),
                                at: now - 6 * 86_400 - 3600, told: true))
         items.sort { $0.at < $1.at }
         return items
