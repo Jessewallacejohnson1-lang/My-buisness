@@ -295,7 +295,6 @@ struct FeedEventCard: View {
                         name: whiteCardFace.name.isEmpty ? item.title : whiteCardFace.name,
                         when: line?.text, whenSpoken: line?.spoken, now: item.isNow(at: context.date),
                         part: item.partOn(at: context.date)?.title,
-                        friends: item.friendsOnly, whenTight: item.whenLine(at: context.date)?.text,
                         title: item.title, factsTries: item.smallLines,
                         trailingRoom: actions.canAct ? Self.whiteHeartRoom : 0, drawsMark: !marksHost)
         }

@@ -659,9 +659,10 @@ nonisolated enum LaunchFlags {
         /// `-town-neighbor-event` (with `-town-samples`) has the first sample Event posted by a neighbour as themself, Marlene
         /// Ostendorf, as `private.card_host` sends one, so Report's thanks after it shows Block (BP app break-it 60).
         case townNeighborEvent = "-town-neighbor-event"
-        /// `-town-friends-event` (with `-town-samples`) makes the first sample Event and the photo-less council meeting
-        /// Friends Events, as `private.event_cards` sends one, so the Friends mark shows on a photo card, a white or small
-        /// card and both Event pages (BP app backlog 113).
+        /// `-town-friends-event` (with `-town-samples`) makes four samples Friends Events, as `private.event_cards` sends
+        /// one: the first and the photo-less council meeting (small cards, an Event page with a photo and with none), the
+        /// trail cleanup (its age gives way to the mark) and the organ recital (a big card), so the Friends mark shows
+        /// on each (BP app backlog 113).
         case townFriendsEvent = "-town-friends-event"
         /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
         /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending
