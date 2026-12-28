@@ -180,7 +180,7 @@ struct SearchItem: Identifiable, Hashable {
         case .business: "storefront"
         case .coffee: "cup.and.saucer"
         case .restaurant: "fork.knife"
-        case .club: "person.2"
+        case .club: "person.3"
         case .event: "calendar"
         case .page: "building.columns"
         case .news: "newspaper"

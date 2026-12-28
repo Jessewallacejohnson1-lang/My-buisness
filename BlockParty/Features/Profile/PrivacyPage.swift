@@ -24,7 +24,7 @@ struct PrivacyPage: View {
                                       failures: model.plansFailures) { on in Task { await model.setPlansToFriends(on) } }
                     SettingsDivider()
                     // Whether neighbours who aren't friends see you among who's going (inside-cards 36).
-                    SettingsSwitchRow(icon: SettingsIcon(symbol: "person.3.fill", tint: Hue.settingsTeal),
+                    SettingsSwitchRow(icon: SettingsIcon(symbol: "person.fill", tint: Hue.settingsTeal),
                                       title: "Show me to neighbors going", isOn: model.plansToNeighbors,
                                       failures: model.neighborsFailures) { on in Task { await model.setPlansToNeighbors(on) } }
                     SettingsDivider()
