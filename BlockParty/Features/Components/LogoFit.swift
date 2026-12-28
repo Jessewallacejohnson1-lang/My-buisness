@@ -123,23 +123,27 @@ struct LogoFit {
         return Double(under) / Double(max(all, 1))
     }
 
-    /// Which pixels of a `sample`-square copy, drawn on white, are ink.
+    /// Which pixels of a `sample`-square copy are ink: any that would show on white and, in a cut-out file, its own white
+    /// too. Read as page, a white outline was cut off flat on dark glass (2026-12-27).
     private static func ink(_ cg: CGImage) -> [Bool]? {
         let n = sample
         var px = [UInt8](repeating: 0, count: n * n * 4)
         let drawn = px.withUnsafeMutableBytes { raw -> Bool in
             guard let ctx = CGContext(data: raw.baseAddress, width: n, height: n, bitsPerComponent: 8,
                                       bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
-            ctx.setFillColor(UIColor.white.cgColor)
-            ctx.fill(CGRect(x: 0, y: 0, width: n, height: n))
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
             ctx.interpolationQuality = .medium
             ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
             return true
         }
         guard drawn else { return nil }
-        let white = 255 - inkStep
-        return (0..<(n * n)).map { i in min(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]) < white }
+        let cutOut = (0..<(n * n)).contains { px[$0 * 4 + 3] < 128 }
+        return (0..<(n * n)).map { i in
+            // How far the darkest channel falls from white once the pixel lies on white.
+            let alpha = px[i * 4 + 3]
+            let fall = Int(alpha) - Int(min(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]))
+            return fall > inkStep || (cutOut && alpha >= 128)
+        }
     }
 }
 
