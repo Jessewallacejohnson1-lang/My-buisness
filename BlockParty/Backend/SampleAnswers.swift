@@ -38,7 +38,7 @@ enum SampleAnswers {
         // Community stories (friends 23): the sample News, newest first as the Town feed's samples hold them.
         case "rpc/get_community_stories" where LaunchFlags.has(.storeShots):
             TownFixtures.newsRows(now: now).prefix(1).map { row in
-                ["news": row.merging(["description": "Fresh tees, sweatshirts, caps and hats."]) { $1 }]
+                ["news": row.merging(["hearted": true, "description": "Fresh tees, sweatshirts, caps and hats."]) { $1 }]
                     as [String: Any]
             }
         case "rpc/get_community_stories": TownFixtures.newsRows(now: now).map { ["news": $0] as [String: Any] }
@@ -71,6 +71,8 @@ enum SampleAnswers {
         case "rpc/get_person_posts": personPosts(user, you: you, now: now)
         // Your own row, only to carry a birthday, so the invite's words can be seen for each age (friends 27), or a
         // color, so your glass wears it (backlog 133).
+        case "town_profiles" where LaunchFlags.has(.storeShots):
+            [["user_id": you ?? "", "interests": [] as [Any], "avatar_url": TownFixtures.storePicture("me")]]
         case "town_profiles" where LaunchFlags.value(.birthday) != nil || LaunchFlags.value(.glassColor) != nil:
             [["user_id": you ?? "", "interests": [] as [Any],
               "birthday": LaunchFlags.value(.birthday).map { $0 as Any } ?? NSNull(),

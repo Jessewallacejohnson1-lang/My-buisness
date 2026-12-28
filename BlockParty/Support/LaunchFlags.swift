@@ -755,9 +755,11 @@ nonisolated enum LaunchFlags {
         /// `-you-empty` (with `-town-samples`) answers You's Going and Liked reads with nothing, so each tab shows its
         /// empty line and its Find button (BP app you-tab 16).
         case youEmpty = "-you-empty"
-        /// `-store-shots` (with `-town-samples -open-friends`) leaves JoeTown's new merch alone in Community, its words
-        /// one line: its date clears the tab bar and no second post peeks from behind it on an App Store screenshot
-        /// (BP app launch-ready 19).
+        /// `-store-shots <folder url>` (with `-town-samples`) sets the App Store screenshots (BP app launch-ready 19): your
+        /// picture and each neighbour's from that folder (`me.jpg`, `marlene.jpg`), and Going opens on tomorrow's trivia
+        /// night. With `-town-posts`, Town opens on a neighbour's post with hearts and comments (`post.jpg`), then
+        /// JoeTown's. With `-open-friends`, JoeTown's new merch is alone in Community, its words one line: its date clears
+        /// the tab bar and no second post peeks from behind it.
         case storeShots = "-store-shots"
         /// `-whole-flyer <url>` dresses samples in that flyer, shown whole, for a flyer no Event in the Town feed shows
         /// today; add `#<width over height>` to the URL as one number (such as `#0.8`) for its shape, square without
