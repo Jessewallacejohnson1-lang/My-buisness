@@ -107,7 +107,7 @@ enum SampleAnswers {
 
     /// A #tag's page as `get_tag_posts` answers it: the sample posts whose words carry the tag (break-it 27), and
     /// Marlene's when one of its sample comments does (break-it 53), each once.
-    static func tagPosts(_ tag: String, now: Date) -> [[String: Any]] {
+    private static func tagPosts(_ tag: String, now: Date) -> [[String: Any]] {
         let carries = { (words: Any?) in (words as? String ?? "").localizedCaseInsensitiveContains("#\(tag)") }
         let commented = TownFixtures.commentRows(now: now).contains { carries($0["body"]) }
         return TownFixtures.postRows(now: now).filter {
