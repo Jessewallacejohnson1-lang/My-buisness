@@ -699,7 +699,8 @@ final class NewPostModel {
         var loaded: [PickedPhoto] = []
         for url in urls { if let photo = await Self.photo(url) { loaded.append(photo) } }
         loading = 0
-        set(loaded)
+        // Beside any picked while these loaded, not over them.
+        set(Array((photos + loaded).prefix(NewPostDraft.photoLimit)))
     }
 
     @concurrent

@@ -284,12 +284,12 @@ struct HelloItem: Codable, Hashable, Identifiable {
         }
     }
 
-    /// The neighbour it's about, for a block or an account change.
     /// Your post waiting for Review (BP app break-it 55): neither the pill nor the bell says it.
     var waitingPost: Bool {
         if case .post(let post) = what { post.waiting == true } else { false }
     }
 
+    /// The neighbour it's about, for a block or an account change.
     var person: Neighbor? {
         switch what {
         case .joined(let person), .accepted(let person): person
