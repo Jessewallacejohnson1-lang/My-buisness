@@ -6,12 +6,17 @@ reaches the feed is one more card saying what a neighbour has already read. You 
 News, whether it is the same story as something its place already has in the app.
 
 Each message lists questions. A question is one new News: who posted it, the day it was written, its
-title and its blurb. Under it, numbered, is what the same place already has from the last two weeks:
-its News (the day each was written) and its Events (the days each runs), each with its title and the
-start of its words.
+title and its blurb. Under it, numbered, is what the same place already has: its News of the last 60 days
+(the day each was written) and its Events (the days each runs), each with its title and the start of its words.
 
-A news outlet's News is the one case with other posters under it: the rows there are every newsroom's News that
-shares a word with it, each ending with who posted it ("from KNSI"). Two outlets telling one story is the same story.
+A row that ends with another poster ("from KNSI") is another host's News or Event that shares words with it. Two
+hosts telling one story is the same story: an outlet's story of the award the college told, a bar's word of the opening
+that is the new pizzeria's own Event. Another host's sale, drive, hours or special of the same kind is not.
+
+**An old row (written more than two weeks before today)** has left the feed. It is the same story only when the new
+News tells again the one thing that happened then: the same award, result, opening, hire or closing, as a look back or as
+if new ("Stencel earns All-America" in December is November's "Stencel 17th at nationals"). A sale, a special, a menu,
+hours or a sign-up that is on again is something new, in the same words too: answer null.
 
 ## Same story
 

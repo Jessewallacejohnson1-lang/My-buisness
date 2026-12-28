@@ -160,6 +160,25 @@ test("an Owner leaves: the Place's Events to come stay live with no author, a Go
   }
 });
 
+test("the logo and photos an Owner gave their Place's page stay; one they took off, never saved, or used as their own goes", async () => {
+  await resetPlace();
+  const file = (who, name) => `https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/avatars/${who}/${name}`;
+  const save = (changes) => as('authenticated', LEAVING, `select public.edit_place('${CAFE}', '${JSON.stringify(changes)}')`);
+  await save({ logo: file(LEAVING, 'place-own-cafe-1.png'), photos: [file(LEAVING, 'place-own-cafe-2.jpg'), file(LEAVING, 'place-own-cafe-3.jpg')] });
+  await save({ photos: [file(LEAVING, 'place-own-cafe-3.jpg'), CAFE_PHOTO] });
+  await db.exec(`update public.town_profiles set avatar_url = '${file(LEAVING, 'me.jpg')}' where user_id = '${LEAVING}';
+    insert into public.place_photos (entry_id, url, source_url, position, kind, status)
+      values ('other-cafe', '${file(NEIGHBOR, 'place-other-cafe-1.jpg')}', '', 0, 'photo', 'live')`);
+  const stay = [`${LEAVING}/place-own-cafe-1.png`, `${LEAVING}/place-own-cafe-3.jpg`];
+  assert.deepEqual((await clear()).rows[0].keep.sort(), stay);
+  // The app can ask again after a delete that stopped partway; and an Owner turned down later still leaves the page whole.
+  await db.exec(`delete from public.place_claims where user_id = '${LEAVING}'`);
+  assert.deepEqual((await clear()).rows[0].keep.sort(), stay);
+  await db.exec(`delete from auth.users where id = '${LEAVING}'`);
+  const { rows } = await db.query(`select url from public.place_photos where entry_id = '${CAFE}' and status = 'live' order by position`);
+  assert.deepEqual(rows.map((r) => r.url), [file(LEAVING, 'place-own-cafe-3.jpg'), CAFE_PHOTO], 'the page shows them as before');
+});
+
 test("nobody Going to the Place's Event is told it was canceled", async () => {
   await resetPlace();
   await clear();

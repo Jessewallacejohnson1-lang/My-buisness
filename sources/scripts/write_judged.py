@@ -1338,6 +1338,14 @@ _ON_NUMBERS = re.compile(_TO + r"(\d{1,2})/(\d{1,2})\b(?:/(\d{2,4}))?", re.I)
 _A_MONTH = re.compile(r"\b(?:(?:through|thru|until|till)(?: the end of)?|all(?: of)?|(?:by|before) the end of)\s+(" + "|".join(_MONTHS) + r")\b(?!\.?\s+\d)", re.I)
 _YEAR_END = re.compile(r"\b(?:end of (?:the |this )?year|year[- ]end)\b", re.I)
 _MONTH_END = re.compile(r"\b(?:end of (?:the |this )?month|all month)\b", re.I)
+_TODAY = re.compile(r"\b(?:today|tonight|this (?:morning|afternoon|evening))\b", re.I)
+_TOMORROW = re.compile(r"\btomorrow\b", re.I)
+_WEEKEND = re.compile(r"\bthis weekend\b", re.I)
+_A_DAY = re.compile(r"\b" + _MONTH + r"\s+(\d{1,2})(?:st|nd|rd|th)?\b(?!:|\s*[ap]\.?m\b)", re.I)
+# Words that say something goes on from that day, or only ask a neighbour to act: neither is a last day
+_GOES_ON = re.compile(r"\b(?:start\w*|beg[iu]n\w*|launch\w*|after|from|since|as of)\b"
+                      r"|\b(?:sign(?:ing)? up|enroll?|register|order|book|call|apply|join|donate|stop (?:in|by)|visit|announced?|released?|named)\b[^.;:]{0,20}\btoday\b", re.I)
+ROAD_DAYS = 2  # a road News with no day of its own: a storm's crashes are over long before a week is (BP app news 06)
 
 
 def _nearest(month, day, today):
@@ -1359,7 +1367,11 @@ def _month_end(year, month):
 def news_end(it, today):
     """The last day a News is true: the judge's `end`, else a dated phrase in its title or blurb ("through Nov 29",
     "all November", "through the end of the year"; BP app town-feed 49). Words that give no date ("Tuesday through
-    Thursday", "preschool through fifth-grade", "until the season ends") give none, and the story has its week."""
+    Thursday", "preschool through fifth-grade", "until the season ends") give none, and the story has its week, but for
+    one whose card would read wrong the next day (BP app news 06, Jesse, 2026-12-28): "today" ends on the day it was posted
+    (`posted`, else `today`), "tomorrow" the day after, "this weekend" that Sunday, and a day it names within the week
+    ("Donuts Sunday, Dec 20") is its last. Not one with a `start`, whose day news_times goes by, nor words that go on from
+    then (_GOES_ON: "hours start Dec 22", "sign up today")."""
     if isinstance(it.get("end"), str):
         try:
             return when(it["end"], it.get("all_day"))[0]
@@ -1386,6 +1398,23 @@ def news_end(it, today):
         return date(today.year, 12, 31)
     if _MONTH_END.search(words):
         return _month_end(today.year, today.month)
+    if it.get("start") or _GOES_ON.search(words):
+        return None
+    base = local(it["posted"]).date() if it.get("posted") else today
+    named = [d for m in _A_DAY.finditer(words) if (d := _nearest(
+        next(i + 1 for i, name in enumerate(_MONTHS) if name.startswith(m[1].lower()[:3])), int(m[2]), base))]
+    if named and base <= max(named) < base + timedelta(NEWS_DAYS):
+        return max(named)
+    if named:
+        return None  # its own day is past or weeks off: "today" beside it is no clock to go by
+    if _WEEKEND.search(words):
+        return base + timedelta(6 - base.weekday())
+    if _TOMORROW.search(words):
+        return base + timedelta(1)
+    if _TODAY.search(words):
+        return base
+    if it.get("category") == "road":
+        return base + timedelta(ROAD_DAYS)
     return None
 
 
@@ -1420,6 +1449,8 @@ def news_of(it, interests, notes, today, titles=None):
     except ValueError as e:
         return None, f"invalid: unreadable date ({e})"
     end = news_end(it, today)
+    if end and end < today:
+        return None, "past"  # "closing early today", read the next morning (BP app news 06)
     if shows and day and end and end < day:  # a closing's words saying "by Nov 20" can't end it before its day
         end = None
     interest = it.get("interest")
@@ -1647,6 +1678,9 @@ def joined(title, other):
 
 
 REPEAT_DAYS, REPEAT_AHEAD, REPEAT_MOST, REPEAT_BATCH = 14, 30, 30, 4
+# How far back told() reads News, and the title words another host's row shares with a News to sit under it (Jesse,
+# 2026-12-28, BP app news 06): Stencel's All-America was told again 34 days on, and St. Cloud LIVE told SJU's Feeney award.
+NEWS_BACK, OTHERS_SHARE = 60, 2
 REPEAT_MODEL = Path(__file__).resolve().parents[1] / "models" / "repeat.md"
 
 
@@ -1663,7 +1697,7 @@ def news_written(row, today):
 
 
 def still_told(old, today):
-    """Whether told() reads a place's News: written in the last REPEAT_DAYS whatever its status, or published and still
+    """Whether news_told() and the word rules (repeat_of) read a place's News: written in the last REPEAT_DAYS whatever its status, or published and still
     in the Town feed. Granite City Gymnastics' "Spring gymnastics signup Feb 15" (Nov 30, showing to Dec 30) went up
     again 17 days on as "Spring gymnastics opens Feb 15" (BP app learning-loops, ledger 421)."""
     return news_written(old, today) >= today - timedelta(REPEAT_DAYS) or (
@@ -1679,24 +1713,25 @@ def event_days(row):
 
 
 def told(n, history, today):
-    """What a new News's place already has that it may repeat (BP app smooth-mornings 16; an outlet's News: what every
-    Newsroom has, area-news 02): its News of the last
-    REPEAT_DAYS whatever their status, so a take-out stands, and those the Town feed still shows (still_told), newest first; then its Events running from REPEAT_DAYS
-    ago to REPEAT_AHEAD days ahead, rejected ones too, nearest first. REPEAT_MOST at most."""
+    """What a new News may repeat (BP app smooth-mornings 16): its place's News of the last NEWS_BACK days whatever their
+    status, so a take-out stands, newest first; then its Events running from REPEAT_DAYS ago to REPEAT_AHEAD days ahead,
+    rejected ones too, nearest first; and any other host's of either that shares OTHERS_SHARE title words with it (BP app
+    news 06), an outlet's News beside every Newsroom's sharing one (area-news 02). REPEAT_MOST at most."""
     news, events = [], []
     mine = stems(n["title"], n["source_name"])
     wide = outlet(n["source_name"])
     for old in history:
         # One story from several outlets is one News (BP app area-news 02): an outlet's is read beside every Newsroom's
         # News that shares a title word with it (WJON's, KNSI's and St. Cloud LIVE's "data center moratorium").
-        if old is n or not (same_host(old, n) or wide and old.get("newsroom") and not old.get("event_date")
-                            and mine & stems(old["title"], old["source_name"])):
+        shared = len(mine & stems(old["title"], old["source_name"]))
+        if old is n or not (same_host(old, n) or shared >= OTHERS_SHARE
+                            or wide and old.get("newsroom") and not old.get("event_date") and shared):
             continue
         if old.get("event_date"):
             first, last = event_days(old)
             if last >= today - timedelta(REPEAT_DAYS) and first <= today + timedelta(REPEAT_AHEAD):
                 events.append(old)
-        elif still_told(old, today):
+        elif news_written(old, today) >= today - timedelta(NEWS_BACK):
             news.append(old)
     # The likeliest first: most title words shared (cut to four letters, so "closes" meets "closing"), then the
     # newest News and the nearest Event; News before Events at a tie. A model reading 30 rows finds a match up top.
@@ -1734,9 +1769,9 @@ def _short(text, n=150):
 
 
 def story_line(row, today, asker=None):
-    """A row as its question shows it. Under an outlet's News a row from another poster ends with who posted it
+    """A row as its question shows it. Under a News a row from another poster ends with who posted it
     (BP app area-news 02); `asker` is the News asked about."""
-    if asker and not row.get("event_date") and not same_host(row, asker):
+    if asker and not same_host(row, asker):
         return story_line(row, today)[:-1] + f", from {row['source_name']}."
     if row.get("event_date"):
         first, last = event_days(row)
@@ -1963,10 +1998,10 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
            # writer_wins needs each listed Event's About and stamps: a listed_for_writer from before it has none.
            "listed_whole": all("about_written_at" in r and "judge_was" in r for r in existing)}
     asked, asked_events, said_same = asked or {}, asked_events or {}, set()
-    taken_out = [r for r in history or () if not r.get("event_date") and r.get("status") != "published"]
+    taken_out = [r for r in history or () if not r.get("event_date") and r.get("status") != "published" and still_told(r, today)]
     # Gone from the Town feed but inside REPEAT_DAYS: American Legion Post 328's "Legion needs gift bags" came 7 days
     # and 57 seconds after "Gift Bag Donations for the VA" (2026-12-13, BP app backlog 56).
-    shown_before = [r for r in history or () if not r.get("event_date") and r.get("status") == "published"]
+    shown_before = [r for r in history or () if not r.get("event_date") and r.get("status") == "published" and still_told(r, today)]
     events = [r for r in history or () if r.get("event_date")] + events_read(items, town)
     made = {}  # this run's new teams, by id: their one name
     schedules, catalogs, called_off = [], [], set()
@@ -2396,10 +2431,10 @@ def news_in_db(now=None, db=None):
 
 
 def history_in_db(items, today, db=None, before=None):
-    """What the places of this morning's News and Events have from the last REPEAT_DAYS, for told() and news_told(): their News whatever the status
-    (and published ones the Town feed still shows, still_told),
-    and their Events (games aside) running from then to REPEAT_AHEAD days ahead, whatever the status. `before`, a time
-    with its offset: only rows made before it, to replay a morning."""
+    """What told() and news_told() read a new News or Event beside: every host's News of the last NEWS_BACK days, whatever
+    the status (BP app news 06); this read's places' Events (games aside) running from REPEAT_DAYS ago to REPEAT_AHEAD days
+    ahead, whatever the status; and every other host's live Events from today on. `before`, a time with its offset: only
+    rows made before it, to replay a morning."""
     # An Event's host too, for news_told (BP app backlog 79); a game's never asks.
     hosts = sorted({it["source_name"].strip() for it in items if isinstance(it, dict) and isinstance(it.get("source_name"), str)
                     and (it.get("kind") == "news" or it.get("kind") == "event" and not is_game(it))})
@@ -2409,19 +2444,17 @@ def history_in_db(items, today, db=None, before=None):
     listed = lambda values: quote(",".join('"' + v.replace('"', '') + '"' for v in values), safe=',"')
     who = f"or=(source_name.in.({listed(hosts)})" + (f",place_entry_id.in.({listed(places)})" if places else "") + ")"
     db = db or Supabase()
-    # From further back than REPEAT_DAYS: a News the Town feed still shows, up to NEWS_MOST, is read too (still_told).
-    since = (today - timedelta(2 * NEWS_MOST)).isoformat()
-    if before:
-        who += f"&created_at=lt.{quote(local(before).isoformat(), safe=':')}"
-    # An outlet's News is asked beside every Newsroom's (told), so those are read too.
-    wide = any(outlet(h) for h in hosts)
-    news_who = who.replace("or=(", "or=(newsroom.is.true,", 1) if wide else who
-    news = [n for n in db.rest("GET", "board_items?select=id,title,blurb,source_name,place_entry_id,status,created_at,"
-                                      f"published_at,posted_at,starts_at,ends_on,newsroom&created_at=gte.{since}&{news_who}") or []
-            if still_told(n, today)]
-    events = db.rest("GET", "club_events?select=title,description,event_date,end_at,source_name,place_entry_id,status,sport,team_ids"
-                            f"&kind=eq.event&event_date=gte.{(today - timedelta(REPEAT_DAYS + 30)).isoformat()}"
-                            f"&event_date=lte.{(today + timedelta(REPEAT_AHEAD)).isoformat()}&{who}") or []
+    made = f"&created_at=lt.{quote(local(before).isoformat(), safe=':')}" if before else ""
+    # ponytail: PostgREST gives 1,000 rows at most, the newest here; 60 days are about 700 News in Dec 2026. Page it past that.
+    news = db.rest("GET", "board_items?select=id,title,blurb,source_name,place_entry_id,status,created_at,published_at,"
+                          f"posted_at,starts_at,ends_on,newsroom&created_at=gte.{(today - timedelta(NEWS_BACK)).isoformat()}"
+                          f"{made}&order=created_at.desc&limit=1000") or []
+    ask = "club_events?select=id,title,description,event_date,end_at,source_name,place_entry_id,status,sport,team_ids&kind=eq.event"
+    until = f"&event_date=lte.{(today + timedelta(REPEAT_AHEAD)).isoformat()}{made}"
+    events = db.rest("GET", f"{ask}&event_date=gte.{(today - timedelta(REPEAT_DAYS + 30)).isoformat()}{until}&{who}") or []
+    have = {e.get("id") for e in events}
+    events += [e for e in db.rest("GET", f"{ask}&status=eq.approved&sport=is.null&cancelled_at=is.null&event_date=gte.{today.isoformat()}"
+                                         f"{until}&order=event_date&limit=1000") or [] if e.get("id") not in have]
     return news + [e for e in events if not is_game(e)]
 
 
@@ -2781,7 +2814,7 @@ def t_a_weekly_repost_past_the_feed_is_a_repeat():
     """BP app backlog 56: the same ask a week and a minute later, its first copy just gone from the Town feed, is held
     back while REPEAT_DAYS reach it; a published News past REPEAT_DAYS isn't in history, so it shows again."""
     today = date(2026, 12, 13)
-    legion = dict(kind="news", start=None, category="community", source_name="American Legion Post 328",
+    legion = dict(kind="news", start=None, end=None, category="community", source_name="American Legion Post 328",
                   source_url="https://www.johnkuebelbeckpost328.org/")
     first = {"title": "Gift Bag Donations for the VA", "source_name": "American Legion Post 328",
              "place_entry_id": where(None, "American Legion Post 328"), "status": "published",
@@ -2803,17 +2836,40 @@ def t_a_weekly_repost_past_the_feed_is_a_repeat():
 def t_a_news_still_showing_is_asked_about():
     """BP app learning-loops, ledger 421: Granite City Gymnastics' "Spring gymnastics signup Feb 15" (Nov 30, in the
     Town feed to Dec 30) went up again on Dec 17 as "Spring gymnastics opens Feb 15". The words share one word, and the
-    model never saw it: 17 days is past REPEAT_DAYS. A News the Town feed still shows is put beside it; one gone isn't."""
+    model never saw it: 17 days is past REPEAT_DAYS. Every News of the last NEWS_BACK days is put beside it now, one gone
+    from the feed too: Stencel's All-America came again 34 days on (BP app news 06). An older one isn't."""
     today, gym = date(2026, 12, 17), "Granite City Gymnastics"
     first = {"title": "Spring gymnastics signup Feb 15", "blurb": "Session runs March 8 to May 22.", "source_name": gym,
              "place_entry_id": where(None, gym), "status": "published", "created_at": "2026-11-30T12:15:52+00:00",
              "published_at": "2026-11-30T12:15:52+00:00", "starts_at": "2027-02-15T00:00:00-06:00", "ends_on": "2027-05-22"}
-    again = [item(kind="news", title="Spring gymnastics opens Feb 15", blurb="Session runs Mar 8 to May 22.", start=None,
+    again = [item(kind="news", title="Spring gymnastics opens Feb 15", blurb="Session runs Mar 8 to May 22.", start=None, end=None,
                   category="community", source_name=gym, source_url="https://www.granitecitygymnastics.com/schedule.html")]
     r = plan(again, [], today, INTERESTS, recent_news=[first], history=[first])
     assert [[c["title"] for c in cs] for _, cs in r["ask"]] == [["Spring gymnastics signup Feb 15"]], r["ask"]
-    gone = dict(first, ends_on=None, starts_at=None)  # its week is over: past REPEAT_DAYS, nothing to ask about
-    assert not plan(again, [], today, INTERESTS, recent_news=[], history=[gone])["ask"], "a News gone from the feed"
+    gone = dict(first, ends_on=None, starts_at=None)  # its week is over
+    asked_of = lambda row: plan(again, [], today, INTERESTS, recent_news=[], history=[row])["ask"]
+    old = "2026-10-17T12:00:00+00:00"
+    assert asked_of(gone) and not asked_of(dict(gone, created_at=old, published_at=old)), "60 days back, and no further"
+
+
+def t_another_hosts_news_is_asked_about():
+    """BP app news 06: St. Cloud LIVE told Feeney's Walter Camp award two days after SJU did (2026-12-27), and The House
+    told the Fat Cat Pizzeria opening that was an Event already. A host's News is asked beside another's News or Event
+    that shares two title words with it, never one that shares a single word."""
+    today = date(2026, 12, 27)
+    sju = {"title": "Feeney named top D-III player", "source_name": "SJU Athletic Activities", "status": "published",
+           "place_entry_id": where(None, "SJU Athletic Activities"), "created_at": "2026-12-24T01:37:00+00:00"}
+    fat = {"title": "Fat Cat Pizzeria Grand Opening", "source_name": "Fat Cat Pizzeria", "status": "approved",
+           "place_entry_id": None, "event_date": "2027-01-02", "end_at": None}
+    news = dict(kind="news", start=None, end=None, category="business")
+    r = plan([item(title="Feeney is D-III Player of the Year", source_name="St. Cloud LIVE", **news,
+                   source_url="https://www.stcloudlive.com/a"),
+              item(title="Fat Cat Pizzeria opening", source_name="The House Food & Tap", **news, source_url="https://www.instagram.com/p/Dh1/"),
+              item(title="Player piano at Krewe", source_name="Krewe", **news, source_url="https://www.instagram.com/p/Dh2/")],
+             [], today, INTERESTS, history=[sju, fat])
+    assert {n["title"]: [c["title"] for c in cs] for n, cs in r["ask"]} == {
+        "Feeney is D-III Player of the Year": [sju["title"]], "Fat Cat Pizzeria opening": [fat["title"]]}, r["ask"]
+    assert ", from SJU Athletic Activities." in repeat_questions(r["ask"], today), "another host's News says whose it is"
 
 
 def t_a_repeat_is_asked_about():
@@ -2822,7 +2878,7 @@ def t_a_repeat_is_asked_about():
     model's answer holds it back, and a take-out's words stand against the next wording."""
     today = date(2026, 11, 9)
     stamp = lambda days: (datetime.combine(today, time(8), LOCAL) - timedelta(days)).isoformat()
-    peony = dict(kind="news", start=None, category="business", source_name="White Peony Boutique",
+    peony = dict(kind="news", start=None, end=None, category="business", source_name="White Peony Boutique",
                  source_url="https://www.instagram.com/p/Dff4ydQkZrJ/")
     table = dict(peony, source_name="The North Table", source_url="https://www.instagram.com/p/Dffql_QGEVL/")
     soon = {"title": "Closing for the Season Soon", "blurb": "Open for now.", "source_name": "The North Table",
@@ -2845,8 +2901,8 @@ def t_a_repeat_is_asked_about():
     assert [n["title"] for n, _ in asks] == ["12 Days of Giving, Nov 9-20", "The North Table closes for the winter",
                                              "Soft Luxe Collection drops Friday"], asks
     assert [c["title"] for c in asks[0][1]] == ["12 Days of Giving", "Twinkle & Toast holiday collection"], \
-        "the most words shared first, then News newest first and Events near today; not another place's, a News " \
-        "past 14 days or a far Event"
+        "the most words shared first, then News newest first and Events near today; not another place's " \
+        "or a far Event"
     assert "12 Days of Giving, Nov 9-20" in [c["title"] for c in asks[2][1]], "this morning's own News count too"
     text = repeat_questions(asks, today)
     assert "## News 2, posted by The North Table: The North Table closes for the winter." in text, text
@@ -2906,7 +2962,7 @@ def t_a_news_is_held_back_only_when_two_helpers_agree():
     asked = [[["St. Cloud LIVE\nbuslee finds fit at csb"], asks[0][1]]]
     assert news_answers(asked, yes, no) == ({"St. Cloud LIVE\nbuslee finds fit at csb": None}, 1)
     assert news_answers(asked, yes, yes) == ({"St. Cloud LIVE\nbuslee finds fit at csb": asks[0][1][0]}, 1)
-    held = plan([item(kind="news", start=None, category="announcement", title="Buslee finds fit at CSB", source_name="The North Table",
+    held = plan([item(kind="news", start=None, end=None, category="announcement", title="Buslee finds fit at CSB", source_name="The North Table",
                       source_url="https://www.instagram.com/p/Dx1/")], [], today, INTERESTS, history=[],
                 asked={"The North Table\nbuslee finds fit at csb": asks[0][1][0]})
     assert outcome(held, 0) == "repeat" and held["held"][0][1] is asks[0][1][0] \
@@ -3631,12 +3687,12 @@ def t_area_news():
     key = repeat_key({**asks[0][0]})
     r = plan([paper, radio], [], TODAY, INTERESTS, history=[], asked={key: asks[0][1][0]})
     assert [outcome(r, 0), outcome(r, 1)] == ["repeat", "news"] and [n["source_name"] for n in r["news"]] == ["WJON"], r["outcomes"]
-    # A shop's News is never asked beside a Newsroom's, and an outlet's only beside one that shares a title word.
+    # A shop's News is asked beside a Newsroom's that shares two title words with it (news 06), an outlet's beside one that shares one.
     shop = item(kind="news", title="Data center pause sale", start=None, category="business")
     other = story(title="Sartell bridge reopens", town="Sartell", area="area", source_name="KNSI",
                   source_url="https://knsiradio.com/bridge/")
     asks = plan([radio, shop, other], [], TODAY, INTERESTS, history=[])["ask"]
-    assert asks == [], asks
+    assert [(n["title"], [c["title"] for c in cs]) for n, cs in asks] == [(shop["title"], [radio["title"]])], asks
     # A story left under the bar keeps its link known, so the same link read again is its repeat.
     held = {"title": "Council OKs data center pause", "source_name": "WJON", "place_entry_id": "wjon", "status": "staging",
             "source_url": "https://wjon.com/pause/", "created_at": f"{TODAY - timedelta(3)}T06:30:00-06:00", "gone": True}
@@ -3821,6 +3877,19 @@ def t_news_says_when_it_ends():
     assert str(end("through Oct 31")) == "2026-10-31", "over already: the nearest one, not next year's"
     assert str(end("through Nov 29", end="2026-12-01")) == "2026-12-01", "the judge's end wins"
     assert str(end("through Nov 29", end="soon")) == "2026-11-29", "an end that can't be read leaves the words"
+    # A card that would read wrong the next day leaves that day (BP app news 06): each a live story's own words.
+    posted = dict(posted="2026-12-23T21:00:00+00:00")
+    for blurb, want in (("Kidstop at Oak Ridge open 8-5 today.", "2026-12-23"), ("Open until 9 PM tonight.", "2026-12-23"),
+                        ("Closed tomorrow for the storm.", "2026-12-24"), ("Shop this weekend to win.", "2026-12-27"),
+                        ("Donuts at the bakery Sunday, Dec 27", "2026-12-27")):
+        assert str(end(blurb, **posted)) == want, (blurb, end(blurb, **posted))
+    assert str(end("Hundreds of crashes", category="road", **posted)) == "2026-12-25", "a road News with no day has 2"
+    for blurb, more in (("New hours start today", {}), ("Sign up today.", {}), ("Closed for break after Dec 23", {}),
+                        ("Closed for good Dec 7.", {}), ("The council could vote Jan 14", {}), ("A sale today", {"start": "2026-12-24"})):
+        assert end(blurb, **posted, **more) is None, (blurb, end(blurb, **posted, **more))
+    r = plan([item(kind="news", title="KIDSTOP closing early today", start=None, end=None, blurb=None,
+                   posted="2026-10-01T12:00:00-05:00")], [], TODAY, INTERESTS)
+    assert outcome(r, 0) == "skipped" and not r["news"], "over before it was read"
     r = run([item(kind="news", title="Orchard open", start=None, end=None, blurb=f"Fri-Sun through {TODAY:%b} {TODAY.day}.")])["news"][0]
     assert r["ends_on"] == TODAY.isoformat() and r["starts_at"] is None, r
     assert run([item(kind="news", title="Orchard open", start=None, end=None, blurb="Fri-Sun.")])["news"][0]["ends_on"] is None
@@ -4665,7 +4734,7 @@ def t_news_repeats_an_event():
                 "place_entry_id": where(None, "Mission Nutrition"), "status": "approved"}
     news = [item(title="Scratch-Off Week", blurb="Birthday celebration, Nov 16 to 22", start="2026-11-16",
                  end="2026-11-22", **mission),
-            item(title="New weekly specials", blurb="A different deal each weekday, Monday to Friday", start=None,
+            item(title="New weekly specials", blurb="A different deal each weekday, Monday to Friday", start=None, end=None,
                  **dict(mission, source_url="https://www.facebook.com/MissionNutritionStJoe/posts/pfbid02oJh6")),
             item(title="Birthday sale", blurb="Our birthday week, Nov 16 to 22", start="2026-11-16", end="2026-11-22",
                  **dict(mission, source_name="Kay's Kitchen", source_url="https://www.facebook.com/kays/posts/1")),
