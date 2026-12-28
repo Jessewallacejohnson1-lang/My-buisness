@@ -331,9 +331,10 @@ def keep_news(db, dry_run=False, fetch=fetch_url):
 def news_lines(db, dry_run, fetch):
     from db import every_row
     rows = every_row(db, "board_items?select=id,title,source_name,place_entry_id,share_card_url&status=eq.published&order=id")
-    photos = {p["news_id"]: p for p in every_row(
-        db, "place_photos?select=news_id,url,width,height&news_id=not.is.null&status=eq.live&retired_at=is.null"
-            "&position=eq.0&order=id")}
+    photos = {}  # its first live photo, as blockpartymn.com/news/<id> shows first
+    for p in every_row(db, "place_photos?select=news_id,url,width,height,position&news_id=not.is.null&status=eq.live"
+                           "&retired_at=is.null&order=news_id,position,id"):
+        photos.setdefault(p["news_id"], p)
     logos = {p["entry_id"]: p["search_logo"] for p in every_row(
         db, "places?select=entry_id,search_logo&search_logo=not.is.null&order=entry_id")}
     todo = []
@@ -446,6 +447,7 @@ def selftest():
                 return [n1, n1 | {"id": "n2", "share_card_url": "https://x/old.jpg"}, n1 | {"id": "n3"}] if first else []
             if path.startswith("place_photos"):
                 return [{"news_id": "n1", "url": "tall", "width": 800, "height": 1000},
+                        {"news_id": "n1", "url": "second", "width": 900, "height": 900},  # its first photo leads
                         {"news_id": "n2", "url": "sq", "width": 900, "height": 900},
                         {"news_id": "n3", "url": "dead", "width": 800, "height": 1000}] if first else []
             if path.startswith("places"):

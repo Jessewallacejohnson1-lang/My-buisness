@@ -1648,9 +1648,10 @@ def finish(run, dry_run):
                        ("logo check", lambda: logo_check.keep(run, dry_run)),
                        ("venue spots", lambda: venue_spots.keep(run, dry_run)),
                        ("share cards", lambda: share_cards.keep(run, dry_run)),
-                       ("News squares", lambda: share_cards.keep_news(db, dry_run)),
                        ("who it's for", lambda: audience.keep(run, dry_run)),
                        ("importance", lambda: importance.keep(run, dry_run)),
+                       # After importance, which publishes Area news (share-sheet 04 review).
+                       ("News squares", lambda: share_cards.keep_news(db, dry_run)),
                        ("card tags", lambda: card_tags.keep(run, dry_run)),
                        ("event parts", lambda: event_parts.keep(run, dry_run)),
                        ("sign-ups", lambda: signups.keep(run, dry_run)),
