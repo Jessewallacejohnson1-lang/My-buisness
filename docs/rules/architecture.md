@@ -34,7 +34,7 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
   edge swipe. **Never nest a second `NavigationStack` inside a tab or a pushed page.**
 - **Where a tap goes is the `Opener`** `[test]` (`OpenerTests`). A new page is a target in the
   opener and a line in `ShellPages`, never a feature's own `navigationDestination` on the shell's
-  stack (Settings alone declares its page in `ProfileView`). Push with `NavigationLink(value:)` or
+  stack. Push with `NavigationLink(value:)` or
   `opener.open(...)`; a view-built `NavigationLink { }` sits above the path, so only a page that
   opens nothing may use one. A sheet may carry its own stack.
 - **The target uses a checked-in `BlockParty/Info.plist`** with a membership exception, not
