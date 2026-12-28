@@ -548,7 +548,8 @@ struct MainTabsView: View {
 
     /// New post as a sheet, for a real account (Jesse, 2026-11-01: "anyone signed in").
     private func create() {
-        guard auth.hasAccount else { return }
+        // The shell's own account check: a release build's is the phone's account; DEBUG's lets a sample launch in.
+        guard hasAccount else { return }
         creating = true
     }
 
