@@ -11,9 +11,9 @@ been up a median of 40 hours, most of them "today" on a later day, or one story 
                                                         neighbour hearted
   python3 sources/scripts/live_news.py --selftest
 
-Two-checks settles each News with the `same` rule. Never taken out: one posted today (its "today" is still today), one put
-back after a take-out, or the copy another is taken out for. More than MOST at once is a helper gone wrong: none goes, each
-is named. The morning report names each take-out with the feed judge's (feed_judge.report_lines).
+Two-checks settles each News with the `same` rule. Never taken out: one posted today as over (its "today" is still today;
+told twice, it goes the same day), one put back after a take-out, or the copy another is taken out for. More than MOST at
+once is a helper gone wrong: none goes, each is named. The morning report names each take-out with the feed judge's (feed_judge.report_lines).
 """
 import argparse, json, shutil, sys
 from datetime import datetime, timedelta, timezone
@@ -130,7 +130,7 @@ def decide(laid, a, b, today, back=(), record=None):
         said = [got[k][:2] if k in got else "stays" for got in (a, b)]
         verdict = agree("Is this live News over, or told twice?", laid[k]["id"], [lambda q, i, s=s: s for s in said],
                         settle="same", agent="live news", record=record)
-        if verdict and verdict != "stays" and laid[k]["day"] < today and laid[k]["id"] not in back:
+        if verdict and verdict != "stays" and (verdict[0] == "twice" or laid[k]["day"] < today) and laid[k]["id"] not in back:
             out[k] = (*verdict, a[k][2])
     kept = {keep for _, keep, _ in out.values() if keep}
     # the copy another goes out for stays, unless it is over itself
@@ -219,6 +219,7 @@ def selftest():
         check(got == ["Sartell schools closed: snow", "Feeney is D-III Player of the Year", "Fat Cat Pizzeria opening"] and "6 News gone over, 3 taken out" in said
               and "Same as id4, Feeney named top D-III player (SJU)" in said,
               f"both agree: out; one posted today or put back once stays: {got} {said}")
+        check(run([twice(early, snow)], [twice(early, snow)])[0] == ["KIDSTOP closing early today"], "told twice on the day it was posted: it goes that day")
         check(run([over(snow)], [])[0] == [] and run([over(snow)], [twice(snow, sju)])[0] == [], "one helper alone, or two reasons: it stays")
         check(run([twice(wjon, sju)], [twice(sju, wjon)])[0] == ["Feeney is D-III Player of the Year"] == run([twice(sju, wjon)], [twice(wjon, sju)])[0],
               "one pair named both ways round: the outlet's goes, never both")
