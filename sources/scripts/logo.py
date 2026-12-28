@@ -335,7 +335,7 @@ def white_of(rgb):
     return (rgb @ np.float32([.2126, .7152, .0722]) > .9) & (rgb.max(-1) - rgb.min(-1) < .08)
 
 
-def cut(im, keep=False, box=None, hull=0, margin=True):
+def cut(im, keep=False, box=None, hull=0, soft=False, margin=True):
     """A logo off its white page. White is un-blended from every pixel near it ("colour to
     alpha"), so edges keep no pale rim, and white the logo encloses (the inside of a b or an
     o) goes too, unless `keep`: a badge's white fill is part of the logo. Even then a letter's
@@ -345,7 +345,8 @@ def cut(im, keep=False, box=None, hull=0, margin=True):
     `box` (left, top, right, bottom, as shares of the image) always stays: white words on a
     thin banner sit as near the page as a letter's hole does. `hull` (px): the page is only the white outside the
     logo's outline shut over gaps up to that wide, so white joined to the page through a thin gap in its own outline
-    stays (Bemidji's keyline round the B, a team logo; used with keep='all').
+    stays (Bemidji's keyline round the B, a team logo; used with keep='all'). `soft`: its pale edges fade into the page
+    (a soft shadow, a pen line from a small file), so none is read as a drawn outline (`drawn_share`).
     A file already cut out goes on white first: many sit on their own white square."""
     s = np.asarray(on_white(im).convert('RGB'), np.float32) / 255
     white = white_of(s)
@@ -356,7 +357,7 @@ def cut(im, keep=False, box=None, hull=0, margin=True):
         w, h = im.size
         if box:
             box = [(v * n + m) / (n + 2 * m) for v, n in zip(box, (w, h, w, h))]
-        return cut(ImageOps.expand(on_white(im), m, (255,) * 4), keep, box, hull, False).crop((m, m, m + w, m + h))
+        return cut(ImageOps.expand(on_white(im), m, (255,) * 4), keep, box, hull, soft, False).crop((m, m, m + w, m + h))
     bg = white
     if keep:
         bg = outside(white)
@@ -409,7 +410,7 @@ def cut(im, keep=False, box=None, hull=0, margin=True):
     near = bg
     for _ in range(max(2, round(max(im.size) / 200))):  # the blended edge is a pixel or two wide
         near = grow(near)
-    a = np.where(bg & (blend < .06), 0, np.where(near, np.maximum(blend, drawn_share(s, bg, near)), 1))
+    a = np.where(bg & (blend < .06), 0, np.where(near, blend if soft else np.maximum(blend, drawn_share(s, bg, near)), 1))
     rgb = (s - (1 - a[..., None])) / np.maximum(a[..., None], 1e-6)
     return Image.fromarray((np.dstack([np.clip(rgb, 0, 1), a]) * 255).round().astype(np.uint8), 'RGBA')
 
@@ -691,7 +692,7 @@ def make(src, o=None):
     out = None
     if not own or pale_rim(theirs):
         im = work_size(sharp(on_white(im) if own else im))
-        out = cut(im, keep, o.get('keep_box'))
+        out = cut(im, keep, o.get('keep_box'), soft=o.get('soft', False))
     if own:
         whole = work_size(sharp(theirs))
         if out is None or part_lost(whole, out):  # sized by its ink as every logo is, not by the white it keeps
@@ -807,6 +808,13 @@ def selftest():
         a = alpha(cut(Image.fromarray(gapped, 'RGBA'), keep))
         assert a[0, 0] == 0 and a[5, 5] == 0, 'page and the little o keep going'
         assert (a[31, 31] == 1) == (keep == 'fill'), "a gapped badge's fill stays only with keep='fill'"
+    # soft: a shadow that fades into the page stays see-through; read as a drawn outline it ended in a hard pale strip
+    fade = Image.new('RGBA', (300, 200), 'white')
+    ImageDraw.Draw(fade).rectangle((40, 40, 260, 120), fill='black')
+    for y in range(7):
+        ImageDraw.Draw(fade).line((40, 121 + y, 260, 121 + y), fill=(165 + 14 * y,) * 3)
+    hard, thin = (alpha(cut(fade, soft=v)) for v in (False, True))
+    assert thin[60, 150] == 1 and thin[124, 150] < .25 < hard[124, 150], 'a soft shadow stays soft'
     # hull: the page is only white outside the outline shut over gaps up to r px (Bemidji's keyline, a team logo)
     for hull in (0, 5):
         a = alpha(cut(Image.fromarray(gapped, 'RGBA'), 'all', hull=hull))
