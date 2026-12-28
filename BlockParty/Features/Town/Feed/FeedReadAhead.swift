@@ -123,7 +123,7 @@ extension TownFeedItem {
                 pictures.photos.append(.init(url: url, box: box, fit: news.photoIsFlyer))
                 pictures.height = box.height + 160
             }
-            if let picture = news.picture, picture.kind == .logo { pictures.logos.append(picture.url) }
+            if let picture = news.picture, picture.kind == .logo, picture.url != Town.logoURL { pictures.logos.append(picture.url) }
             return pictures
         case .post(let post):
             var pictures = FeedPictures()

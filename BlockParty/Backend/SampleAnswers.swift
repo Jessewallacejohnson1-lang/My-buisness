@@ -36,6 +36,11 @@ enum SampleAnswers {
         case "rpc/get_my_going": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.goingRows(now: now)
         case "rpc/get_my_likes": LaunchFlags.has(.youEmpty) ? [] : YouCalendar.likedRows(now: now)
         // Community stories (friends 23): the sample News, newest first as the Town feed's samples hold them.
+        case "rpc/get_community_stories" where LaunchFlags.has(.storeShots):
+            TownFixtures.newsRows(now: now).prefix(1).map { row in
+                ["news": row.merging(["description": "Fresh Joetown tees, sweatshirts, winter caps and hats, now at Minnesota Street Market."]) { $1 }]
+                    as [String: Any]
+            }
         case "rpc/get_community_stories": TownFixtures.newsRows(now: now).map { ["news": $0] as [String: Any] }
         // Marlene's sample post picked as a Community story (friends 24), with `-town-posts`, and read by its id.
         case "community_stories":

@@ -97,6 +97,10 @@ nonisolated enum Town {
     /// `logo` where a picture is a URL: a follow of the Town's own page, whose `picture_kind` is "town" and which has
     /// no picture of its own (added-pill review). `LogoDisc` draws the bundled logo for it; nothing reads it.
     static let logoURL = URL(string: "bundle:TownLogo")!
+    /// The Town's own News comes with no picture ("JoeTown", as its Instagram writes it): the Town logo, never a "J".
+    static func picture(source: String?) -> PlacePicture? {
+        source?.caseInsensitiveCompare(townPage) == .orderedSame ? PlacePicture(url: logoURL, kind: .logo) : nil
+    }
 
     /// The source registry's name for the Town (`sources/<town>.md`, `town_pages.town`).
     static let slug = "st-joseph-mn"

@@ -59,6 +59,14 @@ final class NewsPostCardTests: XCTestCase {
         XCTAssertNil(try line(poster: nil).town)
     }
 
+    /// The Town's own News ("JoeTown") comes with no picture: the app's Town logo, never a "J". Another place's with
+    /// none still shows its letter.
+    func testTheTownsOwnNewsWearsTheTownLogo() {
+        XCTAssertEqual(Town.picture(source: "JoeTown"), PlacePicture(url: Town.logoURL, kind: .logo))
+        XCTAssertNil(Town.picture(source: "Coborn's"))
+        XCTAssertNil(Town.picture(source: nil))
+    }
+
     func testAReadWithoutTheMarkIsABusinesss() throws {
         XCTAssertTrue(try line(poster: nil).drawsAsPost)
     }

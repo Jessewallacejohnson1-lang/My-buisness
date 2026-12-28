@@ -633,7 +633,7 @@ struct CommunityAPI {
                 let words = description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 return .news(TownNews(id: id, place: sourceName ?? "",
                                       words: words.isEmpty ? title : words, post: post,
-                                      picture: placePicture?.value, leavesAt: leavesAt,
+                                      picture: placePicture?.value ?? Town.picture(source: sourceName), leavesAt: leavesAt,
                                       published: DateHelpers.timestamp(createdAt), title: title,
                                       interest: reason == "interest" ? reasonName : nil,
                                       learned: reason == "learned" ? reasonName : nil,
