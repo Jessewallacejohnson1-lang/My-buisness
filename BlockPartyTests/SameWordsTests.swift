@@ -37,6 +37,23 @@ final class SameWordsTests: XCTestCase {
         XCTAssertTrue(found.isEmpty, found.joined(separator: "\n"))
     }
 
+    /// One look for one kind of question (BP app break-it 42): an ask before something that can't be undone comes in
+    /// Apple's list (`confirmationDialog`), from the button or row that asked. The box in the middle (`alert`) only
+    /// tells. Delete account keeps the box: on iOS 26.5 the list shows no Cancel, and the only button in sight would be
+    /// the one that can't be undone.
+    func testEveryQuestionAsksInTheListButDeleteAccount() throws {
+        let lines = try Self.codeLines()
+        let boxed = lines.filter { $0.line.contains(".alert(") && $0.line.contains("?\"") }
+            .map { "\($0.file):\($0.number) \($0.line.trimmingCharacters(in: .whitespaces))" }
+        XCTAssertEqual(boxed.count, 1, "a question in Apple's alert:\n" + boxed.joined(separator: "\n"))
+        XCTAssertTrue(boxed.first?.contains("\"Delete your account?\"") == true, boxed.first ?? "Delete account lost its box")
+
+        let listed = lines.filter { $0.line.contains(".confirmationDialog(") }.flatMap { Self.literals(in: $0.line) }
+        for question in ["Delete comment?", "Delete post?", "Leave this group?", "Leave this chat?"] {
+            XCTAssertTrue(listed.contains(question), "\"\(question)\" doesn't ask in Apple's list")
+        }
+    }
+
     // MARK: - Reading the app's code
 
     private static func codeLines() throws -> [(file: String, number: Int, line: String)] {

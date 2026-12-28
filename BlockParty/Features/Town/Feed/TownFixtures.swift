@@ -185,14 +185,16 @@ enum TownFixtures {
     }
 
     /// The three comments Marlene's sample post counts, as `get_post_comments` sends them (BP app break-it 27): Sam's
-    /// tags #JoeTownNights, so a tag's tap in a comment can be seen to open its page.
+    /// tags #JoeTownNights, so a tag's tap in a comment can be seen to open its page. Under `-town-posts-yours` the post
+    /// is yours, so each can be deleted, as the server lets you on your own post (break-it 42).
     static func commentRows(now: Date) -> [[String: Any]] {
         [("Sam Rivera", "What a night. See you at the next one #JoeTownNights", 95.0),
          ("Ana Nguyen", "The band was so good", 60.0),
          ("Dale Brunner", "Saved us a table by the window, thanks Marlene", 20.0)].enumerated().map { n, comment in
             ["id": "sample-comment-\(n + 1)", "body": comment.1,
              "created_at": stamp(now.addingTimeInterval(-comment.2 * 60)),
-             "author": ["id": "sample:\(comment.0)", "name": comment.0]] as [String: Any]
+             "author": ["id": "sample:\(comment.0)", "name": comment.0],
+             "can_delete": LaunchFlags.has(.townPostsYours)] as [String: Any]
         }
     }
 

@@ -649,7 +649,7 @@ nonisolated enum LaunchFlags {
         /// Every Profile shows the two as its own (backlog 71), yours as Jesse's; without the flag a Profile has none.
         case townPosts = "-town-posts"
         /// `-town-posts-yours` (with `-town-posts`) makes Marlene's post yours, so its ••• and hold open your own menu,
-        /// Take out of Community in it (friends 24). With `-town-posts` alone her post is a picked Community story: it
+        /// Take out of Community in it (friends 24), and a hold on each of its comments offers Delete (break-it 42). With `-town-posts` alone her post is a picked Community story: it
         /// shows "In Community" and sits among the Community tab's stories.
         case townPostsYours = "-town-posts-yours"
         /// `-town-posts-place <name>` (with `-town-posts`) has Marlene's post posted as a Place of that name (Bad Habit

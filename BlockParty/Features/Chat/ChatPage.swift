@@ -170,7 +170,9 @@ struct ChatPage: View {
         #if DEBUG
         .onAppear { if let draft = LaunchFlags.value(.chatDraft) { words = draft } }
         #endif
-        .alert("Block \(blocking?.firstName ?? "")?", isPresented: blockAsked, presenting: blocking) { person in
+        // Apple's list, as every ask before something that can't be undone (BP app break-it 42).
+        .confirmationDialog("Block \(blocking?.firstName ?? "")?", isPresented: blockAsked, titleVisibility: .visible,
+                            presenting: blocking) { person in
             Button("Block", role: .destructive) {
                 book.act(.block, person)
                 thread?.dropMessages(from: person.id)
@@ -179,15 +181,11 @@ struct ChatPage: View {
         } message: { _ in
             Text("You won't see each other's messages or profiles. They won't be told.")
         }
-        .alert("Leave this chat?", isPresented: tab?.askingLeave ?? $askingLeave) {
-            Button("Leave", role: .destructive) { leave() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            if goingCard != nil {
-                Text("You'll still be going. Tap Going chat on the Event to come back.")
-            } else if clubID != nil {
-                Text("You'll stay in the group. Tap Group chat on its page to come back.")
-            }
+        // The Group page's ••• asked "Leave this chat?" and heard Leave.
+        .onChange(of: tab?.leaving.wrappedValue) { _, leaving in
+            guard leaving == true else { return }
+            tab?.leaving.wrappedValue = false
+            leave()
         }
         .alert(problem ?? "", isPresented: problemShown) {
             Button("OK", role: .cancel) { if thread?.gone == true { close() } }
@@ -373,6 +371,10 @@ struct ChatPage: View {
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("More options")
+            .modifier(LeaveChatQuestion(asking: $askingLeave,
+                                        why: goingCard != nil ? LeaveChatQuestion.stillGoing
+                                            : clubID != nil ? LeaveChatQuestion.stillInGroup : nil,
+                                        leave: leave))
             .padding(.trailing, ChatMetric.pencilTrail)
         }
         .frame(height: ChatMetric.backMid * 2)
@@ -793,9 +795,30 @@ struct ChatTab {
     let shown: Bool
     /// Back to Details: the chat is left, or gone.
     let close: () -> Void
-    /// The page's ••• asks "Leave this chat?".
-    let askingLeave: Binding<Bool>
+    /// The page's ••• asked "Leave this chat?" and heard Leave: the chat leaves, and sets it back.
+    let leaving: Binding<Bool>
     let hello: ChatHello
+}
+
+/// "Leave this chat?" in Apple's list, from the ••• that asked (BP app break-it 42): a chat's own bar, or a Group
+/// page's while its Group chat tab is up.
+struct LeaveChatQuestion: ViewModifier {
+    static let stillGoing = "You'll still be going. Tap Going chat on the Event to come back."
+    static let stillInGroup = "You'll stay in the group. Tap Group chat on its page to come back."
+
+    @Binding var asking: Bool
+    /// What you keep, and the way back; none for a chat that is only a chat.
+    let why: String?
+    let leave: () -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Leave this chat?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Leave", role: .destructive, action: leave)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let why { Text(why) }
+        }
+    }
 }
 
 /// An empty Group chat's hello in its tab (mock 6): the members' faces and a line in the middle, and when the Group

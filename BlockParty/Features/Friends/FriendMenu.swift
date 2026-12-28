@@ -4,8 +4,8 @@
 //  page, and the Friends button, as on a Place, a Group, a chat and your own post (BP app break-it 49, Jesse's pick A
 //  on the Same feel page, 2026-12-25: "yes can you run all of them"). Its rows are the friend sheet's of 2026-10-13,
 //  which it replaces: Unfollow (or Follow), then Unfriend for a friend, then Block and Report, the last two red.
-//  Unfollow (follows 02) keeps the friendship and asks nothing. Unfriend and Block each ask once in Apple's alert, and
-//  Report asks why in Apple's dialog (`Report.swift`, codebase-health-5 09), all on the app's root, since the menu
+//  Unfollow (follows 02) keeps the friendship and asks nothing. Unfriend and Block each ask once in Apple's list (BP app
+//  break-it 42), as Report asks why (`Report.swift`, codebase-health-5 09), all on the app's root, since the menu
 //  closes on a pick. Nobody is told.
 //
 
@@ -51,8 +51,9 @@ struct FriendMenu: View {
     }
 }
 
-/// The friend menu's questions (`unfriend-confirm`, `block-confirm`), and `friend-limit`,
-/// `friend-name-needed` and a Block that didn't go through, in Apple's alert, on the app's root (follows 05).
+/// The friend menu's questions (`unfriend-confirm`, `block-confirm`) in Apple's list, and `friend-limit`,
+/// `friend-name-needed` and a Block that didn't go through, which ask nothing, in Apple's alert; all on the app's
+/// root (follows 05).
 private struct FriendSurfaces: ViewModifier {
     let book: FriendsBook
     /// Edit profile, from a friend request refused for want of a name.
@@ -77,9 +78,9 @@ private struct FriendSurfaces: ViewModifier {
             } message: { problem in
                 if let message = problem.message { Text(message) }
             }
-            .alert(question.map { "\($0.action == .block ? "Block" : "Unfriend") \($0.person.firstName)?" } ?? "",
-                   isPresented: Binding(get: { book.asking != nil }, set: { if !$0 { book.asking = nil } }),
-                   presenting: book.asking) { question in
+            .confirmationDialog(question.map { "\($0.action == .block ? "Block" : "Unfriend") \($0.person.firstName)?" } ?? "",
+                                isPresented: Binding(get: { book.asking != nil }, set: { if !$0 { book.asking = nil } }),
+                                titleVisibility: .visible, presenting: book.asking) { question in
                 Button(question.action == .block ? "Block" : "Unfriend", role: .destructive) {
                     book.act(question.action, question.person)
                 }
