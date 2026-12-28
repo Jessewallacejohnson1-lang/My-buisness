@@ -834,6 +834,18 @@ def tied(judged, out):
 
 
 NOT_A_WORD = "not a word of it"
+# A year-end look back at news already told (Jesse, 2026-12-28, BP app news 06): SJU's "Top Moments of 2026" posts gave
+# three News of games weeks and months gone. The judge drops these (judge.md); this catches the ones it lets by.
+RECAP = re.compile(r"\btop (?:\d+ )?(?:moments?|stories|plays|photos|games) of (?:20\d\d|the (?:year|season|decade))\b"
+                   r"|\b(?:20\d\d|the) year in review\b|\byear in review\b", re.I)
+
+
+def recap(it, pages):
+    """Whether a News is read off a look back at a year's old news: its title, or its post's opening words (in any
+    letters: Instagram's bold ones are other characters)."""
+    page, _ = pages.get(page_id(it.get("page") or ""), (None, ()))
+    said = f"{it.get('title') or ''}\n{((page or {}).get('words') or '')[:200]}"
+    return it.get("kind") == "news" and bool(RECAP.search(unicodedata.normalize("NFKC", said)))
 
 
 def stray(it, pages):
@@ -916,14 +928,18 @@ def short_titles(out):
 
 def made_with(items, folder):
     """Each item from an Instagram collab post carries the places it was made with (`collabs`, social.post_pages),
-    found by its link, the post's own (BP app town-feed 58). Each Event from a Facebook event's page carries what that
+    found by its link, the post's own (BP app town-feed 58). Each News carries when its post went up (`posted`), so "today"
+    in it is that day (write_judged.news_end, BP app news 06). Each Event from a Facebook event's page carries what that
     page said (`source_words`, social.listing), found by the event's number (BP app watch-every-place 24), and each Event
     read from a social page its host's own words (`words`, host_words)."""
     path = folder / "pages.json"
     pages = json.loads(path.read_text()) if path.exists() else []
     by_url = {str(p.get("url") or "").rstrip("/").lower(): p["collabs"] for p in pages if p.get("collabs")}
     said = {n: p["listing"] for p in pages if p.get("listing") and (n := write_judged.facebook_event(p.get("url")))}
+    went_up = {str(p.get("url") or "").rstrip("/").lower(): p["posted"] for p in pages if p.get("posted")}
     for it in items:
+        if isinstance(it, dict) and it.get("kind") == "news" and (at := went_up.get(str(it.get("source_url") or "").rstrip("/").lower())):
+            it["posted"] = at
         if isinstance(it, dict) and by_url.get(str(it.get("source_url") or "").rstrip("/").lower()):
             it["collabs"] = by_url[str(it["source_url"]).rstrip("/").lower()]
         if isinstance(it, dict) and it.get("kind") == "event" and said.get(write_judged.facebook_event(it.get("source_url"))):
@@ -946,6 +962,9 @@ def write(run, dry_run):
         strays = [it for it in items if isinstance(it, dict) and it.get("page") and not write_judged.skip_reason(it, TOWNS[run.town])
                   and (stray(it, pages) or "").startswith(NOT_A_WORD)]
         items = [it for it in items if not any(it is s for s in strays)]
+    pages = judged_pages(out)
+    recaps = [it for it in items if isinstance(it, dict) and recap(it, pages)]
+    items = [it for it in items if not any(it is r for r in recaps)]
     existing = write_judged.listed_in_db(db)
     splits = []
     asked, questions, answered = repeat_answers(out, splits.append)
@@ -958,6 +977,7 @@ def write(run, dry_run):
     if history is None:
         result["notes"].append("repeat check skipped: what the News's places have couldn't be read (see the [repeats] line)")
     result["notes"] += [f"left out, not a word of it on its page: {it['title']!r} ({it['source_name']}, {it['page']})" for it in strays]
+    result["notes"] += [f"left out, a look back at old news: {it['title']!r} ({it['source_name']})" for it in recaps]
     write_judged.report(items, result)
     try:
         written = None if dry_run else write_judged.apply(result, db)
@@ -2937,7 +2957,11 @@ def tied_to_their_posts():
     pages = [{"file": "instagram-4036861421762141416", "url": early, "name": "Bad Habit Brewing Company",
               "words": "Gobble! Gobble! We're opening early on Wednesday, November 25th to celebrate early. Grab a bottle of Blessed Harvest."},
              {"file": "instagram-2", "url": friday, "name": "Bad Habit Brewing Company", "words": "𝐁𝐥𝐚𝐜𝐤 deals all weekend"},
-             {"file": "instagram-3", "url": "https://www.instagram.com/p/DgPic/", "name": "Sal's"}]
+             {"file": "instagram-3", "url": "https://www.instagram.com/p/DgPic/", "name": "Sal's"},
+             {"file": "instagram-4", "url": "https://www.instagram.com/p/DgTop/", "name": "Bad Habit Brewing Company", "posted": "2026-11-22T18:00:00+00:00",
+              "words": "𝐓𝐎𝐏 𝐌𝐎𝐌𝐄𝐍𝐓𝐒 𝐎𝐅 𝟐𝟎𝟐𝟔 The Johnnies outscored opponents 97-28"},
+             {"file": "instagram-5", "url": "https://www.instagram.com/p/DgTen/", "name": "Bad Habit Brewing Company", "posted": "2026-11-23T18:00:00+00:00",
+              "words": "Taps are half off until 10 tonight"}]
     flags = [{"page": "instagram-4036861421762141416", "kind": "news", "title": "Opening early on Wednesday", "link": early},
              {"page": "instagram-3.txt", "kind": "news", "title": "", "note": "From the picture: wings half off Monday", "link": "https://tickets.example/x"}]
     news = lambda **kw: write_judged.item(kind="news", start=None, end=None, blurb=None, category="business", **{
@@ -2964,7 +2988,10 @@ def tied_to_their_posts():
             "added": {"events": [], "news": list(range(len(b["p_news"])))}}})
         run = Run(out, date(2026, 11, 23), db)
         run.prepared({"today": "2026-11-23", "run": "busy", "fetched": 2, "changed": 2, "to_read": 2, "failed": [], "readers": []})
-        (out / "judged.jsonl").write_text("".join(json.dumps(i) + "\n" for i in (wrong, news(title="Black deals", page="instagram-2", source_url=friday))))
+        (out / "judged.jsonl").write_text("".join(json.dumps(i) + "\n" for i in (
+            wrong, news(title="Black deals", page="instagram-2", source_url=friday),
+            news(title="Johnnies outscored opponents", page="instagram-4", source_url="https://www.instagram.com/p/DgTop/"),
+            news(title="Half off taps tonight", page="instagram-5", source_url="https://www.instagram.com/p/DgTen/"))))
         real, write_judged.interest_ids = write_judged.interest_ids, lambda: ["bars"]
         try:
             stops = []
@@ -2981,9 +3008,12 @@ def tied_to_their_posts():
             (links == [friday, early + "?igsh=x", "https://tickets.example/x", early],
              f"an item's link is its post's, or the one its flag named: {links}"),
             (len(stops) == 1 and "Black Friday weekend" in stops[0] and "Black deals" not in stops[0]
-             and [[n["title"] for n in b["p_news"]] for b in said] == [["Black deals"]]
+             and [[n["title"] for n in b["p_news"]] for b in said] == [["Black deals", "Half off taps tonight"]]
+             and [n["ends_on"] for n in said[0]["p_news"]] == [None, "2026-11-23"]
+             and "- left out, a look back at old news: 'Johnnies outscored opponents'" in printed.getvalue()
              and "- left out, not a word of it on its page: 'Black Friday weekend'" in printed.getvalue(),
-             f"save asks once, then leaves the stray out and names it: {stops} {said}")]
+             f"save asks once, then leaves the stray out and names it; a look back at the year is left out in any letters, and "
+             f"\"tonight\" ends on its post's day (news 06): {stops} {said}")]
 
 
 def games_aside():
