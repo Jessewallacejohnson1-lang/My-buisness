@@ -104,6 +104,8 @@ struct SharePayload: Identifiable {
     let shareText: String
     /// An Event's share: it sends the Event's link alone (`sendsLinkAlone`).
     var isEvent = false
+    /// A News's share: its link alone, as an Event's (share-sheet 04).
+    var isNews = false
     /// The Event's id, so a share that went out counts in the weekly numbers (town-feed 26).
     var eventID: String?
     /// The Event itself: what a face in the people row sends (BP app five-tabs 05).
@@ -136,14 +138,15 @@ struct SharePayload: Identifiable {
         self.shareText = shareText
     }
 
-    /// Its own page on the website: a Group's, already in `shareText` (start-a-group 07), or an Event's (share-sheet 03).
+    /// Its own page on the website: a Group's, already in `shareText` (start-a-group 07), an Event's (share-sheet 03) or
+    /// a News's (share-sheet 04).
     var link: URL?
 
-    /// An Event with its own page sends that link and nothing else: Messages, WhatsApp and Messenger draw it as one
-    /// bubble with the Event's photo and title, as Partiful's does (Jesse, share-sheet 03, 2026-12-01).
-    var sendsLinkAlone: Bool { isEvent && link != nil }
+    /// An Event or a News with its own page sends that link and nothing else: Messages, WhatsApp and Messenger draw it as
+    /// one bubble with its photo and title, as Partiful's does (Jesse, share-sheet 03, 2026-12-01; News, 2026-12-28).
+    var sendsLinkAlone: Bool { (isEvent || isNews) && link != nil }
 
-    /// What Copy link copies: an Event's link; a Group's words with its link; else the words and the website.
+    /// What Copy link copies: an Event's or a News's link; a Group's words with its link; else the words and the website.
     var copied: String {
         if sendsLinkAlone, let link { return link.absoluteString }
         return link == nil ? shareText + " " + FriendsInvite.link.host()! : shareText
@@ -496,6 +499,33 @@ nonisolated enum EventLink {
 
     /// The Event a link names, as a lowercase id. Anything else is nil.
     static func eventID(from url: URL) -> String? {
+        YourCode.id(in: url, appHost: host, webPath: webPath)
+    }
+}
+
+/// A News's own link, the website's `/news/<id>` (share-sheet 04): its page for someone without the app, the News in the
+/// app for someone with it.
+nonisolated enum NewsLink {
+    static let host = "news"
+    static let webPath = "news"
+
+    /// nil for an id that isn't a real News's (a sample's).
+    static func link(for newsID: String) -> URL? {
+        guard let id = UUID(uuidString: newsID)?.uuidString.lowercased() else { return nil }
+        var parts = URLComponents()
+        parts.scheme = "https"
+        parts.host = YourCode.webHost
+        parts.path = "/\(webPath)/\(id)"
+        return parts.url
+    }
+
+    /// The same page for someone already in the app, a News its feed no longer holds: with no waitlist bar.
+    static func inApp(for newsID: String) -> URL? {
+        link(for: newsID)?.appending(queryItems: [URLQueryItem(name: "app", value: "1")])
+    }
+
+    /// The News a link names, as a lowercase id. Anything else is nil.
+    static func newsID(from url: URL) -> String? {
         YourCode.id(in: url, appHost: host, webPath: webPath)
     }
 }

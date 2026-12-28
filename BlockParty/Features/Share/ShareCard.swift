@@ -26,12 +26,17 @@ struct ShareCard: View {
     private var picture: CGSize { ShareShape.picture(aspect: story.flyer ? ShareShape.aspect(of: photo) : nil) }
 
     /// The card's own size, as one number a side. Left to add its parts up, SwiftUI could come out a hair over a pixel
-    /// on a tall flyer, and the picture that's sent got a see-through last column (2026-12-27).
+    /// on a tall flyer, and the picture that's sent got a see-through last column (2026-12-27). The picture that's sent is
+    /// never narrower than Messages shows whole (`ShareShape.sentNarrowest`).
     private var size: CGSize {
         func whole(_ side: CGFloat) -> CGFloat { (side * 3).rounded() / 3 }
-        return CGSize(width: whole(picture.width + ShareMetric.pad * 2),
-                      height: whole(ShareMetric.pad + picture.height + (sent ? ShareMetric.sentWords : ShareMetric.words)))
+        let height = whole(ShareMetric.pad + picture.height + (sent ? ShareMetric.sentWords : ShareMetric.words))
+        let width = picture.width + ShareMetric.pad * 2
+        return CGSize(width: whole(sent ? max(width, height * ShareShape.sentNarrowest) : width), height: height)
     }
+
+    /// The card between its sides: the words' room, and a photo's or a mark's; a flyer keeps its shape in the middle.
+    private var room: CGFloat { size.width - ShareMetric.pad * 2 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -66,7 +71,7 @@ struct ShareCard: View {
                 SkeletonBlock(cornerRadius: 0).shimmering()
             }
         }
-        .frame(width: picture.width, height: picture.height)
+        .frame(width: story.flyer ? picture.width : room, height: picture.height)
         .clipShape(RoundedRectangle(cornerRadius: Radius.shareFace, style: .continuous))
     }
 
@@ -97,7 +102,7 @@ struct ShareCard: View {
         }
         .foregroundStyle(Hue.surface)
         .padding(.trailing, ShareMetric.wordsTrail)
-        .frame(width: picture.width, height: ShareMetric.words, alignment: .leading)
+        .frame(width: room, height: ShareMetric.words, alignment: .leading)
     }
 
     /// Our name on the picture that's sent, on its own row in the middle as Luma's, so the place keeps its line (Jesse,
@@ -347,6 +352,9 @@ nonisolated enum ShareMetric {
 nonisolated enum ShareShape {
     static let tallest: CGFloat = 9.0 / 16
     static let widest: CGFloat = 2
+    /// The narrowest picture we send, width over height. Messages cuts the ends off one narrower than about 0.765
+    /// (Jesse's iPhone, 2026-12-28, BP app `references/news-link/SPEC.md`), and our name is at the foot.
+    static let sentNarrowest: CGFloat = 4.0 / 5
 
     static func aspect(of image: CGImage?) -> CGFloat? {
         guard let image, image.height > 0 else { return nil }

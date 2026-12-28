@@ -184,18 +184,19 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertLessThanOrEqual(ShareMetric.pad + 244 + ShareMetric.words, ShareMetric.cardRoom, "it fits its room in the sheet")
     }
 
-    /// What's sent has square corners, so none shows a background (Jesse, 2026-12-02), and is Luma's card's size; a
-    /// wide photo is cut to it, a wide flyer makes it shorter.
+    /// What's sent has square corners, so none shows a background (Jesse, 2026-12-02), and is wide enough that Messages
+    /// cuts nothing off it, our name at its foot least of all (share-sheet 04): 4 wide by 5 tall, a wide flyer's shorter.
     func testTheSentPictureHasNoBackground() throws {
-        for (name, width, height, flyer) in [("flyer", 1600, 800, true), ("photo", 1600, 900, false), ("none", 1, 1, false)] {
+        for (name, width, height, flyer) in [("flyer", 1600, 800, true), ("tall flyer", 1254, 1568, true), ("photo", 1600, 900, false), ("none", 1, 1, false)] {
             let picture = name == "none" ? nil : Self.solid(width: width, height: height)
             let story = ShareStory(title: "Market at the Meadow", day: "Dec 8", line: "Millstream Park",
                                    photo: picture == nil ? nil : Self.photo, flyer: flyer, mark: .letter("Market"))
             let renderer = ImageRenderer(content: ShareCard(story: story, look: .grey, photo: picture, sent: true))
             renderer.scale = 3
             let sent = try XCTUnwrap(renderer.cgImage)
-            XCTAssertEqual(sent.width, 790, name)
-            XCTAssertEqual(sent.height, flyer ? 844 : 1210, name)
+            XCTAssertEqual(sent.width, name == "flyer" ? 790 : 968, name)
+            XCTAssertEqual(sent.height, name == "flyer" ? 844 : 1210, name)
+            XCTAssertGreaterThanOrEqual(Double(sent.width) / Double(sent.height), 0.799, "\(name): whole in Messages")
             for (x, y) in [(0, 0), (sent.width - 1, 0), (0, sent.height - 1), (sent.width - 1, sent.height - 1)] {
                 XCTAssertEqual(Self.alpha(sent, x: x, y: y), 255, "\(name): the corner at \(x), \(y) is the card, not background")
             }
@@ -300,6 +301,44 @@ final class ShareSheetTests: XCTestCase {
              "created_at": "2033-11-01T12:00:00Z", "friends_only": true}
             """.utf8), as: UpcomingEvent.self)
         XCTAssertTrue(FeedCardItem(row).friendsOnly, "the card's friends_only reaches the share")
+    }
+
+    // MARK: A News's own link (share-sheet 04)
+
+    private func news(id: String = ShareSheetTests.realID.uppercased(), photo: URL? = ShareSheetTests.photo,
+                      flyer: Bool = false) -> TownNews {
+        TownNews(id: id, place: "Bad Habit Brewing", words: "8% ABV.", post: URL(string: "https://www.instagram.com/p/1/")!,
+                 leavesAt: .distantFuture, title: "Gingerbread Latte Seltzer", photo: photo, photoIsFlyer: flyer)
+    }
+
+    /// A News's share sends its own page alone everywhere, never its words with two links in them.
+    func testANewsShareSendsItsOwnLinkAlone() throws {
+        let payload = TownNewsCard.payload(news())
+        let link = "https://blockpartymn.com/news/\(Self.realID)"
+        XCTAssertTrue(payload.sendsLinkAlone)
+        XCTAssertEqual(payload.copied, link)
+        for app in [ShareCenter.OtherApp.whatsApp, .messenger] {
+            let url = try XCTUnwrap(app.url(for: payload))
+            XCTAssertEqual(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value, link)
+        }
+        XCTAssertFalse(TownNewsCard.payload(news(id: "n1")).sendsLinkAlone, "a sample has no page")
+    }
+
+    /// Its flyer keeps its shape on the card; a photo is cut to the card's.
+    func testANewsFlyerIsWholeOnItsCard() {
+        XCTAssertTrue(TownNewsCard.story(news(flyer: true)).flyer)
+        XCTAssertFalse(TownNewsCard.story(news()).flyer)
+        XCTAssertFalse(TownNewsCard.story(news(photo: nil, flyer: true)).flyer)
+    }
+
+    /// The link reads back as its News; nothing else does. Its page inside the app asks for no waitlist bar.
+    func testANewsLinkNamesItAndNothingElse() {
+        let link = NewsLink.link(for: Self.realID)!
+        XCTAssertEqual(NewsLink.newsID(from: link), Self.realID)
+        XCTAssertNil(NewsLink.newsID(from: EventLink.link(for: Self.realID)!))
+        XCTAssertNil(EventLink.eventID(from: link))
+        XCTAssertNil(YourCode.userID(from: link), "/news/ isn't a neighbour's /n/")
+        XCTAssertEqual(NewsLink.inApp(for: Self.realID)?.absoluteString, link.absoluteString + "?app=1")
     }
 
     /// The link reads back as its Event; nothing else does.

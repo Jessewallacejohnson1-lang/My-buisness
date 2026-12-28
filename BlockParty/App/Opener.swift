@@ -63,6 +63,8 @@ final class Opener {
         case eventLink(String)
         /// A post's link (backlog 80): its page for whoever may see it, else Town.
         case postLink(String)
+        /// A News's link (share-sheet 04): as a tap on its card while the Town feed has it, else its page on the website.
+        case newsLink(String)
     }
 
     /// What the last open did to the shell, for the tests: a page pushed, the map raised, a link handed out, a
@@ -114,6 +116,8 @@ final class Opener {
             if await !UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { InAppBrowser.open(url) }
         }
     }
+    /// A page of our own website, over the app: never as a link, which would come straight back here.
+    @ObservationIgnored var openOurPage: (URL) -> Void = { InAppBrowser.open($0) }
     /// Apple Maps.
     @ObservationIgnored var openOutside: (URL) -> Void = { UIApplication.shared.open($0) }
     @ObservationIgnored var readNeighbor: (String) async -> Neighbor? = { try? await Neighbor.read($0) }
@@ -251,6 +255,17 @@ final class Opener {
         case .postLink(let id):
             showMap = false
             return openPost(id)
+        case .newsLink(let id):
+            showMap = false
+            if let news = feed.news(id) { return open(.news(news)) }
+            // As an Event's link: the list on screen may be the kept one, so one full read first.
+            return Task {
+                await feed.reload()
+                if let news = feed.news(id) { await open(.news(news))?.value; return }
+                guard let page = NewsLink.inApp(for: id) else { return }
+                openOurPage(page)
+                last = .link(page)
+            }
         }
         return nil
     }
@@ -433,6 +448,7 @@ final class Opener {
             case .groupLink(let id): return open(.groupLink(id))
             case .eventLink(let id): return open(.eventLink(id))
             case .postLink(let id): return open(.postLink(id))
+            case .newsLink(let id): return open(.newsLink(id))
             // A tap's link waits as that link (`Waiting.tapped`).
             case .tap(.link): break
             case .tap(.bell): open(.notifications)
@@ -584,6 +600,8 @@ extension Opener {
             case eventLink(String)
             /// A post's link (backlog 80).
             case postLink(String)
+            /// A News's link (share-sheet 04).
+            case newsLink(String)
             /// An alert's tap that isn't a link (notifications 02, 03): a chat, the bell, Town or You.
             case tap(Push.Tap)
 
@@ -595,8 +613,9 @@ extension Opener {
                 case .groupLink: 1
                 case .eventLink: 2
                 case .postLink: 3
-                case .tap(.chat): 5
-                case .tap: 4
+                case .newsLink: 4
+                case .tap(.chat): 6
+                case .tap: 5
                 }
             }
         }
@@ -610,7 +629,7 @@ extension Opener {
         }
 
         /// `signedOut`: the launch has looked and found no account. While it's still looking that's false, and
-        /// `foundNoAccount` puts it right. Whether the URL was a neighbour's code, a Group's link or an Event's;
+        /// `foundNoAccount` puts it right. Whether the URL was a neighbour's code or a link of ours (a Group's, an Event's, a post's, a News's);
         /// anything else is let go and leaves what waits alone.
         @discardableResult
         mutating func opened(_ url: URL, signedOut: Bool) -> Bool {
@@ -620,6 +639,8 @@ extension Opener {
                 wait(.eventLink(id))
             } else if let id = PostLink.postID(from: url) {
                 wait(.postLink(id))
+            } else if let id = NewsLink.newsID(from: url) {
+                wait(.newsLink(id))
             } else if let id = YourCode.userID(from: url) {
                 // Nothing shows that it was caught, so they may scan again once they have an account.
                 wait(.code(id, addFriend: addsFriend || signedOut))
