@@ -162,6 +162,8 @@ struct DailyEvent: Identifiable {
         )
         item.what = what
         item.whole = flyer != nil
+        // `-town-friends-event`: each is a Friends Event, for the Friends mark on the poster (BP app backlog 113).
+        item.friendsOnly = LaunchFlags.has(.townFriendsEvent)
         // Its card's Now runs to the same end as its row's (BP app codebase-health-3 09).
         item.endAt = ends
         return DailyEvent(item: item, starts: starts, ends: ends)

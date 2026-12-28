@@ -250,24 +250,17 @@ final class FeedWhenLineTests: XCTestCase {
         XCTAssertEqual(line?.spoken, (bash.whenLine(at: at(20, 12))?.spoken ?? "") + ", 21+")
     }
 
-    /// A Friends Event's time line ends with the Friends mark, drawn after its words (BP app backlog 113): the words
-    /// stay a Public Event's, so the age can give way first, and VoiceOver says "Friends only" last. A Public Event's
-    /// line is as it was.
-    func testAFriendsEventsTimeLineSaysFriends() {
+    /// A Friends Event's card draws the Friends mark after its time line's words (BP app backlog 113): the words stay a
+    /// Public Event's, so the age can give way first. Where the line wraps, the time goes down whole with the mark.
+    func testAFriendsEventsTimeLineKeepsItsWords() {
         var walk = card("2026-09-24", "7 PM")
-        let plain = walk.whenLine(at: at(20, 12))
-        walk.friendsOnly = true
-        XCTAssertEqual(walk.cardWhen(at: at(20, 12))?.text, plain?.text, "the mark is drawn after the words")
-        XCTAssertEqual(walk.cardWhen(at: at(20, 12))?.spoken, (plain?.spoken ?? "") + ", Friends only")
         walk.ages = "21+"
-        XCTAssertEqual(walk.cardWhen(at: at(20, 12))?.text, (plain?.text ?? "") + " · 21+")
-        XCTAssertEqual(walk.cardWhen(at: at(20, 12))?.spoken, (plain?.spoken ?? "") + ", 21+, Friends only")
-        walk.friendsOnly = false
-        XCTAssertEqual(walk.cardWhen(at: at(20, 12))?.spoken, (plain?.spoken ?? "") + ", 21+", "a Public Event says nothing new")
-
-        let words = "Fri · 7 PM"
-        XCTAssertEqual(WhenWords.words(words, friends: false), Text(words), "a Public Event's line is its words alone")
-        XCTAssertNotEqual(WhenWords.words(words, friends: true), Text(words))
+        let line = walk.cardWhen(at: at(20, 12))
+        walk.friendsOnly = true
+        XCTAssertEqual(walk.cardWhen(at: at(20, 12)), line, "the mark is drawn after the words")
+        XCTAssertEqual(WhenWords.glued("Wed, Dec 30 · 10:30 AM"), "Wed, Dec 30 · 10:30\u{00A0}AM")
+        XCTAssertEqual(WhenWords.glued("Sun, Nov 8 · 9 AM · Every Sunday"), "Sun, Nov 8 · 9 AM · Every\u{00A0}Sunday")
+        XCTAssertEqual(WhenWords.glued("In 35 min"), "In 35 min", "one part breaks where it likes")
     }
 
     /// From 60 minutes before a real happening's start, the time line counts down by the minute, then the

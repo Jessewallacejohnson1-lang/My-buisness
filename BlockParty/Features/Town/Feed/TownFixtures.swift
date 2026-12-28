@@ -594,9 +594,12 @@ enum TownFixtures {
         // off, for the red Canceled pill on a card and an Event page with a photo and with none.
         card["cancelled"] = ["e1", "e5"].contains(id) && LaunchFlags.has(.townCancelled)
         // `-town-friends-event`: the same two are Friends Events, for the Friends mark on a small card and an Event
-        // page with a photo and with none; so are the trail cleanup, whose age gives way to the mark, and the organ
-        // recital, the first big card (BP app backlog 113).
-        if ["e1", "e3", "e4", "e5"].contains(id), LaunchFlags.has(.townFriendsEvent) { card["friends_only"] = true }
+        // page with a photo and with none; so are the trail cleanup, whose age gives way to the mark and which starts
+        // at 10:30 AM, a time as long as a card says, and the organ recital, the first big card (BP app backlog 113).
+        if ["e1", "e3", "e4", "e5"].contains(id), LaunchFlags.has(.townFriendsEvent) {
+            card["friends_only"] = true
+            if id == "e3" { card["start_time"] = "10:30 AM" }
+        }
         // `-town-now`: the same two started an hour ago, so a photo card and a white card both say Now
         // under their titles (BP app inside-cards 26).
         // `-town-soon`: the same two start 20 minutes from launch, so both count down, "In 20 min" (BP app

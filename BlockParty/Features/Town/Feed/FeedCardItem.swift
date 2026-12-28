@@ -255,14 +255,11 @@ struct FeedCardItem: Identifiable, Hashable {
     }
 
     /// The Town card's time line at `now`: when, then who it's for by age when a source says it, like a LEGO box's
-    /// "18+" ("Tonight · 7 PM · 21+"; Jesse, 2026-11-08, BP app inside-cards 30). A Friends Event's card draws the Friends
-    /// mark after these words (`WhenWords`, BP app backlog 113), so only what VoiceOver says changes here: "Friends only" last.
+    /// "18+" ("Tonight · 7 PM · 21+"; Jesse, 2026-11-08, BP app inside-cards 30).
     func cardWhen(at now: Date) -> FeedWhenLine? {
         guard let line = whenLine(at: now) else { return nil }
-        let ages = ages?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard friendsOnly || !ages.isEmpty else { return line }
-        let aged = ages.isEmpty ? line : FeedWhenLine(text: "\(line.text) · \(ages)", spoken: "\(line.spoken), \(ages)")
-        return FeedWhenLine(text: aged.text, spoken: WhenWords.spoken(aged.spoken, friends: friendsOnly))
+        guard let ages = ages?.trimmingCharacters(in: .whitespacesAndNewlines), !ages.isEmpty else { return line }
+        return FeedWhenLine(text: "\(line.text) · \(ages)", spoken: "\(line.spoken), \(ages)")
     }
 
     /// "Tonight · 7 PM · Millstream Park": an Event sent in Chat, and the sheet that sends it.
