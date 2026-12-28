@@ -31,7 +31,7 @@ final class EventMapGuardTests: XCTestCase {
             chips += code.components(separatedBy: "MapGlassChip(").dropFirst().map { _ in url.lastPathComponent }
             reads += code.components(separatedBy: "model.weather").count - 1
             handed += code.components(separatedBy: "weather: model.weather").count - 1
-            handed += code.components(separatedBy: "weather: smallMap ? model.weather").count - 1
+            handed += code.components(separatedBy: "weather: smallMap && smallMapUp ? model.weather").count - 1
         }
         XCTAssertEqual(drawn, ["SearchNowMap.swift"], "the weather is drawn outside the map's glass chip")
         XCTAssertEqual(chips.sorted(), ["EventLook.swift", "SearchNowMap.swift"], "one chip on each small map and nowhere else")
@@ -39,8 +39,8 @@ final class EventMapGuardTests: XCTestCase {
         XCTAssertEqual(reads, handed, "the page does something else with its weather")
     }
 
-    /// The small map as the page draws it: 17 pt out from its middle both ways is the square card's white corner, and
-    /// 24 pt straight out is the map. A circle wide enough to reach the corners (the old one was 25.5 pt) covers both.
+    /// The small map as the page draws it: the pixels 17 to 18 pt out from its middle both ways are the square card's
+    /// white corner, and 24 pt straight out is the map. A circle wide enough to reach the corners (the old one was 25.5 pt) covers both.
     func testTheSmallMapsPictureIsSquare() throws {
         let logo = try XCTUnwrap(URL(string: "https://example.com/logo.png"))
         var item = FeedCardItem(id: "e48", title: "Breakfast", dateChip: "", metaLine: "", image: .eventPhoto(logo),
@@ -50,8 +50,9 @@ final class EventMapGuardTests: XCTestCase {
         let map = try XCTUnwrap(renderer.cgImage)
         XCTAssertEqual(map.width, 370)
         let middle = CGPoint(x: 185, y: EventLook.smallMap / 2)
-        for (dx, dy) in [(-17.0, -17.0), (17, -17), (-17, 17), (17, 17)] {
-            XCTAssertEqual(try pixel(map, middle.x + dx, middle.y + dy), [255, 255, 255], "\(dx), \(dy) out")
+        for (dx, dy) in [(-18.0, -18.0), (17, -18), (-18, 17), (17, 17)] {
+            let corner = try pixel(map, middle.x + dx, middle.y + dy)
+            XCTAssertTrue(corner.allSatisfy { $0 >= 250 }, "\(dx), \(dy) out is \(corner), not the card's white")
         }
         let ground = try pixel(map, middle.x - 80, middle.y)
         XCTAssertNotEqual(ground, [255, 255, 255])

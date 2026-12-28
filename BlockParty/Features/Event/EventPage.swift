@@ -98,6 +98,9 @@ struct EventPage: View {
     @Environment(\.openURL) private var openURL
     /// The small map is open under Map.
     @State private var smallMap = false
+    /// The small map has finished opening, so its weather comes in: glass takes its shade from what's behind it, and
+    /// brought in while the map still opened it turned dark grey for half a second (the page's dark ground).
+    @State private var smallMapUp = false
     /// The page's reads and what they brought: its Schedule's parts, a neighbour's Event's other places, a game's player
     /// lines, the weather and the small map's still (codebase-health-5 14).
     @State private var model = EventPageModel()
@@ -863,7 +866,7 @@ struct EventPage: View {
             // The small map, right below the buttons, opening and closing in place.
             if case .ourMap(let at)? = map {
                 EventSmallMap(item: item, shot: model.mapShot, tried: model.mapTried,
-                              weather: smallMap ? model.weather : nil) { openFullMap(at) }
+                              weather: smallMap && smallMapUp ? model.weather : nil) { openFullMap(at) }
                     .padding(.top, EventLook.smallMapTop)
                     .frame(height: smallMap ? EventLook.smallMapTop + EventLook.smallMap : 0, alignment: .top)
                     .clipped()
@@ -1353,9 +1356,15 @@ struct EventPage: View {
         let spring = reduceMotion ? nil : EventLook.smallMapSpring
         withAnimation(spring, completionCriteria: .logicallyComplete) {
             smallMap = opening
+            smallMapUp = false
             if opening { clearTheBar() }
         } completion: {
-            if opening, smallMap { withAnimation(spring) { clearTheBar() } }
+            if opening, smallMap {
+                withAnimation(spring) {
+                    smallMapUp = true
+                    clearTheBar()
+                }
+            }
         }
     }
 

@@ -834,7 +834,8 @@ struct EventSmallMap: View {
     /// The still came back, made or not, so the no-picture pin lands even with none.
     var tried = false
     /// The hour's weather; nil until it reads, or when WeatherKit or Apple's mark fails: no chip and no mark. The photo
-    /// page hands none while its map is closed: glass draws past a closed map's clip (swift-traps).
+    /// page hands none until its map is open: glass draws past a closed map's clip (swift-traps), and goes dark over one
+    /// still opening.
     var weather: EventWeather?
     /// Luma's map on the no-photo page: 160 pt, its corners Location's card's.
     var corner: CGFloat = EventLook.smallMapCorner
