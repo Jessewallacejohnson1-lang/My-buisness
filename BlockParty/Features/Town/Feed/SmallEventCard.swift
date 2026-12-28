@@ -168,6 +168,8 @@ struct EventSquare: View {
                              logo: event.item.squareLogo,
                              name: host.isEmpty ? event.item.title : host, size: size, corner: corner)
                 .pictureGrows()
+                // A logo is drawn for white, and an Event page is always dark.
+                .environment(\.colorScheme, .light)
         }
         .frame(width: size, height: size)
     }

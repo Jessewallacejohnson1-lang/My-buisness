@@ -195,6 +195,30 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertGreaterThan(Int(pixel[0...2].max()!) - Int(pixel[0...2].min()!), 60, "a colour, not grey: \(pixel)")
     }
 
+    /// A logo keeps its white ground on a dark page: an Event page's More this week (town-feed 106).
+    @MainActor func testALogoKeepsItsWhiteGroundOnADarkPage() async throws {
+        let logo = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: logo) }
+        let navy = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image {
+            UIColor(red: 0, green: 0, blue: 0.4, alpha: 1).setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+        }
+        try XCTUnwrap(navy.pngData()).write(to: logo)
+        var item = card("Lions Membership Meeting")
+        item.placeLogo = logo
+        let event = DailyEvent(item: item, starts: Date(), ends: Date().addingTimeInterval(3600))
+        XCTAssertEqual(item.squareLogo, logo)
+        let square = EventSquare(event: event, size: 56, corner: 8, ground: .white.opacity(0.12), loading: Hue.ink)
+            .environment(\.colorScheme, .dark)
+        let shot = try XCTUnwrap(ImageRenderer(content: square).cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        // Inside the left edge, beside the logo.
+        context.draw(shot, in: CGRect(x: -3, y: -28, width: 56, height: 56))
+        XCTAssertGreaterThan(Int(pixel[0...2].min()!), 240, "white, not the dark page's surface: \(pixel)")
+    }
+
     /// A game whose host has no logo of its own is its first team's logo there, not initials (town-feed 106).
     func testAGameWithNoPhotoIsItsTeamsLogo() throws {
         var item = card("Lumberjacks Hockey vs North Iowa Bulls")
