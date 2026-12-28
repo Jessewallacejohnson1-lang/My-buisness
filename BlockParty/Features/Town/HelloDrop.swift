@@ -32,6 +32,8 @@ enum HelloDrop {
         case post(String)
         /// Your post, not up: New post again, with why (backlog 64).
         case newPost
+        /// Your post, turned down in Review: New post again with its words and photos (BP app break-it 55).
+        case postAgain(HelloItem.Post)
         /// Your Event, turned down in Review: New post with Event on and what it said, to share it again (BP app
         /// break-it 03).
         case newEvent(HelloItem.Posted)

@@ -401,6 +401,49 @@ final class NewEventTests: XCTestCase {
         XCTAssertEqual(reread.items.count, 3, "kept on the phone")
     }
 
+    /// Your post left waiting by the instant check (BP app break-it 55): kept with no pill and no row, asked about with
+    /// your Events, and turned down it gets the row "Your post didn't go up." once, opening New post with its words and
+    /// photos. Let up or deleted, it goes, as before.
+    func testAPostReviewTurnsDownGetsItsRowOnce() async throws {
+        let keep = UserDefaults(suiteName: "NewEventTests.post")!
+        keep.removePersistentDomain(forName: "NewEventTests.post")
+        let inbox = HelloInbox(keep: keep)
+        let photo = try XCTUnwrap(URL(string: "https://example.com/p.jpg"))
+        func waiting(_ id: String) -> HelloItem.What {
+            var draft = NewPostDraft()
+            draft.words = "Lost cat near the Middy"
+            return .post(HelloItem.Post(PostOutbox.Sent(id: id, draft: draft, photos: [], name: "Ana", picture: nil,
+                                                        photoURL: photo, morePhotos: [photo]), up: false, waiting: true))
+        }
+        for id in ["no", "yes", "gone", "still"] { inbox.add(waiting(id)) }
+        XCTAssertNil(inbox.next, "waiting: no pill")
+        XCTAssertEqual(inbox.recent(now: Date()), [], "waiting: no row")
+
+        var asked: [[String]] = []
+        await inbox.freshen(status: { asked.append($0); return ["no": "rejected", "yes": "approved", "still": "pending"] },
+                            read: { _ in nil })
+        XCTAssertEqual(asked, [["no", "yes", "gone", "still"]], "asked with your Events, in one read")
+        XCTAssertEqual(inbox.items.map(\.id), ["post:still", "post:no"], "let up or deleted: gone; turned down: on top")
+        let no = try XCTUnwrap(inbox.items.last)
+        XCTAssertEqual(inbox.recent(now: Date()).map(\.id), ["post:no"], "the bell's one row")
+        XCTAssertEqual(no.row(town: []).name, "Your post")
+        XCTAssertEqual(no.row(town: []).words, "didn't go up.")
+        XCTAssertEqual(no.row(town: []).picture, .place(photo), "its picture")
+        guard case .post(let post) = no.what else { return XCTFail("a post") }
+        XCTAssertEqual(post.words, "Lost cat near the Middy")
+        XCTAssertEqual(post.photos, [photo, photo])
+        XCTAssertEqual(no.bell, .hello(.postAgain(post)), "New post with its words and photos")
+        XCTAssertEqual(no.message(town: [])?.target, .postAgain(post))
+        XCTAssertEqual(inbox.next?.id, "post:no", "said once on the pill, as an Event's")
+
+        inbox.toldAll()
+        asked = []
+        await inbox.freshen(status: { asked.append($0); return ["still": "rejected"] }, read: { _ in nil })
+        XCTAssertEqual(asked, [["still"]], "a decided one isn't asked again")
+        XCTAssertEqual(inbox.recent(now: Date()).filter { $0.id == "post:no" }.count, 1, "its row once")
+        XCTAssertEqual(HelloInbox(keep: keep).items.count, 2, "kept on the phone")
+    }
+
     /// The Review read sends only real Event ids (BP app backlog 98): a sample bell's made-up id sends no read at all,
     /// so the server never refuses one.
     func testReviewReadSendsOnlyRealEventIDs() {

@@ -592,6 +592,7 @@ final class OpenerTests: XCTestCase {
                              startTime: "18:00", location: "Bad Habit Brewing", turnedDown: turnedDown)
         }
         func post(up: Bool) -> HelloItem.Post { HelloItem.Post(id: "p1", picture: nil, photo: false, up: up) }
+        let review = HelloItem.Post(id: "p2", picture: nil, photo: false, up: false, words: "Lost cat", photos: [])
         func claim(entry: String?, linked: Bool) -> HelloItem.Claim {
             HelloItem.Claim(id: "c1", entry: entry, place: "Bruno Press", logo: nil, linked: linked, at: now)
         }
@@ -618,6 +619,7 @@ final class OpenerTests: XCTestCase {
              .newEvent(posted(live: false, turnedDown: true)), .hello(.newEvent(posted(live: false, turnedDown: true)))),
             ("your post, up", .post(post(up: true)), .post("p1"), .hello(.post("p1"))),
             ("your post didn't go up", .post(post(up: false)), .newPost, .hello(.newPost)),
+            ("your post turned down in Review", .post(review), .postAgain(review), .hello(.postAgain(review))),
             ("your Claim linked, a Place", .claim(claim(entry: "entry-place-logo", linked: true)),
              .place("entry-place-logo"), .hello(.place("entry-place-logo"))),
             ("your Claim linked, no Place", .claim(claim(entry: nil, linked: true)), .town, nil),
@@ -660,6 +662,13 @@ final class OpenerTests: XCTestCase {
         try XCTUnwrap(opener.bellRow(HelloItem(what: .post(HelloItem.Post(id: "p1", picture: nil, photo: false, up: false)),
                                                at: now)))()
         XCTAssertEqual(newPosts, 1, "a post that didn't go up: New post")
+        // Turned down in Review: New post with its words and photos (BP app break-it 55).
+        var again: [HelloItem.Post] = []
+        opener.postAgain = { again.append($0) }
+        let review = HelloItem.Post(id: "p2", picture: nil, photo: false, up: false, words: "Lost cat", photos: [])
+        try XCTUnwrap(opener.bellRow(HelloItem(what: .post(review), at: now)))()
+        XCTAssertEqual(again, [review], "a post turned down in Review: New post with what it said")
+        XCTAssertEqual(newPosts, 1)
 
         try XCTUnwrap(opener.bellRow(HelloItem(what: .accepted(sam), at: now)))()
         XCTAssertEqual(opener.last, .push(sam), "a neighbour: their page, as the pill's")
