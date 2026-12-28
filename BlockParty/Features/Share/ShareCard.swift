@@ -189,7 +189,7 @@ struct HoldShareCard: View {
     /// The card once a photo of its didn't load: on its next, or its mark's face (`ShareCard.firstPicture`).
     @State private var fell: ShareStory?
     @State private var mark: CGImage?
-    /// The mark's picture didn't load: its first letter.
+    /// The mark's picture didn't load: its initials circle.
     @State private var markFailed = false
 
     var body: some View {
@@ -216,7 +216,7 @@ struct HoldShareCard: View {
 }
 
 /// A share card's mark with no photo (framed-card 07): a logo cut to its ink, at most 62% of its square each way (the
-/// framed-card 09 mock), with Search's cast shadow; a profile picture or the first letter in a circle 43% of its width;
+/// framed-card 09 mock), with Search's cast shadow; a profile picture or the initials circle at 43% of its width;
 /// the BlockParty. name in ink. Plain views only, for `ImageRenderer`.
 private struct ShareMarkPicture: View {
     let mark: ShareMark
@@ -247,11 +247,7 @@ private struct ShareMarkPicture: View {
                             y: ShareMetric.markShadowY)
             }
         case .letter(let name):
-            Text(name.initial)
-                .font(.displaySemi(circle * ShareMetric.letter))
-                .foregroundStyle(Hue.ink)
-                .frame(width: circle, height: circle)
-                .background(Circle().fill(Hue.surface))
+            InitialsCircle(name: name, size: circle)
                 .shadow(color: .black.opacity(ShareMetric.markShadow / 2), radius: ShareMetric.markShadowRadius,
                         y: ShareMetric.markShadowY)
         case .wordmark:
@@ -319,11 +315,10 @@ nonisolated enum ShareMetric {
     static let nameOpacity: Double = 0.8
     static let decodePixels = 900
 
-    /// The mark with no photo: a logo at most this share of its square, a circle this share of its width, the letter 44%
-    /// of the circle; the circle's soft shadow.
+    /// The mark with no photo: a logo at most this share of its square, a circle this share of its width; the
+    /// circle's soft shadow.
     static let markLogo: CGFloat = 0.62
     static let markCircle: CGFloat = 0.43
-    static let letter: CGFloat = 0.44
     static let markShadow: Double = 0.18
     static let markShadowRadius: CGFloat = 7
     static let markShadowY: CGFloat = 6

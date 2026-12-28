@@ -1759,7 +1759,7 @@ private struct ChatPostCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: ChatMetric.postFaceGap) {
                     Avatar(post.posterPhoto, size: ChatMetric.postFace,
-                           blank: post.host == nil ? .figure : .initial(post.poster.name))
+                           blank: post.host == nil ? .figure : .initials(post.poster.name))
                     Text(post.poster.name)
                         .appleFont(15, weight: .semibold)
                         .foregroundStyle(Hue.ink)

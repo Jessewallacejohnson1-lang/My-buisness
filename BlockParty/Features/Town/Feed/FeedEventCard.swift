@@ -653,7 +653,7 @@ extension FeedCardItem {
 }
 
 /// A host's picture on a Town card's photo, top right (Jesse, 2026-10-29): a place's logo on a white disc, as Town news
-/// shows a place (2026-10-23), else a person's or the place's photo, else the first letter, in a white ring. The Event
+/// shows a place (2026-10-23), else a person's or the place's photo, else its initials circle, in a white ring. The Event
 /// card makes it a button to its host's page; a News card shows it alone (BP app town-feed 53). Which picture is the
 /// host's: `FeedCardItem.hostMark`, `FollowRow.face`.
 struct HostMarkDisc: View {
@@ -675,8 +675,6 @@ struct HostMarkDisc: View {
     static let ring: CGFloat = 1.5
     /// The circle a logo's ink stays inside: within the ring.
     static let logoSide: CGFloat = side - 2 * ring
-    /// A failed logo's letter grows with its disc: 14 pt on a Town card, 21 on a game page's 52 pt (BP app backlog 20).
-    private var letterSize: CGFloat { (size * 0.4).rounded() }
 
     var body: some View {
         if let corner { square(corner) } else { disc }
@@ -687,27 +685,26 @@ struct HostMarkDisc: View {
         return Group {
             if let picture, picture.kind == .logo {
                 Hue.surface.overlay {
-                    LogoDisc(logo: picture.url, initial: name.initial, logoSide: size,
-                             letter: .sansSemibold(letterSize), fits: true, disc: false)
+                    LogoDisc(logo: picture.url, name: name, size: size, logoSide: size, fits: true, disc: false)
                 }
             } else {
-                Avatar(picture?.url, size: size, blank: .initial(name, font: letterSize), corner: corner)
+                Avatar(picture?.url, size: size, blank: .initials(name), corner: corner)
             }
         }
         .frame(width: size, height: size)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Hue.hairline.onLightCanvas, lineWidth: 0.5))
+        // The initials circle stands bare, with no square round it.
+        .overlay { if picture != nil { shape.strokeBorder(Hue.hairline.onLightCanvas, lineWidth: 0.5) } }
     }
 
     private var disc: some View {
         Group {
             if let picture, picture.kind == .logo {
-                LogoDisc(logo: picture.url, initial: name.initial,
-                         logoSide: size - 2 * Self.ring, letter: .sansSemibold(letterSize), fits: true)
+                LogoDisc(logo: picture.url, name: name, size: size, logoSide: size - 2 * Self.ring, fits: true)
                     .frame(width: size, height: size)
                     .overlay(Circle().strokeBorder(Hue.hairline.onLightCanvas, lineWidth: 0.5))
             } else {
-                Avatar(picture?.url, size: size, blank: .initial(name, font: letterSize))
+                Avatar(picture?.url, size: size, blank: .initials(name))
             }
         }
         .overlay(Circle().strokeBorder(ringColor, lineWidth: Self.ring))

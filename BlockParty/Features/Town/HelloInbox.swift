@@ -109,9 +109,10 @@ struct HelloItem: Codable, Hashable, Identifiable {
         var line: String? = nil
         /// Up, what the pill's Send hands the share sheet (backlog 72).
         var share: Share? = nil
-        /// With no picture, this letter on the white disc, as other pills (backlog 20): the poster's name's first. nil in
-        /// one saved before.
-        var letter: String? = nil
+        /// Who posted: with no picture, their initials circle, as other pills. nil in one saved before.
+        var name: String? = nil
+        /// Posted as your Place, not as you. nil in one saved before.
+        var asPlace: Bool? = nil
 
         /// The post as its card's share sends it (`SharePayload.post`).
         struct Share: Codable, Hashable {
@@ -142,7 +143,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         let startTime: String?
         var count: Int
         /// Whose picture: what you follow's own (`picture(of:in:follows:)`), and whether it's a photo; nil leaves the
-        /// name's first letter on the white disc.
+        /// name's initials circle.
         let picture: URL?
         let pictureIsPhoto: Bool
         /// The Event's own picture, the bell row's thumbnail.
@@ -211,7 +212,10 @@ struct HelloItem: Codable, Hashable, Identifiable {
     /// green tick (your own Event or post with no picture).
     enum Picture: Hashable {
         case photo(String?)
+        /// A host's or Place's logo; nil, its initials circle.
         case logo(URL?)
+        /// A team's logo; nil, its letter.
+        case team(URL?)
         case place(URL?)
         case tick
         /// Your own Event with no picture, waiting for Review (BP app break-it 03): the tick read as "done".
@@ -300,7 +304,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
             HelloDrop.opens(added.shown(in: town), now: now).map { count, target in
                 HelloDrop.Message(text: "\(added.name) added \(count == 1 ? "an event" : "\(count) events")",
                                   target: target, logo: added.picture,
-                                  photo: added.picture != nil && added.pictureIsPhoto, letter: added.letter)
+                                  photo: added.picture != nil && added.pictureIsPhoto, name: added.name)
             }
         case .posted(let posted):
             HelloDrop.Message(text: posted.live ? NewEventCopy.live : posted.waiting ? NewEventCopy.waiting : NewEventCopy.notLive,
@@ -310,24 +314,24 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .post(let post):
             HelloDrop.Message(text: post.up ? post.line ?? NewPostCopy.posted : NewPostCopy.notPosted,
                               target: post.up ? .post(post.id) : .newPost, logo: post.picture, photo: post.photo,
-                              letter: post.picture == nil ? post.letter : nil, send: post.up ? post.share : nil)
+                              name: post.name, yours: post.asPlace == false, send: post.up ? post.share : nil)
         case .claim(let claim):
             claim.linked
                 ? HelloDrop.Message(text: "\(claim.place) is yours", target: claim.entry.map { .place($0) } ?? .town,
-                                    logo: claim.logo, photo: claim.photo == true)
+                                    logo: claim.logo, photo: claim.photo == true, name: claim.place)
                 : HelloDrop.Message(text: "We couldn't confirm you run \(claim.place)", target: .mail(claim.mail),
-                                    logo: claim.logo, photo: claim.photo == true)
+                                    logo: claim.logo, photo: claim.photo == true, name: claim.place)
         case .request(let request):
             HelloDrop.Message(text: "Your request to add \(request.name) wasn't approved", target: .addBusiness,
-                              letter: String(request.name.prefix(1)))
+                              name: request.name)
         // A tap opens the Event's Insights; a record throws its logo's confetti.
         case .crowd(let crowd):
             HelloDrop.Message(text: crowd.line, target: .insights(crowd), logo: crowd.picture, photo: crowd.photo,
-                              confetti: crowd.confetti, letter: crowd.picture == nil ? String(crowd.name.prefix(1)) : nil)
+                              confetti: crowd.confetti, name: crowd.name)
         // Its photo at the left; a tap opens the Event's page.
         case .attended(let attended):
             HelloDrop.Message(text: attended.line, target: .event(attended.card), logo: attended.picture,
-                              photo: attended.photo, letter: attended.picture == nil ? String(attended.title.prefix(1)) : nil)
+                              photo: attended.photo, name: attended.title)
         }
     }
 
@@ -390,7 +394,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
             (person.displayName, "accepted your friend request.", .photo(person.avatarUrl))
         case .final(let final):
             (final.team, (final.text.hasPrefix(final.team + " ") ? String(final.text.dropFirst(final.team.count + 1))
-                          : final.text) + ".", .logo(final.logo))
+                          : final.text) + ".", .team(final.logo))
         case .added(let added):
             (added.name, added.words(town: town, now: now),
              added.picture != nil && added.pictureIsPhoto ? .place(added.picture) : .logo(added.picture))
@@ -407,7 +411,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .claim(let claim):
             (claim.place, claim.linked ? "is yours. You can post as it now." : ". Write to \(PhotoReport.address)",
              claim.photo == true ? .place(claim.logo) : .logo(claim.logo))
-        // Why, under it; a new place has no logo yet: its letter.
+        // Why, under it; a new place has no logo yet: its initials circle.
         case .request(let request):
             (request.name, " wasn't approved." + (request.why.map { "\n\($0)" } ?? ""), .logo(nil))
         // The Event in bold, with its photo (the mock's rows).
@@ -425,9 +429,6 @@ extension HelloItem.Added {
     func when(now: Date) -> String? {
         EventWhen.short(date: eventDate, time: startTime, now: now)
     }
-
-    /// The white disc's letter when there's no picture: the name's first, as the bell's disc draws it.
-    var letter: String { String(name.prefix(1)) }
 
     /// Its Events' ids: every one found that day, else the one an item saved before kept.
     var ids: [String] { eventIds ?? [eventId] }
@@ -867,6 +868,7 @@ extension HelloItem.Post {
             picture = sent.photoURL ?? sent.picture
             photo = true
         }
-        letter = sent.name.first.map(String.init)
+        name = sent.name
+        asPlace = sent.asPlace
     }
 }

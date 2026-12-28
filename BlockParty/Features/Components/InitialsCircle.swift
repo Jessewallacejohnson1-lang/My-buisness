@@ -1,8 +1,8 @@
 //
 //  InitialsCircle.swift
 //  Block Party — a name's initials in Apple's rounded font, white on a circle of two tones: your Profile's round button
-//  without a photo (BP app you-tab 17), and a small card with no photo and no logo (Jesse, 2026-12-27, town-feed 102,
-//  `references/no-yellow-tile/`).
+//  without a photo (BP app you-tab 17), and a host, Place or Group with no logo and no photo on every screen (Jesse,
+//  2026-12-27 and 2026-12-28, town-feed 102 and 103, `references/initials-circle-everywhere/`).
 //
 
 import SwiftUI
@@ -30,11 +30,19 @@ struct InitialsCircle: View {
 }
 
 extension InitialsCircle {
+    /// Two letters don't read on a circle under this, the mark beside a small card's host: it shows the first alone.
+    static let twoLetters: CGFloat = 20
+
     /// A host's or Place's: the color is its name's own.
     init(name: String, size: CGFloat) {
-        let color = Self.color(for: name)
-        self.init(letters: Self.letters(name), size: size, top: color.hue,
+        let color = Self.color(for: name), letters = Self.letters(name)
+        self.init(letters: size < Self.twoLetters ? String(letters.prefix(1)) : letters, size: size, top: color.hue,
                   foot: color.hue.mix(with: .black, by: Self.footBlack, in: .device))
+    }
+
+    /// Yours, in your Profile's round button's colors.
+    init(yours name: String, size: CGFloat) {
+        self.init(letters: Self.letters(name), size: size, top: Hue.initialsTop, foot: Hue.initialsBottom)
     }
 
     /// The name's initials, a word with no letter or number in it (an emoji, a dash) passed over.

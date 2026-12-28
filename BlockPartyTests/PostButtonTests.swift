@@ -126,14 +126,21 @@ final class PostButtonTests: XCTestCase {
         XCTAssertEqual(outbox.sent?.state, .waiting, "the card says the second one's answer")
     }
 
-    /// Backlog 20: words alone by someone with no photo: the pill shows their name's letter, as other pills do.
-    func testAWordsOnlyPostWithNoPictureShowsTheLetter() {
+    /// Backlog 20: words alone by someone with no photo: the pill shows their initials, in the round button's
+    /// colors when it is you.
+    func testAWordsOnlyPostWithNoPictureShowsTheirInitials() {
         var draft = NewPostDraft()
         draft.words = "Lost cat on Ash St"
         let post = HelloItem.Post(PostOutbox.Sent(id: "p3", draft: draft, photos: [], name: "Sam", picture: nil), up: true)
         let said = HelloItem(what: .post(post), at: Date()).message(town: [])
         XCTAssertNil(said?.logo)
-        XCTAssertEqual(said?.letter, "S")
+        XCTAssertEqual(said?.name, "Sam")
+        XCTAssertEqual(said?.yours, true)
+        let place = HelloItem.Post(PostOutbox.Sent(id: "p4", draft: draft, photos: [], name: "Blockparty.", picture: nil,
+                                                   asPlace: true), up: true)
+        let asPlace = HelloItem(what: .post(place), at: Date()).message(town: [])
+        XCTAssertEqual(asPlace?.name, "Blockparty.", "the pill's circle is the page's own: the same name, the same color")
+        XCTAssertEqual(asPlace?.yours, false)
     }
 
     /// A no adds neither "You posted" nor the check: the + shakes, and the pill says it didn't go up, its tap

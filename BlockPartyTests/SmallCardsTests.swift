@@ -129,6 +129,8 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertEqual(InitialsCircle.letters("Bake Sale -"), "BS")
         XCTAssertEqual(InitialsCircle.color(for: ""), .red, "a name with nothing in it still has one")
         XCTAssertFalse(InitialsCircle.colors.contains(.yellow))
+        XCTAssertEqual(InitialsCircle(name: "Sacred Heart Church", size: 32).letters, "SC")
+        XCTAssertEqual(InitialsCircle(name: "Sacred Heart Church", size: 14).letters, "S", "two don't read that small")
     }
 
     /// A cover brings its place's logo (`public.event_picture`); one that doesn't decode costs nothing.

@@ -241,8 +241,8 @@ struct AtRow: View {
         case .person(let url):
             Avatar(avatarUrl: url, size: Metric.picture)
         case .place(let item) where item.logo == nil:
-            // No logo yet: its letter disc fills the circle, as a friend's photo does.
-            LetterDisc(initial: item.initial, side: Metric.picture)
+            // No logo yet: its initials circle fills the circle, as a friend's photo does.
+            InitialsCircle(name: item.name, size: Metric.picture)
         case .place(let item):
             Circle().fill(.white)
                 .overlay { PlaceMark(item: item, side: Metric.logo) }
