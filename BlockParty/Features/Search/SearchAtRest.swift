@@ -17,6 +17,7 @@ struct SearchAtRest: View {
     @Environment(EventCalendarModel.self) private var calendar
     @Environment(FriendsBook.self) private var book
     @Environment(Notices.self) private var notices
+    @Environment(RealLifeActions.self) private var actions
     @EnvironmentObject private var auth: AuthStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// What the X put away (`SearchWaiting.putAway`).
@@ -51,8 +52,6 @@ struct SearchAtRest: View {
             }
             .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.bentoExpand, value: waiting?.id)
         }
-        .visitTask(id: auth.accountKey) { await book.refresh() }
-        .visitTask(id: auth.accountKey) { await book.refreshSuggestions(marks: false) }
         #if DEBUG
         .task {
             for _ in Self.debugWaiting.dropFirst() {
@@ -76,20 +75,25 @@ struct SearchAtRest: View {
                 suggested: kind == "suggested" ? book.suggested : [], below: below)
         }
         #endif
-        return SearchWaiting.next(requests: book.requests, notice: notice, going: going(now: now),
-                                  suggested: book.suggested, below: below)
+        // A friend going and suggestions wait for the friends read, so a request never takes their place under a finger;
+        // the calendar is looked through only when nothing comes before it.
+        let known = book.loaded || book.failed
+        let looks = known && book.requests.isEmpty && notice == nil && below > 2
+        return SearchWaiting.next(requests: book.requests, notice: notice, going: looks ? going(now: now) : [],
+                                  suggested: known ? book.suggested : [], below: below)
     }
 
     #if DEBUG
     private static let debugWaiting = LaunchFlags.value(.searchWaiting)?.components(separatedBy: ",") ?? []
     #endif
 
-    /// Events your friends are going to, soonest first, as the Friends page lists them.
+    /// Events your friends are going to and you aren't yet, soonest first, as the Friends page lists them.
     private func going(now: Date) -> [DailyEvent] {
         #if DEBUG
         if LaunchFlags.has(.friendsNone) { return [] }
         #endif
-        return DailyEvent.sampleFriendsGoing(now: now)
+        let events = DailyEvent.sampleFriendsGoing(now: now)
             ?? calendar.friendsGoing(feed: townFeed.cards, hides: townFeed.hides, now: now)
+        return events.filter { !actions.going($0.item).isGoing }
     }
 }

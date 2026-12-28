@@ -104,8 +104,9 @@ final class FriendsBook {
     /// Where you stand with each person you tapped, over what reads gave, until a read agrees.
     private var chosen: [String: Neighbor.Relation] = [:]
     @ObservationIgnored private var writing: Set<String> = []
-    /// A People you may know read is on its way.
-    @ObservationIgnored private var suggesting = false
+    /// The People you may know read on its way, by whether it `marks`; nil for none. The newest one lands (`suggests`).
+    @ObservationIgnored private var suggesting: Bool?
+    @ObservationIgnored private var suggests = 0
     /// Screens with the button open; a failure only buzzes while one is.
     @ObservationIgnored private var open = 0
     /// A Block or an Unblock the server took, by the person's id: the Town feed drops or takes back their posts and
@@ -235,15 +236,18 @@ final class FriendsBook {
     /// Daily opened (or came back): read People you may know again. A failed read keeps the
     /// last one; an Anonymous account has none.
     /// One read at a time: a second read landing after the first would find everyone kept and clear the dots.
-    /// `marks` false (Search, BP app backlog 148): the new ones stay new until the Friends tab has shown them.
+    /// `marks` false (Search, BP app backlog 148): the new ones stay new until the Friends tab has shown them. The Friends
+    /// tab's read goes ahead of one of those, which leaving Search calls off.
     func refreshSuggestions(marks: Bool = true) async {
         guard hasAccount() else { suggestionsRead = []; return }
-        guard !suggesting else { return }
-        suggesting = true
-        defer { suggesting = false }
+        guard suggesting == nil || (marks && suggesting == false) else { return }
+        suggesting = marks
+        suggests += 1
+        let mine = suggests
+        defer { if mine == suggests { suggesting = nil } }
         // Whose read this is, before the wait: an account switched meanwhile keeps none of it.
         let key = Self.shownKey(account())
-        guard let people = try? await readSuggestions() else { return }
+        guard let people = try? await readSuggestions(), mine == suggests else { return }
         let read = Set(people.map(\.id))
         settle(read: read)
         if let keep {
@@ -296,7 +300,8 @@ final class FriendsBook {
             failed = false
             pageSeen = false
         } catch {
-            failed = true
+            // Called off (the tab was left) says nothing about the page.
+            if !Task.isCancelled { failed = true }
         }
     }
 

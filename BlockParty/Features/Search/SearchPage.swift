@@ -208,6 +208,7 @@ struct SearchPage: View {
     @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var auth: AuthStore
     @Environment(FriendsBook.self) private var book
+    @Environment(Notices.self) private var notices
 
     /// With nothing typed and the field put away, Search is at rest: the tiles, no pills. The pills show only while the
     /// field is in use or has words, where they narrow what is found; each pill's own page is pushed from its tile
@@ -250,6 +251,10 @@ struct SearchPage: View {
         .visitTask { await model.load() }
         // The Town tab reads the feed; a launch straight onto Search reads it here.
         .visitTask { if townFeed.entries == nil { await townFeed.refresh() } }
+        // What waits over the map (`SearchWaiting`), once a visit.
+        .visitTask(id: auth.accountKey) { await book.refresh() }
+        .visitTask(id: auth.accountKey) { await book.refreshSuggestions(marks: false) }
+        .visitTask(id: auth.accountKey) { await notices.refresh() }
         #if DEBUG
         // As soon as the places are in: `load()` returns only once every read is, and one that keeps failing held
         // the page back for minutes (BP app backlog 20).
