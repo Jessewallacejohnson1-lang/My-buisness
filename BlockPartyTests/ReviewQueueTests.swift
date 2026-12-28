@@ -129,12 +129,12 @@ final class ReviewQueueTests: XCTestCase {
         let server = FakeServer(), model = ModerationModel()
         server.answers["rpc/list_held_groups"] = .init(body: """
             [{"id": "g1", "submitted_by": "u1", "status": "pending", "name": "Thursday Book Club", "host": null,
-              "schedule": null, "location": null, "vibe": null, "description": "One book a month.",
-              "expectations": null, "created_at": "2026-11-07T16:00:00+00:00",
+              "schedule": null, "location": null, "description": "One book a month.",
+              "created_at": "2026-11-07T16:00:00+00:00",
               "image_url": "https://example.com/books.jpg", "kind": "Book club", "kind2": "Making friends",
               "private": true, "starter": {"name": "Sam", "photo": "https://example.com/sam.jpg"}},
              {"id": "g2", "submitted_by": "u2", "status": "pending", "name": "Knitters", "host": null,
-              "schedule": null, "location": null, "vibe": null, "description": null, "expectations": null,
+              "schedule": null, "location": null, "description": null,
               "created_at": "2026-11-06T16:00:00+00:00", "image_url": null, "kind": null, "kind2": null,
               "private": false, "starter": null}]
             """)
