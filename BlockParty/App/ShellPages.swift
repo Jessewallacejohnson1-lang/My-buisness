@@ -91,6 +91,13 @@ struct ShellPages: ViewModifier {
                     .timesOpen("you")
                     .modifier(ShellPage(session: session))
             }
+            // Settings, from ☰ on your Profile or your Place's page (business-accounts 31), and its Privacy.
+            .navigationDestination(for: SettingsRoute.self) { _ in
+                SettingsPage(model: session.profile).timesOpen("settings").modifier(ShellPage(session: session))
+            }
+            .navigationDestination(for: PrivacyRoute.self) { _ in
+                PrivacyPage(model: session.profile).modifier(ShellPage(session: session))
+            }
             // The Town feed's "Going ›" (town-feed 87).
             .navigationDestination(for: GoingRoute.self) { _ in GoingPage(model: session.you).modifier(ShellPage(session: session)) }
             // The Town feed's "Today / Sunday ›" (town-feed 96).

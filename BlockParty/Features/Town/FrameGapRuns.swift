@@ -77,9 +77,8 @@ enum FrameGapRuns {
                 }
                 await step("messages", open: { opener.open(.chat(.messages)) }, back: { opener.path.removeLast() })
                 await step("town-page", open: { opener.open(.townPage(.town)) }, back: { opener.path.removeLast() })
-                // ☰ Settings is your Profile's own push.
                 await step("you", open: { opener.open(.profile) }, back: {})
-                await step("settings", open: { OpenCycle.shared.settings = true }, back: { OpenCycle.shared.settings = false })
+                await step("settings", open: { opener.push(SettingsRoute()) }, back: { opener.path.removeLast() })
                 try? await Task.sleep(for: .seconds(1))
                 opener.path.removeLast()
             }

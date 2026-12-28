@@ -173,6 +173,31 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertEqual(owner.youShows(places: [], placesLoaded: true), .page(id: "9f0c", name: "Millstream Arts Festival"))
     }
 
+    /// business-accounts 31: Settings' top card is your Place while You shows its page, else you; and after Log out while
+    /// switched, the next account, with no Place, opens on its own Profile.
+    func testSettingsShowsYourPlaceWhileSwitchedAndTheNextAccountItsOwn() async {
+        let server = FakeServer()
+        server.answers["place_claims"] = .init(body: #"[{"target":"bad-habit-brewing","state":"linked","kind":"place"}]"#)
+        server.answers["rpc/place_mark"] = .init(body: "null")
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        await owner.refresh()
+        var place = SearchItem(id: "p:1", kind: .business, name: "Bad Habit Brewing")
+        place.entryId = "bad-habit-brewing"
+        XCTAssertNil(owner.pageAs(places: [place], placesLoaded: true), "not switched: you")
+        owner.asPlace = true
+        defer { UserDefaults.standard.removeObject(forKey: OwnerModel.asPlaceKey) }
+        XCTAssertEqual(owner.pageAs(places: [place], placesLoaded: true)?.name, "Bad Habit Brewing")
+        XCTAssertNil(owner.pageAs(places: [], placesLoaded: true), "Search has no page for it: You is your Profile")
+
+        owner.accountChanged()
+        server.answers["place_claims"] = .init(body: "[]")
+        server.answers["place_proposals"] = .init(body: "[]")
+        await owner.refresh()
+        XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .profile)
+        XCTAssertNil(owner.pageAs(places: [place], placesLoaded: true))
+        XCTAssertFalse(owner.asPlace, "nor does it post as the last account's Place")
+    }
+
     func testAWrongCodeStaysAndShakes() async {
         let server = FakeServer()
         server.answers["rpc/check_claim_code"] = .init(body: #""wrong""#)
