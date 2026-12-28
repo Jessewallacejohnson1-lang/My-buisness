@@ -122,26 +122,31 @@ final class ReviewQueueTests: XCTestCase {
                        ["\u{201C}BUY CHEAP FOLLOWERS NOW\u{201D} · Centennial Park", "Photo", nil])
     }
 
-    /// Break-it 16: a waiting Group's row reads its photo and Kind off the `clubs` row and names its starter, never
-    /// the Group twice; its tag says the Kind; its page opens on what the row holds, still waiting.
+    /// Break-it 16 and 56: a waiting Group's row reads its photo, Kind and starter off `list_held_groups`, which
+    /// names a starter the reviewer can't find too, so the app asks nothing else about them; it never names the
+    /// Group twice; its tag says the Kind; its page opens on what the row holds, still waiting.
     @MainActor func testAWaitingGroupShowsItsStarterPhotoAndKind() async throws {
         let server = FakeServer(), model = ModerationModel()
-        server.answers["clubs"] = .init(body: """
+        server.answers["rpc/list_held_groups"] = .init(body: """
             [{"id": "g1", "submitted_by": "u1", "status": "pending", "name": "Thursday Book Club", "host": null,
-              "schedule": null, "location": null, "vibe": null, "description": "One book a month.",
-              "expectations": null, "created_at": "2026-11-07T16:00:00+00:00",
+              "schedule": null, "location": null, "description": "One book a month.",
+              "created_at": "2026-11-07T16:00:00+00:00",
               "image_url": "https://example.com/books.jpg", "kind": "Book club", "kind2": "Making friends",
-              "private": true}]
-            """)
-        server.answers["rpc/get_neighbor"] = .init(body: """
-            [{"user_id": "u1", "display_name": "Sam Rivera", "avatar_url": "https://example.com/sam.jpg",
-              "since": null, "relation": "none", "mutual_friends": 0}]
+              "private": true, "starter": {"name": "Sam", "photo": "https://example.com/sam.jpg"}},
+             {"id": "g2", "submitted_by": "u2", "status": "pending", "name": "Knitters", "host": null,
+              "schedule": null, "location": null, "description": null,
+              "created_at": "2026-11-06T16:00:00+00:00", "image_url": null, "kind": null, "kind2": null,
+              "private": false, "starter": null}]
             """)
         await model.load(CommunityAPI(Supabase(auth: FakeTokenProvider(), send: server.send)))
 
         let club = try XCTUnwrap(model.clubs.first)
         XCTAssertEqual(club.imageUrl, "https://example.com/books.jpg")
-        XCTAssertEqual(model.starters["u1"], ReviewPoster(name: "Sam", photo: "https://example.com/sam.jpg"))
+        XCTAssertEqual(model.clubs.map(\.starter),
+                       [ReviewPoster(name: "Sam", photo: "https://example.com/sam.jpg"), nil], "a gone account has none")
+        let asked = server.requests.compactMap { $0.url?.path }
+        XCTAssertFalse(asked.contains { $0.hasSuffix("/clubs") || $0.contains("get_neighbor") },
+                       "the one read names the starter: \(asked)")
         XCTAssertEqual(ReviewRow.groupTag(kind: club.kind), "New group · Book club")
         XCTAssertEqual(ReviewRow.groupTag(kind: nil), "New group")
         XCTAssertEqual(ReviewRow.groupTag(kind: ""), "New group")
@@ -225,8 +230,10 @@ final class ReviewQueueTests: XCTestCase {
     /// A group matched by its id, the same as a post: gone while out, its reload left out, kept gone after.
     @MainActor func testADecidedGroupStaysGoneWhileItsWriteIsOut() async {
         let server = FakeServer(), gate = WriteGate(), model = ModerationModel()
-        server.answers["clubs"] = .init(body: """
-            [{"id": "x", "name": "Chess"}, {"id": "y", "name": "Knitting"}, {"id": "z", "name": "Running"}]
+        server.answers["rpc/list_held_groups"] = .init(body: """
+            [{"id": "x", "status": "pending", "name": "Chess", "created_at": ""},
+             {"id": "y", "status": "pending", "name": "Knitting", "created_at": ""},
+             {"id": "z", "status": "pending", "name": "Running", "created_at": ""}]
             """)
         let api = queue(server, gate)
         model.clubs = [ClubRow(id: "x", name: "Chess"), ClubRow(id: "y", name: "Knitting"), ClubRow(id: "z", name: "Running")]

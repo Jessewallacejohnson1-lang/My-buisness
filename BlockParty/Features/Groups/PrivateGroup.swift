@@ -25,7 +25,8 @@ extension TownGroup {
     var asksToLeave: Bool { isAdmin || leaveWarning != nil }
 }
 
-/// "Leave this group?" in Apple's alert, as Leave this chat? asks; your own Group says to hand it over or close it.
+/// "Leave this group?" in Apple's list, from the button or row that asked, as Leave this chat? asks (BP app break-it
+/// 42). Your own Group says to hand it over or close it: that only tells, so it stays Apple's alert.
 struct LeaveGroupQuestion: ViewModifier {
     let group: TownGroup
     @Binding var asking: Bool
@@ -34,16 +35,23 @@ struct LeaveGroupQuestion: ViewModifier {
     let leave: () -> Void
 
     func body(content: Content) -> some View {
-        content.alert(group.isAdmin ? "You're the Admin" : "Leave this group?", isPresented: $asking) {
-            if !group.isAdmin {
-                Button("Leave", role: .destructive, action: leave)
-            } else if let edit {
-                Button("Edit group", action: edit)
+        content
+            .alert("You're the Admin", isPresented: asked(admin: true)) {
+                if let edit { Button("Edit group", action: edit) }
+                Button(edit == nil ? "OK" : "Cancel", role: .cancel) {}
+            } message: {
+                Text("To leave, hand the group to a member or close it.")
             }
-            Button(group.isAdmin && edit == nil ? "OK" : "Cancel", role: .cancel) {}
-        } message: {
-            Text(group.isAdmin ? "To leave, hand the group to a member or close it." : group.leaveWarning ?? "")
-        }
+            .confirmationDialog("Leave this group?", isPresented: asked(admin: false), titleVisibility: .visible) {
+                Button("Leave", role: .destructive, action: leave)
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(group.leaveWarning ?? "")
+            }
+    }
+
+    private func asked(admin: Bool) -> Binding<Bool> {
+        Binding { asking && group.isAdmin == admin } set: { if !$0 { asking = false } }
     }
 }
 

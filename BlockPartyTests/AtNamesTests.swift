@@ -94,6 +94,23 @@ final class AtNamesTests: XCTestCase {
         XCTAssertEqual(PostWords.tags("#\(long.dropLast()) #\(long)").map(\.target), [.tag(String(long.dropLast()))])
     }
 
+    /// A tag typed only in a comment has its post on the tag's page (break-it 53); the samples answer as
+    /// `get_tag_posts` does.
+    func testACommentsTagBringsItsPostToTheTagsPage() throws {
+        func ids(_ tag: String) throws -> [String] {
+            var request = URLRequest(url: URL(string: "https://x.supabase.co/rest/v1/rpc/get_tag_posts")!)
+            request.httpMethod = "POST"
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["p_tag": tag])
+            return try CommunityAPI.townFeedLines(from: XCTUnwrap(SampleAnswers.answer(request))).compactMap {
+                if case .post(let post) = $0 { post.id } else { nil }
+            }
+        }
+        XCTAssertEqual(try ids("LiveMusic"), ["sample-post-1"], "in Ana's comment alone")
+        XCTAssertEqual(try ids("JoeTownNights"), ["sample-post-1"], "in the post's words and in Sam's comment: once")
+        XCTAssertEqual(try ids("sledding"), ["sample-post-2"], "in the post's words alone")
+        XCTAssertEqual(try ids("NoSuchTag"), [])
+    }
+
     func testALinkTapOpensWhatItNames() {
         let habit = AtName(kind: .place, id: "3f3c5259-67f9-491e-9af5-5c4b21a80b58", name: "Bad Habit Brewing")
         XCTAssertEqual(PostWords.target(PostWords.url(.name(habit)), names: [habit]), .name(habit))

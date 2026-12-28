@@ -8,6 +8,9 @@
 //  words alone). No count. Back and the edge swipe return to the post. Who sees which post is the Town feed's rule
 //  (`get_tag_posts`); what you hide, delete or edit here changes as it does in Town (`TownFeed.hides`).
 //
+//  A post is also on the page when a shown comment on it carries the tag (BP app break-it 53; Jesse, 2026-12-27, "Yes
+//  to all": the page "also shows the post that has the comment"), so a tag tapped in a comment always lands on its post.
+//
 
 import SwiftUI
 

@@ -219,6 +219,14 @@ struct EventPage: View {
         /// Paper under the last row, above the RSVP bar (guessed): with the bar's 57 + 1 pt
         /// inset, the last line rests just above the fade.
         static let contentBottom: CGFloat = 24
+        /// A game's top once its score is under it (inside-cards 47, frame A at 402 pt): each team's mark 34 pt, 9 pt
+        /// from the score in Inter Tight SemiBold 21; the three centred between 76 pt from the left, 16 past Back, and
+        /// 140 from the right, 8 before Attend. With no Attend, 76 a side.
+        static let topMark: CGFloat = 34
+        static let topMarkGap: CGFloat = 9
+        static let topScore: CGFloat = 21
+        static let topScoreSide: CGFloat = 76
+        static let topScoreAttendSide: CGFloat = 140
     }
 
     var body: some View {
@@ -231,6 +239,7 @@ struct EventPage: View {
                         gamePhotoTop(game, url: url)
                     } else {
                         GameMatchup(game: game, when: current.whenLine?.text, cancelled: item.cancelled)
+                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).maxY } action: { scrolled.titleFoot = $0 }
                             .padding(.horizontal, Metric.inset)
                             .padding(.top, Metric.buttonTop + Metric.tapBox)
                     }
@@ -352,10 +361,11 @@ struct EventPage: View {
                 }
                 .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                // Deeper once the Attend bar is up there, so the Event's name reads over what scrolls under it.
-                if game == nil {
-                    EventBarUpFade(scrolled: scrolled, color: top)
-                }
+                // Deeper once the Attend bar is up there, so the Event's name reads over what scrolls under it; a
+                // game's teams and score too (inside-cards 47).
+                EventBarUpFade(scrolled: scrolled) { top }
+            } else if let game {
+                EventBarUpFade(scrolled: scrolled) { GameMatchup.backdrop(game) }
             }
         }
         .overlay(alignment: .top) {
@@ -458,6 +468,7 @@ struct EventPage: View {
             .pullStretch()
             .overlay(alignment: .bottom) {
                 GameMatchup(game: game, when: current.whenLine?.text, cancelled: item.cancelled)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).maxY } action: { scrolled.titleFoot = $0 }
                     .padding(.horizontal, Metric.inset)
                     .padding(.bottom, EventLook.creditLine + EventLook.creditAboveFoot)
             }
@@ -982,7 +993,9 @@ struct EventPage: View {
         if date != nil || place != nil || !price.isEmpty || signup != nil {
             VStack(spacing: EventLook.lineHeight - EventLook.lineNatural) {
                 if let date {
-                    Text(date.oneLine).accessibilityLabel(date.spoken)
+                    // A Friends Event says so at the line's end, as its Town card does (BP app backlog 113).
+                    WhenWords.words(date.oneLine, friends: item.friendsOnly)
+                        .accessibilityLabel(WhenWords.spoken(date.spoken, friends: item.friendsOnly))
                 }
                 // Each place on its own line, in the order its host picked them (town-feed 54, Uber's Route order).
                 if let place {
@@ -1176,9 +1189,12 @@ struct EventPage: View {
             VStack(spacing: 0) {
                 if let day {
                     let entry = Self.calendarEntry(current)
-                    musicRow(Text(day.first), day.second.map { Text($0) })
+                    // A Friends Event says so at the end of its day and hours, as its Town card does (BP app backlog 113).
+                    let friends = item.friendsOnly
+                    musicRow(WhenWords.words(day.first, friends: friends && day.second == nil),
+                             day.second.map { WhenWords.words($0, friends: friends) })
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(day.spoken)
+                        .accessibilityLabel(WhenWords.spoken(day.spoken, friends: friends))
                         .overlay(alignment: .trailing) {
                             if let entry {
                                 Button {
@@ -1398,30 +1414,38 @@ struct EventPage: View {
 
     // MARK: Buttons
 
+    /// A game's top: Back, the sport, share and the heart. Once its score is under the top (`barPlace`, inside-cards
+    /// 47; Jesse's "Yes to all" to frame A, 2026-12-27), share, the heart and the sport go, the teams and the score
+    /// take the middle and Attend comes up at the right (`rsvpBar`); scrolled back, all return.
     private var topButtons: some View {
         HStack(spacing: ProfileMetric.glassBoxGap) {
             TopBack(.team) { dismiss() }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { scrolled.backMiddle = $0 }
 
             Spacer(minLength: 0)
 
             if !reviewing {
-                // The card's share reveal. 15, not the row's 17: the Reference's share
-                // mark is 14 x 17 pt.
-                TopButton(glyph: Image(systemName: "square.and.arrow.up").font(.sansSemibold(15)), label: "Share",
-                          ground: .team) {
-                    ShareCenter.shared.present(.event(item))
-                }
-
                 // The heart where the bookmark was: a heart is a save now (BP app inside-cards 16), and lands
                 // the Event in You's Liked. The Town card's heart, red and filled once yours, pumping on a like.
                 // A game's page keeps it here for good (inside-cards 21), red too.
                 let heart = actions.heart(item)
                 let failures = actions.heartFailureCount(item.id)
-                TopButton(glyph: HeartPumpGlyph(hearted: heart.isHearted, size: Metric.heart, tint: .white),
-                          label: "Like", ground: .team, action: toggleHeart)
-                    .turnBackShake(failures: failures, shakes: !reduceMotion && heartTappedAt != failures)
-                    .accessibilityValue(heart.isHearted ? "Liked" : "Not liked")
-                    .accessibilityAddTraits(heart.isHearted ? .isSelected : [])
+                GameTopPart(scrolled: scrolled) {
+                    HStack(spacing: ProfileMetric.glassBoxGap) {
+                        // The card's share reveal. 15, not the row's 17: the Reference's share
+                        // mark is 14 x 17 pt.
+                        TopButton(glyph: Image(systemName: "square.and.arrow.up").font(.sansSemibold(15)), label: "Share",
+                                  ground: .team) {
+                            ShareCenter.shared.present(.event(item))
+                        }
+
+                        TopButton(glyph: HeartPumpGlyph(hearted: heart.isHearted, size: Metric.heart, tint: .white),
+                                  label: "Like", ground: .team, action: toggleHeart)
+                            .turnBackShake(failures: failures, shakes: !reduceMotion && heartTappedAt != failures)
+                            .accessibilityValue(heart.isHearted ? "Liked" : "Not liked")
+                            .accessibilityAddTraits(heart.isHearted ? .isSelected : [])
+                    }
+                }
             }
         }
         // A game's sport between the buttons, as Apple Sports names its league (the Football draft); the
@@ -1430,25 +1454,44 @@ struct EventPage: View {
         .overlay {
             if let game {
                 let onPhoto = gamePhoto != nil
-                VStack(spacing: 0) {
-                    if onPhoto, let occasion = game.occasion {
-                        Text(occasion)
-                            .font(.sansSemibold(15))
-                            .foregroundStyle(.white)
+                GameTopPart(scrolled: scrolled) {
+                    VStack(spacing: 0) {
+                        if onPhoto, let occasion = game.occasion {
+                            Text(occasion)
+                                .font(.sansSemibold(15))
+                                .foregroundStyle(.white)
+                        }
+                        Text(game.sport)
+                            .font(onPhoto && game.occasion != nil ? .sans(13) : .sansMedium(15))
+                            .foregroundStyle(.white.opacity(onPhoto ? 0.85 : 0.72))
                     }
-                    Text(game.sport)
-                        .font(onPhoto && game.occasion != nil ? .sans(13) : .sansMedium(15))
-                        .foregroundStyle(.white.opacity(onPhoto ? 0.85 : 0.72))
+                    .lineLimit(1)
+                    // "Boys Basketball · 7th Grade" still fits between the buttons, as on the white card.
+                    .minimumScaleFactor(0.8)
+                    .shadow(color: .black.opacity(onPhoto ? 0.45 : 0), radius: 3, y: 1)
+                    .padding(.horizontal, 2 * PageMetric.circle + ProfileMetric.glassBoxGap + Metric.inset)
+                    .accessibilityHidden(true)
                 }
-                .lineLimit(1)
-                // "Boys Basketball · 7th Grade" still fits between the buttons, as on the white card.
-                .minimumScaleFactor(0.8)
-                .shadow(color: .black.opacity(onPhoto ? 0.45 : 0), radius: 3, y: 1)
-                .padding(.horizontal, 2 * PageMetric.circle + ProfileMetric.glassBoxGap + Metric.inset)
-                .accessibilityHidden(true)
+                // Attend takes the right once it's up; with none (a final, the Review queue) the three sit mid-screen.
+                let attend = !reviewing && actions.rsvp(current, bar: true)?.pill != nil
+                GameTopPart(scrolled: scrolled, whileUp: true) {
+                    GameTopScore(game: game, score: Self.topScore(current))
+                        .padding(.leading, Metric.topScoreSide - PageMetric.backLead)
+                        .padding(.trailing, (attend ? Metric.topScoreAttendSide : Metric.topScoreSide) - PageMetric.backLead)
+                        // The final lands while it's up: Attend goes, and the three glide to mid-screen.
+                        .animation(reduceMotion ? nil : Motion.smooth, value: attend)
+                }
             }
         }
         .padding(.horizontal, PageMetric.backLead)
+    }
+
+    /// Between the teams at a game's top once its score is under it (inside-cards 47): the score, final or live, as
+    /// frame A's "24 – 21"; before it starts, its start time ("1 PM"); with no time known, "VS", as the page's own
+    /// score's place says.
+    static func topScore(_ item: FeedCardItem) -> String {
+        if let score = item.game?.final ?? item.game?.live?.score, score.count == 2 { return "\(score[0]) – \(score[1])" }
+        return item.when.flatMap { $0.timed ? Town.clock($0.start) : nil } ?? "VS"
     }
 
     /// A heart gets the light tap (taste.md, from `RealLifeActions`) and pumps, as on the Town card.
@@ -1595,34 +1638,19 @@ struct EventPage: View {
         // A game's page and an Event's fade to their near-black foot (game-card 08); a no-photo Event's to its
         // ground's foot.
         let foot = sun ? Color(hex: musicGround.low) : Hue.gameNight
-        if game == nil {
-            EventBarMover(item: current, words: words, scrolled: scrolled, foot: foot) {
-                ShareCenter.shared.present(.event(item))
+        if let game {
+            // Up beside Back with an Event's own glide once the score is under the top (inside-cards 47): the pill
+            // alone, the Town card's size, in its team's color. "212 went" has no pill and stays at the foot.
+            EventBarMover(scrolled: scrolled, foot: foot, moves: words.pill != nil) { up in
+                RSVPArea(item: current, words: words, size: .page, yellow: true, tint: GameMatchup.attend(game), up: up) {
+                    ShareCenter.shared.present(.event(item))
+                }
+                .padding(.leading, up ? 0 : Metric.barWordsInset)
             }
         } else {
-            RSVPArea(item: current, words: words, size: .page, yellow: true, tint: game.flatMap { GameMatchup.attend($0) }) {
-                ShareCenter.shared.present(.event(item))
+            EventBarMover(scrolled: scrolled, foot: foot) { up in
+                EventBar(item: current, words: words, up: up) { ShareCenter.shared.present(.event(item)) }
             }
-            .padding(.leading, Metric.barWordsInset)
-            .padding(.trailing, Metric.barPillInset)
-            // 57 pt at the default text size; larger text grows it rather than spilling out.
-            .padding(.vertical, Metric.barPillInset)
-            .frame(minHeight: Metric.barHeight)
-            // The whole capsule takes a touch, so one between the words and the pill never reaches
-            // the page under it (rsvp-and-groups 06 found a Group page's link opening that way).
-            .contentShape(Capsule())
-            // A little glass, as Meetup's (Jesse at Check-in 2): the words behind it show through
-            // blurred and faint. Apple's Liquid Glass over a white layer that keeps it light,
-            // the tab bar's way (TabBar), since the glass alone darkens over dark content.
-            .glassEffect(.regular, in: Capsule())
-            .background {
-                Capsule()
-                    .fill(Hue.surface.opacity(Metric.barWhite))
-                    .allowsHitTesting(false)
-            }
-            .padding(.horizontal, Metric.inset)
-            .padding(.bottom, Metric.barBottom)
-            .background { EventBarFade(foot: foot) }
         }
     }
 
@@ -1982,8 +2010,8 @@ extension EventPage {
     @Observable final class Scrolled {
         var on = false
         var barUp = false
-        /// The foot of the Event's name in the page's own coordinates, and Back's middle on the screen: what the bar's
-        /// place is counted from.
+        /// The foot of the Event's name (a game's score, with all under it that is the score's) in the page's own
+        /// coordinates, and Back's middle on the screen: what the bar's place is counted from.
         @ObservationIgnored var titleFoot: CGFloat = 0
         var backMiddle: CGFloat = 0
     }
@@ -1999,5 +2027,75 @@ private struct ScrolledFade<Content: View>: View {
         content
             .opacity(scrolled.on ? 1 : 0)
             .animation(reduceMotion ? nil : Motion.smooth, value: scrolled.on)
+    }
+}
+
+
+/// A part of a game's top that swaps once its Attend bar is up beside Back (inside-cards 47): share, the heart and the
+/// sport go as an Event's faces and count do; the teams and the score (`whileUp`) come in as its name does, after a
+/// moment, rising. Removed, so they take no tap and VoiceOver reads them as gone. Its own view, so only it runs again
+/// at the switch.
+private struct GameTopPart<Content: View>: View {
+    let scrolled: EventPage.Scrolled
+    var whileUp = false
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if scrolled.barUp == whileUp {
+                content.transition(whileUp ? EventLook.barTopIn(reduceMotion: reduceMotion) : EventLook.barTopOut)
+            }
+        }
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : EventLook.barGlide, value: scrolled.barUp)
+    }
+}
+
+/// The two teams' marks with the score between, at a game's top once its score is under it (inside-cards 47, frame A):
+/// each logo as on the page, bare in its white edge, or its letter; once it's final the loser's mark and number fade,
+/// as the page's own. One line to VoiceOver, the page's heading's words.
+private struct GameTopScore: View {
+    let game: Game
+    let score: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private typealias Metric = EventPage.Metric
+
+    var body: some View {
+        HStack(spacing: Metric.topMarkGap) {
+            mark(0)
+            Text(line)
+                .font(.displaySemi(Metric.topScore))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                // "102 – 98" still fits beside Attend on a 375 pt phone.
+                .minimumScaleFactor(0.7)
+                // A live score rolls, as the page's own does.
+                .contentTransition(.numericText(countsDown: false))
+                .animation(reduceMotion ? nil : Motion.smooth, value: score)
+            mark(1)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel((game.final == nil && game.live?.isLive(at: .now) == true ? "Live, " : "") + game.spoken)
+    }
+
+    /// The score, the loser's number faded once it's final.
+    private var line: AttributedString {
+        var line = AttributedString(score)
+        if let winner = game.winner, let dash = line.range(of: " – ") {
+            line[winner == 0 ? dash.upperBound..<line.endIndex : line.startIndex..<dash.lowerBound].swiftUI.foregroundColor =
+                Color.white.opacity(GameMatchup.Metric.faded)
+        }
+        return line
+    }
+
+    @ViewBuilder private func mark(_ side: Int) -> some View {
+        if game.teams.indices.contains(side) {
+            let team = game.teams[side]
+            LogoDisc(logo: team.logo, initial: team.initial, logoSide: Metric.topMark, letter: .display(19), disc: false,
+                     lift: .page)
+                .frame(width: Metric.topMark, height: Metric.topMark)
+                .opacity(game.winner == 1 - side ? GameMatchup.Metric.faded : 1)
+        }
     }
 }

@@ -170,6 +170,14 @@ enum EventLook {
     static let barTopRise: CGFloat = 8
     static let barTopSwap = 0.2
     static let barTopWait = 0.18
+    /// What goes at the switch: a quick fade, each way.
+    static var barTopOut: AnyTransition { .opacity.animation(.easeOut(duration: barTopSwap)) }
+    /// What comes in beside Back once the bar is up: after a moment, rising; with Reduce Motion a fade alone.
+    static func barTopIn(reduceMotion: Bool) -> AnyTransition {
+        .asymmetric(insertion: .opacity.combined(with: .offset(y: reduceMotion ? 0 : barTopRise))
+                        .animation(barGlide.delay(reduceMotion ? 0 : barTopWait)),
+                    removal: barTopOut)
+    }
     /// The foot of that bar below Back's middle, half the mock's 46 pt bar; how far back up the page the bar turns
     /// round; its own deeper fade.
     nonisolated static let barTopHalf: CGFloat = 23
@@ -1203,10 +1211,7 @@ struct EventBar: View {
         HStack(spacing: 0) {
             ZStack(alignment: .leading) {
                 if up {
-                    name.transition(.asymmetric(
-                        insertion: .opacity.combined(with: .offset(y: reduceMotion ? 0 : EventLook.barTopRise))
-                            .animation(EventLook.barGlide.delay(reduceMotion ? 0 : EventLook.barTopWait)),
-                        removal: .opacity.animation(.easeOut(duration: EventLook.barTopSwap))))
+                    name.transition(EventLook.barTopIn(reduceMotion: reduceMotion))
                 } else {
                     HStack(spacing: 0) {
                         HStack(spacing: -FriendFaces.overlap) {
@@ -1249,7 +1254,7 @@ struct EventBar: View {
                         }
                         .layoutPriority(1)
                     }
-                    .transition(.opacity.animation(.easeOut(duration: EventLook.barTopSwap)))
+                    .transition(EventLook.barTopOut)
                 }
             }
             .layoutPriority(1)
@@ -1289,13 +1294,14 @@ struct EventBar: View {
 /// Event's name, as the App Store's Get (inside-cards 46; Jesse, 2026-12-26: "goes to top when scrolled down", mock B).
 /// One bar that glides between the two, so a scroll that turns round turns it round. It holds its place at the foot
 /// while it's up: the page's inset is that place, and it must not change with the scroll (swift-traps). Its own view,
-/// so only it runs again at the switch.
-struct EventBarMover: View {
-    let item: FeedCardItem
-    let words: RSVPWords
+/// so only it runs again at the switch. A game's page moves its own bar the same way (inside-cards 47): `bar` draws
+/// either, at the foot or up.
+struct EventBarMover<Bar: View>: View {
     let scrolled: EventPage.Scrolled
     let foot: Color
-    let onShare: () -> Void
+    /// False keeps it at the foot: a game whose final is in has words and no Attend to take up.
+    var moves = true
+    @ViewBuilder let bar: (_ up: Bool) -> Bar
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The bar's place at the foot, on the screen: its middle and its height.
@@ -1305,9 +1311,9 @@ struct EventBarMover: View {
 
     var body: some View {
         // Back's middle is 0 until it's laid out: no travel before.
-        let up = scrolled.barUp && scrolled.backMiddle > 0
+        let up = moves && scrolled.barUp && scrolled.backMiddle > 0
         ZStack {
-            EventBar(item: item, words: words, up: up, onShare: onShare)
+            bar(up)
                 .padding(.trailing, up ? 0 : Metric.barPillInset)
                 // 57 pt at the default text size; larger text grows it rather than spilling out.
                 .padding(.vertical, up ? 0 : Metric.barPillInset)
@@ -1342,20 +1348,22 @@ struct EventBarMover: View {
     }
 }
 
-/// The deeper fade under the Event's name while the bar is up. Its own view, so only it runs again at the switch.
-struct EventBarUpFade: View {
+/// The deeper fade under the Event's name while the bar is up, in the page's own ground: an Event's color, or a
+/// game's two (inside-cards 47), whole to 78% of its height from the screen's top, gone at its end. Its own view, so
+/// only it runs again at the switch.
+struct EventBarUpFade<Ground: View>: View {
     let scrolled: EventPage.Scrolled
-    let color: Color
+    @ViewBuilder let ground: Ground
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Color.clear
-            .overlay(alignment: .top) {
-                LinearGradient(stops: [.init(color: color, location: 0), .init(color: color, location: EventLook.barTopFadeSolid),
-                                       .init(color: color.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+        ground
+            .mask(alignment: .top) {
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: EventLook.barTopFadeSolid),
+                                       .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
                     .frame(height: EventLook.barTopFade)
             }
-            .ignoresSafeArea(edges: .top)
+            .ignoresSafeArea()
             .opacity(scrolled.barUp ? 1 : 0)
             .animation(reduceMotion ? nil : Motion.smooth, value: scrolled.barUp)
             .allowsHitTesting(false)

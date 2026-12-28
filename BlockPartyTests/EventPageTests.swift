@@ -33,6 +33,25 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(EventPage.barPlace(offset: 500, end: 900, titleFoot: 0, barFoot: 106), .foot, "no name laid out yet")
     }
 
+    /// Between the teams at a game's top once its score is under it (inside-cards 47): the score, final or live, as the
+    /// page's own; before it starts, its start time; with no time known, "VS".
+    func testAGamesTopSaysItsScoreOrItsStartTime() throws {
+        func card(_ game: String, time: String? = "13:00") throws -> FeedCardItem {
+            var item = readsCard()
+            item.eventDate = "2026-10-31"
+            item.startTime = time
+            item.game = try JSONDecoder().decode(Game.self, from: Data("""
+            {"sport": "Football", "occasion": null, \(game)
+             "teams": [{"name": "Saint John's", "short": "Saint John's"}, {"name": "Gustavus", "short": "Gustavus"}]}
+            """.utf8))
+            return item
+        }
+        XCTAssertEqual(EventPage.topScore(try card(#""final": [24, 21],"#)), "24 – 21")
+        XCTAssertEqual(EventPage.topScore(try card(#""live": {"score": [14, 3], "period": "Q3", "complete": false},"#)), "14 – 3")
+        XCTAssertEqual(EventPage.topScore(try card("")), "1 PM", "before it starts")
+        XCTAssertEqual(EventPage.topScore(try card("", time: nil)), "VS", "no time known")
+    }
+
     // MARK: The page's reads (codebase-health-5 14)
 
     /// What the fake reads were asked, by read.
@@ -831,6 +850,16 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(EventPage.dateTile(item)?.day, "4")
         item.eventDate = nil
         XCTAssertNil(EventPage.dateTile(item), "no day: no tile")
+    }
+
+    /// A Friends Event's date line ends with the Friends mark, as its Town card's time line, and VoiceOver says
+    /// "Friends only" after the day and hours; a Public Event's is its words alone (BP app backlog 113).
+    func testAFriendsEventsDateLineSaysFriends() {
+        let line = "Thu, Nov 19 · 6 – 8 PM"
+        XCTAssertEqual(WhenWords.words(line, friends: false), Text(line), "a Public Event shows nothing new")
+        XCTAssertNotEqual(WhenWords.words(line, friends: true), Text(line))
+        XCTAssertEqual(WhenWords.spoken("Thu, Nov 19, 6 to 8 PM", friends: true), "Thu, Nov 19, 6 to 8 PM, Friends only")
+        XCTAssertEqual(WhenWords.spoken("Thu, Nov 19, 6 to 8 PM", friends: false), "Thu, Nov 19, 6 to 8 PM")
     }
 
     /// The Event page's one date line (inside-cards 17): the short day, its hours, then the repeat, as

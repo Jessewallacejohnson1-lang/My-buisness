@@ -452,7 +452,7 @@ struct YouGroupPicture: View {
             // A Group a neighbour started: the photo they picked, theirs to show (start-a-group 02); else its meeting
             // Place's. One that can't load: the glyph, never a blank square.
             PhotoOr(group?.imageUrl ?? (placePhoto ? group?.photos.first?.url : nil), loadingFill: Hue.fill) {
-                Image(systemName: "person.2")
+                Image(systemName: "person.3")
                     .font(.glyph(glyph))
                     .foregroundStyle(Hue.inkSecondary)
             }

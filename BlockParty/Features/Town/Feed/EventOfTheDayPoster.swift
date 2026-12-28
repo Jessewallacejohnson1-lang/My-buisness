@@ -287,8 +287,9 @@ struct EventOfTheDayPoster: View {
         let moment = line == item.whenLine ? nil : line
         let text = moment?.text ?? (chip != nil ? event.startTime(now: now) : event.dayLine(now: now)) ?? item.whenLine?.text
         if on || text != nil {
+            // A friend's Friends Event can be your Event of the day: its line ends with the Friends mark (BP app backlog 113).
             CardTime(text: text ?? "", spoken: moment?.spoken, now: on, part: item.partOn(at: now)?.title, item: item,
-                     color: .white)
+                     color: .white, friends: item.friendsOnly)
         }
     }
 
@@ -332,7 +333,7 @@ struct EventOfTheDayPoster: View {
         // Under Tomorrow the time alone, as the line shows it, so "Tomorrow" isn't said twice.
         let when = chip != nil ? event.startSpoken(now: now) : item.partOn(at: now).map { "Now, \($0.title)" }
             ?? (item.isNow(at: now) ? FeedWhenLine.now.spoken : item.whenLine(at: now)?.spoken)
-        return [chip ?? "Event of the day", item.title, when, item.whatLine, item.whereLine,
+        return [chip ?? "Event of the day", item.title, when, item.friendsOnly ? WhenWords.spoken : nil, item.whatLine, item.whereLine,
                 actions.rsvp(item)?.top].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 

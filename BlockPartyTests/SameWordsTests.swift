@@ -37,6 +37,56 @@ final class SameWordsTests: XCTestCase {
         XCTAssertTrue(found.isEmpty, found.joined(separator: "\n"))
     }
 
+    /// One people icon for one thing (BP app break-it 45): two people is Friends, three is Groups, a checked person is
+    /// Following. Each place: its file, words on the icon's line or the one beside it, and the icon.
+    private static let peopleIcons: [(file: String, words: String, icon: String)] = [
+        ("RootView.swift", "case .friends:  return \"person", "person.2"),
+        ("NewPost.swift", "Label(NewPostCopy.friends", "person.2"),
+        ("NewPost.swift", "Image(systemName: model.draft.friendsOnly", "person.2"),
+        ("NewEventPage.swift", "Label(NewPostCopy.friends", "person.2"),
+        ("NewEventPage.swift", "Image(systemName: model.draft.friendsOnly", "person.2"),
+        ("OnboardingFlow.swift", "case .friends:   \"person", "person.2"),
+        ("CardTime.swift", "Text(NewPostCopy.friends)", "person.2"),
+        ("PrivacyPage.swift", "\"Show my plans to friends\"", "person.2.fill"),
+        ("NewEventPage.swift", "group.isPrivate ? \"lock.fill\"", "person.3.fill"),
+        ("ProfilePage.swift", "case .groups: Image(", "person.3"),
+        ("SearchModel.swift", "case .club:", "person.3"),
+        ("YouPage.swift", "PhotoOr(group?.imageUrl", "person.3"),
+        ("ModerationView.swift", "ReviewRow.groupTag(kind: club.kind)", "person.3"),
+        ("TeamPage.swift", "case \"arts\": return", "person.3"),
+        ("PrivacyPage.swift", "title: \"Following\"", "person.fill.checkmark"),
+        ("PrivacyPage.swift", "\"Show me to neighbors going\"", "person.fill"),
+    ]
+
+    func testEachPeopleIconMeansOneThing() throws {
+        let lines = try Self.codeLines()
+        for place in Self.peopleIcons {
+            let file = lines.filter { $0.file == place.file }
+            let hits = file.indices.filter { file[$0].line.contains(place.words) }
+            XCTAssertEqual(hits.count, 1, "\(place.file): \"\(place.words)\" should be on one line")
+            guard let n = hits.first else { continue }
+            let near = file[max(n - 1, 0)...min(n + 1, file.count - 1)].map(\.line).joined(separator: "\n")
+            XCTAssertTrue(near.contains("\"\(place.icon)\""), "\(place.file):\(file[n].number) should show \(place.icon)")
+        }
+    }
+
+    /// One look for one kind of question (BP app break-it 42): an ask before something that can't be undone comes in
+    /// Apple's list (`confirmationDialog`), from the button or row that asked. The box in the middle (`alert`) only
+    /// tells. Delete account keeps the box: on iOS 26.5 the list shows no Cancel, and the only button in sight would be
+    /// the one that can't be undone.
+    func testEveryQuestionAsksInTheListButDeleteAccount() throws {
+        let lines = try Self.codeLines()
+        let boxed = lines.filter { $0.line.contains(".alert(") && $0.line.contains("?\"") }
+            .map { "\($0.file):\($0.number) \($0.line.trimmingCharacters(in: .whitespaces))" }
+        XCTAssertEqual(boxed.count, 1, "a question in Apple's alert:\n" + boxed.joined(separator: "\n"))
+        XCTAssertTrue(boxed.first?.contains("\"Delete your account?\"") == true, boxed.first ?? "Delete account lost its box")
+
+        let listed = lines.filter { $0.line.contains(".confirmationDialog(") }.flatMap { Self.literals(in: $0.line) }
+        for question in ["Delete comment?", "Delete post?", "Leave this group?", "Leave this chat?"] {
+            XCTAssertTrue(listed.contains(question), "\"\(question)\" doesn't ask in Apple's list")
+        }
+    }
+
     // MARK: - Reading the app's code
 
     private static func codeLines() throws -> [(file: String, number: Int, line: String)] {

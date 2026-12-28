@@ -1,5 +1,6 @@
-// Fixed stories for a #tag's own page (supabase/migrations/*_tag_posts.sql, BP app town-feed 63): every post that
-// carries the tag, newest first, at any age, with the Town feed's rules on who sees what. Run in PGlite:
+// Fixed stories for a #tag's own page (supabase/migrations/*_tag_posts*.sql, BP app town-feed 63): every post that
+// carries the tag, in its own words or in a shown comment on it (break-it 53), newest first, at any age, with the
+// Town feed's rules on who sees what. Run in PGlite:
 // `npm install && npm test` in this folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -138,4 +139,32 @@ test('a post carries its comment count on its #tag\'s page and by its link, as t
   await db.exec('reset role');
   assert.deepEqual(tag, [{ id: p, comments: '1' }, { id: quiet, comments: '0' }], 'only shown comments count');
   assert.equal(link.comments, '1');
+});
+
+// BP app break-it 53: a #tag typed only in a comment opened a white page. The post with that comment is on the page.
+test('a post whose comment carries the tag is on its page, once, and only by a comment you may read', async () => {
+  await db.exec('reset role; delete from public.event_comments; delete from public.club_events');
+  const both = await posted(PAL, 'Porch tunes #JoeTownNights', 1);
+  const quiet = await posted(ME, 'Quiet night', 2);
+  const said = await posted(ME, 'Downtown was packed tonight', 3);
+  const friends = await posted(ME, 'Just friends', 4, { friends_only: true });
+  await db.query(`insert into public.event_comments (event_id, user_id, body, status) values
+    ($1, $5, 'See you there #joetownnights!', 'shown'),
+    ($2, $4, 'Yes #JoeTownNights', 'shown'), ($2, $6, '#JoeTownNights again', 'shown'),
+    ($3, $5, 'Waiting for the check #JoeTownNights', 'pending'), ($3, $5, 'Declined #JoeTownNights', 'declined'),
+    ($3, $6, 'Another tag #JoeTownNightsOut', 'shown'), ($3, $6, 'Mid-word#JoeTownNights', 'shown'),
+    ($7, $5, 'Friends only #JoeTownNights', 'shown')`, [said, both, quiet, ME, PAL, YOU, friends]);
+
+  assert.deepEqual(await ids('JoeTownNights', YOU), [both, said], 'the comment-only post; the one matching both ways once');
+  assert.deepEqual(await ids('JoeTownNights', null, 'anon'), [both, said], 'signed out, as the Town feed');
+  assert.deepEqual(await ids('JoeTownNights', PAL), [both, said, friends],
+                   'a friend sees the Friends post; your own comment still waiting or declined brings no post');
+
+  for (const [blocker, blocked] of [[PAL, YOU], [YOU, PAL]]) {
+    await db.exec(`insert into private.blocks (blocker_id, blocked_id) values ('${blocker}', '${blocked}')`);
+    assert.deepEqual(await ids('JoeTownNights', YOU), [], 'the commenter and the other post\'s poster, blocked either way');
+    await db.exec('delete from private.blocks');
+  }
+  await db.exec(`delete from public.event_comments where body = 'See you there #joetownnights!'`);
+  assert.deepEqual(await ids('JoeTownNights', YOU), [both], 'the comment deleted, its post leaves the page');
 });

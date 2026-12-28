@@ -474,7 +474,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         // Apple's speech bubble with lines, the mock's.
         case .posts: Image(systemName: "text.bubble").font(.glyph(ProfileMetric.tabGlyph))
         // Search's group icon, as a Group with no logo shows.
-        case .groups: Image(systemName: "person.2").font(.glyph(ProfileMetric.tabGlyph))
+        case .groups: Image(systemName: "person.3").font(.glyph(ProfileMetric.tabGlyph))
         // The app's own heart, as the Liked row had it.
         case .liked: FeedActionGlyphView(glyph: .heart, size: ProfileMetric.tabGlyph)
         }

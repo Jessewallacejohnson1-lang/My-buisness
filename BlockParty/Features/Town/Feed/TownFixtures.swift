@@ -185,14 +185,17 @@ enum TownFixtures {
     }
 
     /// The three comments Marlene's sample post counts, as `get_post_comments` sends them (BP app break-it 27): Sam's
-    /// tags #JoeTownNights, so a tag's tap in a comment can be seen to open its page.
+    /// tags #JoeTownNights, so a tag's tap in a comment can be seen to open its page, and Ana's #LiveMusic, a tag no
+    /// post's own words carry, whose page still shows Marlene's post (break-it 53). Under `-town-posts-yours` the post
+    /// is yours, so each can be deleted, as the server lets you on your own post (break-it 42).
     static func commentRows(now: Date) -> [[String: Any]] {
         [("Sam Rivera", "What a night. See you at the next one #JoeTownNights", 95.0),
-         ("Ana Nguyen", "The band was so good", 60.0),
+         ("Ana Nguyen", "The band was so good #LiveMusic", 60.0),
          ("Dale Brunner", "Saved us a table by the window, thanks Marlene", 20.0)].enumerated().map { n, comment in
             ["id": "sample-comment-\(n + 1)", "body": comment.1,
              "created_at": stamp(now.addingTimeInterval(-comment.2 * 60)),
-             "author": ["id": "sample:\(comment.0)", "name": comment.0]] as [String: Any]
+             "author": ["id": "sample:\(comment.0)", "name": comment.0],
+             "can_delete": LaunchFlags.has(.townPostsYours)] as [String: Any]
         }
     }
 
@@ -593,6 +596,13 @@ enum TownFixtures {
         // `-town-cancelled`: the first card and the photo-less council meeting are called
         // off, for the red Canceled pill on a card and an Event page with a photo and with none.
         card["cancelled"] = ["e1", "e5"].contains(id) && LaunchFlags.has(.townCancelled)
+        // `-town-friends-event`: the same two are Friends Events, for the Friends mark on a small card and an Event
+        // page with a photo and with none; so are the trail cleanup, whose age gives way to the mark and which starts
+        // at 10:30 AM, a time as long as a card says, and the organ recital, the first big card (BP app backlog 113).
+        if ["e1", "e3", "e4", "e5"].contains(id), LaunchFlags.has(.townFriendsEvent) {
+            card["friends_only"] = true
+            if id == "e3" { card["start_time"] = "10:30 AM" }
+        }
         // `-town-now`: the same two started an hour ago, so a photo card and a white card both say Now
         // under their titles (BP app inside-cards 26).
         // `-town-soon`: the same two start 20 minutes from launch, so both count down, "In 20 min" (BP app

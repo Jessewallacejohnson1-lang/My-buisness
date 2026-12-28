@@ -439,7 +439,7 @@ final class SearchModelTests: XCTestCase {
         XCTAssertNil(row[0].logo)
         XCTAssertEqual(row[1].logo?.chroma, false)
         XCTAssertNil(row[1].photo)
-        XCTAssertEqual(row[2].glyph, "person.2")
+        XCTAssertEqual(row[2].glyph, "person.3")
         XCTAssertEqual(row.map(\.id), ["g:b", "g:s", "g:w"])
         XCTAssertEqual(row[0].townGroup?.id, "b", "it opens its Group page")
         XCTAssertFalse(row[0].opens, "not the business page")

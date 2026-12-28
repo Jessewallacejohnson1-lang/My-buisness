@@ -78,6 +78,10 @@ def live(db):
         out.append({"shows": f"card:{c['entry_id']}", "kind": "card", "url": c["url"], "row": c,
                     "name": names.get(c["entry_id"]) or c["entry_id"].replace("-", " "),
                     "about": "a group, a college office or an event series; its name's words can be out of order"})
+    # A school's or the City's own page, which the onboarding schools step shows: fixed by a chat, as a card is
+    for c in every_row(db, "town_pages?select=slug,name,kind,picture&picture_kind=eq.logo&picture=not.is.null&order=slug"):
+        out.append({"shows": f"card:page-{c['slug']}", "name": c["name"], "kind": "card", "url": c["picture"],
+                    "row": {**c, "entry_id": f"page-{c['slug']}"}, "about": c["kind"]})
     return out
 
 
@@ -371,9 +375,11 @@ def selftest():
     looks = [{"shows": "place:pin", "url": "u/pin", "looked_on": "2026-12-20", "settled": False}]
     answers = {"places?select=place_id": places, "teams?select=id,name,logo_url": teams,
                "place_photos?select=id": cards, "logo_looks?select=shows,url,looked_on": looks}
-    db = FakeDb(answers=answers)
+    page = [{"slug": "prep", "name": "Prep", "kind": "School", "picture": "u/prep"}]
+    db = FakeDb(answers={**answers, "town_pages?select=slug": page})
     got = live(db)
-    ok([g["shows"] for g in got] == ["place:tint", "place:pin", "place:gone", "team:a-h", "team:dodge", "card:series-of-event"],
+    ok([g["shows"] for g in got] == ["place:tint", "place:pin", "place:gone", "team:a-h", "team:dodge", "card:series-of-event",
+                                     "card:page-prep"],
        f"every logo shown, a pin alone too; an Owner's own and a bare place are left out: {[g['shows'] for g in got]}")
     ok(got[1]["url"] == "u/pin" and got[3]["co_op"] and not got[4]["co_op"], "a joined name says it may be a co-op")
 

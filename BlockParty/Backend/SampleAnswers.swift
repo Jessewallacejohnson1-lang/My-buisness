@@ -41,11 +41,7 @@ enum SampleAnswers {
         case "community_stories":
             LaunchFlags.has(.townPosts) ? [["post_id": "sample-post-1"]] : [[String: Any]]()
         case "rpc/get_post": TownFixtures.postRows(now: now).filter { $0["id"] as? String == args["p_id"] as? String }
-        // A #tag's page: the sample posts whose words carry it (break-it 27).
-        case "rpc/get_tag_posts":
-            TownFixtures.postRows(now: now).filter {
-                ($0["title"] as? String ?? "").localizedCaseInsensitiveContains("#\(args["p_tag"] as? String ?? "")")
-            }
+        case "rpc/get_tag_posts": tagPosts(args["p_tag"] as? String ?? "", now: now)
         // The three comments Marlene's sample post counts, one tagging #JoeTownNights (break-it 27).
         case "rpc/get_post_comments" where args["p_post"] as? String == "sample-post-1": TownFixtures.commentRows(now: now)
         case "club_events" where query.contains("no_place"): spotRows(request)
@@ -106,6 +102,16 @@ enum SampleAnswers {
         case "club_events" where query.contains("more_places") || query.contains("player_stats"): Data("[]".utf8)
         case "rpc/event_place_name", "rpc/get_group_calendar": Data("null".utf8)
         default: nil
+        }
+    }
+
+    /// A #tag's page as `get_tag_posts` answers it: the sample posts whose words carry the tag (break-it 27), and
+    /// Marlene's when one of its sample comments does (break-it 53), each once.
+    private static func tagPosts(_ tag: String, now: Date) -> [[String: Any]] {
+        let carries = { (words: Any?) in (words as? String ?? "").localizedCaseInsensitiveContains("#\(tag)") }
+        let commented = TownFixtures.commentRows(now: now).contains { carries($0["body"]) }
+        return TownFixtures.postRows(now: now).filter {
+            carries($0["title"]) || (commented && $0["id"] as? String == "sample-post-1")
         }
     }
 
