@@ -81,7 +81,7 @@ def process(live, ex=None):
             if went(inner, cut_inner):
                 out, ox, oy = cut_inner, t, t
                 done.append("frame trimmed")
-        if went(im, out) or k == 4.0 and cover(out) < 0.95:  # a 4x on white is all opaque, so any cut counts
+        if went(im, out) or ex.get("white") or k == 4.0 and cover(out) < 0.95:  # a 4x on white is all opaque, so any cut counts
             im, cut = out, True
             if box:
                 done.append("cut off its white box")

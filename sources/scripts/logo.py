@@ -416,7 +416,7 @@ def drawn_share(s, bg, near):
     all ink, and a blended edge pixel takes the lightest ink beside it. Un-blended from white alone, a pale grey outline
     came out half see-through and broken on a dark ground (New Ulm's, Grand Forks Central's; 2026-12-27)."""
     blend = (1 - s).max(-1)
-    flat = (spread(Image.fromarray((s * 255).round().astype(np.uint8), 'RGB')) < 26) & ~grow(bg) & (blend > .12)  # paler than that is a shadow's end or the page's own noise
+    flat = (spread(Image.fromarray((s * 255).round().astype(np.uint8), 'RGB')) < 26) & ~grow(bg) & (blend > .16)  # paler than that is a shadow's end or the page's own noise
     zone = near & ~bg
     ink, have = np.where(flat[..., None], 1 - s, 9.), grow(grow(zone)) & flat
     ink[~have] = 9.
