@@ -370,8 +370,12 @@ enum YouCalendar {
         let photo = { (name: String?) in name.flatMap { Bundle.main.url(forResource: $0, withExtension: "jpg")?.absoluteString } }
         // `-town-live`: today's game, Going, first (codebase-health-2 08).
         let live = [TownFixtures.liveGameCard(now: now)].compactMap { $0 } + TownFixtures.agendaGameCards(now: now)
+        // `-store-shots`: the trivia night is tomorrow and comes first; the book club, which has no photo, and the coffee
+        // stay out.
+        let store = LaunchFlags.has(.storeShots)
         return live + rows.enumerated().compactMap { index, row in
-            guard let date = day(row.0 == 0 && freeToday ? 2 : row.0) else { return nil }
+            guard !store || index == 1 || row.0 > 0 else { return nil }
+            guard let date = day(store && index == 1 ? 1 : row.0 == 0 && freeToday ? 2 : row.0) else { return nil }
             // `-town-soon`: the coffee starts 20 minutes from launch, so the Agenda and the Event calendar count
             // down, "In 20 min" (BP app happening-now 07).
             let soon = index == 2 && LaunchFlags.has(.townSoon) ? now.addingTimeInterval(20 * 60) : nil

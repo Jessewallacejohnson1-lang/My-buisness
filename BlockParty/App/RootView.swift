@@ -572,7 +572,7 @@ struct MainTabsView: View {
                                     town: { townFeed.events }, name: { YouPage.firstName(Interests.displayName()) })
         PostOutbox.shared.check(sent, button: reveal, lines: lines, ask: { await api.checkNewPost(sent.id) }) {
             async let photo: Void = PostOutbox.photoReady(sent)
-            await townFeed.reload()
+            await townFeed.reload(for: sent.id)
             await photo
         }
     }

@@ -347,6 +347,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             .padding(.bottom, Event.contentBottom)
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: face.shape)
+            // Your last post deleted: it goes and "No posts yet" comes, as any other post goes.
+            .animation(Motion.sheet, value: feed?.hides.gone)
         }
         .background {
             if let glass {
@@ -481,10 +483,12 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     }
 
     /// Your Posts tab: your post still in its check on top, as on Town, then your posts as the Town feed draws them.
-    /// Nothing while it first reads; "No posts yet" on an empty answer.
+    /// Nothing while it first reads; "No posts yet" on an empty answer, or once you've deleted the last.
     @ViewBuilder private func postsTab(_ posts: PostsRead) -> some View {
         let sending = PostOutbox.shared.sent.flatMap { sent in
-            sent.asPlace || posts.shown(feed).contains { $0.id == sent.id } ? nil : sent
+            // One you deleted never comes back as its faded card.
+            sent.asPlace || feed?.hides.hiddenIDs.contains(sent.id) == true
+                || posts.shown(feed).contains { $0.id == sent.id } ? nil : sent
         }
         if let sending {
             // Its tap reopens New post from Town; here it only shows the post on its way, so it takes no touch.
@@ -493,7 +497,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 .padding(.horizontal, -ProfileMetric.pictureSide)
                 .padding(.top, ProfileMetric.tabsToPage)
         }
-        if sending == nil, posts.posts?.isEmpty == true, !posts.failed {
+        if sending == nil, posts.posts != nil, posts.shown(feed).isEmpty, !posts.failed {
             emptyLine("No posts yet")
         } else {
             postList(posts, top: sending == nil ? ProfileMetric.tabsToPage : TownFeedMetric.cardGap)
