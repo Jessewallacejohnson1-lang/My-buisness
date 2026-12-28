@@ -150,7 +150,8 @@ final class SmallCardsTests: XCTestCase {
         let logos = POILogoCache.shared
         let logo = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
         defer { try? FileManager.default.removeItem(at: logo) }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
         func comesOn() {
             window.rootViewController = UIHostingController(rootView: SmallCardPicture(photo: nil, logo: logo, name: "A B"))
             window.isHidden = false

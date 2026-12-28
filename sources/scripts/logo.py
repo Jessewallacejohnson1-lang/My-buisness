@@ -37,7 +37,7 @@ from collections import namedtuple
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 VERSION = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:8]
 # A school's place types (its row's primary_type): the logos that keep the lit 3D look, with sports teams (Jesse,
@@ -136,6 +136,7 @@ def clean(im, up=1.0, keep=False):
        white in a small letter's hole. A logo keeping white (keep) is cleaned along its cut
        edge only, so its own white fill and the seam around it stay.
     2. Pale specks standing alone (a few light pixels with no ink near) go.
+       (`keep='own'`: a file its owner cut out has no cut to clean: its pale outline is drawn, so 1 and 2 don't run)
     3. A small file stretched up (`up` times) has its stair-stepped edge smoothed and pulled
        back to a crisp line; a hairline too thin for that keeps its own edge."""
     a = np.asarray(im.convert('RGBA'), float) / 255
@@ -145,13 +146,16 @@ def clean(im, up=1.0, keep=False):
     C, W = ink(rgb, al)
     t, res = thinned(rgb, C)
     where = near_edge if keep else al > 0
-    fringe = where & (W > 0.002) & ((1 - C).max(-1) > 0.15) & (lum(rgb) > lum(C) + 0.04) & (al > 0) & (res < 0.10)
+    fringe = (keep != 'own') & where & (W > 0.002) & ((1 - C).max(-1) > 0.15) & (lum(rgb) > lum(C) + 0.04) & (al > 0) & (res < 0.10)
+    if keep:  # a flat band 3 px wide or more is a drawn outline (New Ulm's grey, Storm's tan), not the 1-2 px a cut leaves
+        band = Image.fromarray(((spread(im.convert('RGBA')) < 26) & (alpha(im) > .8)).astype(np.uint8) * 255)
+        fringe &= np.asarray(band.filter(ImageFilter.MaxFilter(5))) == 0
     al = np.where(fringe, al * t, al)
     rgb = np.where(fringe[..., None], C, rgb)
     solid = al > 0.5
     # (pale specks only, the leftovers of a white or faint grey page: a dark dot is a period,
     # and HHAIRBY.HANNA's sits alone between letter-spaced capitals)
-    core = solid & (lum(rgb) > 0.7) & (box(solid, 4) < 14) & (box(solid, 4) == box(solid, 9))
+    core = (keep != 'own') & solid & (lum(rgb) > 0.7) & (box(solid, 4) < 14) & (box(solid, 4) == box(solid, 9))
     al = np.where((blur(core.astype(float), 1.0) > 0.05) & (box(solid, 9) < 14), 0, al)
     if up > 1.3:
         tight = np.clip((blur(al, 0.45 * up) - 0.5) * min(1.4 * up, 6.0) + 0.5, 0, 1)
@@ -181,17 +185,19 @@ def enamel(im, rim=0.004, body=0.02, depth=0.12, groove=0.45, diffuse=1.0, shade
     rounded body), lit from above-left: a sharp white line on top edges, a broad soft sheen,
     bottom edges in soft shade, a gloss over the top half. A flat area keeps its colour
     under the gloss."""
-    from PIL import ImageFilter
     L = np.array(light, float); L /= np.linalg.norm(L)
     H = (L + [0, 0, 1]) / np.linalg.norm(L + [0, 0, 1])
-    a = np.asarray(im.convert('RGBA'), float) / 255
+    # clear space round it first: where a logo touched its picture's edge, the blur saw it run on, and the rim had a dent
+    n = max(im.size)
+    m = round(n * body * 4) + 4
+    im = ImageOps.expand(im.convert('RGBA'), m, (0, 0, 0, 0))
+    a = np.asarray(im, float) / 255
     al = a[..., 3]
     # see-through pixels take the colour of the ink beside them first, so sharpening and the
     # median below never pull a dark rim in from whatever colour hides under transparency
     fill = np.stack([blur(a[..., c] * al, 2.0) for c in range(3)], -1) / np.maximum(blur(al, 2.0), 1e-6)[..., None]
     base = Image.fromarray((np.clip(np.where(al[..., None] > 0.02, a[..., :3], fill), 0, 1) * 255).round().astype(np.uint8), 'RGB')
     rgb = np.asarray(base.filter(ImageFilter.UnsharpMask(radius=1.6, percent=90, threshold=2)), float) / 255
-    n = max(al.shape)
     # where one colour meets another: a shallow groove, so each area reads as its own fill;
     # read from a median-cleaned copy so JPEG speckle inside a fill stays flat
     med = np.asarray(base.filter(ImageFilter.MedianFilter(5)), float) / 255
@@ -208,8 +214,17 @@ def enamel(im, rim=0.004, body=0.02, depth=0.12, groove=0.45, diffuse=1.0, shade
     # thin strokes (small text, hairlines, a badge's white letters) take a third of the shade
     # and little shine: shaded all over they go grey, and shine reads as white specks
     thick = np.clip((blur(al, n * 0.008) - 0.45) / 0.35, 0, 1)
-    lit = 1 + (np.clip(lit, 0.45, 1.4) - 1) * (0.35 + 0.65 * thick)
-    out = np.clip(rgb * lit[..., None], 0, 1)
+    # ... and so does a thin stroke inside the logo, from colour edge to colour edge: yellow letters on a band went brown
+    inside = thick * np.clip((blur(1 - edge, n * 0.008) - 0.30) / 0.35, 0, 1)
+    lit = 1 + (np.clip(lit, 0.45, 1.4) - 1) * (0.35 + 0.65 * inside)
+    # white stays white: shaded, a white outline goes grey and its edge black (CSB's and SJU's, 2026-12-27). A pixel
+    # half white, where white meets a colour, is guarded by its white share.
+    lo = np.asarray(base, float).min(-1) / 255
+    white = np.clip((med.min(-1) - 0.70) / 0.18, 0, 1) * np.clip((0.16 - np.ptp(med, axis=-1)) / 0.08, 0, 1)
+    beside = np.asarray(Image.fromarray((white * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)), float) / 255
+    white = np.maximum(white, beside * lo)[..., None]
+    lit = np.where(lit < 1, 1 - (1 - lit) * (1 - white[..., 0]), lit)
+    out = np.clip((rgb * (1 - white) + np.asarray(base, float) / 255 * white) * lit[..., None], 0, 1)
     ndh = np.clip(N @ H, 0, None)
     spec = sharp * np.clip(ndh ** 220 - H[2] ** 220, 0, None) / (1 - H[2] ** 220) \
         + broad * np.clip(ndh ** 14 - H[2] ** 14, 0, None) / (1 - H[2] ** 14)
@@ -219,7 +234,7 @@ def enamel(im, rim=0.004, body=0.02, depth=0.12, groove=0.45, diffuse=1.0, shade
     y = (np.arange(al.shape[0])[:, None] - top) / height
     sheen = gloss * np.clip(1 - y / 0.5, 0, 1) ** 1.6
     out = out + (1 - out) * sheen[..., None]
-    return Image.fromarray((np.dstack([out, al]) * 255).round().astype(np.uint8), 'RGBA')
+    return Image.fromarray((np.dstack([out, al]) * 255).round().astype(np.uint8)[m:-m, m:-m], 'RGBA')
 
 
 def no_ticks(glint, n):
@@ -230,7 +245,8 @@ def no_ticks(glint, n):
     for p in parts_of(glint > .3):
         ys, xs = np.nonzero(p)
         if max(np.ptp(ys), np.ptp(xs)) + 1 < n * .012:
-            glint[grow(grow(p))] = 0
+            tick = grow(grow(p))  # down to the shine round it: 0 punched a dark diamond in a wide soft shine
+            glint[tick] = np.minimum(glint[tick], np.median(glint[grow(tick) & ~tick]))
     return glint
 
 
@@ -246,14 +262,48 @@ def grow(m):
     return g
 
 
+def labels(mask):
+    """Each 4-connected part of mask numbered from 1 in reading order (0 off it), and how many. By runs: a pixel-by-pixel
+    flood took most of a logo's time."""
+    h, w = mask.shape
+    d = np.diff(np.pad(mask.astype(np.int8), ((0, 0), (1, 1))), axis=1)
+    ys, starts = np.nonzero(d == 1)
+    ends = np.nonzero(d == -1)[1]
+    up = list(range(len(ys)))
+
+    def root(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+    first = np.searchsorted(ys, np.arange(h + 1)).tolist()
+    s, e = starts.tolist(), ends.tolist()
+    for y in range(1, h):
+        a, b = first[y - 1], first[y]
+        while a < first[y] and b < first[y + 1]:
+            if s[a] < e[b] and s[b] < e[a]:
+                p, q = root(a), root(b)
+                up[max(p, q)] = min(p, q)
+            if e[a] < e[b]:
+                a += 1
+            else:
+                b += 1
+    roots = [root(i) for i in range(len(up))]
+    number = {r: n for n, r in enumerate(sorted(set(roots)), 1)}
+    out = np.zeros(h * w + 1, np.int32)  # each run's number added at its start and taken off after its end
+    n = np.array([number[r] for r in roots], np.int32)
+    np.add.at(out, ys * w + starts, n)
+    np.add.at(out, ys * w + ends, -n)
+    return out.cumsum()[:-1].reshape(h, w), len(number)
+
+
 def outside(mask):
     """The part of mask joined to the image's edge."""
-    im = Image.fromarray(np.where(mask, 255, 0).astype(np.uint8)).copy()  # fromarray is read-only
-    h, w = mask.shape
-    for x, y in [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]:
-        if im.getpixel((x, y)) == 255:
-            ImageDraw.floodfill(im, (x, y), 128)
-    return np.asarray(im) == 128
+    lab, n = labels(mask)
+    edge = np.zeros(n + 1, bool)
+    edge[np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])] = True
+    edge[0] = False
+    return edge[lab]
 
 
 def held_fill(white):
@@ -275,13 +325,9 @@ def held_fill(white):
 
 def parts_of(mask):
     """Each 4-connected part of mask."""
-    im = Image.fromarray(np.where(mask, 255, 0).astype(np.uint8)).copy()
-    for y, x in zip(*np.nonzero(mask)):
-        if im.getpixel((int(x), int(y))) == 255:
-            ImageDraw.floodfill(im, (int(x), int(y)), 128)
-            part = np.asarray(im) == 128
-            im.paste(0, mask=Image.fromarray(part))
-            yield part
+    lab, n = labels(mask)
+    for i in range(1, n + 1):
+        yield lab == i
 
 
 def white_of(rgb):
@@ -289,7 +335,7 @@ def white_of(rgb):
     return (rgb @ np.float32([.2126, .7152, .0722]) > .9) & (rgb.max(-1) - rgb.min(-1) < .08)
 
 
-def cut(im, keep=False, box=None, hull=0):
+def cut(im, keep=False, box=None, hull=0, soft=False, margin=True):
     """A logo off its white page. White is un-blended from every pixel near it ("colour to
     alpha"), so edges keep no pale rim, and white the logo encloses (the inside of a b or an
     o) goes too, unless `keep`: a badge's white fill is part of the logo. Even then a letter's
@@ -299,10 +345,19 @@ def cut(im, keep=False, box=None, hull=0):
     `box` (left, top, right, bottom, as shares of the image) always stays: white words on a
     thin banner sit as near the page as a letter's hole does. `hull` (px): the page is only the white outside the
     logo's outline shut over gaps up to that wide, so white joined to the page through a thin gap in its own outline
-    stays (Bemidji's keyline round the B, a team logo; used with keep='all').
+    stays (Bemidji's keyline round the B, a team logo; used with keep='all'). `soft`: its pale edges fade into the page
+    (a soft shadow, a pen line from a small file), so none is read as a drawn outline (`drawn_share`).
     A file already cut out goes on white first: many sit on their own white square."""
     s = np.asarray(on_white(im).convert('RGB'), np.float32) / 255
     white = white_of(s)
+    m = round(max(im.size) / 100) + 4
+    if margin and outside(white).any():
+        # page all round first: where a round logo touches its picture's edge there was none to cut its soft edge from,
+        # and a pale dash stayed (Minneapolis North's ring, North Tartan's oval)
+        w, h = im.size
+        if box:
+            box = [(v * n + m) / (n + 2 * m) for v, n in zip(box, (w, h, w, h))]
+        return cut(ImageOps.expand(on_white(im), m, (255,) * 4), keep, box, hull, soft, False).crop((m, m, m + w, m + h))
     bg = white
     if keep:
         bg = outside(white)
@@ -324,7 +379,8 @@ def cut(im, keep=False, box=None, hull=0):
             n = part.sum()
             if n >= max(4, .00005 * white.size):
                 holds |= part
-            if n < .004 * white.size:
+            # any size, if nothing is drawn on it: Anfinson Thompson's big o's stayed white, a badge's fill holds its words
+            if n < .004 * white.size or keep is True and (~part & ~outside(~part)).sum() < .01 * n:
                 ys, xs = np.nonzero(part)
                 small.append((part, np.s_[max(ys.min() - reach, 0):ys.max() + reach + 1, max(xs.min() - reach, 0):xs.max() + reach + 1]))
         # It must also meet the page through one ink, as a letter's hole does: a white letter in
@@ -354,9 +410,45 @@ def cut(im, keep=False, box=None, hull=0):
     near = bg
     for _ in range(max(2, round(max(im.size) / 200))):  # the blended edge is a pixel or two wide
         near = grow(near)
-    a = np.where(bg & (blend < .06), 0, np.where(near, blend, 1))
+    a = np.where(bg & (blend < .06), 0, np.where(near, blend if soft else np.maximum(blend, drawn_share(s, bg, near)), 1))
     rgb = (s - (1 - a[..., None])) / np.maximum(a[..., None], 1e-6)
     return Image.fromarray((np.dstack([np.clip(rgb, 0, 1), a]) * 255).round().astype(np.uint8), 'RGBA')
+
+
+def spread(im):
+    """How far apart the colours (and see-through) of the 3 x 3 px round each pixel are, 0-255: small on a flat patch."""
+    return (np.asarray(im.filter(ImageFilter.MaxFilter(3)), int) - np.asarray(im.filter(ImageFilter.MinFilter(3)), int)).max(-1)
+
+
+def drawn_share(s, bg, near):
+    """How much of each pixel near the page is ink, by the ink's own colour: a flat patch 3 px across is drawn, so it is
+    all ink, and a blended edge pixel takes the lightest ink beside it. Un-blended from white alone, a pale grey outline
+    came out half see-through and broken on a dark ground (New Ulm's, Grand Forks Central's; 2026-12-27)."""
+    blend = (1 - s).max(-1)
+    wide = max(3, round(max(bg.shape) / 200)) | 1
+    top = np.asarray(Image.fromarray((blend * 255).round().astype(np.uint8)).filter(ImageFilter.MaxFilter(wide)), np.float32) / 255
+    # ... or the darkest along a pale line too thin for a flat patch (The Whole You's ring came out in dashes); paler than
+    # .16 is a shadow's end or the page's own noise
+    flat = spread(Image.fromarray((s * 255).round().astype(np.uint8), 'RGB')) < 26
+    flat = (flat & ~grow(bg) | (blend > top - .06) & (top < .65)) & (blend > .16)
+    # a line about as pale as that shows only in bits: they go, so it stays thinned the same from end to end
+    lab, n = labels(flat & (blend < .3))
+    flat &= ~((np.bincount(lab.ravel(), minlength=n + 1) < .001 * bg.size) & (np.arange(n + 1) > 0))[lab]
+    zone = near & ~bg
+    ink, have = np.where(flat[..., None], 1 - s, 9.), grow(grow(zone)) & flat
+    ink[~have] = 9.
+    for _ in range(wide + 2):
+        todo = zone & ~have
+        if not todo.any():
+            break
+        best = ink.copy()
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            near_ink = np.roll(ink, step, axis)
+            take = todo & (near_ink.max(-1) < best.max(-1))
+            best[take] = near_ink[take]
+        ink, have = best, have | todo & (best.max(-1) < 9)
+    share = ((1 - s) * ink).sum(-1) / np.maximum((ink * ink).sum(-1), 1e-6)
+    return np.where(have & zone, np.clip(share, 0, 1), 0)
 
 
 def drawn_white(im, lit=False):
@@ -384,12 +476,33 @@ def cut_out(im):
     return (a > .5)[box].mean() < .97 or rim.mean() < .5
 
 
-def as_drawn(im, own):
-    """`im` (sharpened, so back on white) with the see-through of `own`, its owner's cut-out file: nothing else goes."""
-    a = np.asarray(own.getchannel('A').resize(im.size, Image.LANCZOS), np.float32)[..., None] / 255
-    s = np.asarray(on_white(im).convert('RGB'), np.float32) / 255
-    rgb = np.clip((s - (1 - a)) / np.maximum(a, 1e-6), 0, 1)
-    return Image.fromarray((np.dstack([rgb, a]) * 255).round().astype(np.uint8), 'RGBA')
+def pale_rim(im):
+    """Does a cut-out file carry a pale hairline all round, left from the page it was cut off? At 512 px, over a third of
+    its outer 2 px is clearly lighter than the ink 4 px in (rimmed files .4 to 1, clean ones under .3)."""
+    im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
+    s = 512 / max(im.size)
+    im = ImageOps.expand(im.resize([max(1, round(v * s)) for v in im.size], Image.LANCZOS), 8, (0, 0, 0, 0))
+    ink = Image.fromarray((alpha(im) > .5).astype(np.uint8) * 255)
+    shrunk = lambda n: np.asarray(ink.filter(ImageFilter.MinFilter(n))) > 0  # noqa: E731
+    deep = shrunk(9).astype(float)
+    rgb, near = np.asarray(im, float)[..., :3] / 255, blur(deep, 2.5)
+    inner = np.stack([blur(rgb[..., c] * deep, 2.5) for c in range(3)], -1) / np.maximum(near, 1e-6)[..., None]
+    rim = (np.asarray(ink) > 0) & ~shrunk(5) & (near > .02)
+    return bool((rim & (lum(rgb) > lum(inner) + .12)).sum() > .35 * max(rim.sum(), 1))
+
+
+def part_lost(whole, out):
+    """Did the cut take a drawn part, over a hairline thick, of a file its owner cut out?"""
+    a, b = alpha(whole) > .5, alpha(out.resize(whole.size, Image.LANCZOS)) > .5
+    n = max(3, round(max(whole.size) / 100) | 1)  # about 5 px at 512
+    gone = Image.fromarray((a & ~b).astype(np.uint8) * 255).filter(ImageFilter.MinFilter(n)).filter(ImageFilter.MaxFilter(n))
+    return bool((np.asarray(gone) > 0).sum() > .003 * a.sum())
+
+
+def work_size(im):
+    """Twice the 512 px it ships at is plenty: a 2500 px crest took 6 minutes to cut."""
+    im.thumbnail((1024, 1024), Image.LANCZOS)
+    return im
 
 
 def white_lost(theirs, shown, o=None):
@@ -411,11 +524,40 @@ def cropped(im, o):
     return im.crop((round(l * im.width), round(t * im.height), round(r * im.width), round(b * im.height)))
 
 
+def bleed(im):
+    """The colour under the see-through pixels: each takes the colour of the ink nearest it, widening until every
+    pixel has one, so a 4x of the colour draws no dark or white rim along the logo's edge."""
+    a = np.asarray(im.convert('RGBA'), np.float32) / 255
+    al, rgb = a[..., 3], a[..., :3].copy()
+    have = al > 0.02
+    for s in (1, 2, 4, 8, 16, 32, 64):
+        if have.all():
+            break
+        w = blur(al, s)
+        fill = np.stack([blur(a[..., c] * al, s) for c in range(3)], -1) / np.maximum(w, 1e-6)[..., None]
+        new = ~have & (w > 1e-4)
+        rgb[new], have = fill[new], have | new
+    return Image.fromarray((np.clip(rgb, 0, 1) * 255).round().astype(np.uint8), 'RGB').convert('RGBA')
+
+
+def x4_apart(im):
+    """A small file already cut out, drawn at 4x without losing its silhouette: its colour (bled under the
+    see-through) and its alpha (as a grey picture) each drawn at 4x, then put together. No cut: on white then cut took
+    Lake Forest's white outlines and filled Minneapolis North's ring (game-card 25)."""
+    colour = x4(on_white(bleed(im)))
+    if colour is None:
+        return None
+    grey = im.getchannel('A')
+    return Image.merge('RGBA', (*colour.split()[:3], x4(Image.merge('RGB', (grey, grey, grey))).convert('L')))
+
+
 def sharp(im, least=600):
     """A small file made crisp: Real-ESRGAN (its anime model, made for flat art) draws it at 4x, so the edges stop
     going soft when the wall blows it up. Their drawing, not a redraw: every shape and colour stays (checked by eye
     2026-11-07 on the eight softest). Unchanged with no engine here (x4)."""
-    big = x4(on_white(im)) if min(im.size) < least else None
+    if min(im.size) >= least:
+        return im
+    big = x4_apart(im) if cut_out(im) else x4(on_white(im))
     return big.convert('RGBA') if big else im
 
 
@@ -529,7 +671,8 @@ def pin_png(im, photo=False):
 
 def make(src, o=None):
     """A logo as Search shows it, from their file at `src` and `o`, its flat.json entry: cropped (`crop`), sharpened,
-    cut (`keep`, `keep_box`; a file its owner cut out keeps the white they drew, unless `own: false`), its fine print trimmed (`trim: false` keeps it), sized and cleaned. Only a school
+    cut (`keep`, `keep_box`; a file its owner cut out keeps its own silhouette, unless `own: false`), its fine print
+    trimmed (`trim: false` keeps it), sized and cleaned. Only a school
     (`school: true`) is lit, unless its strokes are thin (`gloss` forces either way; Joetown Burgers' crest, Jesse
     2026-10-19): every other logo ships flat (Jesse, 2026-12-10). A pin-only place gets the
     very same logo for its pin; `photo: true` (a picture of their sign) is kept whole."""
@@ -537,22 +680,31 @@ def make(src, o=None):
     im = theirs = cropped(Image.open(src).convert('RGBA'), o)
     if o.get('photo'):
         return shipped(im, photo=True)
-    im = sharp(im)
-    im.thumbnail((1024, 1024), Image.LANCZOS)  # twice the 512 px it ships at is plenty: a 2500 px crest took 6 minutes to cut
-    out = cut(im, o.get('keep', False), o.get('keep_box'))
-    # Joetown's white disc has no line round it, so the cut took it for the page and the app's shadow showed through the
-    # holes (Jesse, 2026-12-27: "It's supposed to have that white inside"; BP app logo-cutouts 12)
-    own = o.get('own') is not False and cut_out(theirs) and drawn_white(theirs) - drawn_white(out) > .01
-    wall = WALL
-    if own:  # sized by its ink as every logo is, not by the white it keeps
-        ink, out = alpha(out).sum(), as_drawn(im, theirs)
-        wall *= float(alpha(out).sum() / max(ink, 1))
+    page = on_white(im).convert('RGB').getextrema()
+    if min(low for low, _ in page) > 235:
+        raise ValueError('nothing left after the cut: a logo drawn in white')
+    # White the logo draws is the logo (Joetown's disc, a ball's eyes, a pipe's words were holes; Jesse, 2026-12-27:
+    # "It's supposed to have that white inside"; BP app logo-cutouts 12): off its white page it loses the page and its
+    # letters' holes only. A file its owner cut out keeps their silhouette, but one with a pale rim left from their cut
+    # (Obbink Distilling, Bruno Press) is cut again, if that takes no drawn part;
+    # `own: true` says that rim is drawn (Hi-tec Electric's white outline).
+    own = o.get('own') is not False and cut_out(theirs)
+    keep, wall = o.get('keep', o.get('own') is not False), WALL
+    out = None
+    if not own or o.get('own') is not True and pale_rim(theirs):
+        im = work_size(sharp(on_white(im) if own else im))
+        out = cut(im, keep, o.get('keep_box'), soft=o.get('soft', False))
+    if own:
+        whole = work_size(sharp(theirs))
+        if out is None or part_lost(whole, out):  # sized by its ink as every logo is, not by the white it keeps
+            wall *= float(alpha(whole).sum() / max(alpha(cut(whole)).sum(), 1))
+            out, keep = whole, 'own'
     if not out.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox():
         raise ValueError('nothing left after the cut: a logo drawn in white')
     if o.get('trim', True):
         f = scale(out, wall)
         out = fine_print(out, small=PT5 / f, wide=PT5 * 1.5 / f) or out
-    bare = fit_image(out, wall, keep=None if own else o.get('keep', False) or bool(o.get('keep_box')))
+    bare = fit_image(out, wall, keep=keep or bool(o.get('keep_box')))
     lit = bool(o.get('school')) and o.get('gloss', thin_share(bare) < .7)
     return shipped(enamel(bare) if lit else bare, bare)
 
@@ -632,6 +784,7 @@ def selftest():
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         _make_checks(tmp)
+        _white_checks(tmp)
         _own_white_checks(tmp)
     # a black ring with a white centre, anti-aliased onto white, on a white page
     ys, xs = np.mgrid[:64, :64]
@@ -656,6 +809,13 @@ def selftest():
         a = alpha(cut(Image.fromarray(gapped, 'RGBA'), keep))
         assert a[0, 0] == 0 and a[5, 5] == 0, 'page and the little o keep going'
         assert (a[31, 31] == 1) == (keep == 'fill'), "a gapped badge's fill stays only with keep='fill'"
+    # soft: a shadow that fades into the page stays see-through; read as a drawn outline it ended in a hard pale strip
+    fade = Image.new('RGBA', (300, 200), 'white')
+    ImageDraw.Draw(fade).rectangle((40, 40, 260, 120), fill='black')
+    for y in range(7):
+        ImageDraw.Draw(fade).line((40, 121 + y, 260, 121 + y), fill=(165 + 14 * y,) * 3)
+    hard, thin = (alpha(cut(fade, soft=v)) for v in (False, True))
+    assert thin[60, 150] == 1 and thin[124, 150] < .25 < hard[124, 150], 'a soft shadow stays soft'
     # hull: the page is only white outside the outline shut over gaps up to r px (Bemidji's keyline, a team logo)
     for hull in (0, 5):
         a = alpha(cut(Image.fromarray(gapped, 'RGBA'), 'all', hull=hull))
@@ -670,6 +830,17 @@ def selftest():
     assert lit[43, 100, :3].sum() > lit[100, 100, :3].sum() > lit[157, 100, :3].sum(), 'lit from above'
     assert np.abs(lit[140, 100, :3] - [200, 40, 40]).max() <= 2, 'a flat area keeps its colour'
     assert lit[41, 100, 1] > 40, 'no dark rim pulled in from under the transparency'
+    # a letter outlined in white on a blue badge (CSB, SJU): the shine never greys the white or blackens its edge
+    pin = Image.new('RGBA', (2048, 2048), (0, 0, 0, 0))
+    for m, c in ((160, (15, 156, 215, 255)), (240, (255, 255, 255, 255)), (320, (187, 32, 55, 255))):
+        ImageDraw.Draw(pin).polygon([(m, m), (2048 - m, m + 90), (2048 - m, 2048 - m), (m, 1958 - m)], fill=c)
+    pin = pin.resize((512, 512), Image.LANCZOS)
+    was, now = np.asarray(pin, float)[..., :3], np.asarray(enamel(pin), float)[..., :3]
+    own = was.min(-1) > 250
+    assert own.sum() > 20000 and now[own].min() >= 245, f'white stays white under the shine: {now[own].min()}'
+    half = (was.min(-1) > 150) & ~own
+    assert (now[half].min(-1) > was[half].min(-1) - 60).all(), 'no dark thread where white meets a colour'
+    assert np.abs(now - was)[was[..., 0] == 187].max() > 40, 'the colours are still lit'
     g = np.zeros((512, 512)); g[50, 100:160] = 1; g[300:303, 300:303] = 1   # an edge's line, and a tick
     g = no_ticks(g, 512)
     assert g[50, 100:160].all() and not g[300:303, 300:303].any(), 'a lone glint goes, a line of light stays'
@@ -771,6 +942,7 @@ def selftest():
     assert hue_of(Image.new('RGBA', (40, 40), (90, 90, 90, 255))) is None, 'a grey one none'
     assert hue_of(navy) in range(220, 236), 'navy and gold give the main colour, not green between them'
     assert hue_of(Image.new('RGBA', (40, 40), (255, 0, 1, 255))) == 0, 'a hue a hair under 360 is 0, never 360'
+    _outline_checks()
     _x4_checks()
     print('selftest ok')
 
@@ -783,6 +955,15 @@ def _own_white_checks(tmp):
     d.rectangle([400, 700, 1200, 900], fill=(200, 30, 30, 255))
     disc, f = big.resize((800, 800), Image.LANCZOS), Path(tmp) / 'disc.png'
     disc.save(f)
+    # the shine: no hole in a wide soft one, and no dent where a logo touches its picture's edge
+    y, x = np.mgrid[:200, :200]
+    hump = .29 * np.exp(-((x - 100) ** 2 + (y - 100) ** 2) / 5000) + .03 * ((x - 100) ** 2 + (y - 100) ** 2 < 2)
+    assert no_ticks(hump, 400)[100, 100] > .2, 'a peak in a wide shine is levelled, not cut out'
+    assert no_ticks(np.where((x - 100) ** 2 + (y - 100) ** 2 < 2, .8, 0.), 400).max() == 0, 'a lone glint goes'
+    bar = Image.new('RGBA', (400, 400), (0, 0, 0, 0))
+    bar.paste((200, 30, 30, 255), (0, 100, 400, 300))
+    tight = np.asarray(enamel(bar.crop((0, 100, 400, 300))), int)
+    assert np.abs(tight - np.asarray(enamel(bar), int)[100:300]).max() <= 1, 'a tight crop is lit as with space round it'
     whole = make(f, {'trim': False})
     assert drawn_white(whole.image) > .7 and whole.image.getpixel((0, 0))[3] == 0, 'the disc stays, the page is clear'
     bare = make(f, {'trim': False, 'own': False})
@@ -798,6 +979,11 @@ def _own_white_checks(tmp):
     panel = square.copy()
     ImageDraw.Draw(panel).rectangle([50, 50, 749, 749], fill=(0, 0, 0, 255))
     ImageDraw.Draw(panel).rectangle([300, 200, 500, 600], fill=(255, 255, 255, 255))
+    ball = Image.new('RGBA', (512, 512), (0, 0, 0, 0))
+    ImageDraw.Draw(ball).ellipse([20, 20, 490, 490], fill=(225, 225, 225, 255))
+    assert not pale_rim(ball)
+    ImageDraw.Draw(ball).ellipse([22, 22, 488, 488], fill=(20, 20, 20, 255))
+    assert pale_rim(ball), 'a pale hairline left from their page is found'
     assert cut_out(panel), 'a full square of colour is their own, with the white on it'
     assert white_lost(disc, bare.image) and not white_lost(disc, enamel(whole.image)), 'a lit logo\'s shaded white counts as white'
     red = lambda im: (np.asarray(im)[..., 0] > 150) & (np.asarray(im)[..., 1] < 90) & (np.asarray(im)[..., 3] > 128)  # noqa: E731
@@ -849,6 +1035,56 @@ def _make_checks(tmp):
         assert 'drawn in white' in str(e), e
     sign = Image.open(io.BytesIO(photo.pin))
     assert sign.size == (256, 256) and photo.hue is not None, 'a photo of their sign: a pin of the whole picture'
+
+
+def _white_checks(tmp):
+    """White the logo draws stays, whoever cut the file; only the page goes (2026-12-27: a ball's eyes, a pipe's words
+    and a cat were holes, a grey outline was eaten, and pale colours by a dark line got dotted lines)."""
+    for page in ((0, 0, 0, 0), (255, 255, 255, 255)):
+        src = Image.new('RGBA', (2400, 2400), page)
+        d = ImageDraw.Draw(src)
+        d.ellipse([200, 200, 2200, 2200], fill=(190, 192, 195, 255))     # a pale grey outline
+        d.ellipse([280, 280, 2120, 2120], fill=(20, 30, 90, 255))
+        d.ellipse([400, 400, 2000, 2000], fill=(130, 212, 232, 255))     # a pale sky, a dark line across it
+        d.rectangle([600, 1500, 1800, 1530], fill=(60, 50, 45, 255))
+        d.ellipse([800, 800, 1100, 1100], fill=(255, 255, 255, 255))     # an eye
+        src = src.resize((800, 800), Image.LANCZOS)
+        assert cut_out(src) == (page[3] == 0)
+        src.save(tmp + '/ball.png')
+        got = np.asarray(make(tmp + '/ball.png').image, float)
+        ys, xs = np.nonzero(got[..., 3] > 128)
+        n = xs.max() - xs.min() + 1  # 2000 of the 2400 across
+        at = lambda x, y: got[round(ys.min() + (y - 200) / 2000 * n), round(xs.min() + (x - 200) / 2000 * n)]
+        assert at(950, 950).min() > 250, f'the eye stays white: {at(950, 950)}'
+        assert got[0, 0, 3] == 0 and np.abs(at(1200, 240)[:3] - [190, 192, 195]).max() < 12 and at(1200, 240)[3] > 240, \
+            f'the pale outline stays whole: {at(1200, 240)}'
+        sky = np.array([at(x, 1300) for x in range(600, 1800, 10)] + [at(x, 1470) for x in range(620, 1780, 10)])
+        assert np.abs(sky - [130, 212, 232, 255]).max() < 14, 'no ghost line in the sky beside a dark line'
+    # a disc that touches its picture's edge keeps no pale dash there
+    d = Image.new('RGBA', (1600, 1600), (255, 255, 255, 255))
+    ImageDraw.Draw(d).ellipse([-3, -3, 1603, 1603], fill=(20, 30, 90, 255))
+    d = np.asarray(cut(d.resize((400, 400), Image.LANCZOS).crop((1, 1, 399, 399)), True))
+    assert d[0, :, :3][d[0, :, 3] > 60].max() < 110, 'no pale dash where the logo meets the edge'
+    # a big empty o on the page is open, the same ring with a word in it is a badge
+    ring = Image.new('RGBA', (800, 800), (255, 255, 255, 255))
+    ImageDraw.Draw(ring).ellipse([100, 100, 700, 700], outline=(20, 30, 90, 255), width=34)
+    assert cut(ring, True).getpixel((400, 400))[3] == 0, "a big letter's hole is open"
+    ImageDraw.Draw(ring).rectangle([300, 380, 500, 420], fill=(20, 30, 90, 255))
+    assert cut(ring, True).getpixel((400, 300)) == (255, 255, 255, 255), "a badge's white stays"
+
+
+def _outline_checks():
+    """A flat grey outline round a black shape stays whole on any ground, and a black edge keeps no pale rim."""
+    page = Image.new('RGBA', (1600, 1600), (255, 255, 255, 255))
+    d = ImageDraw.Draw(page)
+    d.ellipse([200, 200, 1400, 1400], fill=(172, 174, 169, 255))
+    d.ellipse([224, 224, 1376, 1376], fill=(30, 30, 30, 255))
+    d.rectangle([0, 760, 1600, 840], fill=(30, 30, 30, 255))
+    out = clean(cut(page.resize((800, 800), Image.LANCZOS), True), keep=True)
+    ring = [out.getpixel((round(400 + 294 * math.cos(math.radians(t))), round(400 + 294 * math.sin(math.radians(t)))))
+            for t in range(20, 160)]
+    assert min(p[3] for p in ring) > 250 and max(abs(p[0] - 172) for p in ring) < 8, f'a pale outline stays whole: {ring[:3]}'
+    assert max(out.getpixel((20, y))[0] for y in range(370, 430) if out.getpixel((20, y))[3]) < 40, 'a black edge has no rim'
 
 
 def _x4_checks():

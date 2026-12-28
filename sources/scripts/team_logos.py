@@ -601,6 +601,16 @@ def take_down(t):
             f"array_append(logo_refused, {q(t['logo_url'])}) where id = {q(t['id'])};")
 
 
+def own_file(db, team, path, data, source):
+    """A team's own flat file beside its live one (the private place-sources/teams/<id>/), named by the logo made from
+    it: a better shine is made from this file, never from a lit one. 53 teams' were gone when the shine greyed white
+    (BP app logo-cutouts 12)."""
+    name = f"place-sources/teams/{team}/{Path(path).stem}"
+    from place_logos import put
+    put(db, f"{name}-theirs.png", data, "image/png")
+    put(db, f"{name}.json", json.dumps({"live": path, "from": source}).encode(), "application/json")
+
+
 def kept_lines(run_, dry_run):
     folder = run_.folder / "logos"
     if not (folder / "found.json").exists():
@@ -637,6 +647,7 @@ def kept_lines(run_, dry_run):
                 except DbError as e:  # there already from a finish run again: same bytes, same name
                     if "Duplicate" not in str(e.body) and "already exists" not in str(e.body):
                         raise
+                own_file(run_.db, t["id"], path, Path(t["file"]).read_bytes(), t["logo_url"])
                 url = f"{run_.db.url}/storage/v1/object/public/{path}"
                 there = f"eq.{urllib.parse.quote(t['replaces'], safe='')}" if t.get("replaces") else "is.null"
                 took = run_.db.rest("PATCH", f"teams?id=eq.{urllib.parse.quote(t['id'])}&logo_url={there}&select=id",
@@ -829,9 +840,14 @@ def selftest():
                 out.write(f'{{"team": "{key["Long Prairie"]}", "answer": "yes"}}\n{{"team": ["t9"], "answer": "yes"}}\n')
         r = Run(folder, date(2026, 11, 10), db)
         lines = keep(r)
-        puts = [c for c in db.calls if c[0] == "PUT"]
+        puts = [c for c in db.calls if c[0] == "PUT" and c[1].startswith("places/")]
         patch = [c for c in db.calls if c[0] == "PATCH"]
         patch = [c for c in patch if "becker" in c[1]]
+        own = [c for c in db.calls if c[0] == "PUT" and c[1].startswith("place-sources/") and "becker" in c[1]]
+        stem = Path(puts[0][1]).stem
+        ok([c[1] for c in own] == [f"place-sources/teams/becker-big-lake/{stem}-theirs.png", f"place-sources/teams/becker-big-lake/{stem}.json"]
+           and own[0][3] == (folder / "logos" / "becker-big-lake.png").read_bytes() and own[0][3] != puts[0][3],
+           f"its own flat file is kept beside the lit one: {[c[1] for c in own]}")
         ok(len(puts) == 2 and puts[0][1].startswith("places/teams/becker-big-lake/logo-") and len(patch) == 1
            and patch[0][1] == "teams?id=eq.becker-big-lake&logo_url=is.null&select=id"
            and patch[0][2]["logo_url"] == "https://db.example/storage/v1/object/public/" + puts[0][1]
