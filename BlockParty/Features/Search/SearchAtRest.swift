@@ -21,6 +21,10 @@ struct SearchAtRest: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// What the X put away (`SearchWaiting.putAway`).
     @AppStorage("search.putAway") private var putAway = ""
+    #if DEBUG
+    /// Which of `-search-waiting`'s is up.
+    @State private var turn = 0
+    #endif
 
     var body: some View {
         // Each minute, so the map's cards and its day keep up with the clock.
@@ -49,13 +53,36 @@ struct SearchAtRest: View {
         }
         .visitTask(id: auth.accountKey) { await book.refresh() }
         .visitTask(id: auth.accountKey) { await book.refreshSuggestions(marks: false) }
+        #if DEBUG
+        .task {
+            for _ in Self.debugWaiting.dropFirst() {
+                try? await Task.sleep(for: .seconds(3))
+                turn += 1
+            }
+        }
+        #endif
     }
 
     private func waiting(now: Date) -> SearchWaiting? {
-        SearchWaiting.next(requests: book.requests, notice: notices.newest(HelloInbox.shared.recent(now: now)),
-                           going: going(now: now), suggested: book.suggested,
-                           below: SearchWaiting.below(putAway, account: auth.accountKey, now: now))
+        let notice = notices.newest(HelloInbox.shared.recent(now: now))
+        let below = SearchWaiting.below(putAway, account: auth.accountKey, now: now)
+        #if DEBUG
+        if Self.debugWaiting.indices.contains(turn) {
+            let kind = Self.debugWaiting[turn], going = going(now: now)
+            return SearchWaiting.next(
+                requests: kind == "request" ? Array(book.requests.prefix(1)) : kind == "requests" ? book.requests : [],
+                notice: kind == "notice" ? notice : nil,
+                going: going.filter { kind == ($0.item.friendsGoing.count == 1 ? "friend" : "friends") },
+                suggested: kind == "suggested" ? book.suggested : [], below: below)
+        }
+        #endif
+        return SearchWaiting.next(requests: book.requests, notice: notice, going: going(now: now),
+                                  suggested: book.suggested, below: below)
     }
+
+    #if DEBUG
+    private static let debugWaiting = LaunchFlags.value(.searchWaiting)?.components(separatedBy: ",") ?? []
+    #endif
 
     /// Events your friends are going to, soonest first, as the Friends page lists them.
     private func going(now: Date) -> [DailyEvent] {
