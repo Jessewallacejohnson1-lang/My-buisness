@@ -199,4 +199,22 @@ final class TownFeedGapsTests: XCTestCase {
         feed.hides.undoEnded("n1")
         XCTAssertTrue(feed.hides.isHidden(story))
     }
+
+    /// The read just after your post goes up fails: it's asked again until the post is in, and no more than 3 times.
+    func testAPostThatIsUpGetsIntoTownOnAWeakSignal() async {
+        let mine = TownFeedEntry(item: .post(post("mine")), leavesAt: now.addingTimeInterval(86_400))
+        var reads = 0
+        let feed = TownFeed(read: {
+            reads += 1
+            if reads < 3 { throw URLError(.notConnectedToInternet) }
+            return [mine]
+        }, waitToRetry: { _ in })
+        await feed.reload(for: "mine")
+        XCTAssertEqual(feed.post("mine")?.id, "mine")
+        XCTAssertEqual(reads, 3)
+
+        reads = 10
+        await feed.reload(for: "never")
+        XCTAssertEqual(reads, 14, "one read, then three more")
+    }
 }

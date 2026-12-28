@@ -549,6 +549,16 @@ final class TownFeed {
         await readAgain(at: now, freshOrder: true)
     }
 
+    /// Your post is up: the new order, asked again up to 3 times while it comes without the post (a weak signal). A quiet
+    /// read adds no card, so the post was in Town only after a pull.
+    func reload(for post: String) async {
+        await reload()
+        for _ in 0..<3 where self.post(post) == nil {
+            await waitToRetry(Self.retryWait)
+            await reload()
+        }
+    }
+
     /// Pull to refresh: what you just saw goes up first, so the new order knows it, without holding
     /// the read up on a bad network. `beside`: the reads the column draws from beside the list, in before the new
     /// order lands and takes them with it.

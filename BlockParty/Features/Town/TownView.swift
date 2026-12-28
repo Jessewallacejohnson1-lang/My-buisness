@@ -196,6 +196,8 @@ struct TownView: View {
                 }
                 if let mine = justPosted {
                     FeedPostCard(post: mine)
+                        // Your next post's card is its own: never the last one's photo page or open comments.
+                        .id(mine.id)
                         .padding(.top, 12)
                         .environment(townFeed)
                         .transition(.opacity)

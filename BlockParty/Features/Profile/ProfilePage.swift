@@ -347,6 +347,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             .padding(.bottom, Event.contentBottom)
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(reduceMotion ? .easeInOut(duration: 0.15) : Motion.smooth, value: face.shape)
+            // Your last post deleted: it goes and "No posts yet" comes, as any other post goes.
+            .animation(Motion.sheet, value: feed?.hides.gone)
         }
         .background {
             if let glass {

@@ -156,12 +156,17 @@ struct TownNewsCard: View {
         .padding(.horizontal, NewsCardMetric.side)
         .padding(.top, NewsCardMetric.top)
         .padding(.bottom, NewsCardMetric.bottom)
-        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous))
+        // The shadow is the card's alone: on the whole view, its logo and words cast one too.
+        .background {
+            RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
+                .fill(Hue.surface)
+                .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2,
+                        y: PostCardMetric.shadowY)
+        }
         .overlay {
             RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
                 .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
         }
-        .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2, y: PostCardMetric.shadowY)
         .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
                                story: { Self.story(news) }))
         .padding(.horizontal, inset)
