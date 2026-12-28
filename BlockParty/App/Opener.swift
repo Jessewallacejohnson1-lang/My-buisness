@@ -265,14 +265,16 @@ final class Opener {
         case .town: open(.tab(.town))
         // A count's list opens on the pill itself, and each row comes back here as its Event (hello-drop 10).
         case .events: break
-        // A followed team's final: its game's page while the Town feed has it, with no read; gone, its school's page,
-        // as the bell's final row opens it; with none, Town (added-pill 03). Another's Event can't be read by its id.
+        // A followed team's final, from the pill or its bell row: its game's page while the Town feed has it, with no
+        // read; gone, its school's page; with none, Town (added-pill 03, codebase-health-5 15). Another's Event can't be read by its id.
         case .eventID(let id, let page):
             if let card = feed.cards.first(where: { $0.id == id }) {
                 open(.event(card))
             } else if let page {
                 open(.team(page))
             } else {
+                // Town itself, not the page on top (the bell's), as an Event's link lands.
+                path = NavigationPath()
                 open(.tab(.town))
             }
         case .news(let post): open(.news(post))
@@ -291,8 +293,16 @@ final class Opener {
     /// opens (`HelloItem.bell`), and the page asks here and draws. nil: nothing, and the row stays still.
     func bellRow(_ item: HelloItem) -> (() -> Void)? {
         switch item.bell {
-        case .hello(let target)?: return { [self] in open(hello: target) }
-        case .team(let team)?: return { [self] in open(.team(team)) }
+        // As the pill opens it, but a final's game on Town opens as the bell's other Events do, not counted as a Town
+        // feed open (`NoticeEventRoute`).
+        case .hello(let target)?:
+            return { [self] in
+                if case .eventID(let id, _) = target, let card = feed.cards.first(where: { $0.id == id }) {
+                    push(NoticeEventRoute(item: card))
+                } else {
+                    open(hello: target)
+                }
+            }
         // Your own Event: the feed's card, else the one read for it (inside-cards 29), as its pill opens it.
         case .event(let card)?:
             return { [self] in push(NoticeEventRoute(item: HelloInbox.shared.card(card.id, feed: feed.cards, or: card))) }

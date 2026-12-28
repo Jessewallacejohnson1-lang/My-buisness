@@ -572,9 +572,9 @@ final class OpenerTests: XCTestCase {
     }
 
     /// Every kind of notification, a row for each state it has: what a tap on its hello pill opens, and what a tap on
-    /// its bell row opens (nil: nothing). `.hello` is the pill's own target, opened as the pill opens it. Six rows
-    /// differ, as they did before the two were one table: a final, an "added" one, your Event waiting, a post that
-    /// didn't go up, a linked Claim with no Place, and the Event you went to, which the bell never lists.
+    /// its bell row opens (nil: nothing). `.hello` is the pill's own target, opened as the pill opens it. Four rows
+    /// differ: an "added" one, your Event waiting, a linked Claim with no Place, and the Event you went to, which the
+    /// bell never lists. A final and a post that didn't go up open what their pill opens (codebase-health-5 15).
     func testEachKindsPillAndBellRowOpen() async throws {
         let (opener, feed, _, _, _) = await made()
         opener.follows = { nil }
@@ -606,8 +606,9 @@ final class OpenerTests: XCTestCase {
         let table: [(String, HelloItem.What, pill: HelloDrop.Target?, bell: HelloItem.Bell?)] = [
             ("a contact joined", .joined(sam), .person(sam), .hello(.person(sam))),
             ("a friend request accepted", .accepted(sam), .person(sam), .hello(.person(sam))),
-            ("a final, its school has a page", .final(final), .eventID(final.eventId, page: school), .team(school)),
-            ("a final, no page", .final(noPage), .eventID("g9", page: nil), nil),
+            ("a final, its school has a page", .final(final), .eventID(final.eventId, page: school),
+             .hello(.eventID(final.eventId, page: school))),
+            ("a final, no page", .final(noPage), .eventID("g9", page: nil), .hello(.eventID("g9", page: nil))),
             // Which page or Event the bell's "added" row opens is the Opener's rule, held by the two tests above
             // (`testTheBellsAddedRowOpensWhatItNames`, `…OpensItsKeptPageOnceItsEventsHaveGone`).
             ("what you follow added an Event", .added(added), .event(e1), .added(added)),
@@ -616,7 +617,7 @@ final class OpenerTests: XCTestCase {
             ("your Event, turned down", .posted(posted(live: false, turnedDown: true)),
              .newEvent(posted(live: false, turnedDown: true)), .hello(.newEvent(posted(live: false, turnedDown: true)))),
             ("your post, up", .post(post(up: true)), .post("p1"), .hello(.post("p1"))),
-            ("your post didn't go up", .post(post(up: false)), .newPost, nil),
+            ("your post didn't go up", .post(post(up: false)), .newPost, .hello(.newPost)),
             ("your Claim linked, a Place", .claim(claim(entry: "entry-place-logo", linked: true)),
              .place("entry-place-logo"), .hello(.place("entry-place-logo"))),
             ("your Claim linked, no Place", .claim(claim(entry: nil, linked: true)), .town, nil),
@@ -640,8 +641,25 @@ final class OpenerTests: XCTestCase {
         let (opener, feed, _, _, box) = await made()
         let final = try XCTUnwrap(HelloItem.Final(TeamFinal.sample(won: true)))
         try XCTUnwrap(opener.bellRow(HelloItem(what: .final(final), at: now)))()
-        XCTAssertEqual(opener.last, .push(try XCTUnwrap(final.teamPage)), "a final: its school's page, though Town is known")
+        XCTAssertEqual(opener.last, .push(try XCTUnwrap(final.teamPage)), "a final whose game left Town: its school's page")
         XCTAssertEqual(box.selected, [])
+        // A final whose game Town has: the game's page, as its pill; one with no page and no game: Town, never dead.
+        let onTown = try JSONDecoder().decode(HelloItem.Final.self,
+                                              from: Data(#"{"eventId": "e2", "team": "Gusties", "text": "Gusties beat Tommies 3–1"}"#.utf8))
+        try XCTUnwrap(opener.bellRow(HelloItem(what: .final(onTown), at: now)))()
+        XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: card("e2"))), "a final on Town: its game's page, not counted")
+        let nowhere = try JSONDecoder().decode(HelloItem.Final.self,
+                                               from: Data(#"{"eventId": "gone", "team": "Gusties", "text": "Gusties beat Tommies 3–1"}"#.utf8))
+        try XCTUnwrap(opener.bellRow(HelloItem(what: .final(nowhere), at: now)))()
+        XCTAssertEqual(opener.last, .tab(.town), "a final with no game and no page: Town")
+        XCTAssertTrue(opener.path.isEmpty, "off the bell's page, so Town shows")
+
+        // A post that didn't go up: New post again, as its pill.
+        var newPosts = 0
+        opener.newPost = { newPosts += 1 }
+        try XCTUnwrap(opener.bellRow(HelloItem(what: .post(HelloItem.Post(id: "p1", picture: nil, photo: false, up: false)),
+                                               at: now)))()
+        XCTAssertEqual(newPosts, 1, "a post that didn't go up: New post")
 
         try XCTUnwrap(opener.bellRow(HelloItem(what: .accepted(sam), at: now)))()
         XCTAssertEqual(opener.last, .push(sam), "a neighbour: their page, as the pill's")
