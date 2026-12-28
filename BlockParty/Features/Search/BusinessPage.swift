@@ -801,7 +801,7 @@ private struct AboutPill: View {
 /// Back, Share and •••, the Profile's glass circles where the Profile has them (BP app place-pages 11, the
 /// place-pages 08 mock): white glass on the cover, solid white with a hairline on a page with no photo. They
 /// stay put while the page scrolls under them. Share opens the app's share sheet; ••• Apple's menu, whose one
-/// row mails us the wrong detail (as Report photo does).
+/// row mails us the wrong detail (as Report photo does). On your own page, switched to it, ☰ for Settings in its place.
 private struct TopButtons: View {
     let item: SearchItem
     let page: PageState

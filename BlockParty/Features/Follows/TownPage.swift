@@ -358,6 +358,9 @@ struct TownPageView: View {
         .padding(.bottom, 4)
         .background { Hue.paper.ignoresSafeArea(edges: .top).opacity(pastPhoto ? 1 : 0) }
         .animation(Motion.smooth, value: pastPhoto)
+        // VoiceOver reads them first, as they sit (as a Place page's).
+        .accessibilityElement(children: .contain)
+        .accessibilitySortPriority(1)
     }
 }
 
