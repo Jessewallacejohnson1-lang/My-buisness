@@ -250,6 +250,19 @@ final class FeedWhenLineTests: XCTestCase {
         XCTAssertEqual(line?.spoken, (bash.whenLine(at: at(20, 12))?.spoken ?? "") + ", 21+")
     }
 
+    /// A Friends Event's card draws the Friends mark after its time line's words (BP app backlog 113): the words stay a
+    /// Public Event's, so the age can give way first. Where the line wraps, the time goes down whole with the mark.
+    func testAFriendsEventsTimeLineKeepsItsWords() {
+        var walk = card("2026-09-24", "7 PM")
+        walk.ages = "21+"
+        let line = walk.cardWhen(at: at(20, 12))
+        walk.friendsOnly = true
+        XCTAssertEqual(walk.cardWhen(at: at(20, 12)), line, "the mark is drawn after the words")
+        XCTAssertEqual(WhenWords.glued("Wed, Dec 30 · 10:30 AM"), "Wed, Dec 30 · 10:30\u{00A0}AM")
+        XCTAssertEqual(WhenWords.glued("Sun, Nov 8 · 9 AM · Every Sunday"), "Sun, Nov 8 · 9 AM · Every\u{00A0}Sunday")
+        XCTAssertEqual(WhenWords.glued("In 35 min"), "In 35 min", "one part breaks where it likes")
+    }
+
     /// From 60 minutes before a real happening's start, the time line counts down by the minute, then the
     /// card's Now takes over at the start minute (BP app happening-now 01).
     func testTheHourBeforeARealHappeningCountsDown() {

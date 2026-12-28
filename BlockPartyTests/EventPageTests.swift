@@ -853,6 +853,16 @@ final class EventPageTests: XCTestCase {
         XCTAssertNil(EventPage.dateTile(item), "no day: no tile")
     }
 
+    /// A Friends Event's date line ends with the Friends mark, as its Town card's time line, and VoiceOver says
+    /// "Friends only" after the day and hours; a Public Event's is its words alone (BP app backlog 113).
+    func testAFriendsEventsDateLineSaysFriends() {
+        let line = "Thu, Nov 19 · 6 – 8 PM"
+        XCTAssertEqual(WhenWords.words(line, friends: false), Text(line), "a Public Event shows nothing new")
+        XCTAssertNotEqual(WhenWords.words(line, friends: true), Text(line))
+        XCTAssertEqual(WhenWords.spoken("Thu, Nov 19, 6 to 8 PM", friends: true), "Thu, Nov 19, 6 to 8 PM, Friends only")
+        XCTAssertEqual(WhenWords.spoken("Thu, Nov 19, 6 to 8 PM", friends: false), "Thu, Nov 19, 6 to 8 PM")
+    }
+
     /// The Event page's one date line (inside-cards 17): the short day, its hours, then the repeat, as
     /// Apple Invites writes "Sat, 8 Feb, 6:00–8:00 PM".
     func testTheDateLineIsOneLine() {

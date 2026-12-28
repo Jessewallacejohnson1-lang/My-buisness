@@ -310,7 +310,7 @@ struct SmallEventCard: View {
             .padding(.bottom, SmallCardMetric.titleBottom)
         let place = school?.place ?? Self.place(item)
         if let when = when(at: now) {
-            let time = line("clock", when.text, now: item.isNow(at: now))
+            let time = line("clock", when.text, tight: tight(at: now), now: item.isNow(at: now))
             if place.isEmpty {
                 time
             } else {
@@ -355,16 +355,18 @@ struct SmallEventCard: View {
     /// On now, "HAPPENING NOW" in the small line's grey, as every Town card says it (BP app happening-now 08); a game,
     /// which reaches a small card only as a Going row, says "Now" (BP app codebase-health-4 11).
     @ViewBuilder
-    private func line(_ glyphName: String, _ text: String, now: Bool) -> some View {
+    private func line(_ glyphName: String, _ text: String, tight: String?, now: Bool) -> some View {
         if now {
             HappeningNow(item: item, onPicture: false)
         } else {
-            HStack(spacing: SmallCardMetric.glyphGap) {
+            HStack(alignment: .firstLineMiddle, spacing: SmallCardMetric.glyphGap) {
                 glyph(glyphName)
-                Text(text)
+                // A Friends Event's line ends with the Friends mark; with no room on one line even without its age,
+                // the time goes down with the mark, the clock staying beside the first line (BP app backlog 113).
+                WhenWords(text: text, tight: tight, friends: item.friendsOnly)
                     .font(.sansSemibold(15))
                     .foregroundStyle(secondary)
-                    .lineLimit(1)
+                    .lineLimit(item.friendsOnly ? 2 : 1)
             }
         }
     }
@@ -381,15 +383,32 @@ struct SmallEventCard: View {
         item.cardWhen(at: now).map { timeOnly ? TodaySection.timeAlone($0, anyDay: anyDay) : $0 }
     }
 
+    /// Its when line without its age, which gives way when a Friends Event's mark has no room.
+    private func tight(at now: Date) -> String? {
+        item.whenLine(at: now).map { timeOnly ? TodaySection.timeAlone($0, anyDay: anyDay) : $0 }?.text
+    }
+
     /// The when and place words, and their glyphs: the Town feed's greys, a school page's light on its colour.
     private var secondary: Color { school == nil ? Hue.inkSecondary : SmallCardSchool.secondary }
     private var glyphInk: Color { school == nil ? Hue.rowGlyph : SmallCardSchool.glyph }
 
     private func spoken(now: Date) -> String {
-        [school?.label, school?.title ?? item.title, when(at: now)?.spoken, (school?.place ?? Self.place(item)).first, item.hostName.isEmpty ? nil : item.hostName,
+        [school?.label, school?.title ?? item.title, when(at: now)?.spoken, item.friendsOnly ? WhenWords.spoken : nil,
+         (school?.place ?? Self.place(item)).first, item.hostName.isEmpty ? nil : item.hostName,
          PlaceEvents.priceTag(item.price), actions.going(item).isGoing ? "Going" : nil]
             .compactMap { $0 }.joined(separator: ", ")
     }
+}
+
+private extension VerticalAlignment {
+    /// The middle of a text's first line, and of anything else its own middle: where a line's glyph sits when its
+    /// words wrap. One line's is its middle, as `.center`.
+    private enum FirstLineMiddle: AlignmentID {
+        static func defaultValue(in d: ViewDimensions) -> CGFloat {
+            (d.height - (d[.lastTextBaseline] - d[.firstTextBaseline])) / 2
+        }
+    }
+    static let firstLineMiddle = VerticalAlignment(FirstLineMiddle.self)
 }
 
 /// A small card on a school's page (BP app school-feed 02, Mock 4): the Town feed's colours made light on the school's

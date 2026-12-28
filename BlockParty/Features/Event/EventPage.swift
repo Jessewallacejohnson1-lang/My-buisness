@@ -990,7 +990,9 @@ struct EventPage: View {
         if date != nil || place != nil || !price.isEmpty || signup != nil {
             VStack(spacing: EventLook.lineHeight - EventLook.lineNatural) {
                 if let date {
-                    Text(date.oneLine).accessibilityLabel(date.spoken)
+                    // A Friends Event says so at the line's end, as its Town card does (BP app backlog 113).
+                    WhenWords.words(date.oneLine, friends: item.friendsOnly)
+                        .accessibilityLabel(WhenWords.spoken(date.spoken, friends: item.friendsOnly))
                 }
                 // Each place on its own line, in the order its host picked them (town-feed 54, Uber's Route order).
                 if let place {
@@ -1203,9 +1205,12 @@ struct EventPage: View {
             VStack(spacing: 0) {
                 if let day {
                     let entry = Self.calendarEntry(current)
-                    musicRow(Text(day.first), day.second.map { Text($0) })
+                    // A Friends Event says so at the end of its day and hours, as its Town card does (BP app backlog 113).
+                    let friends = item.friendsOnly
+                    musicRow(WhenWords.words(day.first, friends: friends && day.second == nil),
+                             day.second.map { WhenWords.words($0, friends: friends) })
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(day.spoken)
+                        .accessibilityLabel(WhenWords.spoken(day.spoken, friends: friends))
                         .overlay(alignment: .trailing) {
                             if let entry {
                                 Button {
