@@ -1149,11 +1149,8 @@ struct EventMoreThisWeek: View {
                 let spoken = time.still ? time.spoken : "\(EventWhen.date(event.starts, now: now, long: true)), \(time.spoken)"
                 NavigationLink(value: event.item) {
                     HStack(alignment: .top, spacing: Size.listPhotoGap) {
-                        Color.white.opacity(0.12)
-                            .frame(width: Size.listPhoto, height: Size.listPhoto)
-                            .overlay { if let url = event.photo { FeedCardURLPhoto(url: url) } }
-                            .pictureGrows()
-                            .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                        EventSquare(event: event, size: Size.listPhoto, corner: Radius.button,
+                                    ground: .white.opacity(0.12), loading: Hue.ink)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(event.item.title)
                                 .font(.sansSemibold(17))

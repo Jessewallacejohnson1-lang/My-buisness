@@ -178,6 +178,23 @@ final class SmallCardsTests: XCTestCase {
         window.isHidden = true
     }
 
+    /// An Event with no photo in the Event calendar's and a Place page's lists is its host's initials, never an empty grey
+    /// square (Jesse, 2026-12-28, town-feed 106).
+    @MainActor func testAnEventWithNoPhotoIsNeverAnEmptySquare() throws {
+        var item = card("Pancake breakfast")
+        item.hostName = "Fire Department"
+        let event = DailyEvent(item: item, starts: Date(), ends: Date().addingTimeInterval(3600))
+        XCTAssertNil(event.photo)
+        let shot = try XCTUnwrap(ImageRenderer(content: EventSquare(event: event, size: 56, corner: 8)).cgImage)
+        XCTAssertEqual(shot.width, 56)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        // Near the circle's left edge, clear of the letters.
+        context.draw(shot, in: CGRect(x: -4, y: -28, width: 56, height: 56))
+        XCTAssertGreaterThan(Int(pixel[0...2].max()!) - Int(pixel[0...2].min()!), 60, "a colour, not grey: \(pixel)")
+    }
+
     /// Going sits under the poster, and an Event shown there leaves the list below.
     func testGoingSitsUnderThePosterAndLeavesTheListBelow() {
         let entries = [card("a"), card("b"), card("c")].map { TownFeedEntry(card: $0, leavesAt: .distantFuture) }

@@ -803,11 +803,7 @@ struct CalendarRow: View {
 
     private var label: some View {
                 HStack(spacing: photoGap) {
-                    Hue.fill
-                        .frame(width: photo, height: photo)
-                        .overlay { if let url = event.photo { FeedCardURLPhoto(url: url, loadingFill: Hue.fill) } }
-                        .pictureGrows()
-                        .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
+                    EventSquare(event: event, size: photo, corner: Radius.tile)
                     VStack(alignment: .leading, spacing: CalendarMetric.rowLines) {
                         Text(event.item.title)
                             .font(.sansSemibold(15))
