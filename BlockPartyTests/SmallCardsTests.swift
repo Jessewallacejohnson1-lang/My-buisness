@@ -64,10 +64,22 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertNil(item.smallSquare.photo)
         XCTAssertEqual(item.smallSquare.logo, hostLogo)
 
-        // A place host with only its photo: no picture, the first letter.
-        item.host = FollowRow(targetType: .place, targetId: "h", name: "Holdingford High School", kind: nil,
-                              picture: coverURL.absoluteString, pictureKind: "photo")
+        // A place host with only its photo shows it (Jesse, 2026-12-27, town-feed 102, Meyer Farm Project).
+        let farm = URL(string: "https://example.com/farm.webp")!
+        item.host = FollowRow(targetType: .place, targetId: "h", name: "Meyer Farm Project", kind: nil,
+                              picture: farm.absoluteString, pictureKind: "photo")
+        XCTAssertEqual(item.smallSquare.photo, farm)
+        XCTAssertNil(item.smallSquare.logo)
+
+        // The logo of the place it's at goes before the host's photo, and shows for a host with nothing.
+        let obbink = URL(string: "https://example.com/obbink.png")!
+        item.placeLogo = obbink
         XCTAssertNil(item.smallSquare.photo)
+        XCTAssertEqual(item.smallSquare.logo, obbink)
+        item.host = nil
+        XCTAssertEqual(item.smallSquare.logo, obbink)
+        item.placeLogo = nil
+        XCTAssertNil(item.smallSquare.photo, "never the cover")
         XCTAssertNil(item.smallSquare.logo)
 
         // A Group with no picture of its own falls to its place's photo: that is a cover too.
@@ -98,6 +110,29 @@ final class SmallCardsTests: XCTestCase {
         scene.place = cover
         scene.scene = true
         XCTAssertEqual(scene.smallSquare.photo, coverURL)
+    }
+
+    /// With no picture the card has its host's initials on one of the picked colors, the name's own every time, and
+    /// never yellow (town-feed 102).
+    func testTheInitialsCircleKeepsItsColorAndIsNeverYellow() {
+        XCTAssertEqual(InitialsCircle.color(for: "Sacred Heart Church"), .pink)
+        XCTAssertEqual(InitialsCircle.color(for: "Run Beer Repeat - Saint Cloud"), .blue)
+        XCTAssertEqual(YouButton.initials("Sacred Heart Church"), "SC")
+        XCTAssertEqual(InitialsCircle.color(for: ""), .red, "a name with nothing in it still has one")
+        XCTAssertFalse(InitialsCircle.colors.contains(.yellow))
+    }
+
+    /// A cover brings its place's logo (`public.event_picture`); one that doesn't decode costs nothing.
+    func testACoverBringsItsPlacesLogo() throws {
+        let cover = try JSONDecoder().decode(PlacePicture.self, from: Data("""
+            {"url": "https://x/cover.webp", "kind": "photo", "cover": true,
+             "logo": {"url": "https://x/logo.webp", "kind": "logo", "hue": null}}
+            """.utf8))
+        XCTAssertEqual(cover.logo?.url, URL(string: "https://x/logo.webp"))
+        let bad = try JSONDecoder().decode(PlacePicture.self, from: Data("""
+            {"url": "https://x/cover.webp", "kind": "photo", "cover": true, "logo": {"kind": "logo"}}
+            """.utf8))
+        XCTAssertNil(bad.logo)
     }
 
     /// Going sits under the poster, and an Event shown there leaves the list below.

@@ -69,18 +69,19 @@ extension FeedCardItem {
     var ownPicture: Bool { game == nil && image.isPhoto && !coverOnly && !scene }
 
     /// The small card's square: a photo of the Event (its own, a scene of its kind, its flyer), never its place's cover
-    /// (town-feed 40 and 100). Else as its Event page's circle (`EventPage.face`): the host's logo, then the place's,
-    /// then the host's own photo when it isn't a place's. Both nil: the first letter.
+    /// (town-feed 40 and 100). Else the host's logo, then its place's, then the host's own photo (Jesse, 2026-12-27,
+    /// town-feed 102). Both nil: the initials circle.
     var smallSquare: (photo: URL?, logo: URL?) {
         if !coverOnly, let url = image.url { return (url, nil) }
         let face = hostMark.picture
         if face?.kind == .logo { return (nil, face?.url) }
         if case .placeLogo(let picture) = image { return (nil, picture.url) }
         if case .placeLogo(let picture)? = place { return (nil, picture.url) }
-        // A place's photo is its cover by another road: only a person's or a Group's own shows. With no face of its
-        // own, the mark is a neighbour's photo (`hostAvatar`), else a place's picture (`hostPicture`).
-        let placeHost = host?.face.map { _ in host?.targetType == .place } ?? (hostAvatar == nil)
-        return (face?.kind == .photo && !placeHost ? face?.url : nil, nil)
+        if let placeLogo { return (nil, placeLogo) }
+        // The host's own photo, a place's too when that place is the host. With no face of its own, the mark is a
+        // neighbour's photo (`hostAvatar`), else a picture of the place behind it (`hostPicture`): a cover, never shown.
+        let own = host?.face != nil || hostAvatar != nil
+        return (own ? face?.url : nil, nil)
     }
 }
 
@@ -113,7 +114,7 @@ struct SmallCardLayout<Picture: View, Words: View>: View {
 }
 
 /// The 80 pt square: a photo cut from its middle, a flyer from its top; with none, a logo (`FeedCardItem.smallSquare`),
-/// else the first letter on yellow.
+/// else its name's initials on a circle (`InitialsCircle`), in the square's place, as when neither can load.
 struct SmallCardPicture: View {
     let photo: URL?
     var flyer = false
@@ -124,26 +125,50 @@ struct SmallCardPicture: View {
         PhotoOr(photo) { url, failed in
             FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.fill, centered: true, anchor: flyer ? .top : nil)
                 .settlesAtLaunch()
+                .modifier(SmallCardSquare())
         } fallback: {
             if let logo {
-                Hue.surface.overlay {
-                    LogoDisc(logo: logo, initial: name.initial, logoSide: SmallCardMetric.picture * 0.75,
-                             letter: .displaySemi(32), fits: true, disc: false)
-                }
+                SmallCardLogo(logo: logo, name: name)
             } else {
-                Hue.brandDisc.overlay {
-                    Text(name.initial)
-                        .font(.displaySemi(32))
-                        .foregroundStyle(Hue.onBrandDisc)
-                }
+                InitialsCircle(name: name, size: SmallCardMetric.picture)
             }
         }
         .frame(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
-        .clipShape(RoundedRectangle(cornerRadius: SmallCardMetric.corner, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: SmallCardMetric.corner, style: .continuous)
-                .strokeBorder(Hue.hairline, lineWidth: 0.5)
+    }
+}
+
+/// The logo on its white square, which waits blank while it loads; one that can't load, the initials circle. Its own
+/// view, so a card with a photo doesn't draw again as each logo lands.
+private struct SmallCardLogo: View {
+    let logo: URL
+    let name: String
+
+    @ObservedObject private var logos = POILogoCache.shared
+
+    var body: some View {
+        if logos.failed.contains(logo) {
+            InitialsCircle(name: name, size: SmallCardMetric.picture)
+        } else {
+            Hue.surface
+                .overlay {
+                    LogoDisc(logo: logo, initial: "", logoSide: SmallCardMetric.picture * 0.75,
+                             letter: .displaySemi(32), fits: true, disc: false)
+                }
+                .modifier(SmallCardSquare())
         }
+    }
+}
+
+/// The small card's square: its side, corners and hairline.
+private struct SmallCardSquare: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
+            .clipShape(RoundedRectangle(cornerRadius: SmallCardMetric.corner, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: SmallCardMetric.corner, style: .continuous)
+                    .strokeBorder(Hue.hairline, lineWidth: 0.5)
+            }
     }
 }
 
@@ -228,7 +253,7 @@ struct SmallEventCard: View {
         .onDisappear { actions.cardClosed(item.id, group: item.groupID) }
     }
 
-    /// Its photo, else a logo (`FeedCardItem.smallSquare`), else its first letter; a game on a school's page, its two
+    /// Its photo, else a logo (`FeedCardItem.smallSquare`), else its initials; a game on a school's page, its two
     /// teams.
     @ViewBuilder
     private var picture: some View {
