@@ -336,8 +336,6 @@ struct HelloItem: Codable, Hashable, Identifiable {
     enum Bell: Hashable {
         /// What the pill's tap opens, opened the same way.
         case hello(HelloDrop.Target)
-        /// A final's school's page.
-        case team(Game.Team)
         /// Your own Event's page, not counted as a Town feed open (`NoticeEventRoute`).
         case event(FeedCardItem)
         /// The page of what you follow, or its Event, as the row's words name it; which, and whether either is known,
@@ -345,20 +343,21 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case added(Added)
     }
 
-    /// What its bell row opens; nil: nothing, and the row stays still. Not always what its pill opens: a final, an
-    /// "added" one, your Event waiting for Review, a post that didn't go up and a linked Claim with no Place differ,
-    /// kept as they were (codebase-health-5 02; its ticket's Answer has the table).
+    /// What its bell row opens; nil: nothing, and the row stays still. Not always what its pill opens: an "added" one,
+    /// your Event waiting for Review and a linked Claim with no Place differ, kept as they were (codebase-health-5 02;
+    /// its ticket's Answer has the table). A final and a post that didn't go up open what their pill opens (Jesse,
+    /// 2026-12-27, codebase-health-5 15).
     var bell: Bell? {
         switch what {
         case .joined(let person), .accepted(let person): .hello(.person(person))
-        // Its school's page; with none, nothing. The pill opens its game's page first, and Town last.
-        case .final(let final): final.teamPage.map(Bell.team)
+        // As its pill: its game's page while Town has it, then its school's page, then Town.
+        case .final(let final): .hello(.eventID(final.eventId, page: final.teamPage))
         case .added(let added): .added(added)
         // Live: its page, wherever it sits on Town. Turned down in Review: New post with Event on, to share it again
         // (BP app break-it 03). Waiting: nothing, where the pill opens Town.
         case .posted(let posted): posted.live ? .event(posted.card) : posted.waiting ? nil : .hello(.newEvent(posted))
-        // Up: its own page (backlog 64). Not up: nothing, where the pill opens New post again.
-        case .post(let post): post.up ? .hello(.post(post.id)) : nil
+        // Up: its own page (backlog 64). Not up: New post again, as its pill.
+        case .post(let post): .hello(post.up ? .post(post.id) : .newPost)
         // Linked: your Place's page (business-accounts 04); an Organizer's page has no Place: nothing, where the pill
         // opens Town. Turned down: an email to Jesse.
         case .claim(let claim): claim.linked ? claim.entry.map { .hello(.place($0)) } : .hello(.mail(claim.mail))
@@ -836,6 +835,14 @@ final class HelloInbox {
                                           startTime: "18:00", location: "Bad Habit Brewing", turnedDown: down)
             items.append(HelloItem(what: .posted(posted), at: now - ago, told: true))
         }
+        // A final whose team has no page and whose game Town hasn't got, and a post that didn't go up: each row opens
+        // what its pill opens, Town and New post (BP app codebase-health-5 15).
+        if let final = try? JSONDecoder().decode(HelloItem.Final.self, from: Data(
+            #"{"eventId": "sample-gone", "team": "Gusties", "text": "Gusties beat Tommies 3–1"}"#.utf8)) {
+            items.append(HelloItem(what: .final(final), at: now - 6 * 86_400, told: true))
+        }
+        items.append(HelloItem(what: .post(HelloItem.Post(id: "sample-post", picture: nil, photo: false, up: false)),
+                               at: now - 6 * 86_400 - 3600, told: true))
         items.sort { $0.at < $1.at }
         return items
     }
