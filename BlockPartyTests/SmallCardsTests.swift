@@ -3,6 +3,8 @@
 //  BlockPartyTests — the Town feed's small cards and Going section (BP app town-feed 87).
 //
 
+import Combine
+import SwiftUI
 import XCTest
 @testable import BlockParty
 
@@ -64,10 +66,22 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertNil(item.smallSquare.photo)
         XCTAssertEqual(item.smallSquare.logo, hostLogo)
 
-        // A place host with only its photo: no picture, the first letter.
-        item.host = FollowRow(targetType: .place, targetId: "h", name: "Holdingford High School", kind: nil,
-                              picture: coverURL.absoluteString, pictureKind: "photo")
+        // A place host with only its photo shows it (Jesse, 2026-12-27, town-feed 102, Meyer Farm Project).
+        let farm = URL(string: "https://example.com/farm.webp")!
+        item.host = FollowRow(targetType: .place, targetId: "h", name: "Meyer Farm Project", kind: nil,
+                              picture: farm.absoluteString, pictureKind: "photo")
+        XCTAssertEqual(item.smallSquare.photo, farm)
+        XCTAssertNil(item.smallSquare.logo)
+
+        // The logo of the place it's at goes before the host's photo, and shows for a host with nothing.
+        let obbink = URL(string: "https://example.com/obbink.png")!
+        item.placeLogo = obbink
         XCTAssertNil(item.smallSquare.photo)
+        XCTAssertEqual(item.smallSquare.logo, obbink)
+        item.host = nil
+        XCTAssertEqual(item.smallSquare.logo, obbink)
+        item.placeLogo = nil
+        XCTAssertNil(item.smallSquare.photo, "never the cover")
         XCTAssertNil(item.smallSquare.logo)
 
         // A Group with no picture of its own falls to its place's photo: that is a cover too.
@@ -94,10 +108,73 @@ final class SmallCardsTests: XCTestCase {
         // Its own photo, a scene of its kind and its place's photo that is no cover still show.
         let own = card("own", .eventPhoto(URL(string: "https://example.com/own.jpg")!))
         XCTAssertEqual(own.smallSquare.photo, URL(string: "https://example.com/own.jpg"))
+        // The host's logo waits behind it, for a photo that can't load.
+        var hosted = own
+        hosted.host = logoOnly.host
+        XCTAssertEqual(hosted.smallSquare.photo, own.smallSquare.photo)
+        XCTAssertEqual(hosted.smallSquare.logo, hostLogo)
         var scene = card("scene", cover)
         scene.place = cover
         scene.scene = true
         XCTAssertEqual(scene.smallSquare.photo, coverURL)
+    }
+
+    /// With no picture the card has its host's initials on one of the picked colors, the name's own every time, and
+    /// never yellow (town-feed 102).
+    func testTheInitialsCircleKeepsItsColorAndIsNeverYellow() {
+        XCTAssertEqual(InitialsCircle.color(for: "Sacred Heart Church"), .pink)
+        XCTAssertEqual(InitialsCircle.color(for: "Run Beer Repeat - Saint Cloud"), .blue)
+        XCTAssertEqual(InitialsCircle.letters("Sacred Heart Church"), "SC")
+        XCTAssertEqual(InitialsCircle.letters("Run Beer Repeat 🍺"), "RR", "never an emoji")
+        XCTAssertEqual(InitialsCircle.letters("Bake Sale -"), "BS")
+        XCTAssertEqual(InitialsCircle.color(for: ""), .red, "a name with nothing in it still has one")
+        XCTAssertFalse(InitialsCircle.colors.contains(.yellow))
+    }
+
+    /// A cover brings its place's logo (`public.event_picture`); one that doesn't decode costs nothing.
+    func testACoverBringsItsPlacesLogo() throws {
+        let cover = try JSONDecoder().decode(PlacePicture.self, from: Data("""
+            {"url": "https://x/cover.webp", "kind": "photo", "cover": true,
+             "logo": {"url": "https://x/logo.webp", "kind": "logo", "hue": null}}
+            """.utf8))
+        XCTAssertEqual(cover.logo?.url, URL(string: "https://x/logo.webp"))
+        let bad = try JSONDecoder().decode(PlacePicture.self, from: Data("""
+            {"url": "https://x/cover.webp", "kind": "photo", "cover": true, "logo": {"kind": "logo"}}
+            """.utf8))
+        XCTAssertNil(bad.logo)
+    }
+
+    /// A logo out of signal is the initials circle, once, not a retry without end; the card's next time on screen reads
+    /// it again (town-feed 102).
+    @MainActor func testALogoThatFailedIsReadAgainWhenTheCardComesBack() async throws {
+        let logos = POILogoCache.shared
+        let logo = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: logo) }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        func comesOn() {
+            window.rootViewController = UIHostingController(rootView: SmallCardPicture(photo: nil, logo: logo, name: "A B"))
+            window.isHidden = false
+            window.layoutIfNeeded()
+        }
+        func wait(_ done: () -> Bool) async throws {
+            for _ in 0..<100 where !done() { try await Task.sleep(for: .milliseconds(50)) }
+        }
+        comesOn()
+        try await wait { logos.failed.contains(logo) }
+        XCTAssertTrue(logos.failed.contains(logo))
+        var changes = 0
+        let watch = logos.$failed.dropFirst().sink { _ in changes += 1 }
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(changes, 0, "the circle asks for nothing")
+        watch.cancel()
+
+        let dot = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) }
+        try XCTUnwrap(dot.pngData()).write(to: logo)
+        window.rootViewController = nil
+        comesOn()
+        try await wait { logos.images[logo] != nil }
+        XCTAssertNotNil(logos.images[logo])
+        window.isHidden = true
     }
 
     /// Going sits under the poster, and an Event shown there leaves the list below.

@@ -94,9 +94,25 @@ as $$
            join public.place_photos f on f.event_id = e.id and f.status = 'live' and f.kind = 'flyer'
           where e.id = p_event),
         -- The place's own picture says so when it is a photo: the Event's Town card goes white, its page keeps it.
+        -- A cover brings its place's logo, which a small card shows in its place (town-feed 102), as
+        -- private.entry_picture picks it; read here, since the morning's watch role may not run that one.
         -- offset 0 keeps Postgres from pasting place_picture back in, once per use.
-        (select case when c.picture->>'kind' = 'photo' then c.picture || '{"cover": true}'::jsonb else c.picture end
-           from (select public.place_picture(e.place_entry_id) as picture
+        (select case when c.picture->>'kind' = 'photo'
+                     then c.picture || '{"cover": true}'::jsonb
+                          || coalesce(
+                               (select jsonb_build_object('logo', jsonb_build_object('url', l.url, 'kind', 'logo', 'hue', l.hue))
+                                  from public.place_photos l
+                                 where l.entry_id = c.entry and l.status = 'live' and l.kind = 'logo'
+                                 order by l.position limit 1),
+                               (select jsonb_build_object('logo', jsonb_build_object('url', pl.search_logo->>'url', 'kind', 'logo',
+                                         'hue', case when coalesce((pl.search_logo->>'chroma')::boolean, true)
+                                                     then (pl.search_logo->>'hue')::numeric end))
+                                  from public.places pl
+                                 where pl.entry_id = c.entry and pl.search_logo->>'url' is not null
+                                 order by pl.name limit 1),
+                               '{}'::jsonb)
+                     else c.picture end
+           from (select e.place_entry_id as entry, public.place_picture(e.place_entry_id) as picture
                    from public.club_events e where e.id = p_event offset 0) c))
   -- Pick the picture once (BP app town-feed 80): without offset 0 Postgres pasted the whole pick into each of the
   -- four places below that read it, so every card picked its picture four times.

@@ -82,6 +82,8 @@ struct FeedCardItem: Identifiable, Hashable {
     var placeMore: [FeedCardImageSource] = []
     /// `place` is its place's cover (`PlacePicture.cover`), whether or not the Event has its own photo.
     var placeCover = false
+    /// That cover's place's logo (`PlacePicture.logo`): what a small card shows of the place (town-feed 102).
+    var placeLogo: URL? = nil
     /// `image` is its place's cover, not a photo of the Event: its Town card is the white card and
     /// its Event of the day is passed over; its page and every other screen still show the cover
     /// (Jesse, 2026-11-04, BP app town-feed 40).

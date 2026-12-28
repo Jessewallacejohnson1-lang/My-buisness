@@ -18,8 +18,6 @@ nonisolated enum YouButtonMetric {
     static let side: CGFloat = 16
     /// Between it and the wordmark after it, on Town and Search: the approved mock's 12 pt, Luma's 13 (you-tab 18).
     static let wordmarkGap: CGFloat = 12
-    /// The initials: about 17 pt, a 12 pt cap height.
-    static let initials: CGFloat = 17
     /// The ring's hairline edge, the Town bar's glass's (`TownGlass.rimInk`).
     static let rim: CGFloat = 0.5
 }
@@ -65,12 +63,7 @@ struct YouButton: View {
         } else if let url = profile?.avatarUrl {
             Avatar(avatarUrl: url, size: YouButtonMetric.face)
         } else if let letters = Self.initials(profile?.displayName ?? "") {
-            Text(letters)
-                .font(.glyph(YouButtonMetric.initials, weight: .semibold, design: .rounded))
-                .foregroundStyle(Hue.initialsInk)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(LinearGradient(colors: [Hue.initialsTop, Hue.initialsBottom], startPoint: .top, endPoint: .bottom))
-                .accessibilityHidden(true)
+            InitialsCircle(letters: letters, size: YouButtonMetric.face, top: Hue.initialsTop, foot: Hue.initialsBottom)
         } else {
             Avatar(avatarUrl: nil, size: YouButtonMetric.face)
         }

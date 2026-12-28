@@ -1000,6 +1000,18 @@ final class SearchModelTests: XCTestCase {
         XCTAssertFalse(model.items.contains { $0.id == "e:Rocktoberfest" })
     }
 
+    /// The Events page's shelves show photos, never a logo: the Park Board's meeting stood there under a logo (Jesse,
+    /// 2026-12-27; BP app logo-cutouts 12). Typing still finds it.
+    func testAnEventWithNoPhotoIsOnNoShelf() {
+        let model = SearchModel(supabase: supabase, defaults: defaults)
+        let now = at(3, 10)
+        model.show(events: [card("Bingo", time: "6:30 PM"),
+                            card("Park Board Meeting", day: "2026-11-05", time: "6:30 PM", photo: false)], now: now)
+        XCTAssertEqual(model.row(.event).map(\.name), ["Bingo"])
+        XCTAssertEqual(model.thisWeek.map(\.name), ["Bingo"], "nor on the no-match page's shelf")
+        XCTAssertEqual(model.results(for: "park board", in: .events).first?.items.first?.name, "Park Board Meeting")
+    }
+
     /// A Search card says a far-off Event's date, as the results rows do: the weekday inside a week, the date from
     /// 7 days out, so "Thu" is never read as this Thursday (BP app break-it 30). A day with no clock is the same word.
     func testFarOffEventsSayTheirDate() {
