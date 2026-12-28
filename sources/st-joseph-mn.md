@@ -10062,12 +10062,12 @@ place_type: "Community group"
 category: run-club
 added_by: agent:claude
 sources:
-  - url: TODO
+  - url: https://www.facebook.com/people/Run-Beer-Repeat-Saint-Cloud/61563801324375/
     kind: facebook
-    method: submission
+    method: search_snippet
     trust: official
 ```
-Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). St. Cloud chapter of the Twin Cities run club Run Beer Repeat; 2nd and 4th Thursday runs from St. Cloud breweries. Neither check found the chapter's own page (likely a private Facebook group); the parent club's pages are not the chapter's.
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). St. Cloud chapter of the Twin Cities run club Run Beer Repeat; 2nd and 4th Thursday runs from St. Cloud breweries. The page that hosts its Facebook events is the chapter's own; web search doesn't list it, so both checks missed it on 2026-12-06 (corrected 2026-12-28, BP app town-feed 104). The parent club's pages are not the chapter's.
 
 ## St. Cloud Symphony Orchestra
 ```yaml
@@ -10269,12 +10269,12 @@ place_type: "Business"
 category: bingo
 added_by: agent:claude
 sources:
-  - url: TODO
+  - url: https://www.facebook.com/PlayJindoMN
     kind: facebook
-    method: submission
+    method: search_snippet
     trust: official
 ```
-Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Music bingo nights at Bad Habit Brewing. Neither check found the Minnesota host's own page; Jindo the national company (playjindo.com) is not it.
+Notes: Organizer, added 2026-12-06 on Jesse's yes (BP app business-accounts 08). Music bingo nights at Bad Habit Brewing. The page that hosts its Facebook events is the Minnesota host's own; web search doesn't list it, so both checks missed it on 2026-12-06 (corrected 2026-12-28, BP app town-feed 104). Jindo the national company (playjindo.com) is not it.
 
 ## Paint & Sip Minnesota
 ```yaml
