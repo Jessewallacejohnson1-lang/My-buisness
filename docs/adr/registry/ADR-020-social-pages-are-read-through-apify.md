@@ -145,6 +145,13 @@ side on the same pages for $0.18 they matched the paid runs, and they bill nothi
 with no row read fine (`social.py` EMPTY_ROWS), and a busy read with no posts at all is reported as a broken actor. The
 town's events page stays on `apify~facebook-events-scraper`: the cheaper one gave only its first 12 of 20 events. The old
 actors stay named in `social.py` OFFICIAL to switch back.
+**Amended 2026-12-28 (Jesse, "yes", BP app news 06), a one-week trial:** every page's posts are read four times a day, at 8am,
+noon, 4pm and 8pm. A News had waited 9 hours in the middle, and up to a week on a page read weekly; since the actors above
+bill nothing for a page with nothing new, more reads of more pages cost about the same. The weekly read at 3pm keeps the
+Events tabs, the town's events page and a try at each page set aside. A page is set aside after three days it can't be read,
+not three reads, and the rule for quiet pages (once a month) is gone, `monthly` marks included. Each `busy` check also goes
+over every live News for what is over or told twice (`sources/models/live-news.md`). Past $15 a month on Apify, the reads go
+back to the 2026-11-15 times.
 **Date:** 2026-10-05
 **Decided by:** Jesse, 2026-10-05, in a grilling session on how to use Apify. His reason:
 live posts from businesses are Block Party's essential feature, and taking them straight
