@@ -9,23 +9,24 @@ sources/models/social.md.
 
 Apify reads the pages on its own clock (Jesse, 2026-10-23: "apify has direct sourcing"), so a
 check never waits on the Claude plan: saved tasks hold each list's pages, and schedules start them.
-The busy list (`bp-busy-<kind>`) is read once a day at 7pm Chicago (Jesse, 2026-11-15, BP app watch-every-place
-26: 69% of twice-a-day reads found nothing new; 9:30am and 7pm from 2026-11-10, noon and 9pm before). Every other page is read once a week, a seventh of them each day at
-3pm (`bp-weekly-<day>-<kind>`, with the Facebook Events tabs that list events and Facebook's own events page for the
-town on Mondays and Saturdays: page_lists; Saturday's search task also reads again every Event linked to a Facebook
+Every page's posts are read four times a day, at 8am, noon, 4pm and 8pm Chicago (READS; Jesse, 2026-12-28, BP app news
+06: a post waited 9 hours in the middle, and a page read once a week up to 7 days; the actors bill nothing for a page with
+nothing new, so more reads of more pages cost about the same). It is a one-week trial, over about 2027-01-05: past $15 a
+month on Apify it goes back to the busy list once a day at 7pm and every other page once a week. The pages marked `busy` have
+a task of their own (`bp-busy-<kind>`), the rest are split over SHARES more (`bp-busy-more1-<kind>`). Once a week, each on
+its day at 3pm (`bp-weekly-<day>-<kind>`), come the Facebook Events tabs that list events, Facebook's own events page for the
+town (Mondays and Saturdays: page_lists) and a try at each page set aside; Saturday's search task also reads again every Event linked to a Facebook
 event that starts after it, so a new date, time, place, About or cover, or a cancelling, reaches it: rereads, BP app
-watch-every-place 24 and 41). A page's day is its `day` in the list,
-set so each day reads a mix of kinds (Jesse, 2026-11-11: "divide the type of events up so a reading
-can get a variety"; until then every page was read on Thursdays, one big drop a week). Each read
+watch-every-place 24 and 41). A page's day is its `day` in the list. Each read
 reaches back to an hour before its task's last good read (since), so a run that the monthly cap or
-Facebook stopped is read up by the next. The routines come half an hour or more later
+Facebook stopped is read up by the next. The routines come 15 minutes or more later
 and read whatever Apify saved since the last check they finished, so one the plan's usage limit
 skipped (the 9pm one on 2026-10-22) is read by the next.
 
   setup           makes or updates the tasks and schedules from sources/social/<town>.json, and
                   deletes the busy and weekly ones the list no longer has; run it after the list
                   changes (prepare also refreshes the tasks' pages and how far back they read)
-  prepare busy    the busy list's Apify runs that finished since the last busy check
+  prepare busy    every page's posts: the busy tasks' runs that finished since the last busy check
   prepare weekly  the weekly runs that finished since the last weekly check. Either works in parts
                   of about 6 minutes, as morning.py prepare does: run it again while it prints
                   "run again"
@@ -46,7 +47,7 @@ writes are refused, so for two days the checks blamed the network secret and jud
 watch-every-place 36). Now `spend`, `prepare` and the morning report's social line each say that Apify refuses every
 run, and why, and prepare reads nothing until it is settled.
 
-A busy-list Instagram page with `"stories": true` also has its stories read, once a day by the 7pm busy run
+A busy-list Instagram page with `"stories": true` also has its stories read, once a day by the 8pm run
 (STORIES_AT: a story lasts 24 hours, so one read a day sees each), through a no-login Apify actor (BP app
 watch-every-place 25; Jesse, 2026-11-14: JoeTown "post city events and new things downtown it will help us find
 sources to check"). A story's words are on its picture, so each comes with its picture, the post it shares, the
@@ -60,13 +61,10 @@ up to PICTURES of the post's pictures from the address Apify saved, shrunk, into
 already returns the addresses, so this costs nothing on Apify; it costs the Claude plan the
 tokens of looking at them, which prepare prints as one `[social] pictures` line.
 
-A page Apify says is "not available", or returns nothing at all for, on three reads in a row is set
+A page Apify says is "not available", or returns nothing at all for, on three days in a row is set
 aside (BP app smooth-mornings 04); "no new posts" is a good read, and a run that missed more than
 half its pages (Facebook blocking Apify, a run stopped at its cap) counts against none. The next sync
-takes it off its paid list and its day's weekly read tries it, a busy page every week and a weekly page
-in the first week of each month; a good read puts it back. A weekly page that posts nothing new
-QUIET_AFTER reads in a row is set aside the same way and read in the first week of each month, until
-it posts again (Jesse, 2026-11-11). Each page is named once when set aside and once when back.
+takes it off its list and its day's weekly read tries it; a good read puts it back. Each page is named once when set aside and once when back.
 
 The mark lives in Apify's own storage (the named key-value store `bp-social-watch`, records
 `read-busy` and `read-weekly`), so it survives each routine's throwaway copy; so do the set-aside
@@ -133,14 +131,15 @@ NEAR_KM = 10  # a found event farther than this from the town, by its map positi
 # A family's own day found by the search never reaches a model (a child's first birthday, 2026-11-03)
 PRIVATE_DAY = re.compile(r"\bbirthday|\bbaby shower|\bbridal shower|\bwedding|\bgraduation party|\bcelebration of life|\bfuneral", re.I)
 DAYS = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")  # cron's order: 0 is Sunday
-WEEKLY_AT = 15  # o'clock, Chicago: each day's share of the weekly list
+READS = (8, 12, 16, 20)  # o'clock, Chicago: every page's posts (Jesse, 2026-12-28, BP app news 06; a one-week trial)
+SHARES = 3  # the pages not marked `busy` are split over this many tasks a kind, so each run ends in minutes
+WEEKLY_AT = 15  # o'clock, Chicago: each day's Events tabs, searches and set-aside pages
 # Apify's clock, Chicago time: (schedule, cron, run). A busy schedule starts the busy tasks, a day's
 # weekly one that day's tasks.
-SCHEDULES = ([("bp-busy-7pm", "0 19 * * *", "busy")]  # once a day (watch-every-place 26); setup deletes bp-busy-930am
+SCHEDULES = ([(f"bp-busy-{h}", f"0 {h} * * *", "busy") for h in READS]
              + [(f"bp-weekly-{d}", f"0 {WEEKLY_AT} * * {i}", "weekly") for i, d in enumerate(DAYS)])
-STORIES_AT = "bp-busy-7pm"  # the one busy schedule that also reads stories: once a day is every story, at about $3 a month
+STORIES_AT = f"bp-busy-{READS[-1]}"  # the one busy schedule that also reads stories: once a day is every story, at about $3 a month
 OVERLAP = timedelta(hours=1)  # a read reaches this far before its task's last good read, so a post that lands while a run starts is never lost
-QUIET_AFTER = 4  # weekly reads in a row with no new post before a weekly page is read once a month (Jesse, 2026-11-11)
 HEADS_UP = 0.75  # of the cap; private.apify_level says the same for the 8 AM email
 STORE = "bp-social-watch"
 LOOKBACK = {"busy": timedelta(days=8), "weekly": timedelta(days=15)}  # never reads runs older than this
@@ -162,8 +161,8 @@ UA = "BlockPartyBot/1.0 (+https://blockpartystjoe.com)"
 CHEAP_PER_M, JUDGE_PER_M = 0.60, 8.0
 
 
-def task_name(run, kind, day=None):
-    return f"bp-{run}-{day}-{kind}" if day else f"bp-{run}-{kind}"
+def task_name(run, kind, part=None):
+    return f"bp-{run}-{part}-{kind}" if part else f"bp-{run}-{kind}"
 
 
 def day_of(page):
@@ -176,14 +175,20 @@ def all_pages(root):
     return json.loads((root / "sources" / "social" / f"{TOWN}.json").read_text())
 
 
-def pages_for(run, root):
-    """The pages a run reads: busy or not, and never one Facebook hides from logged-out readers, nor one with
+def share_of(page):
+    """The task a page's posts are read in: the `busy` pages' own (None), else one of SHARES its address picks, so a new
+    page moves no other to a task whose last read was at another hour."""
+    return None if page.get("busy") else f"more{int(hashlib.md5(canon(page['url']).encode()).hexdigest(), 16) % SHARES + 1}"
+
+
+def pages_for(root):
+    """The pages whose posts are read: never one Facebook hides from logged-out readers, nor one with
     `skip` (why): a page that only advertises stays on the list, so the monthly accounts check doesn't offer it
     again and its place keeps the link, but is never read (Jesse, 2026-11-11). Nor one marked `mirror`: its place
     posts the same on its other channel, which is read instead; its Events tab still is (Jesse, 2026-11-15, BP app
-    watch-every-place 26: 73% of two-channel places' Instagram posts were their Facebook posts word for word)."""
-    return [p for p in all_pages(root) if p["busy"] == (run == "busy") and not p.get("hidden") and not p.get("skip")
-            and not p.get("mirror")]
+    watch-every-place 26: 73% of two-channel places' Instagram posts were their Facebook posts word for word). A page
+    marked `monthly` is read as any other since 2026-12-28: a read with nothing new costs nothing."""
+    return [p for p in all_pages(root) if not p.get("hidden") and not p.get("skip") and not p.get("mirror")]
 
 
 def events_tab(url):
@@ -381,9 +386,10 @@ def mark_read(run, finished_at):
 
 def read_missed():
     """The pages Apify came back not available or with nothing for, {page: {misses, why, aside}}, kept in
-    the store beside the marks; `aside` is the day a page was set aside."""
+    the store beside the marks; `aside` is the day a page was set aside. One set aside as quiet, before 2026-12-28, is
+    read again: it missed nothing."""
     rec = api("GET", f"/key-value-stores/{_store_id()}/records/missed")
-    return rec if isinstance(rec, dict) else {}
+    return {u: m for u, m in rec.items() if not m.get("quiet")} if isinstance(rec, dict) else {}
 
 
 def save_missed(missed):
@@ -411,33 +417,19 @@ def quarterly_try(now, day):
     return t.day <= 7 and t.month in QUARTER
 
 
-def monthly_try(now, day):
-    """Whether `day`'s next weekly read after `now` falls in a month's first week. By the clock, not the
-    date: a 7:30 PM check that starts past midnight is still before it."""
-    return next_read(now, day).day <= 7
-
-
 def page_lists(root, missed=None, now=None, again=()):
-    """{(run, kind): pages} for every list: each list's own pages; the weekly Events tabs of the Facebook pages
+    """{(run, kind): pages} for every list: every page's posts (busy); the weekly Events tabs of the Facebook pages
     marked `events` (their tab lists events), and every Facebook page's in the first week of each quarter (Apify bills
     a cent for each tab read, empty or not: 178 of 193 tabs never listed an event; Jesse, 2026-11-15, BP app
     watch-every-place 26); and the town's events search, with `again` (rereads). A page set aside (`missed`)
-    leaves its list for its day's weekly read: a busy page every week, a weekly page in the first week of
-    each month; so does a weekly page marked `monthly`, always. With no `now` (finding a row's page), every page. sync_tasks gives each weekly page its day's task."""
+    leaves the busy list for its day's weekly read. sync_tasks gives each weekly page its day's task."""
     category = {e["id"]: e.get("category") for e in load(root)[0]}
     aside = {u for u, m in (missed or {}).items() if m.get("aside")}
-    month = lambda p: bool(now) and monthly_try(now, day_of(p))
     quarter = lambda p: bool(now) and quarterly_try(now, day_of(p))
     out = {}
-    for run in ("busy", "weekly"):
-        for p in pages_for(run, root):
-            p["category"] = category.get(p["entry_id"])
-            if p.get("monthly") and now and not month(p):  # it rarely posts anything to use: a month's first week only
-                continue  # (Jesse, 2026-11-15, BP app watch-every-place 26)
-            if canon(p["url"]) not in aside:
-                out.setdefault((run, p["kind"]), []).append(p)
-            elif run == "busy" or month(p):
-                out.setdefault(("weekly", p["kind"]), []).append(p)
+    for p in pages_for(root):
+        p["category"] = category.get(p["entry_id"])
+        out.setdefault(("weekly" if canon(p["url"]) in aside else "busy", p["kind"]), []).append(p)
     out[("weekly", "events")] = [dict(p, category=category.get(p["entry_id"])) for p in all_pages(root)
                                  if p["kind"] == "facebook" and not p.get("skip") and (p.get("events") or quarter(p))]
     stories = [dict(p, category=category.get(p["entry_id"])) for p in all_pages(root)
@@ -455,29 +447,22 @@ def last_good(task):
     return datetime.fromisoformat(got[0]["startedAt"].replace("Z", "+00:00")) if got else None
 
 
-def days_began():
-    """When the weekly list's days began (setup's store record `days-began`): a day's task that has never
-    read reaches back to it, so the first read of each day picks up where the Thursday read left off."""
-    rec = api("GET", f"/key-value-stores/{_store_id()}/records/days-began")
-    return datetime.fromisoformat(rec["at"]) if rec and rec.get("at") else None
-
-
-def since(task, began, now):
+def since(task, now):
     """How far back a posts task reads, as a UTC time: OVERLAP before its last good read, so a run that the
     monthly cap, a usage limit or Facebook stopped is read up by the next (POSTS a page at most). A task
-    that has never read reaches back to `began`, else a week."""
+    that has never read reaches back a week."""
     at = task and last_good(task)
     if task and task.get("id") and not at:  # a task made again on a new actor keeps the window it was made with until it reads
         kept = (api("GET", f"/actor-tasks/{task['id']}/input") or {}).get("onlyPostsNewerThan")
         if kept:
             return kept
-    at = at or began or now - timedelta(days=7)
+    at = at or now - timedelta(days=7)
     return (at - OVERLAP).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def sync_tasks(root, missed=None, now=None, again=()):
-    """Each task's pages as the lists now have them (page_lists), each weekly page in its day's task
-    (`bp-weekly-<day>-<kind>`), and how far back each posts task reads (since); makes a task that is
+    """Each task's pages as the lists now have them (page_lists), each busy page in its share's task (share_of), each
+    weekly one in its day's (`bp-weekly-<day>-<kind>`), and how far back each posts task reads (since); makes a task that is
     missing. Returns {task name: id} of the tasks with pages. An Event in `again` is read on its day when it starts
     after that read: the list is made at the check before it, and Apify bills an event already started too (Nov 21: 8 of
     43; BP app watch-every-place 41). One the town's events page returns too costs nothing more: Apify bills an event
@@ -485,15 +470,15 @@ def sync_tasks(root, missed=None, now=None, again=()):
     now = now or datetime.now(timezone.utc)
     read = next_read(now, REREAD_DAY).strftime("%Y-%m-%dT%H:%M")
     again = [p for p in again if p.get("starts", "~") >= read]
-    tasks, ids, began = by_name("/actor-tasks"), {}, days_began()
+    tasks, ids = by_name("/actor-tasks"), {}
     for (run, kind), pages in page_lists(root, missed, now, again).items():
         actor, cap = ACTORS[(run, kind)]
-        shares = {None: pages} if run == "busy" else {}
-        for p in ([] if run == "busy" else pages):
-            shares.setdefault(day_of(p), []).append(p)
-        for day, share in shares.items():
-            name = task_name(run, kind, day)
-            window = since(tasks.get(name), began, now) if kind in ("facebook", "instagram") else None
+        shares = {}
+        for p in pages:
+            shares.setdefault(day_of(p) if run == "weekly" else share_of(p), []).append(p)
+        for part, share in shares.items():
+            name = task_name(run, kind, part)
+            window = since(tasks.get(name), now) if kind in ("facebook", "instagram") else None
             body = {"input": actor_input(kind, [p["url"] for p in share], window),
                     "options": {"timeoutSecs": 600, "maxTotalChargeUsd": cap}}
             ids[name] = put_task(tasks, name, actor, body)
@@ -521,15 +506,10 @@ def put_task(tasks, name, actor, body):
 
 
 def setup(now=None):
-    """The tasks and schedules as the list has them. The first setup with the weekly days starts them where
-    the last weekly check left off (days_began); a busy or weekly task or schedule the list no longer has is
+    """The tasks and schedules as the list has them; a busy or weekly task or schedule the list no longer has is
     deleted, never one whose runs no check has read yet. `now` is the selftest's: its day decides whose Events tab
     is read (every Facebook page's in a quarter's first week)."""
     root, now = find_root(), now or datetime.now(timezone.utc)
-    if not days_began():
-        began = last_read("weekly") or now
-        api("PUT", f"/key-value-stores/{_store_id()}/records/days-began", {"at": began.isoformat()})
-        print(f"[social] the weekly days begin where the last weekly check left off: {began.astimezone(LOCAL):%a %b %-d %-I:%M %p}")
     try:
         again = rereads(None, now.astimezone(LOCAL).date())
     except (Exception, SystemExit) as e:  # no database keys here (Supabase() exits): the next check's prepare adds them
@@ -577,11 +557,11 @@ def runs_since(run, mark, now, give_up, stop=None):
     while True:
         out, waiting = {}, []
         for name, task in tasks.items():
-            for r in api("GET", f"/actor-tasks/{task['id']}/runs?desc=true&limit=30")["data"]["items"]:
+            for r in api("GET", f"/actor-tasks/{task['id']}/runs?desc=true&limit=40")["data"]["items"]:
                 started = datetime.fromisoformat(r["startedAt"].replace("Z", "+00:00"))
                 if r["status"] in DONE and r.get("finishedAt"):
                     if datetime.fromisoformat(r["finishedAt"].replace("Z", "+00:00")) > floor:
-                        out.setdefault(name.rsplit("-", 1)[1], []).append(r)  # bp-busy-facebook, bp-weekly-mon-facebook
+                        out.setdefault(name.rsplit("-", 1)[1], []).append(r)  # bp-busy-more1-facebook, bp-weekly-mon-events
                 elif now - started < timedelta(minutes=90):
                     waiting.append(name)
         if not waiting or time.time() > give_up or late(stop):
@@ -713,54 +693,37 @@ def run_pages(run_id):
     return [canon(u) for u in urls if isinstance(u, str)]
 
 
-def tally(reads, missed, today, weekly=()):
+def tally(reads, missed, today):
     """Each page the posts runs read, oldest run first: read when a row of it is a post or says it
-    posted nothing new (`no_items`: most busy pages, most reads); missed when Apify says it is not
-    available, or gives no row for it at all (Sal's, every read in October). run.failing decides: ASIDE_AFTER
-    misses in a row set a page aside; a good read brings it back. A run that missed more than half its pages (Facebook
-    blocking Apify, a run stopped at its cap) counts against none. A page of the `weekly` list (canon addresses)
-    that read fine with nothing new QUIET_AFTER reads in a row is set aside as quiet: read in the first week of
-    each month, and back with its first new post (Jesse, 2026-11-11). `reads`: (finished, pages, rows, what) per
-    run. A run whose actor writes no row for a page with nothing new (a fifth item, True: every actor but EMPTY_ROWS)
-    reads every page it names no fault for. Returns the new state, the pages set aside and back, and a line per run not
-    counted."""
+    posted nothing new (`no_items`: most pages, most reads); missed when Apify says it is not
+    available, or gives no row for it at all (Sal's, every read in October). run.failing decides: a day with a miss
+    counts once however many reads it had, ASIDE_AFTER such days in a row set a page aside, and a good read brings it
+    back. A run that missed more than half its pages (Facebook blocking Apify, a run stopped at its cap) counts against
+    none. `reads`: (finished, pages, rows, what) per run. A run whose actor writes no row for a page with nothing new (a
+    fifth item, True: every actor but EMPTY_ROWS) reads every page it names no fault for. Returns the new state, the
+    pages set aside and back, and a line per run not counted."""
     state, aside, back, uncounted = {u: dict(m) for u, m in missed.items()}, [], [], []
-    for _, pages, rows, what, *quiet_ok in sorted(reads, key=lambda x: x[0]):
-        found, posted, why, given = set(), set(), {}, {p: p for p in pages}
+    for finished, pages, rows, what, *quiet_ok in sorted(reads, key=lambda x: x[0]):
+        found, why, given = set(), {}, {p: p for p in pages}
         for r in rows:
             u = page_of(src_of(r), given)
             if u and r.get("error") and r["error"] != "no_items":
                 why[u] = r["error"]
             elif u:
                 found.add(u)
-                if not r.get("error"):
-                    posted.add(u)
         if quiet_ok and quiet_ok[0]:
             found |= set(pages) - set(why)
         counted = (len(pages) - len(found & set(pages))) * 2 <= len(pages)
         if not counted:
             uncounted.append(f"{what}: {len(pages) - len(found & set(pages))} of {len(pages)} pages not read, not counted")
         for u in pages:
-            m = state.get(u, {})
-            if u in weekly and u in found and u not in posted:  # read fine, nothing new
-                quiet = m.get("quiet", 0) + 1
-                if m.get("aside") and m.get("quiet"):  # quiet already: stays aside until it posts
-                    state[u] = dict(m, quiet=quiet)
-                    continue
-                if m.get("aside"):  # set aside for misses, and read again
-                    back.append(u)
-                if quiet >= QUIET_AFTER:
-                    state[u] = {"quiet": quiet, "why": "no new posts", "aside": str(today)}
-                    aside.append(u)
-                else:
-                    state[u] = {"quiet": quiet}
-                continue
-            misses, happened = failing(m.get("misses", 0), m.get("aside"), u in found, counted)
+            m, day = state.get(u, {}), finished[:10]
+            misses, happened = failing(m.get("misses", 0), m.get("aside"), u in found, counted and m.get("on") != day)
             if happened in ("clear", "back"):
                 back += [u] if happened == "back" else []
                 state.pop(u, None)
             elif happened in ("missed", "set"):
-                m = {"misses": misses, "why": why.get(u, "nothing back")}
+                m = {"misses": misses, "why": why.get(u, "nothing back"), "on": day}
                 if happened == "set":
                     m["aside"] = str(today)
                     aside.append(u)
@@ -774,11 +737,7 @@ def aside_lines(state, aside, back, lists):
     name = lambda u: f"{named[u]['name']}'s {named[u]['kind'].title()} {u}" if u in named else u
     weekday = lambda u: dict(zip(DAYS, ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
                                         "Saturday")))[day_of(named[u])] if u in named else "its day"
-    retry = lambda u: (f"every {weekday(u)}" if named.get(u, {}).get("busy")
-                       else f"on the first {weekday(u)} of each month")
-    said = lambda u: (f"no new posts {state[u]['quiet']} weekly reads in a row; off its weekly list, read {retry(u)}"
-                      if state[u].get("quiet") else
-                      f"{state[u]['why'].replace('_', ' ')} {ASIDE_AFTER} reads in a row; off its paid list, tried {retry(u)}")
+    said = lambda u: f"{state[u]['why'].replace('_', ' ')} {ASIDE_AFTER} days in a row; off its list, tried every {weekday(u)}"
     return ([f"Set aside: {name(u)}: {said(u)}" for u in aside]
             + [f"Back: {name(u)}: read again, back on its list" for u in back])
 
@@ -1034,7 +993,7 @@ def prepare(run, now):
             return print(f"[social] run again: {', '.join(waiting)} still running on Apify")
         failed += [f"{n} still running after 8 minutes; its posts wait for the next check" for n in waiting]
 
-        posts, cost, until, reads, story_usd = [], 0.0, mark, [], 0.0
+        posts, cost, until, reads, story_usd, evening = [], 0.0, mark, [], 0.0, {}
         for kind, runs in found.items():
             # Every page of its kind, either list: a run may carry a page set aside or back since.
             by_url = {canon(p["url"]): p for (_, k), ps in lists.items() if k == kind for p in ps}
@@ -1060,17 +1019,18 @@ def prepare(run, now):
                 elif kind != "stories" and r["status"] == "SUCCEEDED" and saved.get("missed") is not None:  # a day with no story is no miss
                     reads.append((r["finishedAt"], run_pages(r["id"]), rows,
                                   f"{kind} run at {finished.astimezone(LOCAL):%a %-I:%M %p}", r.get("actId") not in EMPTY_ROWS))
-                    if (check == "busy" and not rows and r["status"] == "SUCCEEDED" and r.get("actId") not in EMPTY_ROWS):
-                        # The canary: the busy list posts every day (14 Facebook and 32 Instagram posts on Nov 28), so a
-                        # read with none at all is an actor gone wrong, not a quiet town (sourcing-costs 02)
-                        failed.append(f"{kind} run at {finished.astimezone(LOCAL):%a %-I:%M %p}: no posts at all from the busy "
-                                      f"list; the actor may be broken (switch back: OFFICIAL in social.py)")
+                    if r.get("actId") not in EMPTY_ROWS and finished.astimezone(LOCAL).hour >= READS[-1]:
+                        evening[kind] = evening.get(kind, 0) + len(rows)
                 if r["status"] != "SUCCEEDED":
                     failed.append(f"{kind} run {r['id']} at {finished.astimezone(LOCAL):%a %-I:%M %p}: {r['status']}")
+        if check == "busy":
+            # The canary: some page posts between 4 and 8 PM every day, so an evening read of every page with no post at
+            # all is an actor gone wrong, not a quiet town (sourcing-costs 02)
+            failed += [f"{kind}, this evening's read: no posts at all from any page; the actor may be broken (switch back: "
+                       "OFFICIAL in social.py)" for kind, n in evening.items() if not n]
         unique = one_page_each(posts)
         if saved.get("missed") is not None:  # saved by `done` with the mark, so a check that stops early counts nothing
-            weekly = {canon(p["url"]) for (r, _), ps in lists.items() if r == "weekly" for p in ps if not p.get("busy")}
-            missed, aside, back, uncounted = tally(reads, saved["missed"], today, weekly)
+            missed, aside, back, uncounted = tally(reads, saved["missed"], today)
             saved.update(missed=missed, aside=aside_lines(missed, aside, back, lists))
             failed += uncounted
         saved.update(posts=unique, cost=cost, until=until and until.isoformat(), runs=sum(len(v) for v in found.values()),
@@ -1101,7 +1061,8 @@ def prepare(run, now):
                "fetched": checked, "changed": len(posts), "first_seen": 0, "to_read": len(posts),
                "batches": len(list((out / "batches").iterdir())), "failed": failed, "readers": [],
                "interests": interests, "apify_usd": round(cost, 3), "apify_runs": runs,
-               "read_until": until.isoformat() if until and runs else None, "pictures": pics,
+               # a day with no weekly task leaves nothing to read: the mark still moves, or the morning calls it unfinished
+               "read_until": until.isoformat() if until and runs else now.isoformat() if check == "weekly" else None, "pictures": pics,
                "aside": saved.get("aside", []), "missed": saved.get("missed"), "cancelled": len(cancels),
                "again": len({p["url"] for p in saved.get("again") or ()}), "tabs": saved.get("tabs", []), "hosts": saved.get("hosts", []),
                "stories": (check, "stories") in lists and {"read": sum(p["file"].startswith("stories-") for p in posts),
@@ -1158,10 +1119,10 @@ def missed_checks(now=None):
     """Social checks that should have finished by this morning and didn't, for the morning report (BP app loopholes 09;
     Jesse, 2026-11-05: the Oct 22 refusal went unnoticed). A check's mark is the last Apify run it read, and the next
     check reads what a refused one left, so only the day's last check of each list counts: the busy mark should be past
-    last night's 7 PM run, the weekly mark past yesterday's 3 PM run."""
+    last night's 8 PM run, the weekly mark past yesterday's 3 PM run."""
     now = (now or datetime.now(LOCAL)).astimezone(LOCAL)
     yesterday = (now - timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
-    due = [("busy", "last evening's check", yesterday.replace(hour=19)),
+    due = [("busy", "last evening's check", yesterday.replace(hour=READS[-1])),
            ("weekly", "yesterday afternoon's check", yesterday.replace(hour=WEEKLY_AT))]
     why = blocked()
     out = [block_line(why)] if why else []
@@ -1212,13 +1173,13 @@ def selftest():
         finally:
             globals()["last_read"], globals()["blocked"] = real_last_read, real_blocked
     thu, fri = t(29, 6, 0), t(30, 6, 0)  # Oct 29, 2026 is a Thursday
-    check(missed(t(28, 21, 1), t(28, 15, 1), thu) == [], "both lists' last runs read by morning: nothing to say")
-    check(missed(t(28, 12, 1), t(28, 15, 1), thu) == ["last evening's check didn't finish (read up to Wed Oct 28 12:01 PM)"],
-          "only the morning run read: last evening's last check didn't finish")
-    check(missed(t(29, 21, 1), t(28, 15, 1), fri) == ["yesterday afternoon's check didn't finish (read up to Wed Oct 28 3:01 PM)"],
+    check(missed(t(28, 20, 1), t(28, 15, 1), thu) == [], "both lists' last runs read by morning: nothing to say")
+    check(missed(t(28, 16, 1), t(28, 15, 1), thu) == ["last evening's check didn't finish (read up to Wed Oct 28 4:01 PM)"],
+          "only the 4 PM run read: last evening's last check didn't finish")
+    check(missed(t(29, 20, 1), t(28, 15, 1), fri) == ["yesterday afternoon's check didn't finish (read up to Wed Oct 28 3:01 PM)"],
           "the weekly list is read every afternoon now: Thursday's day unread is said on Friday")
     check(missed(None, t(29, 15, 1), fri) == ["last evening's check didn't finish (never read)"], "no mark at all")
-    check(missed(t(28, 21, 1), t(28, 15, 1), thu, "Too many outstanding invoices")
+    check(missed(t(28, 20, 1), t(28, 15, 1), thu, "Too many outstanding invoices")
           == ["Apify refuses every run: Too many outstanding invoices. Facebook and Instagram are read again once that is "
               "settled in Apify's console (Billing)"],
           "an account Apify turned off is said first, with why, so the 8 AM email carries it (watch-every-place 36)")
@@ -1242,9 +1203,9 @@ def selftest():
         urllib.request.urlopen = real_open
     check(actor_input("facebook", ["u"], "2026-11-11T14:30:00")["onlyPostsNewerThan"] == "2026-11-11T14:30:00",
           "a task reads back to a time")
-    check([s for s in SCHEDULES if s[2] == "busy"] == [("bp-busy-7pm", "0 19 * * *", "busy")]
+    check([s for s in SCHEDULES if s[2] == "busy"] == [(f"bp-busy-{h}", f"0 {h} * * *", "busy") for h in (8, 12, 16, 20)]
           and [(n, c) for n, c, r in SCHEDULES if r == "weekly"] == [(f"bp-weekly-{d}", f"0 15 * * {i}") for i, d in enumerate(DAYS)]
-          and DAYS[0] == "sun", "the busy list once a day at 7pm; the weekly list a day at a time at 3pm, cron's Sunday first")
+          and DAYS[0] == "sun", "every page four times a day; the weekly list a day at a time at 3pm, cron's Sunday first")
     jt = {"entry_id": "joetown", "name": "JoeTown", "kind": "instagram", "url": "https://www.instagram.com/joetownmn", "busy": True}
     story = {"pk": "4029", "username": "joetownmn", "taken_at": 1794594505,
              "image_versions2": {"candidates": [{"url": "https://cdn/s.jpg", "width": 640, "height": 1136},
@@ -1310,28 +1271,27 @@ def selftest():
         say_prepared(dict(base, hosts=["Jeanne B's Tours https://www.facebook.com/jeannebstoursandshoppe"]), Path("."))
     check("[social] Hosts a found Event, not on the list: Jeanne B's Tours https://www.facebook.com/jeannebstoursandshoppe"
           in said.getvalue(), f"a host the list lacks is named for the answer: {said.getvalue()}")
-    check(task_name("weekly", "events", "mon") == "bp-weekly-mon-events" and task_name("busy", "facebook") == "bp-busy-facebook",
-          "a task's name")
+    check(task_name("weekly", "events", "mon") == "bp-weekly-mon-events" and task_name("busy", "facebook") == "bp-busy-facebook"
+          and share_of({"url": "https://www.facebook.com/x", "busy": True}) is None
+          and share_of({"url": "https://www.facebook.com/X/"}) == share_of({"url": "https://www.facebook.com/x"}) in ("more1", "more2", "more3"),
+          "a task's name; a page's share is the same every time")
     wed = datetime(2026, 11, 4, 21, 30, tzinfo=LOCAL)  # a Wednesday evening
     check(next_read(wed, "thu") == datetime(2026, 11, 5, 15, tzinfo=LOCAL) and next_read(wed, "wed") == datetime(2026, 11, 11, 15, tzinfo=LOCAL)
           and next_read(wed, "sun") == datetime(2026, 11, 8, 15, tzinfo=LOCAL)
           and next_read(datetime(2026, 11, 5, 15, tzinfo=LOCAL), "thu") == datetime(2026, 11, 12, 15, tzinfo=LOCAL),
           "a day's next read: later this week, or next week once its 3pm has come")
-    check(monthly_try(wed, "thu") and monthly_try(wed, "sat") and not monthly_try(wed, "wed") and not monthly_try(wed, "mon"),
-          "a day's monthly try: its next read falls on the month's first seven days")
     page = {"url": "https://www.facebook.com/krewe"}
     check(day_of(dict(page, day="tue")) == "tue" and day_of(page) in DAYS and day_of(page) == day_of({"url": "https://www.facebook.com/Krewe/"}),
           "a page's day is its own, else one its address picks, the same every time")
     real_good = globals()["last_good"]
     try:
         globals()["last_good"] = lambda task: task.get("good")
-        began, now = datetime(2026, 11, 5, 21, 3, tzinfo=timezone.utc), datetime(2026, 11, 11, 16, tzinfo=timezone.utc)
-        reads = [since({"good": datetime(2026, 11, 10, 15, 0, tzinfo=timezone.utc)}, began, now), since({"good": None}, began, now),
-                 since(None, began, now), since(None, None, now)]
+        now = datetime(2026, 11, 11, 16, tzinfo=timezone.utc)
+        reads = [since({"good": datetime(2026, 11, 10, 15, 0, tzinfo=timezone.utc)}, now), since({"good": None}, now), since(None, now)]
     finally:
         globals()["last_good"] = real_good
-    check(reads == ["2026-11-10T14:00:00", "2026-11-05T20:03:00", "2026-11-05T20:03:00", "2026-11-04T15:00:00"],
-          f"a read reaches an hour before its task's last good read; one that never read, back to when the days began, else a week: {reads}")
+    check(reads == ["2026-11-10T14:00:00", "2026-11-04T15:00:00", "2026-11-04T15:00:00"],
+          f"a read reaches an hour before its task's last good read; one that never read, a week back: {reads}")
     by_url = {"https://www.facebook.com/krewe": {"name": "Krewe", "entry_id": "krewe", "url": "https://www.facebook.com/krewe"}}
     rows = [{"inputUrl": "https://www.facebook.com/krewe/", "postId": "1", "url": "https://fb/p/1", "text": "Trivia tonight at 7!",
              "time": "2026-10-22T23:05:00.000Z"},
@@ -1460,7 +1420,7 @@ def selftest():
     g, kept, asked = globals(), [], []
     fakes = {"api": lambda m, path, body=None: asked.append(path),
              "by_name": lambda path: {"bp-weekly-sat-search": {"id": "s"}, "bp-weekly-mon-search": {"id": "m"}},
-             "days_began": lambda: None, "page_lists": lambda root, missed, now, again: kept.append(again) or {}}
+             "page_lists": lambda root, missed, now, again: kept.append(again) or {}}
     saved = {k: g[k] for k in fakes}
     try:
         g.update(fakes)
@@ -1599,8 +1559,6 @@ def selftest():
         check(cond, what)
     for cond, what in done_alone():
         check(cond, what)
-    for cond, what in quiet_pages():
-        check(cond, what)
     for cond, what in setup_alone():
         check(cond, what)
     print(f"social.py selftest: {ok} passed, 0 failed")
@@ -1653,9 +1611,9 @@ def done_alone():
 
 def set_aside_reads():
     """Six checks against a fake Apify, offline, each prepare and done as the routine runs them: Sal's,
-    on the busy list, comes back not available three busy reads in a row, then its day's weekly read
-    (Thursday) finds a post. Krewe and Bo (busy) post nothing new on the busy reads; Hall (weekly, on
-    Thursdays) posts; JT is weekly on Mondays. Apify's schedules are played by hand:
+    on the busy list, comes back not available on three days, twice on the second, then its day's weekly read
+    (Thursday) finds a post. Krewe and Bo (busy) post nothing new on the busy reads; Hall and JT are read beside
+    them, in shares of their own; JT's Events tab is on Mondays. Apify's schedules are played by hand:
     each run reads its task's pages as they were when it started (smooth-mornings 04)."""
     import contextlib, write_judged
     g = globals()
@@ -1677,7 +1635,7 @@ def set_aside_reads():
         bits = path.split("?")[0].split("/")
         if path.startswith("/actor-tasks?"):
             return {"data": {"items": [{"name": n, "id": n} for n in tasks]}}
-        if path.endswith("/runs?desc=true&limit=30"):
+        if path.endswith("/runs?desc=true&limit=40"):
             return {"data": {"items": runs.get(bits[2], [])[::-1]}}
         if path.endswith("&status=SUCCEEDED"):  # last_good
             return {"data": {"items": [r for r in runs.get(bits[2], []) if r["status"] == "SUCCEEDED"][-1:]}}
@@ -1723,20 +1681,16 @@ def set_aside_reads():
             g.update(fakes, find_root=lambda *a: root)
             write_judged.interest_ids = lambda: ["dining"]
             sync_tasks(root, {}, datetime(2026, 10, 26, tzinfo=LOCAL))
-            for i, (day, hour) in enumerate([(26, 23), (27, 2), (27, 23), (28, 2)]):  # 6 and 9 PM Chicago, Mon and Tue
+            for i, (day, hour) in enumerate([(26, 21), (27, 13), (27, 21), (28, 21), (29, 13)]):  # Mon 4 PM, Tue 8 AM and 4 PM, Wed 4 PM, Thu 8 AM
                 ran("bp-busy-facebook", f"2026-10-{day}T{hour:02d}:05:00+00:00", quiet=[krewe, bo])
                 said.append(check("busy", f"2026-10-{day}T{hour:02d}:30:00+00:00"))
                 inputs[i] = {t: [u["url"] for u in x.get("startUrls", [])] for t, x in tasks.items()}
-            ran("bp-weekly-thu-facebook", "2026-10-29T20:05:00+00:00", [hall, sals])  # Thursday 3 PM
+            ran("bp-weekly-thu-facebook", "2026-10-29T20:05:00+00:00", [sals])  # Thursday 3 PM
             said.append(check("weekly", "2026-10-29T20:45:00+00:00"))
             ran("bp-busy-facebook", "2026-10-29T23:05:00+00:00", [krewe], [bo])
             said.append(check("busy", "2026-10-29T23:30:00+00:00"))
             inputs["after"] = {t: [u["url"] for u in x.get("startUrls", [])] for t, x in tasks.items()}
             on_lists = sorted(t for t, given in inputs["after"].items() if sals in given)
-            wk = lambda *when: [p for p in page_lists(root, {canon(hall): {"aside": "2026-10-22"}},
-                                                      datetime(2026, 11, *when, tzinfo=LOCAL)).get(("weekly", "facebook"), [])
-                                if p["entry_id"] == "hall"]
-            monthly = [len(wk(4, 21, 30)), len(wk(5, 0, 5)), len(wk(5, 15, 45))]
             ev = lambda *when: sorted(p["entry_id"] for p in page_lists(root, {}, datetime(2026, 11, *when, tzinfo=LOCAL))[("weekly", "events")])
             flagged = json.loads(json.dumps(pages)) + [
                 {"entry_id": "m", "name": "M", "kind": "facebook", "url": "https://www.facebook.com/m", "busy": False, "day": "thu", "monthly": True},
@@ -1745,8 +1699,7 @@ def set_aside_reads():
                  "mirror": True, "events": True}]
             (root / "sources" / "social" / f"{TOWN}.json").write_text(json.dumps(flagged))
             at = lambda d: {k: sorted(p["entry_id"] for p in v) for k, v in page_lists(root, {}, d).items()}
-            flags = [at(datetime(2026, 11, 4, 21, 30, tzinfo=LOCAL)), at(datetime(2026, 11, 10, 21, 30, tzinfo=LOCAL)),
-                     page_lists(root, {}, None)]
+            flags = at(datetime(2026, 11, 10, 21, 30, tzinfo=LOCAL))
             (root / "sources" / "social" / f"{TOWN}.json").write_text(json.dumps(pages))
             events_lists = [ev(4, 21, 30), ev(10, 21, 30),
                             sorted(p["entry_id"] for p in page_lists(root, {}, datetime(2026, 12, 31, 21, 30, tzinfo=LOCAL))[("weekly", "events")])]
@@ -1759,27 +1712,25 @@ def set_aside_reads():
         write_judged.interest_ids = saved[1]
     named = [i for i, lines in enumerate(said) if any("salsbar" in ln or "Sal's" in ln for ln in lines)]
     sal_lines = [[ln for ln in lines if "salsbar" in ln or "Sal's" in ln] for lines in said]
-    counts = [next(ln.split(", ")[1] for ln in lines if ln.startswith("[social] busy:")) for lines in said[:4]]
-    weekly_count = next(ln.split(", ")[1] for ln in said[4] if ln.startswith("[social] weekly:"))
+    counts = [next(ln.split(", ")[1] for ln in lines if ln.startswith("[social] busy:")) for lines in said[:5]]
+    weekly_count = next(ln.split(", ")[1] for ln in said[5] if ln.startswith("[social] weekly:"))
     twenty_four = [f"https://www.facebook.com/p{i}" for i in range(24)]
     blocked = tally([(f"2026-10-2{i}", twenty_four, [], f"facebook run {i}") for i in range(3)], {}, date(2026, 10, 28))
     return [
         (search_days == ["sat"], "an Event read again sits in the Saturday search task only (watch-every-place 41)"),
-        (sals not in inputs[3]["bp-busy-facebook"] and sals in inputs[3]["bp-weekly-thu-facebook"]
-         and sals in inputs[2]["bp-busy-facebook"] and on_lists == ["bp-busy-facebook"]
-         and all(krewe in inputs[i]["bp-busy-facebook"] for i in inputs) and counts == ["3 pages"] * 3 + ["2 pages"],
-         "a social page not available three reads in a row leaves its paid list at the next sync, for its "
-         "day's weekly read, and goes back on its list when that read finds it; one with no new posts stays; "
-         "the pages count leaves set-aside pages out"),
-        (inputs["after"]["bp-weekly-thu-facebook"] == [hall] and inputs["after"]["bp-weekly-mon-facebook"] == [jt]
-         and weekly_count == "3 pages" and inputs["after"]["bp-weekly-mon-events"] == [events_tab(jt)]
+        (sals in inputs[3]["bp-busy-facebook"] and sals not in inputs[4]["bp-busy-facebook"]
+         and inputs[4]["bp-weekly-thu-facebook"] == [sals] and "bp-busy-facebook" in on_lists
+         and all(krewe in inputs[i]["bp-busy-facebook"] for i in inputs) and counts == ["5 pages"] * 4 + ["4 pages"],
+         f"a social page not available three days in a row, however many reads a day, leaves its list at the next sync, for its "
+         f"day's weekly read, and goes back on its list when that read finds it; one with no new posts stays: {counts} {on_lists}"),
+        (all(u in inputs["after"][f"bp-busy-{share_of({'url': u})}-facebook"] for u in (hall, jt))
+         and weekly_count == "2 pages" and inputs["after"]["bp-weekly-mon-events"] == [events_tab(jt)]
          and not any("facebook.com/ad" in u for given in inputs["after"].values() for u in given),
-         "each weekly page is in its own day's task; Thursday's check counts Thursday's pages (Hall's and Sal's posts, "
-         "Krewe's Events tab, the one marked on Thursday); JT's marked Events tab is on Monday's task; a page "
-         "that only advertises is in none"),
-        (named == [2, 4] and sal_lines[2] == [f"[social] Set aside: Sal's Bar and Grill's Facebook {sals}: not available 3 "
-                                         "reads in a row; off its paid list, tried every Thursday"]
-         and sal_lines[4] == [f"[social] Back: Sal's Bar and Grill's Facebook {sals}: read again, back on its list"],
+         f"a page not marked busy is read with the others, in its share's task; Thursday's check counts Thursday's pages (Sal's "
+         f"posts, Krewe's Events tab); JT's marked Events tab is on Monday's task; a page that only advertises is in none: {weekly_count}"),
+        (named == [3, 5] and sal_lines[3] == [f"[social] Set aside: Sal's Bar and Grill's Facebook {sals}: not available 3 "
+                                         "days in a row; off its list, tried every Thursday"]
+         and sal_lines[5] == [f"[social] Back: Sal's Bar and Grill's Facebook {sals}: read again, back on its list"],
          "a social page is named the check it is set aside and the check it is back, and no other"),
         (events_lists == [["jt", "krewe"], ["jt", "krewe"], ["bo", "hall", "jt", "krewe", "la", "sals"]]
          and sorted(u for t, given in inputs["after"].items() if t.endswith("-search") for u in given)
@@ -1787,54 +1738,23 @@ def set_aside_reads():
          "the weekly Events tabs read the pages marked `events`, and every one when its day falls in a quarter's "
          "first week (January's: hidden La Playette's too, never the page that only advertises); the town's events "
          "searches have tasks of their own"),
-        ("m" in flags[0][("weekly", "facebook")] and "m" not in flags[1][("weekly", "facebook")]
-         and any(p["entry_id"] == "m" for p in flags[2][("weekly", "facebook")])
-         and "mi" not in flags[0].get(("busy", "instagram"), []) and "mi" not in flags[0][("weekly", "facebook")]
-         and "mi" in flags[1][("weekly", "events")],
-         "a page marked monthly is read in its day's first week of a month only (every page when finding a row's page); "
-         "a mirror page's posts are never read, its marked Events tab is"),
-        (monthly == [1, 1, 0], "a weekly page set aside is tried with its day's read in a month's first week, "
-                               "by the clock: a 7:30 PM check that starts past midnight still puts it on"),
-        (tally([("t", [sals, krewe, bo], [{"inputUrl": krewe, "error": "no_items"}, {"inputUrl": bo, "error": "no_items"}],
-                 "x")] * 3, {}, date(2026, 10, 28))[0] == {sals: {"misses": 3, "why": "nothing back", "aside": "2026-10-28"}},
-         "a page Apify gives no row for three reads in a row is set aside too"),
+        ("m" in flags[("busy", "facebook")] and "mi" not in flags[("busy", "facebook")] and ("busy", "instagram") not in flags
+         and "mi" in flags[("weekly", "events")],
+         "a page marked monthly is read as any other; a mirror page's posts are never read, its marked Events tab is"),
+        ([tally([(f"2026-10-{d}T{h}", [sals, krewe, bo], [{"inputUrl": krewe, "error": "no_items"}, {"inputUrl": bo, "error": "no_items"}],
+                  "x") for d in days for h in ("14", "18")], {}, date(2026, 10, 28))[0] for days in ((27, 28), (26, 27, 28))]
+         == [{sals: {"misses": 2, "why": "nothing back", "on": "2026-10-28"}},
+             {sals: {"misses": 3, "why": "nothing back", "on": "2026-10-28", "aside": "2026-10-28"}}],
+         "a page Apify gives no row for is set aside after three days of it, never after three reads of one day"),
         (blocked[0] == {} and blocked[3] == [f"facebook run {i}: 24 of 24 pages not read, not counted" for i in range(3)],
          "a run that reads few of its pages (Facebook blocking Apify, a cap) counts against none, in one line"),
     ]
 
 
-def quiet_pages():
-    """tally's quiet rule offline: a weekly page with no new post four reads in a row is read once a month until
-    it posts; a busy page never is; a page set aside for misses that reads again comes back, counting from one."""
-    qa, busy = "https://www.facebook.com/quiet", "https://www.facebook.com/busy"
-    none = lambda u: {"inputUrl": u, "error": "no_items"}
-    reads = [(f"2026-11-0{i}", [qa, busy], [none(qa), none(busy)], f"run {i}") for i in range(1, 6)]
-    day = date(2026, 11, 4)
-    three, four, five = (tally(reads[:n], {}, day, {qa}) for n in (3, 4, 5))
-    posted = tally([("2026-11-09", [qa], [{"inputUrl": qa, "postId": "1", "text": "Open late tonight"}], "r")], four[0], day, {qa})
-    missed = {qa: {"misses": 3, "why": "not_available", "aside": "2026-11-01"}}
-    again = tally([("2026-11-09", [qa], [none(qa)], "r")], missed, day, {qa})
-    lists = {("weekly", "facebook"): [{"url": qa, "name": "Quiet", "kind": "facebook", "busy": False, "day": "tue"}],
-             ("busy", "facebook"): [{"url": busy, "name": "Busy", "kind": "facebook", "busy": True, "day": "fri"}]}
-    lines = aside_lines({**four[0], busy: {"misses": 3, "why": "not_available", "aside": "2026-11-04"}}, [qa, busy], [], lists)
-    return [
-        (three[0] == {qa: {"quiet": 3}} and four[0] == {qa: {"quiet": 4, "why": "no new posts", "aside": "2026-11-04"}}
-         and four[1] == [qa] and five[0][qa]["quiet"] == 5 and five[1] == [qa] and busy not in five[0],
-         "a weekly page with nothing new four reads in a row is set aside once, and stays; a busy page never is"),
-        (posted[0] == {} and posted[2] == [qa], "a quiet page's first new post brings it back"),
-        (again[0] == {qa: {"quiet": 1}} and again[2] == [qa], "a page set aside for misses that reads again is back, quiet from one"),
-        (lines == [f"Set aside: Quiet's Facebook {qa}: no new posts 4 weekly reads in a row; off its weekly list, read on the "
-                   "first Tuesday of each month",
-                   f"Set aside: Busy's Facebook {busy}: not available 3 reads in a row; off its paid list, tried every Friday"],
-         f"the words for a quiet page and for a busy one: {lines}"),
-    ]
-
-
 def setup_alone():
-    """setup against a fake Apify, offline, the day the weekly list's days begin: a task per day and kind, a schedule
-    per day starting only that day's tasks, every read reaching back to the last weekly check; the Thursday read's
-    schedule and its read task deleted, a task whose run no check has read kept, and nothing that isn't the watch's
-    touched."""
+    """setup against a fake Apify, offline: the four schedules start every page's tasks, a day's weekly one only that
+    day's; a schedule and a read task the list no longer has are deleted, a task whose run no check has read is kept,
+    and nothing that isn't the watch's is touched."""
     import contextlib
     g = globals()
     pages = [{"entry_id": "krewe", "name": "Krewe", "kind": "facebook", "url": "https://www.facebook.com/krewe", "busy": True, "day": "fri",
@@ -1873,6 +1793,7 @@ def setup_alone():
             return {"data": {"id": "s", "items": [{"name": STORE, "id": "s"}]}}
         return store.update({bits[-1]: body}) if method == "PUT" else store.get(bits[-1])
     saved = {k: g[k] for k in ("api", "find_root", "load", "read_missed", "search_pages", "rereads")}
+    hall = "https://www.facebook.com/hall"
     try:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -1888,23 +1809,20 @@ def setup_alone():
         g.update(saved)
     weekly = {n: [a["actorTaskId"] for a in s["actions"]] for n, s in schedules.items() if n.startswith("bp-weekly-")}
     return [
-        (weekly == {"bp-weekly-tue": ["bp-weekly-tue-facebook", "bp-weekly-tue-instagram"], "bp-weekly-sat": ["bp-weekly-sat-facebook"],
-                    "bp-weekly-fri": ["bp-weekly-fri-events"]}
-         and "bp-busy-930am" not in schedules and "/schedules/bp-busy-930am" in deleted
-         and schedules["bp-weekly-tue"]["cronExpression"] == "0 15 * * 2"
+        (weekly == {"bp-weekly-fri": ["bp-weekly-fri-events"]} and schedules["bp-weekly-fri"]["cronExpression"] == "0 15 * * 5"
          and not any("input" in a for s in schedules.values() for a in s.get("actions", [])),
-         f"a schedule per day starts only that day's tasks (Krewe's Events tab on its Friday), and none overrides how far back: {weekly}"),
-        ([a["actorTaskId"] for a in schedules["bp-busy-7pm"]["actions"]] == ["bp-busy-facebook", "bp-busy-instagram", "bp-busy-stories"]
+         f"a day with an Events tab to read has its schedule, and none overrides how far back: {weekly}"),
+        ([[a["actorTaskId"].removeprefix("bp-busy-") for a in schedules[f"bp-busy-{h}"]["actions"] if "more" not in a["actorTaskId"]] for h in READS]
+         == [["facebook", "instagram"]] * 3 + [["facebook", "instagram", "stories"]]
          and inputs["bp-busy-stories"] == {"usernames": ["jt"], "dataToScrape": "stories"},
-         f"a page's stories are read once a day, by the 7pm busy run alone: {schedules['bp-busy-7pm']['actions']}"),
-        (inputs["bp-weekly-tue-facebook"]["onlyPostsNewerThan"] == "2026-11-05T20:03:00"
-         and inputs["bp-weekly-sat-facebook"]["onlyPostsNewerThan"] == "2026-11-05T20:03:00"
+         "each of the four reads starts every page's tasks; stories are read once a day, by the last"),
+        (inputs[f"bp-busy-{share_of({'url': hall})}-facebook"]["onlyPostsNewerThan"] == "2026-11-05T17:00:00"
          and inputs["bp-busy-facebook"]["onlyPostsNewerThan"] == "2026-11-11T14:30:00"
-         and store["days-began"] == {"at": "2026-11-05T21:03:00+00:00"},
-         "each day's first read reaches back to the last weekly check; the busy list to its own last read"),
-        (sorted(deleted) == ["/actor-tasks/bp-weekly-facebook", "/schedules/bp-busy-930am", "/schedules/bp-weekly"]
+         and len({n for n in inputs if "more" in n} & {a["actorTaskId"] for a in schedules["bp-busy-8"]["actions"]}) == len({n for n in inputs if "more" in n}),
+         "a share's first read reaches a week back; the busy pages' own task to its last read"),
+        (sorted(deleted) == ["/actor-tasks/bp-weekly-facebook", "/schedules/bp-busy-7pm", "/schedules/bp-busy-930am", "/schedules/bp-weekly"]
          and {"bp-weekly-search", "bp-dig-facebook", "bp-monthly-places"} <= set(tasks) and "bp-monthly-places" in schedules,
-         f"the Thursday read's schedule and read task, and the 9:30am busy schedule, are deleted; one with a run no check has read is kept; the dig's "
+         f"schedules and a read task the list no longer has are deleted; one with a run no check has read is kept; the dig's "
          f"and the accounts' are never touched: {deleted}"),
     ]
 

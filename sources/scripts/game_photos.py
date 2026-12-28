@@ -148,7 +148,7 @@ def social_posts(since, entries):
         if not name.startswith(("bp-busy-", "bp-weekly-")) or not name.endswith(("facebook", "instagram")):
             continue
         kind = name.rsplit("-", 1)[1]
-        for r in social.api("GET", f"/actor-tasks/{task['id']}/runs?desc=true&limit=30")["data"]["items"]:
+        for r in social.api("GET", f"/actor-tasks/{task['id']}/runs?desc=true&limit=60")["data"]["items"]:
             ended = r.get("finishedAt")
             if r["status"] != "SUCCEEDED" or not ended or datetime.fromisoformat(ended.replace("Z", "+00:00")) < since:
                 continue
