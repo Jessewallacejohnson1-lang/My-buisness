@@ -209,7 +209,15 @@ def enamel(im, rim=0.004, body=0.02, depth=0.12, groove=0.45, diffuse=1.0, shade
     # and little shine: shaded all over they go grey, and shine reads as white specks
     thick = np.clip((blur(al, n * 0.008) - 0.45) / 0.35, 0, 1)
     lit = 1 + (np.clip(lit, 0.45, 1.4) - 1) * (0.35 + 0.65 * thick)
-    out = np.clip(rgb * lit[..., None], 0, 1)
+    # white stays white: shaded, a white outline goes grey and its edge black (CSB's and SJU's, 2026-12-27). `thick`
+    # reads the silhouette alone, so it never guarded white inside a logo. A pixel half white, where white meets a
+    # colour, is guarded by its white share.
+    lo = np.asarray(base, float).min(-1) / 255
+    white = np.clip((med.min(-1) - 0.70) / 0.18, 0, 1) * np.clip((0.16 - np.ptp(med, axis=-1)) / 0.08, 0, 1)
+    beside = np.asarray(Image.fromarray((white * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)), float) / 255
+    white = np.maximum(white, beside * lo)[..., None]
+    lit = np.where(lit < 1, 1 - (1 - lit) * (1 - white[..., 0]), lit)
+    out = np.clip((rgb * (1 - white) + np.asarray(base, float) / 255 * white) * lit[..., None], 0, 1)
     ndh = np.clip(N @ H, 0, None)
     spec = sharp * np.clip(ndh ** 220 - H[2] ** 220, 0, None) / (1 - H[2] ** 220) \
         + broad * np.clip(ndh ** 14 - H[2] ** 14, 0, None) / (1 - H[2] ** 14)
@@ -613,6 +621,17 @@ def selftest():
     assert lit[43, 100, :3].sum() > lit[100, 100, :3].sum() > lit[157, 100, :3].sum(), 'lit from above'
     assert np.abs(lit[140, 100, :3] - [200, 40, 40]).max() <= 2, 'a flat area keeps its colour'
     assert lit[41, 100, 1] > 40, 'no dark rim pulled in from under the transparency'
+    # a letter outlined in white on a blue badge (CSB, SJU): the shine never greys the white or blackens its edge
+    pin = Image.new('RGBA', (2048, 2048), (0, 0, 0, 0))
+    for m, c in ((160, (15, 156, 215, 255)), (240, (255, 255, 255, 255)), (320, (187, 32, 55, 255))):
+        ImageDraw.Draw(pin).polygon([(m, m), (2048 - m, m + 90), (2048 - m, 2048 - m), (m, 1958 - m)], fill=c)
+    pin = pin.resize((512, 512), Image.LANCZOS)
+    was, now = np.asarray(pin, float)[..., :3], np.asarray(enamel(pin), float)[..., :3]
+    own = was.min(-1) > 250
+    assert own.sum() > 20000 and now[own].min() >= 245, f'white stays white under the shine: {now[own].min()}'
+    half = (was.min(-1) > 150) & ~own
+    assert (now[half].min(-1) > was[half].min(-1) - 60).all(), 'no dark thread where white meets a colour'
+    assert np.abs(now - was)[was[..., 0] == 187].max() > 40, 'the colours are still lit'
     g = np.zeros((512, 512)); g[50, 100:160] = 1; g[300:303, 300:303] = 1   # an edge's line, and a tick
     g = no_ticks(g, 512)
     assert g[50, 100:160].all() and not g[300:303, 300:303].any(), 'a lone glint goes, a line of light stays'
