@@ -1596,8 +1596,10 @@ struct CommunityAPI {
         try Supabase.decode(await db.rpc("list_held"))
     }
 
+    /// Every waiting Group with its starter, newest first (`list_held_groups`, BP app break-it 56). Admin only;
+    /// anyone else gets none.
     func getPendingClubs() async throws -> [ClubRow] {
-        try Supabase.decode(await db.rest("clubs", [("select", "*"), ("status", "eq.pending"), ("order", "created_at.desc")]))
+        try Supabase.decode(await db.rpc("list_held_groups"))
     }
 
     /// Reported Events still up, newest report first (town-feed 22). Admin only; anyone else gets none.

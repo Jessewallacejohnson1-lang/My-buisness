@@ -34,6 +34,9 @@ struct ClubRow: Codable, Identifiable, Hashable {
     var kind: String? = nil
     var kind2: String? = nil
     var `private`: Bool? = nil
+    /// Who started it, first name and photo, as `list_held_groups` sends them to the admin, also for a starter the
+    /// admin can't find (BP app break-it 56). Nil from any other read, and when their account is gone.
+    var starter: ReviewPoster? = nil
 
     /// Its page as the Review queue opens it: what the row holds, still waiting, with nobody in it as far as the
     /// reviewer is told, so the page shows its picture, Kinds and About and nothing to join.
