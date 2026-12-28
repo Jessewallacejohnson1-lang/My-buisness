@@ -52,9 +52,8 @@ struct YouButton: View {
 
     /// Switched to your Place: its picture (business-accounts 14).
     private var place: PostingAs? {
-        guard let owner, let search,
-              owner.youShows(places: search.items, placesLoaded: search.placesLoaded) != .profile else { return nil }
-        return owner.postingAs(places: search.items)
+        guard let owner, let search else { return nil }
+        return owner.pageAs(places: search.items, placesLoaded: search.placesLoaded)
     }
 
     @ViewBuilder private var face: some View {

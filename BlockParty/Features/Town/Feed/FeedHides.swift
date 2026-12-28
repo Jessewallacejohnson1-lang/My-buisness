@@ -80,6 +80,16 @@ final class FeedHides {
         blockedIDs.contains(post.poster.id) || isHidden(id: post.id, host: "")
     }
 
+    /// A row of a list that isn't the Town feed's own (Community stories).
+    func isHidden(_ item: TownFeedItem) -> Bool {
+        switch item {
+        case .event(let card), .again(let card, _): isHidden(card)
+        case .news(let news): isHidden(id: news.id, host: news.place)
+        case .post(let post): isHidden(post)
+        default: false
+        }
+    }
+
     func blockChanged(_ id: String, _ blocked: Bool) {
         if blocked { blockedIDs.insert(id) } else { blockedIDs.remove(id) }
     }

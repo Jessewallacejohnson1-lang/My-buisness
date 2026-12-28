@@ -288,8 +288,8 @@ struct MainTabsView: View {
             if let tab = Tab(rawValue: left.tab) { _tabs = State(initialValue: TabSelection(tab)) }
         }
         // DEBUG `-profile-settings`: your Profile and Settings over it on the stack from the first frame, as a page put
-        // back is (`ProfileView` holds Settings' page).
-        if ProfileView.debugSettings() {
+        // back is.
+        if SettingsPage.debugSettings() {
             session.opener.open(.profile)
             session.opener.push(SettingsRoute())
         }
@@ -577,7 +577,7 @@ struct MainTabsView: View {
                                     town: { townFeed.events }, name: { YouPage.firstName(Interests.displayName()) })
         PostOutbox.shared.check(sent, button: reveal, lines: lines, ask: { await api.checkNewPost(sent.id) }) {
             async let photo: Void = PostOutbox.photoReady(sent)
-            await townFeed.reload()
+            await townFeed.reload(for: sent.id)
             await photo
         }
     }

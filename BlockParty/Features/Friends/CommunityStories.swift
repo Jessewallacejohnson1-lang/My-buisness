@@ -105,9 +105,15 @@ final class CommunityPosts {
 struct CommunityStoriesList: View {
     let model: CommunityStories
     @Environment(RealLifeActions.self) private var actions
+    @Environment(TownFeed.self) private var feed: TownFeed?
+
+    /// Less what you hid, muted or deleted since the read, as in the Town feed.
+    private var items: [TownFeedItem]? {
+        model.items?.filter { !(feed?.hides.isHidden($0) ?? false) }
+    }
 
     var body: some View {
-        PageRead(kept: model.items.map { !$0.isEmpty }, failed: model.failed, retry: read,
+        PageRead(kept: items.map { !$0.isEmpty }, failed: model.failed, retry: read,
                  empty: PageNote(title: "No Community stories yet")) {
             // The Town feed's own skeleton of a card (never a spinner).
             VStack(spacing: TownFeedMetric.cardGap) {
@@ -120,7 +126,11 @@ struct CommunityStoriesList: View {
             .shimmering()
             .accessibilityLabel("Loading Community stories")
         } content: {
-            TownFeedColumn(items: model.items ?? [], entrance: false)
+            TownFeedColumn(items: items ?? [], entrance: false)
+                // One taken out folds into its Undo line, then away, as in Town.
+                .animation(Motion.sheet, value: feed?.hides.undo)
+                .animation(Motion.sheet, value: feed?.hides.gone)
+                .animation(Motion.sheet, value: feed?.hides.mutedNames)
         }
         // On every visit: the tab stays built and now opens here (BP app friends 30), so a plain task read once.
         .visitTask { await read() }

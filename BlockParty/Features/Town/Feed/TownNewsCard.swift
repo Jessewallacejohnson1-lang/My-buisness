@@ -14,7 +14,7 @@
 //  town-feed 86).
 //
 //  In the Town feed itself it is Nextdoor's local news card (BP app news 02, round 3 of
-//  `references/news-small-big/`): a white card on the grey band, the place's logo, name and "News · 2d", the
+//  `references/news-small-big/`): a white card, the place's logo, name and "News · 2d", the
 //  headline, then its post's own photo edge to edge with the place's name on it (large), else its short line
 //  (small); under them a post's heart and comment pills and share (comments: news 03). Liked keeps the photo or
 //  white card.
@@ -65,7 +65,7 @@ struct TownNewsCard: View {
     var body: some View {
         Group {
             if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
-            else if nextdoor { bandCard } else { classic }
+            else if nextdoor { newsroomCard } else { classic }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // Only while it's on screen does a heart the server turns back shake here.
@@ -111,12 +111,13 @@ struct TownNewsCard: View {
             .compactMap { $0 }.joined(separator: ". ")
     }
 
-    /// Nextdoor's local news card on the feed's grey band (news 02). The words and photo open it on a tap, not a
+    /// Nextdoor's local news card (news 02), on the paper with the post card's edge and shadow (Jesse, 2026-12-28: no grey
+    /// round it). The words and photo open it on a tap, not a
     /// button, as a small Event row does, so the heart and share in its row keep their own taps.
-    private var bandCard: some View {
+    private var newsroomCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                bandHeader
+                newsroomHeader
                 Text(news.headline)
                     .font(.sansSemibold(17))
                     .lineHeight(.multiple(factor: NewsCardMetric.headlineLine))
@@ -149,17 +150,26 @@ struct TownNewsCard: View {
                     Button("Open \(news.place)") { opener?.open(row) }
                 }
             }
-            bandRow
+            actionRow
                 .padding(.top, NewsCardMetric.rowTop)
         }
         .padding(.horizontal, NewsCardMetric.side)
         .padding(.top, NewsCardMetric.top)
         .padding(.bottom, NewsCardMetric.bottom)
-        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous))
+        // The shadow is the card's alone: on the whole view, its logo and words cast one too.
+        .background {
+            RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
+                .fill(Hue.surface)
+                .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2,
+                        y: PostCardMetric.shadowY)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
+                .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
+        }
         .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
                                story: { Self.story(news) }))
-        .padding(TownFeedMetric.cardInset)
-        .background(Hue.fill)
+        .padding(.horizontal, inset)
         .accessibilityIdentifier(news.large ? "news-card-large" : "news-card-small")
     }
 
@@ -207,7 +217,7 @@ struct TownNewsCard: View {
     /// The Strip: the row, the words, then the day and where it was posted (the mock's measures, `PostCardMetric`).
     private var strip: some View {
         VStack(alignment: .leading, spacing: 0) {
-            bandRow
+            actionRow
                 .padding(.top, PostCardMetric.rowTop)
             postWords()
                 .padding(.top, PostCardMetric.wordsTop)
@@ -245,7 +255,7 @@ struct TownNewsCard: View {
 
     // MARK: - With no photo (post-card 03)
 
-    /// A neighbour's no-photo post (`FeedPostCard`): edge to edge, the header, the words, the row, the grey band.
+    /// A neighbour's no-photo post (`FeedPostCard`): edge to edge, the header, the words, the row, the thin line.
     private var textPost: some View {
         VStack(alignment: .leading, spacing: 0) {
             textPostHeader
@@ -253,12 +263,9 @@ struct TownNewsCard: View {
             postWords(named: false)
                 .padding(.horizontal, FeedPostCard.Metric.side)
                 .padding(.top, FeedPostCard.Metric.wordsTop)
-            bandRow
+            actionRow
                 .padding(.horizontal, FeedPostCard.Metric.rowSide)
-            Rectangle()
-                .fill(Hue.fill)
-                .frame(height: FeedPostCard.Metric.band)
-                .accessibilityHidden(true)
+            FeedLine()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
@@ -341,11 +348,11 @@ struct TownNewsCard: View {
 
     /// Its place's logo (never its cover, town-feed 40), else its first letter; its name and "News · 2d". A tap on them
     /// opens the place's page, as on the no-photo post (Jesse, 2026-12-19, `references/news-card-deals/`).
-    private var bandHeader: some View {
+    private var newsroomHeader: some View {
         let row = placeTarget
         return HStack(spacing: 0) {
             Button(action: openPlace) {
-                bandHeaderFace.contentShape(Rectangle())
+                newsroomHeaderFace.contentShape(Rectangle())
             }
             .buttonStyle(.press(.squish))
             .allowsHitTesting(row != nil)
@@ -355,7 +362,7 @@ struct TownNewsCard: View {
         }
     }
 
-    private var bandHeaderFace: some View {
+    private var newsroomHeaderFace: some View {
         HStack(spacing: NewsCardMetric.markGap) {
             HostMarkDisc(picture: news.picture?.kind == .logo ? news.picture : nil,
                          name: news.place.isEmpty ? "News" : news.place, size: NewsCardMetric.mark)
@@ -376,7 +383,7 @@ struct TownNewsCard: View {
 
     /// A post's row (like-comment-share): the heart pill, signed in only, the comment pill (BP app news 03) and the bare
     /// share.
-    private var bandRow: some View {
+    private var actionRow: some View {
         FeedEventCardActionRow(
             kind: .posting,
             commentCount: CommentThread.existing(news.id)?.count ?? news.comments,

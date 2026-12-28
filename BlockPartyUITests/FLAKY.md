@@ -10,6 +10,10 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-28 · `NewsPostPillUITests.testTheLineUnderTheWordsOpensThePost` ("Not hittable" on the posted line at
+  y 712, then "a tap on the posted line didn't open the post" on its second try) · red in one `xc.sh test` on the Mac
+  (BP app break-it 62, which changed only the Group chat's Block; 2127 passed), then its class 3 of 3 green alone ·
+  cause not found; a guess: the `-feed-scrolled-y` jump missing, as the photo test's Fixed line below
 - 2026-12-28 · `NeighbourPostCardUITests.testADoubleTapHeartsAndATapOpensThePhotos` ("a double tap didn't heart the
   post") and `OnboardingNextBarTests.testNextBarHoldsStillOnEveryStep` (the bar 2.5 pt low on step 1) · each red, then
   green on its second try in one `xc.sh test` on the Mac (BP app inside-cards 48's Ship after merging main 00efcdff; the

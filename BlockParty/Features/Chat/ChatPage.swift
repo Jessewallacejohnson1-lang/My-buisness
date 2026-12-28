@@ -170,8 +170,12 @@ struct ChatPage: View {
         #if DEBUG
         .onAppear { if let draft = LaunchFlags.value(.chatDraft) { words = draft } }
         #endif
-        // A Group page's chat tab has no bar: there Block asks on the page.
-        .modifier(BlockChatQuestion(blocking: $blocking, here: tab != nil, block: block))
+        // The Group page's ••• asked "Block Marlene?" and heard Block.
+        .onChange(of: tab?.blocked.wrappedValue?.id) { _, _ in
+            guard let person = tab?.blocked.wrappedValue else { return }
+            tab?.blocked.wrappedValue = nil
+            block(person)
+        }
         // The Group page's ••• asked "Leave this chat?" and heard Leave.
         .onChange(of: tab?.leaving.wrappedValue) { _, leaving in
             guard leaving == true else { return }
@@ -217,6 +221,11 @@ struct ChatPage: View {
         .person(person, message: "To report one message, hold it.", blocked: { thread?.dropMessages(from: person.id) }) {
             try await CommunityAPI(.app).reportPerson(person.id, reason: $0)
         }
+    }
+
+    /// Block asks from the ••• at the top: the chat bar's, or, in a Group page's tab, the page's (break-it 62).
+    private func ask(block person: Neighbor) {
+        if let tab { tab.blocking.wrappedValue = person } else { blocking = person }
     }
 
     private func block(_ person: Neighbor) {
@@ -295,7 +304,7 @@ struct ChatPage: View {
             items.append(ChatHeldItem(title: "Report", icon: "flag", red: true) { reporter?.asking = reportAsk(message, id: id) })
         }
         if !mine, isGroup, let sender = held.sender {
-            items.append(ChatHeldItem(title: "Block \(sender.firstName)", icon: "hand.raised", red: true) { blocking = sender })
+            items.append(ChatHeldItem(title: "Block \(sender.firstName)", icon: "hand.raised", red: true) { ask(block: sender) })
         }
         return items
     }
@@ -367,7 +376,7 @@ struct ChatPage: View {
                                         why: goingCard != nil ? LeaveChatQuestion.stillGoing
                                             : clubID != nil ? LeaveChatQuestion.stillInGroup : nil,
                                         leave: leave))
-            .modifier(BlockChatQuestion(blocking: $blocking, here: true, block: block))
+            .modifier(BlockChatQuestion(blocking: $blocking, block: block))
             .padding(.trailing, ChatMetric.pencilTrail)
         }
         .frame(height: ChatMetric.backMid * 2)
@@ -429,7 +438,7 @@ struct ChatPage: View {
         if current?.request == true, let current {
             ChatRequestBar(chat: current, name: others.first?.firstName ?? "") { done in
                 if done { close() }
-            } block: { blocking = others.first }
+            } block: { if let person = others.first { ask(block: person) } }
         } else if current?.waiting == true {
             Text("Sent as a request. You can write more once \(others.first?.firstName ?? "they") accepts.")
                 .appleFont(13)
@@ -790,6 +799,10 @@ struct ChatTab {
     let close: () -> Void
     /// The page's ••• asked "Leave this chat?" and heard Leave: the chat leaves, and sets it back.
     let leaving: Binding<Bool>
+    /// Who a held message's Block asks about: the page's ••• asks (break-it 62).
+    let blocking: Binding<Neighbor?>
+    /// The page's ••• heard Block: the chat blocks them, and sets it back.
+    let blocked: Binding<Neighbor?>
     let hello: ChatHello
 }
 
@@ -814,11 +827,10 @@ struct LeaveChatQuestion: ViewModifier {
     }
 }
 
-/// "Block Marlene?" in Apple's list (BP app break-it 42), from the chat bar's •••, whichever of the •••, a held
-/// message or the first message's card asked; `here` is false where another view asks it.
+/// "Block Marlene?" in Apple's list (BP app break-it 42), from the ••• at the top, whichever of the •••, a held
+/// message or the first message's card asked: the chat bar's, or a Group page's while its chat tab is up (break-it 62).
 struct BlockChatQuestion: ViewModifier {
     @Binding var blocking: Neighbor?
-    let here: Bool
     let block: (Neighbor) -> Void
     /// The last person asked about, kept while the list fades so its words don't change.
     @State private var asked: Neighbor?
@@ -826,7 +838,7 @@ struct BlockChatQuestion: ViewModifier {
     func body(content: Content) -> some View {
         content
             .confirmationDialog("Block \((blocking ?? asked)?.firstName ?? "")?",
-                                isPresented: Binding { here && blocking != nil } set: { if !$0 { blocking = nil } },
+                                isPresented: Binding { blocking != nil } set: { if !$0 { blocking = nil } },
                                 titleVisibility: .visible, presenting: blocking) { person in
                 Button("Block", role: .destructive) { block(person) }
                 Button("Cancel", role: .cancel) {}

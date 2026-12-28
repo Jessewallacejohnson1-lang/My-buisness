@@ -831,6 +831,14 @@ final class PostOutbox {
     /// Picked up by New post as it opens.
     var back: Back?
 
+    /// Your post on its way, faded on top of Town: until the check's yes puts the post itself there in one step (a feed
+    /// read that lands first moves nothing), or until Review let it up while it waited. One you deleted never comes
+    /// back as its faded card.
+    func onItsWay(in feed: TownFeed) -> Sent? {
+        guard let sent, !feed.hides.hiddenIDs.contains(sent.id) else { return nil }
+        return sent.state == .posting || feed.post(sent.id) == nil ? sent : nil
+    }
+
     /// The check on a saved post (`ask`), and its answer on the Post button and the pill (backlog 64): a yes turns the +
     /// into its check, then the pill says the post's own line and offers to send it (backlog 72); a no shakes the +,
     /// and the pill says it didn't go up. `live`: the Town reads again, and the faded card goes once it has. `lines`

@@ -18,6 +18,8 @@ Read these first:
 ## Each flag
 
 1. **Keep or drop.** Drop it when the page doesn't back it up, when it is in the past, when it
+   is a look back at old news (a year in review, "Top Moments of 2026", a throwback: the game, award or opening it tells
+   happened weeks or months before it was posted; Jesse, 2026-12-28, BP app news 06), when it
    is a product, a standing menu, an ad or a business's how-to
    or sales post (a blog's news feed is mostly those), or when it repeats another flag (same
    thing, same day). Keep an event however far out it is: the writer hides it until its
@@ -59,7 +61,13 @@ Read these first:
      staff can go to ("Students in grades 6-8: you and your families are invited", a class's parent night): the writer
      shows it only to the school's followers (Jesse, 2026-12-21, BP app backlog 81). Never for what the school opens to
      everyone: a game, a concert, a play, an open house, a fundraiser. News: `category` (`announcement`, `road`, `school`,
-     `campus` or `business`). Both: `interest` (one id from the list, or null when none fits: a
+     `campus` or `business`), and `end`, the last day it is true and of use to a neighbour, whenever its words or its kind
+     give one (Jesse, 2026-12-28, BP app news 06): the feed takes it down that night. The day the page gives comes first, a
+     flyer's too ("sale ends Sunday"). "Today" or "tonight" is the day it was posted, "tomorrow" the day after, "this
+     weekend" that Sunday. A holiday's gifts, pies, deals and boxes end the day before the holiday, its hours on their last
+     day. A storm or crash with no day ends the day after it was posted. A shop's flavor or special of the week ends that
+     Saturday, or sooner when the shop closes for the season. Left out when nothing gives one (a result, an award, a new
+     product, a price that stays): it shows for a week. Never a guess, and never the day something starts. Both: `interest` (one id from the list, or null when none fits: a
      taco night is `dining`, a new latte `coffee`, a road closure null; the Town feed shows News to
      the neighbours who picked it first, town-feed 35), and `blurb` in plain words. An Event's
      `blurb` is its Event page's About: 2 to 4 sentences, about 300 to 500 characters (1,000 characters at most), that
