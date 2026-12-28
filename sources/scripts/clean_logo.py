@@ -55,7 +55,7 @@ def process(live, ex=None):
     box = boxed(live)
     im, k = live, 1.0
     if max(live.size) < SMALL:
-        big = x4(live) if ex.get("white") or box else x4_apart(live)  # on white at 4x and cut: its white inside stays
+        big = x4(live) if ex.get("white") or box else logo.x4_apart(live)  # on white at 4x and cut: its white inside stays
         if big is None:
             done.append(f"not drawn at 4x: under {SMALL} px ({max(live.size)}), and no Real-ESRGAN here")
         else:
@@ -107,7 +107,8 @@ def process(live, ex=None):
     if s < 1:
         im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
     detail = max(im.size)  # its long side before any plain stretch (a 4x counts as drawn)
-    bare = im if ex.get("clean") is False else keeping_white(im)
+    # only an edge we cut has a rim to clean: a file its owner cut out keeps its pale outline as drawn (2026-12-27)
+    bare = keeping_white(im) if ex.get("clean", cut) else im
     if max(bare.size) < OUT:
         s = OUT / max(bare.size)
         bare = bare.resize((round(bare.width * s), round(bare.height * s)), Image.LANCZOS)
@@ -129,34 +130,6 @@ def x4(im):
     """Real-ESRGAN's 4x of the logo on white, as RGBA (logo.x4); None with no engine here."""
     big = logo.x4(logo.on_white(im))
     return big and big.convert("RGBA")
-
-
-def x4_apart(im):
-    """A small file already cut out, drawn at 4x without losing its silhouette: its colour (bled under the
-    see-through) and its alpha (as a grey picture) each drawn at 4x, then put together. No cut: on white then cut took
-    Lake Forest's white outlines and filled Minneapolis North's ring (game-card 25)."""
-    colour = x4(bleed(im))
-    if colour is None:
-        return None
-    grey = im.getchannel("A")
-    alpha = x4(Image.merge("RGBA", (grey, grey, grey, Image.new("L", im.size, 255)))).convert("L")
-    return Image.merge("RGBA", (*colour.split()[:3], alpha))
-
-
-def bleed(im):
-    """The colour under the see-through pixels: each takes the colour of the ink nearest it, widening until every
-    pixel has one, so a 4x of the colour draws no dark or white rim along the logo's edge."""
-    a = np.asarray(im.convert("RGBA"), np.float32) / 255
-    al, rgb = a[..., 3], a[..., :3].copy()
-    have = al > 0.02
-    for s in (1, 2, 4, 8, 16, 32, 64):
-        if have.all():
-            break
-        w = logo.blur(al, s)
-        fill = np.stack([logo.blur(a[..., c] * al, s) for c in range(3)], -1) / np.maximum(w, 1e-6)[..., None]
-        new = ~have & (w > 1e-4)
-        rgb[new], have = fill[new], have | new
-    return Image.fromarray((np.clip(rgb, 0, 1) * 255).round().astype(np.uint8), "RGB").convert("RGBA")
 
 
 def ring(im):

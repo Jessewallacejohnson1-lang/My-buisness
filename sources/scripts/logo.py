@@ -136,6 +136,7 @@ def clean(im, up=1.0, keep=False):
        white in a small letter's hole. A logo keeping white (keep) is cleaned along its cut
        edge only, so its own white fill and the seam around it stay.
     2. Pale specks standing alone (a few light pixels with no ink near) go.
+       (`keep='own'`: a file its owner cut out has no cut to clean: its pale outline is drawn, so 1 and 2 don't run)
     3. A small file stretched up (`up` times) has its stair-stepped edge smoothed and pulled
        back to a crisp line; a hairline too thin for that keeps its own edge."""
     a = np.asarray(im.convert('RGBA'), float) / 255
@@ -145,13 +146,13 @@ def clean(im, up=1.0, keep=False):
     C, W = ink(rgb, al)
     t, res = thinned(rgb, C)
     where = near_edge if keep else al > 0
-    fringe = where & (W > 0.002) & ((1 - C).max(-1) > 0.15) & (lum(rgb) > lum(C) + 0.04) & (al > 0) & (res < 0.10)
+    fringe = (keep != 'own') & where & (W > 0.002) & ((1 - C).max(-1) > 0.15) & (lum(rgb) > lum(C) + 0.04) & (al > 0) & (res < 0.10)
     al = np.where(fringe, al * t, al)
     rgb = np.where(fringe[..., None], C, rgb)
     solid = al > 0.5
     # (pale specks only, the leftovers of a white or faint grey page: a dark dot is a period,
     # and HHAIRBY.HANNA's sits alone between letter-spaced capitals)
-    core = solid & (lum(rgb) > 0.7) & (box(solid, 4) < 14) & (box(solid, 4) == box(solid, 9))
+    core = (keep != 'own') & solid & (lum(rgb) > 0.7) & (box(solid, 4) < 14) & (box(solid, 4) == box(solid, 9))
     al = np.where((blur(core.astype(float), 1.0) > 0.05) & (box(solid, 9) < 14), 0, al)
     if up > 1.3:
         tight = np.clip((blur(al, 0.45 * up) - 0.5) * min(1.4 * up, 6.0) + 0.5, 0, 1)
@@ -208,10 +209,11 @@ def enamel(im, rim=0.004, body=0.02, depth=0.12, groove=0.45, diffuse=1.0, shade
     # thin strokes (small text, hairlines, a badge's white letters) take a third of the shade
     # and little shine: shaded all over they go grey, and shine reads as white specks
     thick = np.clip((blur(al, n * 0.008) - 0.45) / 0.35, 0, 1)
-    lit = 1 + (np.clip(lit, 0.45, 1.4) - 1) * (0.35 + 0.65 * thick)
-    # white stays white: shaded, a white outline goes grey and its edge black (CSB's and SJU's, 2026-12-27). `thick`
-    # reads the silhouette alone, so it never guarded white inside a logo. A pixel half white, where white meets a
-    # colour, is guarded by its white share.
+    # ... and so does a thin stroke inside the logo, from colour edge to colour edge: yellow letters on a band went brown
+    inside = thick * np.clip((blur(1 - edge, n * 0.008) - 0.30) / 0.35, 0, 1)
+    lit = 1 + (np.clip(lit, 0.45, 1.4) - 1) * (0.35 + 0.65 * inside)
+    # white stays white: shaded, a white outline goes grey and its edge black (CSB's and SJU's, 2026-12-27). A pixel
+    # half white, where white meets a colour, is guarded by its white share.
     lo = np.asarray(base, float).min(-1) / 255
     white = np.clip((med.min(-1) - 0.70) / 0.18, 0, 1) * np.clip((0.16 - np.ptp(med, axis=-1)) / 0.08, 0, 1)
     beside = np.asarray(Image.fromarray((white * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)), float) / 255
@@ -254,14 +256,48 @@ def grow(m):
     return g
 
 
+def labels(mask):
+    """Each 4-connected part of mask numbered from 1 in reading order (0 off it), and how many. By runs: a pixel-by-pixel
+    flood took most of a logo's time."""
+    h, w = mask.shape
+    d = np.diff(np.pad(mask.astype(np.int8), ((0, 0), (1, 1))), axis=1)
+    ys, starts = np.nonzero(d == 1)
+    ends = np.nonzero(d == -1)[1]
+    up = list(range(len(ys)))
+
+    def root(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+    first = np.searchsorted(ys, np.arange(h + 1)).tolist()
+    s, e = starts.tolist(), ends.tolist()
+    for y in range(1, h):
+        a, b = first[y - 1], first[y]
+        while a < first[y] and b < first[y + 1]:
+            if s[a] < e[b] and s[b] < e[a]:
+                p, q = root(a), root(b)
+                up[max(p, q)] = min(p, q)
+            if e[a] < e[b]:
+                a += 1
+            else:
+                b += 1
+    roots = [root(i) for i in range(len(up))]
+    number = {r: n for n, r in enumerate(sorted(set(roots)), 1)}
+    out = np.zeros(h * w + 1, np.int32)  # each run's number added at its start and taken off after its end
+    n = np.array([number[r] for r in roots], np.int32)
+    np.add.at(out, ys * w + starts, n)
+    np.add.at(out, ys * w + ends, -n)
+    return out.cumsum()[:-1].reshape(h, w), len(number)
+
+
 def outside(mask):
     """The part of mask joined to the image's edge."""
-    im = Image.fromarray(np.where(mask, 255, 0).astype(np.uint8)).copy()  # fromarray is read-only
-    h, w = mask.shape
-    for x, y in [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]:
-        if im.getpixel((x, y)) == 255:
-            ImageDraw.floodfill(im, (x, y), 128)
-    return np.asarray(im) == 128
+    lab, n = labels(mask)
+    edge = np.zeros(n + 1, bool)
+    edge[np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])] = True
+    edge[0] = False
+    return edge[lab]
 
 
 def held_fill(white):
@@ -283,13 +319,9 @@ def held_fill(white):
 
 def parts_of(mask):
     """Each 4-connected part of mask."""
-    im = Image.fromarray(np.where(mask, 255, 0).astype(np.uint8)).copy()
-    for y, x in zip(*np.nonzero(mask)):
-        if im.getpixel((int(x), int(y))) == 255:
-            ImageDraw.floodfill(im, (int(x), int(y)), 128)
-            part = np.asarray(im) == 128
-            im.paste(0, mask=Image.fromarray(part))
-            yield part
+    lab, n = labels(mask)
+    for i in range(1, n + 1):
+        yield lab == i
 
 
 def white_of(rgb):
@@ -367,11 +399,47 @@ def cut(im, keep=False, box=None, hull=0):
     return Image.fromarray((np.dstack([np.clip(rgb, 0, 1), a]) * 255).round().astype(np.uint8), 'RGBA')
 
 
+def see_through(im):
+    """Their file is cut out already: a real part of it, and much of its border, is see-through. Its own silhouette is
+    the truth, so it is never cut again."""
+    a = np.asarray(im.convert('RGBA'))[..., 3] < 16
+    return bool(a.mean() > .03 and np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]).mean() > .3)
+
+
+def bleed(im):
+    """The colour under the see-through pixels: each takes the colour of the ink nearest it, widening until every
+    pixel has one, so a 4x of the colour draws no dark or white rim along the logo's edge."""
+    a = np.asarray(im.convert('RGBA'), np.float32) / 255
+    al, rgb = a[..., 3], a[..., :3].copy()
+    have = al > 0.02
+    for s in (1, 2, 4, 8, 16, 32, 64):
+        if have.all():
+            break
+        w = blur(al, s)
+        fill = np.stack([blur(a[..., c] * al, s) for c in range(3)], -1) / np.maximum(w, 1e-6)[..., None]
+        new = ~have & (w > 1e-4)
+        rgb[new], have = fill[new], have | new
+    return Image.fromarray((np.clip(rgb, 0, 1) * 255).round().astype(np.uint8), 'RGB').convert('RGBA')
+
+
+def x4_apart(im):
+    """A small file already cut out, drawn at 4x without losing its silhouette: its colour (bled under the
+    see-through) and its alpha (as a grey picture) each drawn at 4x, then put together. No cut: on white then cut took
+    Lake Forest's white outlines and filled Minneapolis North's ring (game-card 25)."""
+    colour = x4(on_white(bleed(im)))
+    if colour is None:
+        return None
+    grey = im.getchannel('A')
+    return Image.merge('RGBA', (*colour.split()[:3], x4(Image.merge('RGB', (grey, grey, grey))).convert('L')))
+
+
 def sharp(im, least=600):
     """A small file made crisp: Real-ESRGAN (its anime model, made for flat art) draws it at 4x, so the edges stop
     going soft when the wall blows it up. Their drawing, not a redraw: every shape and colour stays (checked by eye
     2026-11-07 on the eight softest). Unchanged with no engine here (x4)."""
-    big = x4(on_white(im)) if min(im.size) < least else None
+    if min(im.size) >= least:
+        return im
+    big = x4_apart(im) if see_through(im) else x4(on_white(im))
     return big.convert('RGBA') if big else im
 
 
@@ -496,15 +564,24 @@ def make(src, o=None):
         im = im.crop((round(l * im.width), round(t * im.height), round(r * im.width), round(b * im.height)))
     if o.get('photo'):
         return shipped(im, photo=True)
+    page = on_white(im).convert('RGB').getextrema()
+    if min(low for low, _ in page) > 235:
+        raise ValueError('nothing left after the cut: a logo drawn in white')
     im = sharp(im)
     im.thumbnail((1024, 1024), Image.LANCZOS)  # twice the 512 px it ships at is plenty: a 2500 px crest took 6 minutes to cut
-    out = cut(im, o.get('keep', False), o.get('keep_box'))
+    # white the logo draws is the logo (2026-12-27: all white went, so eyes, teeth, words and outlines were holes): a
+    # file already cut out keeps its own silhouette, and one on a white page loses the page and its letters' holes only
+    keep = o.get('keep', True)
+    if keep and see_through(im):
+        out, keep = im, 'own'
+    else:
+        out = cut(im, keep, o.get('keep_box'))
     if not out.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox():
         raise ValueError('nothing left after the cut: a logo drawn in white')
     if o.get('trim', True):
         f = scale(out, WALL)
         out = fine_print(out, small=PT5 / f, wide=PT5 * 1.5 / f) or out
-    bare = fit_image(out, WALL, keep=o.get('keep', False) or bool(o.get('keep_box')))
+    bare = fit_image(out, WALL, keep=keep or bool(o.get('keep_box')))
     lit = bool(o.get('school')) and o.get('gloss', thin_share(bare) < .7)
     return shipped(enamel(bare) if lit else bare, bare)
 
@@ -584,6 +661,7 @@ def selftest():
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         _make_checks(tmp)
+        _white_checks(tmp)
     # a black ring with a white centre, anti-aliased onto white, on a white page
     ys, xs = np.mgrid[:64, :64]
     d = np.hypot(ys - 31.5, xs - 31.5)
@@ -782,6 +860,31 @@ def _make_checks(tmp):
         assert 'drawn in white' in str(e), e
     sign = Image.open(io.BytesIO(photo.pin))
     assert sign.size == (256, 256) and photo.hue is not None, 'a photo of their sign: a pin of the whole picture'
+
+
+def _white_checks(tmp):
+    """White the logo draws stays, whoever cut the file; only the page goes (2026-12-27: a ball's eyes, a pipe's words
+    and a cat were holes, a grey outline was eaten, and pale colours by a dark line got dotted lines)."""
+    for page in ((0, 0, 0, 0), (255, 255, 255, 255)):
+        src = Image.new('RGBA', (2400, 2400), page)
+        d = ImageDraw.Draw(src)
+        d.ellipse([200, 200, 2200, 2200], fill=(190, 192, 195, 255))     # a pale grey outline
+        d.ellipse([280, 280, 2120, 2120], fill=(20, 30, 90, 255))
+        d.ellipse([400, 400, 2000, 2000], fill=(130, 212, 232, 255))     # a pale sky, a dark line across it
+        d.rectangle([600, 1500, 1800, 1530], fill=(60, 50, 45, 255))
+        d.ellipse([800, 800, 1100, 1100], fill=(255, 255, 255, 255))     # an eye
+        src = src.resize((800, 800), Image.LANCZOS)
+        assert see_through(src) == (page[3] == 0)
+        src.save(tmp + '/ball.png')
+        got = np.asarray(make(tmp + '/ball.png').image, float)
+        ys, xs = np.nonzero(got[..., 3] > 128)
+        n = xs.max() - xs.min() + 1  # 2000 of the 2400 across
+        at = lambda x, y: got[round(ys.min() + (y - 200) / 2000 * n), round(xs.min() + (x - 200) / 2000 * n)]
+        assert at(950, 950).min() > 250, f'the eye stays white: {at(950, 950)}'
+        assert got[0, 0, 3] == 0 and np.abs(at(1200, 240)[:3] - [190, 192, 195]).max() < 12 and at(1200, 240)[3] > 240, \
+            f'the pale outline stays whole: {at(1200, 240)}'
+        sky = np.array([at(x, 1300) for x in range(600, 1800, 10)] + [at(x, 1470) for x in range(620, 1780, 10)])
+        assert np.abs(sky - [130, 212, 232, 255]).max() < 14, 'no ghost line in the sky beside a dark line'
 
 
 def _x4_checks():
