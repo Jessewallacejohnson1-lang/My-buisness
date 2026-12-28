@@ -1368,6 +1368,18 @@ test("event_picture says when it is only the place's cover, and never of a photo
   assert.equal(onCover.kind, 'photo', 'a build from before this still draws it');
   assert.equal(onCover.cover, true);
   assert.deepEqual(onCover.more.map((m) => m.url), ['https://x/more.webp'], "the Event page keeps the place's photos");
+  assert.equal(onCover.logo, undefined, 'no logo, none said');
+
+  // A cover brings its place's logo, for the small card (town-feed 102), signed out too.
+  await db.exec(`insert into public.place_photos (entry_id, url, source_url, position, kind, status) values
+      ('bar', 'https://x/bar.webp', 'https://bar.org/', 1, 'photo', 'live'),
+      ('bar', 'https://x/bar-logo.webp', 'https://bar.org/', 0, 'logo', 'live');`);
+  const band = await add('A band', 'bar');
+  await db.exec('set role anon');
+  const withLogo = await pic(band);
+  await db.exec('reset role');
+  assert.deepEqual([withLogo.url, withLogo.cover, withLogo.logo.url, withLogo.logo.kind],
+                   ['https://x/bar.webp', true, 'https://x/bar-logo.webp', 'logo'], 'the photo as before, and the logo beside it');
 
   const scene = await pic(await add('The Fall Play', 'hall'));
   assert.equal(scene.url, 'https://x/stage.webp');

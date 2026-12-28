@@ -391,6 +391,21 @@ def is_sport(e):
                                       e.get('location')) in SPORTS and not is_special(e))
 
 
+# Events Jesse took off photos: each stays the small card with its logo, on every date (BP app event-photos 37;
+# 2026-12-27, the Knights' breakfast: "opt out of the photo for this ... just have that icon instead"). Its place, a
+# word in its title, and words in its title or About, since two calendars list it under two titles.
+NO_PHOTO = (('church-jospehs-st', 'breakfast', 'knights of columbus'),)
+
+
+def no_photo(e):
+    """The morning's photo step (event_photos.py) never looks for a photo or a flyer for this Event: a sport
+    (is_sport), or one Jesse took off photos."""
+    title = (e.get('title') or '').lower()
+    text = f"{title} {(e.get('description') or '').lower()}"
+    return is_sport(e) or any(e.get('place_entry_id') == at and word in title and words in text
+                              for at, word, words in NO_PHOTO)
+
+
 def _q(s):
     return "'" + s.replace("'", "''") + "'"
 

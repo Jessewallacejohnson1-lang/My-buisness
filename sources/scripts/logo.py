@@ -359,6 +359,58 @@ def cut(im, keep=False, box=None, hull=0):
     return Image.fromarray((np.dstack([np.clip(rgb, 0, 1), a]) * 255).round().astype(np.uint8), 'RGBA')
 
 
+def drawn_white(im, lit=False):
+    """The share of a logo's own area that is solid white; `lit`: white the enamel may have shaded counts too."""
+    a = np.asarray(im.convert('RGBA'), np.float32) / 255
+    solid = a[..., 3] > .8
+    white = (a[..., :3].min(-1) > .6) & (np.ptp(a[..., :3], axis=-1) < .12) if lit else white_of(a[..., :3])
+    return float((white & solid).sum() / max(solid.sum(), 1))
+
+
+def cut_out(im):
+    """Did its owner cut this file out already? Most of its edge is clear, and what is drawn isn't one full white
+    square (Bad Habit's badge sits on one with a clear margin: that white is a page). A full square of colour is theirs,
+    its white too (the Church of Saint Joseph's white Joseph on black)."""
+    im = im.convert('RGBA')
+    a = alpha(im)
+    if (np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]) < .05).mean() <= .5:
+        return False
+    ys, xs = np.nonzero(a > .5)
+    if not len(ys):
+        return False
+    box = np.s_[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    white, n = white_of(np.asarray(im, np.float32)[..., :3][box] / 255), max(2, round(max(im.size) / 100))
+    rim = np.concatenate([white[n], white[-n - 1], white[:, n], white[:, -n - 1]])  # just inside its soft edge
+    return (a > .5)[box].mean() < .97 or rim.mean() < .5
+
+
+def as_drawn(im, own):
+    """`im` (sharpened, so back on white) with the see-through of `own`, its owner's cut-out file: nothing else goes."""
+    a = np.asarray(own.getchannel('A').resize(im.size, Image.LANCZOS), np.float32)[..., None] / 255
+    s = np.asarray(on_white(im).convert('RGB'), np.float32) / 255
+    rgb = np.clip((s - (1 - a)) / np.maximum(a, 1e-6), 0, 1)
+    return Image.fromarray((np.dstack([rgb, a]) * 255).round().astype(np.uint8), 'RGBA')
+
+
+def white_lost(theirs, shown, o=None):
+    """Does `shown`, a live logo, lack the white its owner drew? Only a file they cut out themselves can say: on a white
+    page nobody can tell the logo's white from the page's. `own: false` in its options says the white isn't wanted."""
+    o = o or {}
+    own = cropped(theirs.convert('RGBA'), o)
+    if o.get('own') is False or o.get('photo') or not cut_out(own):
+        return False
+    share = drawn_white(own)
+    return share > .05 and drawn_white(shown, lit=True) < share / 2
+
+
+def cropped(im, o):
+    """The logo's part of their picture (`crop`: left, top, right, bottom, as shares)."""
+    if not o.get('crop'):
+        return im
+    l, t, r, b = o['crop']
+    return im.crop((round(l * im.width), round(t * im.height), round(r * im.width), round(b * im.height)))
+
+
 def sharp(im, least=600):
     """A small file made crisp: Real-ESRGAN (its anime model, made for flat art) draws it at 4x, so the edges stop
     going soft when the wall blows it up. Their drawing, not a redraw: every shape and colour stays (checked by eye
@@ -477,26 +529,30 @@ def pin_png(im, photo=False):
 
 def make(src, o=None):
     """A logo as Search shows it, from their file at `src` and `o`, its flat.json entry: cropped (`crop`), sharpened,
-    cut (`keep`, `keep_box`), its fine print trimmed (`trim: false` keeps it), sized and cleaned. Only a school
+    cut (`keep`, `keep_box`; a file its owner cut out keeps the white they drew, unless `own: false`), its fine print trimmed (`trim: false` keeps it), sized and cleaned. Only a school
     (`school: true`) is lit, unless its strokes are thin (`gloss` forces either way; Joetown Burgers' crest, Jesse
     2026-10-19): every other logo ships flat (Jesse, 2026-12-10). A pin-only place gets the
     very same logo for its pin; `photo: true` (a picture of their sign) is kept whole."""
     o = o or {}
-    im = Image.open(src).convert('RGBA')
-    if o.get('crop'):  # the logo's part of their picture (left, top, right, bottom, as shares)
-        l, t, r, b = o['crop']
-        im = im.crop((round(l * im.width), round(t * im.height), round(r * im.width), round(b * im.height)))
+    im = theirs = cropped(Image.open(src).convert('RGBA'), o)
     if o.get('photo'):
         return shipped(im, photo=True)
     im = sharp(im)
     im.thumbnail((1024, 1024), Image.LANCZOS)  # twice the 512 px it ships at is plenty: a 2500 px crest took 6 minutes to cut
     out = cut(im, o.get('keep', False), o.get('keep_box'))
+    # Joetown's white disc has no line round it, so the cut took it for the page and the app's shadow showed through the
+    # holes (Jesse, 2026-12-27: "It's supposed to have that white inside"; BP app logo-cutouts 12)
+    own = o.get('own') is not False and cut_out(theirs) and drawn_white(theirs) - drawn_white(out) > .01
+    wall = WALL
+    if own:  # sized by its ink as every logo is, not by the white it keeps
+        ink, out = alpha(out).sum(), as_drawn(im, theirs)
+        wall *= float(alpha(out).sum() / max(ink, 1))
     if not out.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox():
         raise ValueError('nothing left after the cut: a logo drawn in white')
     if o.get('trim', True):
-        f = scale(out, WALL)
+        f = scale(out, wall)
         out = fine_print(out, small=PT5 / f, wide=PT5 * 1.5 / f) or out
-    bare = fit_image(out, WALL, keep=o.get('keep', False) or bool(o.get('keep_box')))
+    bare = fit_image(out, wall, keep=None if own else o.get('keep', False) or bool(o.get('keep_box')))
     lit = bool(o.get('school')) and o.get('gloss', thin_share(bare) < .7)
     return shipped(enamel(bare) if lit else bare, bare)
 
@@ -576,6 +632,7 @@ def selftest():
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         _make_checks(tmp)
+        _own_white_checks(tmp)
     # a black ring with a white centre, anti-aliased onto white, on a white page
     ys, xs = np.mgrid[:64, :64]
     d = np.hypot(ys - 31.5, xs - 31.5)
@@ -716,6 +773,35 @@ def selftest():
     assert hue_of(Image.new('RGBA', (40, 40), (255, 0, 1, 255))) == 0, 'a hue a hair under 360 is 0, never 360'
     _x4_checks()
     print('selftest ok')
+
+
+def _own_white_checks(tmp):
+    """A file its owner cut out: a white disc with no line round it, a red bar and a black o on it."""
+    big = Image.new('RGBA', (1600, 1600), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    d.ellipse([200, 200, 1400, 1400], fill=(255, 255, 255, 255))
+    d.rectangle([400, 700, 1200, 900], fill=(200, 30, 30, 255))
+    disc, f = big.resize((800, 800), Image.LANCZOS), Path(tmp) / 'disc.png'
+    disc.save(f)
+    whole = make(f, {'trim': False})
+    assert drawn_white(whole.image) > .7 and whole.image.getpixel((0, 0))[3] == 0, 'the disc stays, the page is clear'
+    bare = make(f, {'trim': False, 'own': False})
+    assert drawn_white(bare.image) < .01, '`own: false` takes it off'
+    assert white_lost(disc, bare.image) and not white_lost(disc, whole.image), 'the check tells the two apart'
+    assert not white_lost(disc, bare.image, {'own': False}), 'and leaves one whose white is not wanted'
+    on_white(disc).convert('RGB').save(Path(tmp) / 'page.png')
+    page = Image.open(Path(tmp) / 'page.png')
+    assert not cut_out(page) and not white_lost(page, bare.image), 'a file on a white page is cut as before'
+    square = Image.new('RGBA', (800, 800), (0, 0, 0, 0))
+    square.paste(page.resize((700, 700)), (50, 50))
+    assert not cut_out(square), 'a white page with a clear margin is still a page'
+    panel = square.copy()
+    ImageDraw.Draw(panel).rectangle([50, 50, 749, 749], fill=(0, 0, 0, 255))
+    ImageDraw.Draw(panel).rectangle([300, 200, 500, 600], fill=(255, 255, 255, 255))
+    assert cut_out(panel), 'a full square of colour is their own, with the white on it'
+    assert white_lost(disc, bare.image) and not white_lost(disc, enamel(whole.image)), 'a lit logo\'s shaded white counts as white'
+    red = lambda im: (np.asarray(im)[..., 0] > 150) & (np.asarray(im)[..., 1] < 90) & (np.asarray(im)[..., 3] > 128)  # noqa: E731
+    assert .5 < red(whole.image).sum() / red(bare.image).sum() <= 1, 'white kept shrinks the ink only to fit its disc in the square'
 
 
 def _make_checks(tmp):

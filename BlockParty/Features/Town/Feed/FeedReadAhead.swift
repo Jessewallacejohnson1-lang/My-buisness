@@ -40,20 +40,22 @@ struct FeedPictures: Equatable {
     }
 
     /// An Event card `width` points wide: its photo at the card's own shape (a flyer whole, over its wash), else a
-    /// game's two logos or its place's logo; the host's and its collaborators' logos; the faces going.
+    /// game's two logos or its small card's square (`smallSquare`); the host's and its collaborators' logos; the faces going.
     static func of(_ item: FeedCardItem, width: CGFloat, aspect: Double? = nil) -> FeedPictures {
         var pictures = FeedPictures()
         if let game = item.game {
             pictures.logos += game.teams.compactMap(\.logo)
             pictures.height = 196 + 60
-        } else if let url = item.image.url {
+        } else if let url = item.image.url, !item.coverOnly {
             // A flyer shows whole, and its blurred wash draws that same bitmap at once.
             let box = item.whole ? CGSize(width: width, height: width / CGFloat(item.image.flyerAspect))
                 : CGSize(width: width, height: width / CGFloat(aspect ?? item.image.cardAspect))
             pictures.photos.append(Photo(url: url, box: box, fit: item.whole))
             pictures.height = box.height + 60
-        } else if case .placeLogo(let picture) = item.image {
-            pictures.logos.append(picture.url)
+        } else {
+            let square = item.smallSquare, box = CGSize(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
+            pictures.photos += [square.photo].compactMap { $0 }.map { Photo(url: $0, box: box) }
+            pictures.logos += [square.logo].compactMap { $0 }
         }
         for picture in [item.hostMark.picture] + item.collabs.map(\.picture) {
             guard let picture else { continue }
