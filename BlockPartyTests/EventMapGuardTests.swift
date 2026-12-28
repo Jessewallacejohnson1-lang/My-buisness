@@ -21,21 +21,26 @@ final class EventMapGuardTests: XCTestCase {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("BlockParty")
         let walker = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
-        var drawn: Set<String> = [], chips: Set<String> = []
+        var drawn: Set<String> = [], chips: [String] = [], reads = 0, handed = 0
         for case let url as URL in walker where url.pathExtension == "swift" {
             let code = try String(contentsOf: url, encoding: .utf8).components(separatedBy: .newlines)
                 .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
             if code.range(of: #"eather[?!]?\.(temperature|symbol)\b"#, options: .regularExpression) != nil {
                 drawn.insert(url.lastPathComponent)
             }
-            if code.contains("MapGlassChip(") { chips.insert(url.lastPathComponent) }
+            chips += code.components(separatedBy: "MapGlassChip(").dropFirst().map { _ in url.lastPathComponent }
+            reads += code.components(separatedBy: "model.weather").count - 1
+            handed += code.components(separatedBy: "weather: model.weather").count - 1
+            handed += code.components(separatedBy: "weather: smallMap ? model.weather").count - 1
         }
         XCTAssertEqual(drawn, ["SearchNowMap.swift"], "the weather is drawn outside the map's glass chip")
-        XCTAssertEqual(chips, ["SearchNowMap.swift", "EventLook.swift"], "the chip sits on a small map and nowhere else")
+        XCTAssertEqual(chips.sorted(), ["EventLook.swift", "SearchNowMap.swift"], "one chip on each small map and nowhere else")
+        XCTAssertEqual(handed, 2, "the page hands its weather to its two small maps")
+        XCTAssertEqual(reads, handed, "the page does something else with its weather")
     }
 
-    /// The small map as the page draws it: 17 pt out from its middle both ways is the square card's white corner, where
-    /// the old round photo let the map show.
+    /// The small map as the page draws it: 17 pt out from its middle both ways is the square card's white corner, and
+    /// 24 pt straight out is the map. A circle wide enough to reach the corners (the old one was 25.5 pt) covers both.
     func testTheSmallMapsPictureIsSquare() throws {
         let logo = try XCTUnwrap(URL(string: "https://example.com/logo.png"))
         var item = FeedCardItem(id: "e48", title: "Breakfast", dateChip: "", metaLine: "", image: .eventPhoto(logo),
@@ -48,7 +53,12 @@ final class EventMapGuardTests: XCTestCase {
         for (dx, dy) in [(-17.0, -17.0), (17, -17), (-17, 17), (17, 17)] {
             XCTAssertEqual(try pixel(map, middle.x + dx, middle.y + dy), [255, 255, 255], "\(dx), \(dy) out")
         }
-        XCTAssertNotEqual(try pixel(map, middle.x - 40, middle.y), [255, 255, 255], "the map's ground beside it")
+        let ground = try pixel(map, middle.x - 80, middle.y)
+        XCTAssertNotEqual(ground, [255, 255, 255])
+        for (dx, dy) in [(-24.0, 0.0), (24, 0), (0, -24)] {
+            let beside = try pixel(map, middle.x + dx, middle.y + dy)
+            XCTAssertTrue(zip(beside, ground).allSatisfy { abs(Int($0) - Int($1)) <= 8 }, "\(dx), \(dy) out is \(beside), not map")
+        }
     }
 
     private func pixel(_ image: CGImage, _ x: CGFloat, _ y: CGFloat) throws -> [UInt8] {

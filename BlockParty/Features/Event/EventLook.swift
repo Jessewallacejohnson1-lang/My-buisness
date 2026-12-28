@@ -883,7 +883,7 @@ struct EventSmallMap: View {
             if let weather { WeatherCredit(weather: weather) }
         }
         .task(id: TodayBubble.picture(of: item)?.url) {
-            if let url = TodayBubble.picture(of: item)?.url { POILogoCache.shared.prefetch([url]) }
+            if let logo = TodayBubble.picture(of: item), logo.isLogo { POILogoCache.shared.prefetch([logo.url]) }
         }
     }
 
@@ -892,7 +892,7 @@ struct EventSmallMap: View {
         if TodayBubble.picture(of: item) == nil {
             MapPinDrop(shown: shot != nil || tried)
         } else {
-            MapPhotoCard(event: item).accessibilityHidden(true)
+            MapPhotoCard(event: item, shrunk: true).accessibilityHidden(true)
         }
     }
 }

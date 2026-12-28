@@ -420,9 +420,13 @@ struct TodayEventBubble: View {
 
 /// An Event on any of the app's maps, the big one, Search's and an Event page's small one: Luma's card, its picture square
 /// in a white edge with a soft shadow (map cards, BP app backlog 104; inside-cards 48). Every map draws this one, so they
-/// can't differ; `EventMapGuardTests` holds the Event page to it. Whoever shows it prefetches its picture.
+/// can't differ; `EventMapGuardTests` holds the Event page to it. Whoever shows it prefetches its picture, a `shrunk` photo
+/// aside.
 struct MapPhotoCard: View {
     let event: FeedCardItem
+    /// Its photo comes from the page's own loader, decoded at the card's size and let go in turn: for an Event page, where
+    /// the cache's full-size copies would pile up, one for each page opened.
+    var shrunk = false
 
     @ObservedObject private var images = POILogoCache.shared
 
@@ -445,8 +449,10 @@ struct MapPhotoCard: View {
     @ViewBuilder
     private func picture(side: CGFloat) -> some View {
         let picture = TodayBubble.picture(of: event)
-        let image = picture.flatMap { images.image(for: $0.url) }
-        if let image, picture?.isLogo == false {
+        let image = shrunk && picture?.isLogo == false ? nil : picture.flatMap { images.image(for: $0.url) }
+        if shrunk, let picture, !picture.isLogo {
+            FeedCardURLPhoto(url: picture.url, loadingFill: Hue.fill, centered: true)
+        } else if let image, picture?.isLogo == false {
             Image(uiImage: image)
                 .resizable()
                 .aspectRatio(contentMode: .fill)
