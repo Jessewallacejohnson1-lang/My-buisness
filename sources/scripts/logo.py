@@ -147,6 +147,9 @@ def clean(im, up=1.0, keep=False):
     t, res = thinned(rgb, C)
     where = near_edge if keep else al > 0
     fringe = (keep != 'own') & where & (W > 0.002) & ((1 - C).max(-1) > 0.15) & (lum(rgb) > lum(C) + 0.04) & (al > 0) & (res < 0.10)
+    if keep:  # a flat band 3 px wide or more is a drawn outline (New Ulm's grey, Storm's tan), not the 1-2 px a cut leaves
+        band = Image.fromarray(((spread(im.convert('RGBA')) < 26) & (alpha(im) > .8)).astype(np.uint8) * 255)
+        fringe &= np.asarray(band.filter(ImageFilter.MaxFilter(5))) == 0
     al = np.where(fringe, al * t, al)
     rgb = np.where(fringe[..., None], C, rgb)
     solid = al > 0.5
@@ -398,9 +401,37 @@ def cut(im, keep=False, box=None, hull=0):
     near = bg
     for _ in range(max(2, round(max(im.size) / 200))):  # the blended edge is a pixel or two wide
         near = grow(near)
-    a = np.where(bg & (blend < .06), 0, np.where(near, blend, 1))
+    a = np.where(bg & (blend < .06), 0, np.where(near, np.maximum(blend, drawn_share(s, bg, near)), 1))
     rgb = (s - (1 - a[..., None])) / np.maximum(a[..., None], 1e-6)
     return Image.fromarray((np.dstack([np.clip(rgb, 0, 1), a]) * 255).round().astype(np.uint8), 'RGBA')
+
+
+def spread(im):
+    """How far apart the colours (and see-through) of the 3 x 3 px round each pixel are, 0-255: small on a flat patch."""
+    return (np.asarray(im.filter(ImageFilter.MaxFilter(3)), int) - np.asarray(im.filter(ImageFilter.MinFilter(3)), int)).max(-1)
+
+
+def drawn_share(s, bg, near):
+    """How much of each pixel near the page is ink, by the ink's own colour: a flat patch 3 px across is drawn, so it is
+    all ink, and a blended edge pixel takes the lightest ink beside it. Un-blended from white alone, a pale grey outline
+    came out half see-through and broken on a dark ground (New Ulm's, Grand Forks Central's; 2026-12-27)."""
+    blend = (1 - s).max(-1)
+    flat = (spread(Image.fromarray((s * 255).round().astype(np.uint8), 'RGB')) < 26) & ~grow(bg) & (blend > .12)  # paler than that is a shadow's end or the page's own noise
+    zone = near & ~bg
+    ink, have = np.where(flat[..., None], 1 - s, 9.), grow(grow(zone)) & flat
+    ink[~have] = 9.
+    for _ in range(max(3, round(max(bg.shape) / 200) + 1)):
+        todo = zone & ~have
+        if not todo.any():
+            break
+        best = ink.copy()
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            near_ink = np.roll(ink, step, axis)
+            take = todo & (near_ink.max(-1) < best.max(-1))
+            best[take] = near_ink[take]
+        ink, have = best, have | todo & (best.max(-1) < 9)
+    share = ((1 - s) * ink).sum(-1) / np.maximum((ink * ink).sum(-1), 1e-6)
+    return np.where(have & zone, np.clip(share, 0, 1), 0)
 
 
 def drawn_white(im, lit=False):
@@ -886,6 +917,7 @@ def selftest():
     assert hue_of(Image.new('RGBA', (40, 40), (90, 90, 90, 255))) is None, 'a grey one none'
     assert hue_of(navy) in range(220, 236), 'navy and gold give the main colour, not green between them'
     assert hue_of(Image.new('RGBA', (40, 40), (255, 0, 1, 255))) == 0, 'a hue a hair under 360 is 0, never 360'
+    _outline_checks()
     _x4_checks()
     print('selftest ok')
 
@@ -1009,6 +1041,20 @@ def _white_checks(tmp):
     assert cut(ring, True).getpixel((400, 400))[3] == 0, "a big letter's hole is open"
     ImageDraw.Draw(ring).rectangle([300, 380, 500, 420], fill=(20, 30, 90, 255))
     assert cut(ring, True).getpixel((400, 300)) == (255, 255, 255, 255), "a badge's white stays"
+
+
+def _outline_checks():
+    """A flat grey outline round a black shape stays whole on any ground, and a black edge keeps no pale rim."""
+    page = Image.new('RGBA', (1600, 1600), (255, 255, 255, 255))
+    d = ImageDraw.Draw(page)
+    d.ellipse([200, 200, 1400, 1400], fill=(172, 174, 169, 255))
+    d.ellipse([224, 224, 1376, 1376], fill=(30, 30, 30, 255))
+    d.rectangle([0, 760, 1600, 840], fill=(30, 30, 30, 255))
+    out = clean(cut(page.resize((800, 800), Image.LANCZOS), True), keep=True)
+    ring = [out.getpixel((round(400 + 294 * math.cos(math.radians(t))), round(400 + 294 * math.sin(math.radians(t)))))
+            for t in range(20, 160)]
+    assert min(p[3] for p in ring) > 250 and max(abs(p[0] - 172) for p in ring) < 8, f'a pale outline stays whole: {ring[:3]}'
+    assert max(out.getpixel((20, y))[0] for y in range(370, 430) if out.getpixel((20, y))[3]) < 40, 'a black edge has no rim'
 
 
 def _x4_checks():
