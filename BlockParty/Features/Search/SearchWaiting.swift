@@ -86,7 +86,7 @@ private nonisolated enum Metric {
     static let friend: CGFloat = 26
     static let friendTuck: CGFloat = 8
     static let friendGap: CGFloat = 7
-    static let friendsShown = 3
+    static let friendsShown = 2
     static let titleFoot: CGFloat = 3
     /// The line of faces ends short of the X.
     static let xRoom: CGFloat = 22
@@ -296,7 +296,8 @@ private struct GoingCard: View {
                         }
                     }
                     Text("\(Text(names).fontWeight(.semibold)) \(verb)")
-                        .lineLimit(1)
+                        // "Sam and 2 friends are going" takes the second line its face leaves room for.
+                        .lineLimit(2)
                         .minimumScaleFactor(0.85)
                 }
                 .padding(.trailing, Metric.xRoom)
@@ -358,11 +359,13 @@ private struct GoingCard: View {
                     LinearGradient(colors: [Metric.glassEdge, Metric.glassMiddle, Metric.glassEdge].map(Hue.glassInk.opacity),
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
-                .clipped()
                 .overlay {
+                    // Its left edge runs under the photo: no line between the two.
                     UnevenRoundedRectangle(bottomTrailingRadius: Radius.card, topTrailingRadius: Radius.card, style: .continuous)
                         .strokeBorder(Hue.glassInk.opacity(Metric.glassRim), lineWidth: GlassMetric.rim)
+                        .padding(.leading, -2 * GlassMetric.rim)
                 }
+                .clipped()
         }
         .accessibilityHidden(true)
     }
