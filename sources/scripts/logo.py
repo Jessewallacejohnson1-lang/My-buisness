@@ -364,7 +364,8 @@ def cut(im, keep=False, box=None, hull=0):
             n = part.sum()
             if n >= max(4, .00005 * white.size):
                 holds |= part
-            if n < .004 * white.size:
+            # any size, if nothing is drawn on it: Anfinson Thompson's big o's stayed white, a badge's fill holds its words
+            if n < .004 * white.size or keep is True and (~part & ~outside(~part)).sum() < .01 * n:
                 ys, xs = np.nonzero(part)
                 small.append((part, np.s_[max(ys.min() - reach, 0):ys.max() + reach + 1, max(xs.min() - reach, 0):xs.max() + reach + 1]))
         # It must also meet the page through one ink, as a letter's hole does: a white letter in
@@ -953,6 +954,12 @@ def _white_checks(tmp):
             f'the pale outline stays whole: {at(1200, 240)}'
         sky = np.array([at(x, 1300) for x in range(600, 1800, 10)] + [at(x, 1470) for x in range(620, 1780, 10)])
         assert np.abs(sky - [130, 212, 232, 255]).max() < 14, 'no ghost line in the sky beside a dark line'
+    # a big empty o on the page is open, the same ring with a word in it is a badge
+    ring = Image.new('RGBA', (800, 800), (255, 255, 255, 255))
+    ImageDraw.Draw(ring).ellipse([100, 100, 700, 700], outline=(20, 30, 90, 255), width=34)
+    assert cut(ring, True).getpixel((400, 400))[3] == 0, "a big letter's hole is open"
+    ImageDraw.Draw(ring).rectangle([300, 380, 500, 420], fill=(20, 30, 90, 255))
+    assert cut(ring, True).getpixel((400, 300)) == (255, 255, 255, 255), "a badge's white stays"
 
 
 def _x4_checks():
