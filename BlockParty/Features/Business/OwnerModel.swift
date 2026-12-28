@@ -292,6 +292,11 @@ final class OwnerModel {
         return placesLoaded ? .profile : .loading
     }
 
+    /// Your Place while You shows its page: the round button's and Settings' top card's face and name; nil, you.
+    func pageAs(places: [SearchItem], placesLoaded: Bool) -> PostingAs? {
+        youShows(places: places, placesLoaded: placesLoaded) == .profile ? nil : postingAs(places: places)
+    }
+
     /// Switch is up from your Place's name on the You tab (business-accounts 14).
     var switching = false
 

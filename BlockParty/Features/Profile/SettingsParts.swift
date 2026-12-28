@@ -204,10 +204,12 @@ struct SettingsSwitchRow: View {
     }
 }
 
-/// Your picture and name, a tap back to your Profile, then Edit profile, Luma's top card.
+/// Your picture and name, a tap back to your Profile, then Edit profile, Luma's top card. Switched to your Place, its
+/// logo and name, a tap back to its page, alone: Edit is on the page (business-accounts 31).
 struct SettingsMeCard: View {
     let name: String
     let avatarUrl: String?
+    var place: PostingAs? = nil
     let open: () -> Void
     let edit: () -> Void
 
@@ -215,13 +217,17 @@ struct SettingsMeCard: View {
         SettingsCard {
             Button { Haptics.light(); open() } label: {
                 HStack(spacing: SettingsMetric.iconGap) {
-                    Avatar(avatarUrl: avatarUrl, size: SettingsMetric.face)
+                    if let place {
+                        HostMarkDisc(picture: place.mark, name: place.name, size: SettingsMetric.face, ringColor: Hue.hairline)
+                    } else {
+                        Avatar(avatarUrl: avatarUrl, size: SettingsMetric.face)
+                    }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(name)
+                        Text(title)
                             .font(.sansBold(20))
                             .foregroundStyle(Hue.ink)
                             .lineLimit(1)
-                        Text("View profile")
+                        Text(view)
                             .font(.sansSemibold(15))
                             .foregroundStyle(Hue.settingsTitle)
                     }
@@ -234,23 +240,30 @@ struct SettingsMeCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.press(.row))
-            .accessibilityLabel("\(name), View profile")
-            SettingsDivider(lead: SettingsMetric.lead)
-            Button { Haptics.light(); edit() } label: {
-                HStack {
-                    Text("Edit profile")
-                        .font(.sansBold(17))
-                        .foregroundStyle(Hue.ink)
-                    Spacer(minLength: 8)
-                    SettingsAccessory.chevron.view
-                }
-                .padding(.leading, SettingsMetric.lead)
-                .padding(.trailing, SettingsMetric.trail)
-                .frame(minHeight: SettingsMetric.row)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.press(.row))
+            .accessibilityLabel("\(title), \(view)")
+            if place == nil { editRow }
         }
+    }
+
+    private var title: String { place?.name ?? name }
+    private var view: String { place == nil ? "View profile" : "View page" }
+
+    @ViewBuilder private var editRow: some View {
+        SettingsDivider(lead: SettingsMetric.lead)
+        Button { Haptics.light(); edit() } label: {
+            HStack {
+                Text("Edit profile")
+                    .font(.sansBold(17))
+                    .foregroundStyle(Hue.ink)
+                Spacer(minLength: 8)
+                SettingsAccessory.chevron.view
+            }
+            .padding(.leading, SettingsMetric.lead)
+            .padding(.trailing, SettingsMetric.trail)
+            .frame(minHeight: SettingsMetric.row)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.row))
     }
 }
 
