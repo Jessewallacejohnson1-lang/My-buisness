@@ -38,7 +38,7 @@ enum SampleAnswers {
         // Community stories (friends 23): the sample News, newest first as the Town feed's samples hold them.
         case "rpc/get_community_stories" where LaunchFlags.has(.storeShots):
             TownFixtures.newsRows(now: now).prefix(1).map { row in
-                ["news": row.merging(["description": "Fresh Joetown tees, sweatshirts, winter caps and hats, now at Minnesota Street Market."]) { $1 }]
+                ["news": row.merging(["description": "Fresh tees, sweatshirts, caps and hats."]) { $1 }]
                     as [String: Any]
             }
         case "rpc/get_community_stories": TownFixtures.newsRows(now: now).map { ["news": $0] as [String: Any] }
