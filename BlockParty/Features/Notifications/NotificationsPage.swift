@@ -282,7 +282,7 @@ private struct NoticeRow: View {
     var body: some View {
         NavigationLink(value: NoticeEventRoute(item: FeedCardItem(notice.event))) {
             HStack(spacing: NoticeMetric.gap) {
-                NoticeFace(url: notice.picture)
+                NoticeFace(url: notice.picture, side: NoticeMetric.face)
                 BellRow.change(notice).line(now: now, town: [], grey: look.subInk)
                     .font(.sans(15))
                     .foregroundStyle(look.ink)

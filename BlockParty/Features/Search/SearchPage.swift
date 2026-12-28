@@ -198,7 +198,7 @@ struct SearchPage: View {
     @State private var scrolled = BarTravel()
     /// The page under the clock, and the home bar's height under it: at rest the page is full to the tab bar (`rest`).
     @State private var room = Room()
-    private struct Room: Equatable {
+    private nonisolated struct Room: Equatable {
         var height: CGFloat = 0
         var foot: CGFloat = 0
     }

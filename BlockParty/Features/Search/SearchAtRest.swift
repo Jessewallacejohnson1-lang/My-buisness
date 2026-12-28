@@ -29,11 +29,11 @@ struct SearchAtRest: View {
     var body: some View {
         // Each minute, so the map's cards and its day keep up with the clock.
         TimelineView(.everyMinute) { context in
-            let waiting = waiting(now: context.date)
+            let waiting = self.waiting(now: context.date)
             VStack(alignment: .leading, spacing: 0) {
                 if let waiting {
                     SearchWaitingRow(waiting: waiting, now: context.date) {
-                        putAway = waiting.putAway(by: auth.accountKey, now: context.date)
+                        putAway = waiting.putAway(by: auth.userId, now: context.date)
                     }
                     .padding(.top, NowMapFrame.top)
                     .id(waiting.id)
@@ -65,10 +65,10 @@ struct SearchAtRest: View {
 
     private func waiting(now: Date) -> SearchWaiting? {
         let notice = notices.newest(HelloInbox.shared.recent(now: now))
-        let below = SearchWaiting.below(putAway, account: auth.accountKey, now: now)
+        let below = SearchWaiting.below(putAway, account: auth.userId, now: now)
         #if DEBUG
         if Self.debugWaiting.indices.contains(turn) {
-            let kind = Self.debugWaiting[turn], going = going(now: now)
+            let kind = Self.debugWaiting[turn], going = self.going(now: now)
             return SearchWaiting.next(
                 requests: kind == "request" ? Array(book.requests.prefix(1)) : kind == "requests" ? book.requests : [],
                 notice: kind == "notice" ? notice : nil,
