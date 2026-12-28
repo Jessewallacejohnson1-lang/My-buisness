@@ -547,9 +547,8 @@ struct MainTabsView: View {
     private var bar: [Tab] { Tab.bar(business: session.owner.business) }
 
     /// New post as a sheet, for a real account (Jesse, 2026-11-01: "anyone signed in").
+    /// No account check, as the Post button's: the tabs, and so this, are only up with one (`RootView.tabsUp`).
     private func create() {
-        // The shell's own account check: a release build's is the phone's account; DEBUG's lets a sample launch in.
-        guard hasAccount else { return }
         creating = true
     }
 
