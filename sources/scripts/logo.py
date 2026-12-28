@@ -416,11 +416,19 @@ def drawn_share(s, bg, near):
     all ink, and a blended edge pixel takes the lightest ink beside it. Un-blended from white alone, a pale grey outline
     came out half see-through and broken on a dark ground (New Ulm's, Grand Forks Central's; 2026-12-27)."""
     blend = (1 - s).max(-1)
-    flat = (spread(Image.fromarray((s * 255).round().astype(np.uint8), 'RGB')) < 26) & ~grow(bg) & (blend > .16)  # paler than that is a shadow's end or the page's own noise
+    wide = max(3, round(max(bg.shape) / 200)) | 1
+    top = np.asarray(Image.fromarray((blend * 255).round().astype(np.uint8)).filter(ImageFilter.MaxFilter(wide)), np.float32) / 255
+    # ... or the darkest along a pale line too thin for a flat patch (The Whole You's ring came out in dashes); paler than
+    # .16 is a shadow's end or the page's own noise
+    flat = spread(Image.fromarray((s * 255).round().astype(np.uint8), 'RGB')) < 26
+    flat = (flat & ~grow(bg) | (blend > top - .06) & (top < .5)) & (blend > .16)
+    # a line about as pale as that shows only in bits: they go, so it stays thinned the same from end to end
+    lab, n = labels(flat & (blend < .3))
+    flat &= ~((np.bincount(lab.ravel(), minlength=n + 1) < .001 * bg.size) & (np.arange(n + 1) > 0))[lab]
     zone = near & ~bg
     ink, have = np.where(flat[..., None], 1 - s, 9.), grow(grow(zone)) & flat
     ink[~have] = 9.
-    for _ in range(max(3, round(max(bg.shape) / 200) + 1)):
+    for _ in range(wide + 2):
         todo = zone & ~have
         if not todo.any():
             break
