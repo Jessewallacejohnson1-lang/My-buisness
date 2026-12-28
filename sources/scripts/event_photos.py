@@ -103,14 +103,14 @@ def out_dir():
 
 
 def todo(db, now):
-    """Approved Events found in the last NEW, still to come, never looked at, that aren't a sport."""
+    """Approved Events found in the last NEW, still to come, never looked at, that take a photo (place_photos.no_photo)."""
     today, since = now.astimezone(LOCAL).date(), (now - NEW).isoformat()
     rows = db.rest("GET", "club_events?select=id,title,event_date,location,description,category,sport,team_ids,"
                           "source_name,source_url,place_entry_id"
                           f"&status=eq.approved&kind=eq.event&friends_only=is.false&photo_checked_at=is.null&created_at=gte.{quote(since)}"
                           f"&or={quote(f'(event_date.gte.{today},end_at.gte.{today})')}&order=created_at&limit=300")
     import place_photos
-    return [r for r in rows if not place_photos.is_sport(r)]
+    return [r for r in rows if not place_photos.no_photo(r)]
 
 
 def todo_again(db, now, skip=()):
@@ -118,7 +118,7 @@ def todo_again(db, now, skip=()):
     host's new cover on its Facebook event (writer_wins empties photo_checked_at when source_words' cover changes), or
     a post or Facebook event about it first seen since it was looked at, laid out with that post's pictures or that
     event's cover (BP app event-photos 20). The Event's own listing seen again is not new. Not `skip` (this step's new
-    Events) or a sport."""
+    Events) or one that takes no photo (place_photos.no_photo)."""
     import place_photos
     today, since = now.astimezone(LOCAL).date(), (now - NEW).isoformat()
     cols = ("id,title,event_date,location,description,category,sport,team_ids,source_name,source_url,place_entry_id,"
@@ -138,7 +138,7 @@ def todo_again(db, now, skip=()):
         looked = e.get("photo_checked_at")
         if not looked or when(m["first_seen"]) > when(looked):  # credited to whoever posted it
             again[e["id"]] = {**e, "source_url": m["source_url"], "source_name": m["source_name"]}
-    return [e for i, e in again.items() if i not in skip and not place_photos.is_sport(e)]
+    return [e for i, e in again.items() if i not in skip and not place_photos.no_photo(e)]
 
 
 def when(stamp):
@@ -770,7 +770,7 @@ def artist_pages(line):
 
 def bare(db, now, since=NEW, weekly=False):
     """The Events the photo step looked at within `since` and left with no live photo or flyer of their own, still to
-    come, not dug yet, that aren't a sport. Weekly: every such Event in the next WEEKLY_AHEAD, found whenever, not dug
+    come, not dug yet, that take a photo. Weekly: every such Event in the next WEEKLY_AHEAD, found whenever, not dug
     within the week, so a photo its host posted after the first dig still reaches it (dig-deeper 24, the WinterWalk)."""
     today, start = now.astimezone(LOCAL).date(), (now - since).isoformat()
     ahead = f"(event_date.gte.{today},end_at.gte.{today})"
@@ -784,7 +784,7 @@ def bare(db, now, since=NEW, weekly=False):
                           "source_name,source_url,place_entry_id"
                           f"&status=eq.approved&kind=eq.event&friends_only=is.false{which}&limit=300")
     import place_photos
-    rows = [r for r in rows if not place_photos.is_sport(r)]
+    rows = [r for r in rows if not place_photos.no_photo(r)]
     if not rows:
         return []
     have = {r["event_id"] for r in db.rest("GET", "place_photos?select=event_id&status=eq.live&kind=in.(event,flyer)"
@@ -1352,6 +1352,16 @@ def selftest():
     seen = type("Db", (), {"rest": lambda self, *a, **k: listed})()
     check([r["title"] for r in todo(seen, datetime(2026, 11, 3, tzinfo=timezone.utc))] == ["The Little Mermaid", "SJU Football: NCAA Second Round"],
           "a meet is left out, a school's play and a playoff without logos are looked at (place_photos.is_sport)")
+    knights = [{"id": "k1", "title": "Knights of Columbus Breakfast", "place_entry_id": "church-jospehs-st", "category": "dining"},
+               {"id": "k2", "title": "Breakfast", "place_entry_id": "church-jospehs-st", "category": "dining",
+                "description": "Knights of Columbus hosts breakfast at Heritage Hall."},
+               {"id": "k3", "title": "Knights of Columbus", "place_entry_id": "church-jospehs-st", "category": "faith"},
+               {"id": "k4", "title": "Knights of Columbus Breakfast", "place_entry_id": "another-church", "category": "dining"}]
+    off = type("Db", (), {"rest": lambda self, method, path, *a, **k: [dict(e) for e in knights] if path.startswith("club_events") else []})()
+    at = datetime(2026, 12, 27, 12, tzinfo=timezone.utc)
+    check([[e["id"] for e in step] for step in (todo(off, at), todo_again(off, at), bare(off, at), bare(off, at, weekly=True))]
+          == [["k3", "k4"]] * 4,
+          "an Event Jesse took off photos is left out of every look, under both its titles; its host's other Events aren't")
 
     post = lambda url, owner_, pics, **more: {"_task": "bp-busy-facebook", "url": url, "pageName": owner_,
                                               "media": [{"__typename": "Photo", "image": {"uri": u}, "photo_image": {"uri": u},
