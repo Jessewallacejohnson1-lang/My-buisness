@@ -33,11 +33,17 @@ extension InitialsCircle {
     /// A host's or Place's: the color is its name's own.
     init(name: String, size: CGFloat) {
         let color = Self.color(for: name)
-        self.init(letters: YouButton.initials(name) ?? "", size: size, top: color.hue,
+        self.init(letters: Self.letters(name), size: size, top: color.hue,
                   foot: color.hue.mix(with: .black, by: Self.footBlack, in: .device))
     }
 
-    /// The colors people pick from that white letters read on: not yellow (Jesse: no yellow tile), silver or sky.
+    /// The name's initials, a word with no letter or number in it (an emoji, a dash) passed over.
+    nonisolated static func letters(_ name: String) -> String {
+        let words = name.split(whereSeparator: \.isWhitespace).filter { $0.contains { $0.isLetter || $0.isNumber } }
+        return YouButton.initials(words.joined(separator: " ")) ?? ""
+    }
+
+    /// The six Jesse picked for large white letters, of the colors people pick from: no yellow, silver or sky.
     nonisolated static let colors: [OnboardingColor] = [.red, .pink, .violet, .blue, .teal, .green]
 
     /// The same name has the same color on every phone and every launch, which `hashValue` doesn't give.

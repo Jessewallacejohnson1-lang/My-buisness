@@ -70,10 +70,10 @@ extension FeedCardItem {
 
     /// The small card's square: a photo of the Event (its own, a scene of its kind, its flyer), never its place's cover
     /// (town-feed 40 and 100). Else the host's logo, then its place's, then the host's own photo (Jesse, 2026-12-27,
-    /// town-feed 102). Both nil: the initials circle.
+    /// town-feed 102). Both nil: the initials circle. Both: the host's logo is there for a photo that can't load.
     var smallSquare: (photo: URL?, logo: URL?) {
-        if !coverOnly, let url = image.url { return (url, nil) }
         let face = hostMark.picture
+        if !coverOnly, let url = image.url { return (url, face?.kind == .logo ? face?.url : nil) }
         if face?.kind == .logo { return (nil, face?.url) }
         if case .placeLogo(let picture) = image { return (nil, picture.url) }
         if case .placeLogo(let picture)? = place { return (nil, picture.url) }
@@ -146,16 +146,21 @@ private struct SmallCardLogo: View {
     @ObservedObject private var logos = POILogoCache.shared
 
     var body: some View {
-        if logos.failed.contains(logo) {
-            InitialsCircle(name: name, size: SmallCardMetric.picture)
-        } else {
-            Hue.surface
-                .overlay {
-                    LogoDisc(logo: logo, initial: "", logoSide: SmallCardMetric.picture * 0.75,
-                             letter: .displaySemi(32), fits: true, disc: false)
-                }
-                .modifier(SmallCardSquare())
+        ZStack {
+            if logos.failed.contains(logo) {
+                InitialsCircle(name: name, size: SmallCardMetric.picture)
+            } else {
+                Hue.surface
+                    .overlay {
+                        LogoDisc(logo: logo, initial: "", logoSide: SmallCardMetric.picture * 0.75,
+                                 letter: .displaySemi(32), fits: true, disc: false)
+                    }
+                    .modifier(SmallCardSquare())
+            }
         }
+        // Each time the card comes on, a logo that failed gets another try. On the stack, not the circle: there the
+        // retry would take the circle away and bring it back without end.
+        .task(id: logo) { logos.prefetch([logo]) }
     }
 }
 
