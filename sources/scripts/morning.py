@@ -3991,7 +3991,7 @@ def whole_morning():
     judged = [write_judged.item(title="Harvest Supper", start="2026-11-03T17:00:00-06:00", end=None, blurb="", interest="dining"),
               write_judged.item(title="Holiday Market", start="2026-11-07T09:00:00-06:00", end=None, blurb=long_about),
               write_judged.item(title="Holiday Market Bake Sale", start="2026-11-07T14:00:00-06:00", end=None, blurb=long_about),
-              write_judged.item(kind="news", title="Pumpkin pie pre-orders open", start=None, category="business",
+              write_judged.item(kind="news", title="Pumpkin pie pre-orders open", start=None, end=None, category="business",
                                 source_url="https://www.instagram.com/p/pies", interest="dining")]
 
     def command(*argv):
