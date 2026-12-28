@@ -17,6 +17,9 @@ line. A logo Jesse has settled, or an Owner set, is left alone. They go on sheet
   (its school's page showing the same one settles it as right: Rogers' big cat, though they are the Royals);
 - cut: it stays, and the same two look for a whole file to put in its place;
 - a Town card's (no finder makes those): a report line.
+A place's and a Town card's logo is also held beside its owner's own file, kept in place-sources: one that lost the white
+they drew is a report line (`white_gone`; Joetown's disc was cut out for five weeks and three looks missed it, BP app
+logo-cutouts 12).
 Every team looked at also gets its card's color set from its logo when none of the logo's colors is near it: a logo
 changed by hand left Anoka-Hennepin's Mustang on a blue card. Each look is kept in logo_looks.
 
@@ -178,6 +181,28 @@ def lay_out(logos, folder, get=fetch):
     return good, gone, unread
 
 
+def white_gone(db, g):
+    """Has this logo lost the white in its owner's own file (logo.white_lost)? No file of theirs kept: nobody can say."""
+    import logo
+    import place_photos
+    from PIL import Image
+    town = place_photos.TOWN
+    if g["kind"] == "team":
+        return False
+    try:
+        if g["kind"] == "card":
+            folder = place_logos.card_folder(town, g["row"]["entry_id"])
+            n = json.loads(db.storage_get(f"{folder}/notes.json"))
+            src, o = f"{folder}/{n['src']}", n["options"]
+        else:
+            folder = f"place-sources/{town}/{place_logos.key_of(g['row'])}"
+            o = json.loads(db.storage_get(f"{folder}/notes.json"))["flat"]
+            src = f"{folder}/flat/{Path(o['src']).name}"
+        return logo.white_lost(Image.open(io.BytesIO(db.storage_get(src))), Image.open(g["file"]), o)
+    except (DbError, KeyError, OSError, ValueError):
+        return False
+
+
 def prepare(folder, db, today, get=fetch):
     for name in READINGS:  # an earlier prepare's answers: its keys were other logos'
         (folder.parent / name).unlink(missing_ok=True)
@@ -186,6 +211,9 @@ def prepare(folder, db, today, get=fetch):
         f.unlink()
     todo, later = due(live(db), every_row(db, "logo_looks?select=shows,url,looked_on,settled&order=shows,url"), today)
     good, gone, unread = lay_out(todo, folder, get)
+    for g in good:
+        if white_gone(db, g):
+            g["white_gone"] = True
     (folder / "found.json.new").write_text(json.dumps({"today": str(today), "logos": good, "gone": gone, "later": later},
                                                       indent=1, ensure_ascii=False))
     (folder / "found.json.new").replace(folder / "found.json")  # whole or not at all
@@ -288,6 +316,9 @@ def kept_lines(run_, dry_run):
         elif verdict in ("wrong", "cut"):
             lines.append(f"- Town card logo {'wrong' if verdict == 'wrong' else 'not whole'}: {g['name']}: {why} "
                          f"({g['url']}); a chat changes it (BP app place-photos)")
+        if g.get("white_gone") and verdict != "wrong":
+            lines.append(f"- Logo lost its own white: {g['name']} ({g['url']}): its owner's file has white this one lacks. "
+                         "A chat makes it again (BP app logo-3d)")
         if g["kind"] == "team" and verdict != "wrong":  # another school's logo gives no color
             new = card_colors(Image.open(g["file"]), g["row"].get("color"), g["row"].get("colors"))
             if new:
@@ -398,6 +429,31 @@ def selftest():
         (folder / "kept.json").unlink()
         ok("0 of 4 logos looked at" in keep(r2)[0] and not [c for c in r2.db.writes() if "two_check" not in str(c)],
            "a helper that didn't answer changes nothing, and its logos wait for tomorrow")
+
+    # A logo beside its owner's own file: a white disc, and the same with its white cut out
+    disc = Image.new("RGBA", (300, 300), (0, 0, 0, 0))
+    ImageDraw.Draw(disc).ellipse([20, 20, 280, 280], fill=(255, 255, 255, 255))
+    ImageDraw.Draw(disc).rectangle([80, 130, 220, 170], fill=(200, 30, 30, 255))
+    cut = Image.new("RGBA", (300, 300), (0, 0, 0, 0))
+    ImageDraw.Draw(cut).rectangle([80, 130, 220, 170], fill=(200, 30, 30, 255))
+    with tempfile.TemporaryDirectory() as tmp:
+        disc.save(Path(tmp) / "disc.png")
+        cut.save(Path(tmp) / "cut.png")
+        store = FakeDb()
+
+        def kept_file(path, o=None):
+            if path.endswith("notes.json"):
+                return json.dumps({"src": "theirs.png", "options": {}, "flat": {"src": "x/theirs.png"}}).encode()
+            return (Path(tmp) / "disc.png").read_bytes()
+        store.storage_get = kept_file
+        shown = lambda kind, f: {"kind": kind, "file": str(Path(tmp) / f), "row": {"entry_id": "e", "place_id": None}}  # noqa: E731
+        ok([white_gone(store, shown(k, f)) for k, f in (("card", "cut.png"), ("place", "cut.png"), ("card", "disc.png"), ("team", "cut.png"))]
+           == [True, True, False, False], "a card or place that lost its owner's white is told; one that kept it isn't")
+
+        def none_kept(path):
+            raise DbError("GET", path, 404, "no file")
+        store.storage_get = none_kept
+        ok(not white_gone(store, shown("card", "cut.png")), "no own file kept: nothing said")
 
     db = FakeDb(answers={"logo_looks?select=shows,url,tried_on": [
         {"shows": "team:a", "url": "1", "tried_on": None}, {"shows": "team:b", "url": "2", "tried_on": "2026-12-20"},
