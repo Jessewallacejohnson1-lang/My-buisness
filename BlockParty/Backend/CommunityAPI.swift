@@ -1389,8 +1389,8 @@ struct CommunityAPI {
         return try await getMyMentions() + (await comments ?? [])
     }
 
-    /// Every post whose words carry `#tag`, newest first, at any age (BP app town-feed 63): `get_tag_posts`, a post as the
-    /// Town feed sends it and with its rules on who sees what.
+    /// Every post whose words carry `#tag`, or with a shown comment that does (BP app break-it 53), newest first, at any
+    /// age (BP app town-feed 63): `get_tag_posts`, a post as the Town feed sends it and with its rules on who sees what.
     func tagPosts(_ tag: String) async throws -> [TownPost] {
         try Self.townFeedLines(from: await db.rpc("get_tag_posts", ["p_tag": tag])).compactMap {
             if case .post(let post) = $0 { post } else { nil }
