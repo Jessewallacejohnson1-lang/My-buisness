@@ -203,7 +203,7 @@ struct RSVPArea: View {
             .layoutPriority(1)
         }
         .layoutPriority(1)
-        .transition(.opacity.animation(.easeOut(duration: EventLook.barTopSwap)))
+        .transition(EventLook.barTopOut)
     }
 
     /// Friends' faces lead, as on Facebook's event card (town-feed 28), else neighbours' photos.

@@ -361,9 +361,9 @@ struct EventPage: View {
                     .accessibilityHidden(true)
                 // Deeper once the Attend bar is up there, so the Event's name reads over what scrolls under it; a
                 // game's teams and score too (inside-cards 47).
-                EventBarUpFade(scrolled: scrolled, color: top)
+                EventBarUpFade(scrolled: scrolled) { top }
             } else if let game {
-                GameBarUpFade(scrolled: scrolled, game: game)
+                EventBarUpFade(scrolled: scrolled) { GameMatchup.backdrop(game) }
             }
         }
         .overlay(alignment: .top) {
@@ -1525,6 +1525,8 @@ struct EventPage: View {
                     GameTopScore(game: game, score: Self.topScore(current))
                         .padding(.leading, Metric.topScoreSide - PageMetric.backLead)
                         .padding(.trailing, (attend ? Metric.topScoreAttendSide : Metric.topScoreSide) - PageMetric.backLead)
+                        // The final lands while it's up: Attend goes, and the three glide to mid-screen.
+                        .animation(reduceMotion ? nil : Motion.smooth, value: attend)
                 }
             }
         }
@@ -2087,63 +2089,51 @@ private struct GameTopPart<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let up = scrolled.barUp && scrolled.backMiddle > 0
-        let swap = AnyTransition.opacity.animation(.easeOut(duration: EventLook.barTopSwap))
         ZStack {
-            if up == whileUp {
-                content.transition(whileUp ? .asymmetric(
-                    insertion: .opacity.combined(with: .offset(y: reduceMotion ? 0 : EventLook.barTopRise))
-                        .animation(EventLook.barGlide.delay(reduceMotion ? 0 : EventLook.barTopWait)),
-                    removal: swap) : swap)
+            if scrolled.barUp == whileUp {
+                content.transition(whileUp ? EventLook.barTopIn(reduceMotion: reduceMotion) : EventLook.barTopOut)
             }
         }
-        .animation(reduceMotion ? .easeInOut(duration: 0.15) : EventLook.barGlide, value: up)
-    }
-}
-
-/// An Event's deeper top fade (`EventBarUpFade`) on a game's two colors (inside-cards 47): the page's own ground again
-/// over what scrolls under the teams and the score, whole to 78% of 140 pt from the screen's top, gone at its end.
-private struct GameBarUpFade: View {
-    let scrolled: EventPage.Scrolled
-    let game: Game
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GameMatchup.backdrop(game)
-            .mask(alignment: .top) {
-                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: EventLook.barTopFadeSolid),
-                                       .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: EventLook.barTopFade)
-            }
-            .ignoresSafeArea()
-            .opacity(scrolled.barUp ? 1 : 0)
-            .animation(reduceMotion ? nil : Motion.smooth, value: scrolled.barUp)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : EventLook.barGlide, value: scrolled.barUp)
     }
 }
 
 /// The two teams' marks with the score between, at a game's top once its score is under it (inside-cards 47, frame A):
-/// each logo as on the page, bare in its white edge, or its letter. One line to VoiceOver, the page's heading's words.
+/// each logo as on the page, bare in its white edge, or its letter; once it's final the loser's mark and number fade,
+/// as the page's own. One line to VoiceOver, the page's heading's words.
 private struct GameTopScore: View {
     let game: Game
     let score: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private typealias Metric = EventPage.Metric
 
     var body: some View {
         HStack(spacing: Metric.topMarkGap) {
             mark(0)
-            Text(score)
+            Text(line)
                 .font(.displaySemi(Metric.topScore))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 // "102 – 98" still fits beside Attend on a 375 pt phone.
                 .minimumScaleFactor(0.7)
+                // A live score rolls, as the page's own does.
+                .contentTransition(.numericText(countsDown: false))
+                .animation(reduceMotion ? nil : Motion.smooth, value: score)
             mark(1)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(game.spoken)
+        .accessibilityLabel((game.final == nil && game.live?.isLive(at: .now) == true ? "Live, " : "") + game.spoken)
+    }
+
+    /// The score, the loser's number faded once it's final.
+    private var line: AttributedString {
+        var line = AttributedString(score)
+        if let winner = game.winner, let dash = line.range(of: " – ") {
+            line[winner == 0 ? dash.upperBound..<line.endIndex : line.startIndex..<dash.lowerBound].swiftUI.foregroundColor =
+                Color.white.opacity(GameMatchup.Metric.faded)
+        }
+        return line
     }
 
     @ViewBuilder private func mark(_ side: Int) -> some View {
@@ -2152,6 +2142,7 @@ private struct GameTopScore: View {
             LogoDisc(logo: team.logo, initial: team.initial, logoSide: Metric.topMark, letter: .display(19), disc: false,
                      lift: .page)
                 .frame(width: Metric.topMark, height: Metric.topMark)
+                .opacity(game.winner == 1 - side ? GameMatchup.Metric.faded : 1)
         }
     }
 }
