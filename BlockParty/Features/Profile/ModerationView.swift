@@ -115,7 +115,7 @@ extension ReviewCard: Decodable {
 }
 
 /// Who posted a queue item (`private.post_poster`): first name and photo. Nil for a found Event.
-struct ReviewPoster: Decodable, Hashable {
+struct ReviewPoster: Codable, Hashable {
     let name: String?
     let photo: String?
     /// A post's photos after the first (town-feed 46): the queue shows every one.
@@ -157,8 +157,6 @@ struct ReportedEvent: Identifiable, Equatable, Decodable {
 final class ModerationModel: ObservableObject {
     @Published var posts: [PendingPost] = []
     @Published var clubs: [ClubRow] = []
-    /// Who started each waiting Group, by their id: first name and photo, as a post's poster (break-it 16).
-    @Published var starters: [String: ReviewPoster] = [:]
     @Published var reports: [ReportedEvent] = []
     /// Reported chat messages, as their reports kept them (BP app five-tabs 05). Nobody else's chats show here.
     @Published var messages: [ReportedMessage] = []
@@ -182,7 +180,7 @@ final class ModerationModel: ObservableObject {
         #if DEBUG
         if preview {
             posts = Self.fixtures; reports = Self.reportFixtures; messages = Self.messageFixtures
-            clubs = Self.clubFixtures; starters = Self.starterFixtures
+            clubs = Self.clubFixtures
             people = Self.peopleFixtures
             let claims = Self.claimFixtures(now: Date())
             self.claims = claims.filter { $0.state == "waiting" }; linked = claims.filter { $0.state == "linked" }
@@ -219,29 +217,12 @@ final class ModerationModel: ObservableObject {
                 failed = claims.isEmpty && posts.isEmpty && waiting.isEmpty && reports.isEmpty && people.isEmpty
                 Log.network("Moderation.claims: \(error)")
             }
-            // Last, as its section is: nothing above waits on the starters, and a name never swaps in.
-            await readStarters(api, of: waiting)
             clubs = waiting.filter { !acting.contains($0.id) }
         } catch {
             if posts.isEmpty && clubs.isEmpty && reports.isEmpty && people.isEmpty { failed = true }
             Log.network("Moderation.load: \(error)")
         }
         loading = false
-    }
-
-    /// Each waiting Group's starter, read once: a neighbour as their page names them, and you from your own profile
-    /// (`get_neighbor` never answers for the caller). One who can't be found stays "A neighbour".
-    private func readStarters(_ api: CommunityAPI, of clubs: [ClubRow]) async {
-        let me = api.db.auth.userId?.lowercased()
-        for id in Set(clubs.compactMap(\.submittedBy)) where starters[id] == nil {
-            if id.lowercased() == me {
-                guard let mine = try? await ProfileAPI(api.db).getMyProfile() else { continue }
-                let first = mine.displayName?.split(separator: " ").first.map(String.init)
-                starters[id] = ReviewPoster(name: first, photo: mine.avatarUrl)
-            } else if let neighbor = try? await api.getNeighbor(id) {
-                starters[id] = ReviewPoster(name: neighbor.firstName, photo: neighbor.avatarUrl)
-            }
-        }
     }
 
     /// `reason` nil approves. The row leaves at once; a failed write brings it back.
@@ -417,12 +398,9 @@ final class ModerationModel: ObservableObject {
         ClubRow(id: "fixture-group", submittedBy: "sample:Sam Rivera", status: .pending, name: "Thursday Book Club",
                 host: nil, schedule: "Thursdays · 7 PM", location: "The Local Blend", vibe: nil,
                 description: "One book a month, then coffee and a good talk about it. New readers are welcome any week.",
-                expectations: nil, createdAt: "2026-11-07T16:00:00Z", imageUrl: bundled("group-books"), kind: "Book club"),
+                expectations: nil, createdAt: "2026-11-07T16:00:00Z", imageUrl: bundled("group-books"), kind: "Book club",
+                starter: Neighbor.samples.first.map { ReviewPoster(name: $0.firstName, photo: $0.avatarUrl) }),
     ]
-
-    static let starterFixtures = Dictionary(uniqueKeysWithValues: Neighbor.samples.prefix(1).map {
-        ($0.userId, ReviewPoster(name: $0.firstName, photo: $0.avatarUrl))
-    })
 
     static let peopleFixtures = [
         ReportedPerson(personId: "fixture-person", name: "Avery Test", avatarUrl: nil, bio: "Sample reported bio",
@@ -697,12 +675,12 @@ struct ModerationView: View {
                      name: poster?.name.flatMap { $0.isEmpty ? nil : $0 } ?? "A neighbor", age: age.isEmpty ? nil : age)
     }
 
-    /// A waiting Group's starter and how long ago they started it, as a post's poster: "A neighbour" when their
-    /// account is gone or can't be found, never the Group's name. One from the town's list, with no starter, keeps
+    /// A waiting Group's starter and how long ago they started it, as a post's poster: "A neighbor" when their
+    /// account is gone or their name is blank, never the Group's name. One from the town's list, with no starter, keeps
     /// its host.
     private func who(_ club: ClubRow) -> ReviewQueueRow.Who {
         if club.submittedBy == nil, let host = club.host, !host.isEmpty { return .init(face: .host(host), name: host) }
-        return who(ReviewCard(createdAt: club.createdAt), club.submittedBy.flatMap { model.starters[$0] })
+        return who(ReviewCard(createdAt: club.createdAt), club.starter)
     }
 
     private func when(_ card: ReviewCard) -> String {
