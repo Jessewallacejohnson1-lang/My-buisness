@@ -563,13 +563,16 @@ final class SearchModel {
 
     /// One kind's row, in order. Businesses show only with their own logo, each shown once: no letter disc, and a
     /// church, school or public place keeps its logo off the wall (`wall: false`; Jesse, 2026-12-16: "only
-    /// businesses"). Schools show their crests, not their activities. A Thin place taken out is in none.
+    /// businesses"). Schools show their crests, not their activities. A Thin place taken out is in none. An Event with
+    /// no photo is in none either (Jesse, 2026-12-27: "I need a photo there or that not shown"; BP app logo-cutouts 12):
+    /// the Town feed, the Event calendar and typing still have it.
     func row(_ kind: SearchItem.Kind) -> [SearchItem] {
         Self.ordered(items.filter { Self.inRow($0, kind) })
     }
 
     private static func inRow(_ item: SearchItem, _ kind: SearchItem.Kind) -> Bool {
-        item.kind == kind && (kind != .business || item.logo?.onWall == true) && item.activity == nil && !item.takenOut
+        item.kind == kind && (kind != .business || item.logo?.onWall == true)
+            && (kind != .event || item.photo != nil) && item.activity == nil && !item.takenOut
     }
 
     /// Whether a kind's row is still waiting on Supabase.
