@@ -689,6 +689,25 @@ final class NewPostModel {
         return PickedPhoto.make(await image.byPreparingThumbnail(ofSize: size) ?? image, id: id, aspect: aspect)
     }
 
+    /// Your post turned down in Review (BP app break-it 55): its words, and its photos read back from where they went
+    /// up, grey while they load; one that won't load is left out. A new id, as `restore`'s.
+    func again(_ post: HelloItem.Post) async {
+        draft.words = post.words ?? ""
+        let urls = post.photos ?? []
+        guard !urls.isEmpty else { return }
+        loading = urls.count
+        var loaded: [PickedPhoto] = []
+        for url in urls { if let photo = await Self.photo(url) { loaded.append(photo) } }
+        loading = 0
+        set(loaded)
+    }
+
+    @concurrent
+    private nonisolated static func photo(_ url: URL) async -> PickedPhoto? {
+        guard let (data, _) = try? await URLSession.shared.data(from: url), let image = UIImage(data: data) else { return nil }
+        return PickedPhoto.make(image)
+    }
+
     /// A post that didn't go up: its words and photo, and why, with a new id (a declined post
     /// stays declined).
     func restore(_ back: PostOutbox.Back) {
@@ -790,6 +809,9 @@ final class PostOutbox {
         var state = State.posting
         /// Its first photo as it went up: the pill's picture (backlog 64).
         var photoURL: URL? = nil
+        /// Photos 2 to 10 as they went up, kept with the first while Review decides (BP app break-it 55).
+        var morePhotos: [URL] = []
+        var photoURLs: [URL] { (photoURL.map { [$0] } ?? []) + morePhotos }
         /// How New post drew it as Post was tapped: what falls into the Post button (backlog 64).
         var fall: PostFall? = nil
     }
@@ -863,6 +885,8 @@ final class PostOutbox {
                 }
             case .waiting:
                 if self.sent?.id == sent.id { self.sent?.state = .waiting }
+                // Kept, unsaid, so Review's answer can be asked and a no said on the bell (BP app break-it 55).
+                inbox.add(.post(HelloItem.Post(sent, up: false, waiting: true)))
             }
         }
     }
@@ -1007,6 +1031,8 @@ struct NewPostSheet: View {
     /// Opens on New event with this Event's name, day, time and place: yours, turned down in Review, to share it
     /// again (BP app break-it 03).
     var again: HelloItem.Posted? = nil
+    /// Opens with this post's words and photos: yours, turned down in Review, to post again (BP app break-it 55).
+    var againPost: HelloItem.Post? = nil
     /// Opened by the Post button, New post closes the way it came: the shell runs the circle back into the button
     /// (BP app backlog 45). Else it closes as a sheet does.
     var close: (() -> Void)? = nil
@@ -1112,6 +1138,8 @@ struct NewPostSheet: View {
             if model.draft.poll != nil { path = [.poll] }
         } else if let again {
             model.eventModel.draft.again(again)
+        } else if let againPost {
+            Task { await model.again(againPost) }
         }
         #if DEBUG
         // `-new-event-photo <file>`: a bundled photo as if picked; AXe can't reach Apple's picker. Several,
@@ -1603,7 +1631,8 @@ struct NewPostSheet: View {
                                          picks: model.draft.poll == nil ? model.picks : [],
                                          name: name, picture: picture, asPlace: asPlace != nil, mark: asPlace?.mark,
                                          placeID: asPlace?.id,
-                                         photoURL: input.imageURL.flatMap(URL.init(string:)), fall: fall))
+                                         photoURL: input.imageURL.flatMap(URL.init(string:)),
+                                         morePhotos: input.morePhotos.compactMap(URL.init(string:)), fall: fall))
                 leave()
             }
         }
