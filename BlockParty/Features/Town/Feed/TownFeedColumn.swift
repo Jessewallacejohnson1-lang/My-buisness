@@ -286,16 +286,22 @@ struct TownFeedSkeleton: View {
 /// Its own modifier rather than `staggeredAppear` because that one caps its delay
 /// for a fixed block of rows inside a card; this is a scrolling column where a card
 /// must reveal once and then stay revealed as the LazyVStack recycles it.
+///
+/// Whether a card enters is settled as its row is made, never read again from its place in the list: a card that
+/// came up into the first ones when one above it left turned invisible where it stood, its space blank, since
+/// nothing appears twice (Jesse, 2026-12-28; `TownFeedGapsTests`).
 struct TownCardEntrance: ViewModifier {
     let index: Int
-    let enabled: Bool
-    let revealed: Bool
     let onReveal: () -> Void
+    @State private var waiting: Bool
 
-    @State private var shown = false
+    init(index: Int, enabled: Bool, revealed: Bool, onReveal: @escaping () -> Void) {
+        self.index = index
+        self.onReveal = onReveal
+        _waiting = State(initialValue: enabled && !revealed)
+    }
 
     func body(content: Content) -> some View {
-        let waiting = !(shown || revealed || !enabled)
         content
             .opacity(waiting ? 0 : 1)
             .offset(y: waiting ? 12 : 0)
@@ -305,12 +311,12 @@ struct TownCardEntrance: ViewModifier {
     }
 
     private func enter() {
-        guard enabled, !revealed, !shown else { return }
+        guard waiting else { return }
         withAnimation(
             .spring(response: 0.4, dampingFraction: 0.8)
                 .delay(Double(index) * 0.05)
         ) {
-            shown = true
+            waiting = false
         }
         onReveal()
     }

@@ -50,6 +50,9 @@ struct TownView: View {
         PostOutbox.shared.justPosted.flatMap { townFeed.post($0) }
     }
 
+    /// Your post on its way, faded on top.
+    private var onItsWay: PostOutbox.Sent? { PostOutbox.shared.onItsWay(in: townFeed) }
+
     /// The list, with the poster that tops it: on a slow first open the grey cards stay until both are in, since a poster
     /// landing later would push the cards down (BP app backlog 138).
     private var showsCards: Bool {
@@ -123,13 +126,14 @@ struct TownView: View {
         if start == .tab { withAnimation(reduceMotion ? nil : Motion.sheet) { refreshGap = 0 } }
     }
 
-    /// The column at `now`: your Event of the day, Going and Today over the list, with your post the check just let up
-    /// left out of it.
+    /// The column at `now`: your Event of the day, Going and Today over the list, with your posts drawn on top
+    /// of it left out.
     private func column(at now: Date) -> [TownFeedItem] {
-        townFeed.column(eventOfTheDay: eventOfTheDay.events ?? [], now: now,
+        let onTop = [onItsWay?.id, justPosted?.id].compactMap { $0.map { "post:" + $0 } }
+        return townFeed.column(eventOfTheDay: eventOfTheDay.events ?? [], now: now,
                         going: GoingSection.events(model: you, actions: actions, now: now, kept: true) ?? [],
                         fits: calendar.fits)
-            .filter { item in justPosted.map { item.id != "post:" + $0.id } ?? true }
+            .filter { !onTop.contains($0.id) }
     }
 
     /// Everything Town opens with has landed, or failed.
@@ -181,15 +185,16 @@ struct TownView: View {
                 // The pull-to-refresh: a line round a loop in the gap above the first card (town-feed 69).
                 RefreshLoop(pull: refreshPull, held: refreshGap)
                 // Your post on its way, faded on top until it's up, or until Review let it up while it waited;
-                // once up, the post itself there for the session (town-feed 29).
-                if let sent = PostOutbox.shared.sent, !townFeed.shown.contains(where: { $0.id == sent.id }) {
+                // once up, the post itself there for the session (town-feed 29), under a next one on its way.
+                if let sent = onItsWay {
                     PostingPostCard(sent: sent) {
                         PostOutbox.shared.reopen()
                         onCreate()
                     }
                     .padding(.top, 12)
                     .transition(.opacity)
-                } else if let mine = justPosted {
+                }
+                if let mine = justPosted {
                     FeedPostCard(post: mine)
                         .padding(.top, 12)
                         .environment(townFeed)
@@ -246,9 +251,9 @@ struct TownView: View {
             }
             .padding(.top, refreshGap)
             .tint(Hue.ink)
-            // Your post comes in on top and goes once it's up; the cards make room (town-feed 29).
-            .animation(Motion.smooth, value: PostOutbox.shared.sent?.id)
-            .animation(Motion.smooth, value: PostOutbox.shared.justPosted)
+            // Your post comes in on top and goes once it's up or you delete it; the cards make room (town-feed 29).
+            .animation(Motion.smooth, value: onItsWay?.id)
+            .animation(Motion.smooth, value: justPosted?.id)
             // Under the still nothing comes in: a card still on its way as it lifted would move.
             .transaction {
                 guard launch.holding else { return }
