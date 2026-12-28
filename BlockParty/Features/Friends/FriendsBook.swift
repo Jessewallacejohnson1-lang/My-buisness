@@ -235,7 +235,8 @@ final class FriendsBook {
     /// Daily opened (or came back): read People you may know again. A failed read keeps the
     /// last one; an Anonymous account has none.
     /// One read at a time: a second read landing after the first would find everyone kept and clear the dots.
-    func refreshSuggestions() async {
+    /// `marks` false (Search, BP app backlog 148): the new ones stay new until the Friends tab has shown them.
+    func refreshSuggestions(marks: Bool = true) async {
         guard hasAccount() else { suggestionsRead = []; return }
         guard !suggesting else { return }
         suggesting = true
@@ -249,7 +250,7 @@ final class FriendsBook {
             // New: read now and never before on this phone. The first read ever marks nobody.
             let before = keep.stringArray(forKey: key).map(Set.init)
             fresh = before.map { read.subtracting($0) } ?? []
-            keep.set((before ?? []).union(read).sorted(), forKey: key)
+            if marks { keep.set((before ?? []).union(read).sorted(), forKey: key) }
         }
         // The server lists strangers only, so someone you just asked keeps their card, and its
         // Cancel, until the app closes.

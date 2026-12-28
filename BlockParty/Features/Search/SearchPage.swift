@@ -196,6 +196,12 @@ struct SearchPage: View {
     @State private var tilt = PhoneTilt()
     /// How far the page at rest has scrolled under the header, up to the soft edge's height (`SoftEdgeMask`).
     @State private var scrolled = BarTravel()
+    /// The page under the clock, and the home bar's height under it: at rest the page is full to the tab bar (`rest`).
+    @State private var room = Room()
+    private struct Room: Equatable {
+        var height: CGFloat = 0
+        var foot: CGFloat = 0
+    }
     @FocusState private var fieldFocused: Bool
     @Namespace private var chipNS
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -360,13 +366,19 @@ struct SearchPage: View {
     private var content: some View {
         ZStack {
             SearchGround(dark: sports).ignoresSafeArea()
+            // Measured apart from the scroll view, and never by the keyboard: put away, it leaves the tiles as they were.
+            Color.clear
+                .ignoresSafeArea(.keyboard)
+                .onGeometryChange(for: Room.self) { Room(height: $0.size.height, foot: $0.safeAreaInsets.bottom) }
+                    action: { room = $0 }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     modeBody
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, mode == .rest ? SearchMetric.fieldFoot : SearchMetric.sportsHeadHeight)
-                .padding(.bottom, SearchMetric.tabBarClearance)
+                // At rest the home bar's height is part of it, so a page that just fits doesn't scroll.
+                .padding(.bottom, SearchMetric.tabBarClearance - (mode == .rest ? room.foot : 0))
             }
             .scrollDismissesKeyboard(.immediately)
             .scrollRun()
@@ -389,6 +401,9 @@ struct SearchPage: View {
         switch mode {
         case .rest:
             SearchAtRest()
+                // From the field's foot to 14 pt over the tab bar.
+                .frame(minHeight: max(room.height + room.foot - SearchMetric.fieldFoot - SearchMetric.tabBarClearance, 0),
+                       alignment: .top)
         case .recents:
             let recents = model.recents(in: model.chip)
             // A first visit is never a blank page: Nextdoor's Trending chips, under All only (search-helpful 03).

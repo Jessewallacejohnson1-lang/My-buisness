@@ -123,8 +123,8 @@ struct EventWeather {
 /// card): Apple asks every app that shows its weather to show both.
 struct WeatherCredit: View {
     let weather: EventWeather
-    /// In from the map's left: the Event page's 10.5; none after the map card's ⓘ.
-    var lead: CGFloat = EventLook.weatherMarkInset
+    /// At the top right of Search's map, before its ⓘ (BP app backlog 148); else at the foot of the Event page's map.
+    var onTop = false
 
     var body: some View {
         Button {
@@ -140,10 +140,9 @@ struct WeatherCredit: View {
                     .underline()
                     .foregroundStyle(Hue.ink.onLightCanvas.opacity(0.55))
             }
-            .padding(.leading, lead)
-            .padding(.trailing, EventLook.weatherMarkInset)
-            .padding(.bottom, EventLook.weatherMarkFoot)
-            .frame(minHeight: MeetupPillStyle.minTarget, alignment: .bottomLeading)
+            .padding(.horizontal, onTop ? 0 : EventLook.weatherMarkInset)
+            .padding(.bottom, onTop ? 0 : EventLook.weatherMarkFoot)
+            .frame(minHeight: MeetupPillStyle.minTarget, alignment: onTop ? .leading : .bottomLeading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.press(.dim))

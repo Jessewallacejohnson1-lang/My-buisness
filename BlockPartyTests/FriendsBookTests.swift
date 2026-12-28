@@ -798,6 +798,22 @@ final class FriendsBookSuggestionTests: XCTestCase {
         XCTAssertEqual(b.suggested.map(\.displayName), ["Kim", "Hal", "Ana", "Joe"])
     }
 
+    /// Search's row reads them too (BP app backlog 148); only the Friends tab's visit takes the dots away.
+    func testSearchsReadLeavesTheDotsForTheFriendsTab() async {
+        let keep = phone()
+        var people = [Self.person("Kim")]
+        let b = newBook({ people }, keep: keep)
+        await b.refreshSuggestions()
+        people = [Self.person("Kim"), Self.person("Ana")]
+        await b.refreshSuggestions(marks: false)
+        await b.refreshSuggestions(marks: false)
+        XCTAssertEqual(b.suggested.filter { b.isNew($0) }.map(\.displayName), ["Ana"])
+        await b.refreshSuggestions()
+        XCTAssertEqual(b.suggested.filter { b.isNew($0) }.map(\.displayName), ["Ana"], "the Friends tab still says who is new")
+        await b.refreshSuggestions()
+        XCTAssertFalse(b.suggested.contains { b.isNew($0) })
+    }
+
     func testThePhoneRemembersAcrossLaunchesPerAccount() async {
         let keep = phone()
         var people = [Self.person("Kim")]

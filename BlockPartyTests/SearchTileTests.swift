@@ -51,14 +51,26 @@ final class SearchTileTests: XCTestCase {
     /// (Jesse, 2026-12-20: "make sure all the photos are high resolution").
     func testEveryPhotoIsBigEnoughForItsTile() throws {
         let width = (402 - 2 * SearchMetric.side - SearchMetric.tileGap) / 2
+        // The three rows' room there with nothing waiting over the map (BP app backlog 148): the tallest they stand.
+        let tile = SearchMetric.tile(in: 428)
+        XCTAssertEqual(tile, 136)
         for chip in SearchChip.allCases {
             for photo in SearchTile.photos(chip) {
                 let image = try XCTUnwrap(UIImage(named: "search-tile-\(photo.name).jpg")?.cgImage, photo.name)
                 XCTAssertGreaterThanOrEqual(CGFloat(image.width), width * 3, photo.name)
                 XCTAssertGreaterThanOrEqual(CGFloat(image.height),
-                                            (chip == .calendar ? SearchMetric.tallTile : SearchMetric.tile) * 3, photo.name)
+                                            (chip == .calendar ? SearchMetric.tallTile(tile) : tile) * 3, photo.name)
             }
         }
+    }
+
+    /// The three rows and their gaps fill the room exactly; with too little they keep their least and the page scrolls.
+    func testTheTilesFillTheirRoom() {
+        for room: CGFloat in [300, 428, 510] {
+            let tile = SearchMetric.tile(in: room)
+            XCTAssertEqual(SearchMetric.tallTile(tile) + SearchMetric.tileGap + tile, room, accuracy: 0.01)
+        }
+        XCTAssertEqual(SearchMetric.tile(in: 100), SearchMetric.tileLeast)
     }
 
     /// Every photo is in the app, and has its foot colour.

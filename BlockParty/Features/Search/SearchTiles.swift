@@ -7,8 +7,9 @@
 //  back arrow, that pill's own search field (backlog 137) and what it holds.
 //
 //  Reference: Nextdoor's Search (BP app `references/search-tiles/ref-nextdoor.jpg`); the mock Jesse passed,
-//  `references/search-tiles/mock.html#e` (round 8, "yes to all add to build list", 2026-12-20); half as tall again, and
-//  the pages' field, from `references/search-only-tiles/` ("yes to all", 2026-12-25).
+//  `references/search-tiles/mock.html#e` (round 8, "yes to all add to build list", 2026-12-20); the pages' field from
+//  `references/search-only-tiles/` ("yes to all", 2026-12-25); filling the page down to the tab bar from
+//  `references/search-full-page/` (backlog 148, 2026-12-28).
 //
 
 import SwiftUI
@@ -16,11 +17,20 @@ import SwiftUI
 nonisolated extension SearchMetric {
     /// Under the map (BP app backlog 130).
     static let tilesTop: CGFloat = 16
-    /// Two across, 10 pt apart; a short tile 108 pt tall, the Event calendar two rows and the gap (226): half as tall
-    /// again as backlog 89's 72 and 154, the width being full already (backlog 137; Jesse: "about 50% larger").
+    /// Two across, 10 pt apart, three rows filling the page down to the tab bar (BP app backlog 148; Jesse, 2026-12-28:
+    /// "the event calendar tiles just fill up all the way down to the tab bar"): 136 pt a row on a 402 x 874 pt phone.
     static let tileGap: CGFloat = 10
-    static let tile: CGFloat = 108
-    static let tallTile: CGFloat = tile * 2 + tileGap
+    /// Never shorter than backlog 89's tiles: a small phone, or large text over them, scrolls instead.
+    static let tileLeast: CGFloat = 72
+    static let tileRows: CGFloat = 3
+
+    /// A short tile's height in a page with `room` for all three rows.
+    static func tile(in room: CGFloat) -> CGFloat {
+        max((room - (tileRows - 1) * tileGap) / tileRows, tileLeast)
+    }
+
+    /// The Event calendar's: two rows and the gap.
+    static func tallTile(_ tile: CGFloat) -> CGFloat { tile * 2 + tileGap }
     /// The word: 14 pt in, 12 from the right, 12 pt off the foot (14 on the tall tile), 20 pt (22 on the tall tile).
     static let tileWordLead: CGFloat = 14
     static let tileWordTrail: CGFloat = 12
@@ -81,41 +91,49 @@ nonisolated enum SearchTile {
 }
 
 /// The tiles: the pills worth showing, All left out. With all five the Event calendar stands tall at the left,
-/// Businesses and Sports at its right, Schools and Events under; with fewer they fill two columns in order.
+/// Businesses and Sports at its right, Schools and Events under; with fewer they fill two columns in order. They take
+/// the height the page has left.
 struct SearchTiles: View {
     let now: Date
     @Environment(SearchModel.self) private var model
 
     var body: some View {
+        GeometryReader { box in
+            grid(SearchMetric.tile(in: box.size.height))
+        }
+        .frame(minHeight: SearchMetric.tileRows * SearchMetric.tileLeast + (SearchMetric.tileRows - 1) * SearchMetric.tileGap)
+        .padding(.horizontal, SearchMetric.side)
+        .padding(.top, SearchMetric.tilesTop)
+    }
+
+    private func grid(_ height: CGFloat) -> some View {
         let chips = model.chips.filter { $0 != .all }
-        Group {
+        return Group {
             if chips.first == .calendar, chips.count == 5 {
                 VStack(spacing: SearchMetric.tileGap) {
                     HStack(alignment: .top, spacing: SearchMetric.tileGap) {
-                        tile(chips[0], tall: true)
+                        tile(chips[0], SearchMetric.tallTile(height), tall: true)
                         VStack(spacing: SearchMetric.tileGap) {
-                            tile(chips[1])
-                            tile(chips[2])
+                            tile(chips[1], height)
+                            tile(chips[2], height)
                         }
                     }
                     HStack(spacing: SearchMetric.tileGap) {
-                        tile(chips[3])
-                        tile(chips[4])
+                        tile(chips[3], height)
+                        tile(chips[4], height)
                     }
                 }
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SearchMetric.tileGap), count: 2),
                           spacing: SearchMetric.tileGap) {
-                    ForEach(chips, id: \.self) { tile($0) }
+                    ForEach(chips, id: \.self) { tile($0, height) }
                 }
             }
         }
-        .padding(.horizontal, SearchMetric.side)
-        .padding(.top, SearchMetric.tilesTop)
     }
 
-    private func tile(_ chip: SearchChip, tall: Bool = false) -> some View {
-        PhotoTile(chip: chip, photo: SearchTile.photo(chip, on: now), tall: tall)
+    private func tile(_ chip: SearchChip, _ height: CGFloat, tall: Bool = false) -> some View {
+        PhotoTile(chip: chip, photo: SearchTile.photo(chip, on: now), height: height, tall: tall)
     }
 }
 
@@ -124,6 +142,7 @@ struct SearchTiles: View {
 private struct PhotoTile: View {
     let chip: SearchChip
     let photo: SearchTile.Photo?
+    let height: CGFloat
     let tall: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -147,7 +166,7 @@ private struct PhotoTile: View {
                     .padding(.bottom, tall ? SearchMetric.tallTileWordFoot : SearchMetric.tileWordFoot)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: tall ? SearchMetric.tallTile : SearchMetric.tile)
+            .frame(height: height)
             .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
         }

@@ -254,6 +254,13 @@ final class Notices {
         (list?.contains { !seen.contains($0.id) } ?? false) || named.contains { !seen.contains($0.id) }
     }
 
+    /// The newest thing the dot is on for, for Search's top (BP app backlog 148): a change or a post you haven't opened
+    /// the page to, or one of `items` (the bell's, `HelloInbox.recent`) the hello pill hasn't said.
+    func newest(_ items: [HelloItem]) -> BellRow? {
+        BellRow.merged((list ?? []).filter { !seen.contains($0.id) }, items.filter { !$0.told },
+                       named: named.filter { !seen.contains($0.id) }).first
+    }
+
     /// Reads again, changes and names together. A failed read keeps what it had and waits for the next.
     func refresh(now: Date = Date()) async {
         readSeen()
