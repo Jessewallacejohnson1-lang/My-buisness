@@ -478,6 +478,7 @@ nonisolated enum TeamSeasonMetric {
     static let ruleInset: CGFloat = 70
     /// Last 4's discs.
     static let mark: CGFloat = 26
+    static let markInset: CGFloat = 14
     /// A Leaders tile's width once there are more than three to swipe.
     static let tile: CGFloat = 118
 }
@@ -805,7 +806,9 @@ struct TeamSeasonPage: View {
                         .font(.sans(13))
                         .foregroundStyle(Hue.nameOnDark.opacity(0.65))
                 }
-                .frame(maxWidth: .infinity)
+                // As wide as its four discs and a gap each side: a quarter of the card is narrower than they are.
+                .padding(.horizontal, TeamSeasonMetric.markInset)
+                .fixedSize()
                 .overlay(alignment: .leading) {
                     Rectangle().fill(Hue.nameOnDark.opacity(0.15)).frame(width: 0.5).padding(.vertical, 4)
                 }
