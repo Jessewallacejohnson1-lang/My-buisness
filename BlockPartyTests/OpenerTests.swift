@@ -647,7 +647,7 @@ final class OpenerTests: XCTestCase {
         let onTown = try JSONDecoder().decode(HelloItem.Final.self,
                                               from: Data(#"{"eventId": "e2", "team": "Gusties", "text": "Gusties beat Tommies 3–1"}"#.utf8))
         try XCTUnwrap(opener.bellRow(HelloItem(what: .final(onTown), at: now)))()
-        XCTAssertEqual(opener.last, .push(card("e2")), "a final on Town: its game's page")
+        XCTAssertEqual(opener.last, .push(NoticeEventRoute(item: card("e2"))), "a final on Town: its game's page, not counted")
         let nowhere = try JSONDecoder().decode(HelloItem.Final.self,
                                                from: Data(#"{"eventId": "gone", "team": "Gusties", "text": "Gusties beat Tommies 3–1"}"#.utf8))
         try XCTUnwrap(opener.bellRow(HelloItem(what: .final(nowhere), at: now)))()

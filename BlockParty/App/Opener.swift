@@ -293,7 +293,16 @@ final class Opener {
     /// opens (`HelloItem.bell`), and the page asks here and draws. nil: nothing, and the row stays still.
     func bellRow(_ item: HelloItem) -> (() -> Void)? {
         switch item.bell {
-        case .hello(let target)?: return { [self] in open(hello: target) }
+        // As the pill opens it, but a final's game on Town opens as the bell's other Events do, not counted as a Town
+        // feed open (`NoticeEventRoute`).
+        case .hello(let target)?:
+            return { [self] in
+                if case .eventID(let id, _) = target, let card = feed.cards.first(where: { $0.id == id }) {
+                    push(NoticeEventRoute(item: card))
+                } else {
+                    open(hello: target)
+                }
+            }
         // Your own Event: the feed's card, else the one read for it (inside-cards 29), as its pill opens it.
         case .event(let card)?:
             return { [self] in push(NoticeEventRoute(item: HelloInbox.shared.card(card.id, feed: feed.cards, or: card))) }
