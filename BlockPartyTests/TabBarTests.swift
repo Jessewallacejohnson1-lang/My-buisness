@@ -228,11 +228,10 @@ final class TabBarTests: XCTestCase {
         return try TabBarBitmap(cgImage: XCTUnwrap(renderer.cgImage))
     }
 
-    /// A 30pt square around the icon's centre; 40pt wide for Friends, whose three people are 36.3pt (2026-12-24).
+    /// A 30pt square around the icon's centre.
     private func iconBox(_ tab: Tab, tabs: [Tab]? = nil) -> CGRect {
         let x = TabBarMetric.centreX(of: tab, capsuleWidth: width, tabs: tabs ?? bar)
-        let half: CGFloat = tab == .friends ? 20 : 15
-        return pixelRect(x: x - half, y: TabBarMetric.iconCentreY - 15, width: half * 2, height: 30)
+        return pixelRect(x: x - 15, y: TabBarMetric.iconCentreY - 15, width: 30, height: 30)
     }
 
     private func pixelRect(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat) -> CGRect {

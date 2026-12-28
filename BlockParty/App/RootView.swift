@@ -40,13 +40,13 @@ enum Tab: Int, CaseIterable, Identifiable {
     /// `selectedSymbol` in the same ink, as Instagram's bar does. Search draws BP's own
     /// traced magnifier instead (`MagnifierGlyph`), and Town BP's own rounder house
     /// (`HouseGlyph`, 2026-10-30); their names are only large-content stand-ins.
-    /// Insights is Apple's bar chart (five-tabs 17). Friends is Apple's three people (Jesse, 2026-12-24:
-    /// "add another person to friends tab so theres 3"; two until then).
+    /// Insights is Apple's bar chart (five-tabs 17). Friends is Apple's two people (Jesse, 2026-12-27:
+    /// "switch the tab back to two people three looks off"; three from 2026-12-24).
     var symbol: String {
         switch self {
         case .town:     return "house"
         case .insights: return "chart.bar"
-        case .friends:  return "person.3"
+        case .friends:  return "person.2"
         case .search:   return "magnifyingglass"
         }
     }
