@@ -195,6 +195,18 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertGreaterThan(Int(pixel[0...2].max()!) - Int(pixel[0...2].min()!), 60, "a colour, not grey: \(pixel)")
     }
 
+    /// A game whose host has no logo of its own is its first team's logo there, not initials (town-feed 106).
+    func testAGameWithNoPhotoIsItsTeamsLogo() throws {
+        var item = card("Lumberjacks Hockey vs North Iowa Bulls")
+        XCTAssertNil(item.squareLogo)
+        item.game = try JSONDecoder().decode(Game.self, from: Data("""
+            {"sport": "Hockey", "teams": [
+              {"id": "a", "name": "Granite City Lumberjacks", "short": "Lumberjacks", "logo": "https://x/jacks.webp"},
+              {"id": "b", "name": "North Iowa Bulls", "short": "North Iowa Bulls", "logo": "https://x/bulls.webp"}]}
+            """.utf8))
+        XCTAssertEqual(item.squareLogo, URL(string: "https://x/jacks.webp"))
+    }
+
     /// Going sits under the poster, and an Event shown there leaves the list below.
     func testGoingSitsUnderThePosterAndLeavesTheListBelow() {
         let entries = [card("a"), card("b"), card("c")].map { TownFeedEntry(card: $0, leavesAt: .distantFuture) }

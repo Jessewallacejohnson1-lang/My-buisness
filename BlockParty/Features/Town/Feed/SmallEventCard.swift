@@ -83,6 +83,10 @@ extension FeedCardItem {
         let own = host?.face != nil || hostAvatar != nil
         return (own ? face?.url : nil, nil)
     }
+
+    /// The logo an `EventSquare` falls to: the small card's, else a game's first team's (a club team has no page to
+    /// bring one).
+    var squareLogo: URL? { smallSquare.logo ?? game?.teams.lazy.compactMap(\.logo).first }
 }
 
 /// The row's shape, its picture and words given.
@@ -141,7 +145,8 @@ struct SmallCardPicture: View {
 
 /// An Event's square in a list off the Town feed (the Event calendar, a Place page, an Event page's More this week, You's
 /// Agenda): its photo as that row draws it; with none, or one that can't load, what its small card shows there: its
-/// host's logo, its place's, else the initials circle. Never an empty grey square (Jesse, 2026-12-28, town-feed 106).
+/// host's logo, its place's, a game's first team's, else the initials circle. Never an empty grey square (Jesse,
+/// 2026-12-28, town-feed 106).
 struct EventSquare: View {
     let event: DailyEvent
     let size: CGFloat
@@ -159,7 +164,8 @@ struct EventSquare: View {
         } fallback: {
             let square = event.item.smallSquare
             let host = event.item.hostMark.name
-            SmallCardPicture(photo: event.photo == nil ? square.photo : nil, logo: square.logo,
+            SmallCardPicture(photo: event.photo == nil ? square.photo : nil,
+                             logo: event.item.squareLogo,
                              name: host.isEmpty ? event.item.title : host, size: size, corner: corner)
                 .pictureGrows()
         }
