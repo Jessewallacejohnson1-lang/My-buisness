@@ -359,10 +359,11 @@ struct EventPage: View {
                 }
                 .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                // Deeper once the Attend bar is up there, so the Event's name reads over what scrolls under it.
-                if game == nil {
-                    EventBarUpFade(scrolled: scrolled, color: top)
-                }
+                // Deeper once the Attend bar is up there, so the Event's name reads over what scrolls under it; a
+                // game's teams and score too (inside-cards 47).
+                EventBarUpFade(scrolled: scrolled, color: top)
+            } else if let game {
+                GameBarUpFade(scrolled: scrolled, game: game)
             }
         }
         .overlay(alignment: .top) {
@@ -2097,6 +2098,28 @@ private struct GameTopPart<Content: View>: View {
             }
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : EventLook.barGlide, value: up)
+    }
+}
+
+/// An Event's deeper top fade (`EventBarUpFade`) on a game's two colors (inside-cards 47): the page's own ground again
+/// over what scrolls under the teams and the score, whole to 78% of 140 pt from the screen's top, gone at its end.
+private struct GameBarUpFade: View {
+    let scrolled: EventPage.Scrolled
+    let game: Game
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GameMatchup.backdrop(game)
+            .mask(alignment: .top) {
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: EventLook.barTopFadeSolid),
+                                       .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: EventLook.barTopFade)
+            }
+            .ignoresSafeArea()
+            .opacity(scrolled.barUp ? 1 : 0)
+            .animation(reduceMotion ? nil : Motion.smooth, value: scrolled.barUp)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
