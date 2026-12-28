@@ -108,7 +108,10 @@ struct OwnerYou<Profile: View>: View {
         Group {
             switch shows {
             case .profile: profile
-            case .loading: PlacePageSkeleton().overlay(alignment: .top) { LoadingTop() }
+            case .loading:
+                PlacePageSkeleton()
+                    .overlay(alignment: .top) { LoadingTop() }
+                    .toolbar(.hidden, for: .navigationBar)
             case .place(let item): BusinessPage(item: item)
             case .page(let id, let name): TownPageView(shown: .page(id: id, name: name))
             }
