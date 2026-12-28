@@ -3,8 +3,8 @@
 //  Block Party — a post's comments (BP app backlog 38; Jesse's yes at Check-in 1, 2026-11-21, mock
 //  https://claude.ai/artifact/PS7c9ZLvGzf2cy44NBgCgH beside Instagram's, references/comments-work/ig-sheet-medium.jpg).
 //  Apple's sheet at 70% and full, under Instagram's thin handle and centred title, no X. Each comment is a 32 pt
-//  photo, the name and its age, the words, and Reply; pressed and held, Apple's menu: Reply, Report, Delete (Delete at
-//  once, Jesse's pick). Your comment shows at once as "Posting…" and stays when the check says yes; a no takes it out
+//  photo, the name and its age, the words, and Reply; pressed and held, Apple's menu: Reply, Report, Delete (Delete asks
+//  "Delete comment?" first in Apple's list, Jesse's pick, BP app break-it 42). Your comment shows at once as "Posting…" and stays when the check says yes; a no takes it out
 //  and puts the words back with the reason in red.
 //
 
@@ -27,6 +27,8 @@ struct FeedCommentSheet: View {
     @State private var refusal: CommentRefusal?
     /// Report's question, thanks and failure in the sheet, over the comments (codebase-health-5 09).
     @State private var reporter = Reporter()
+    /// The comment "Delete comment?" is asking about, by its id.
+    @State private var deleting: String?
     @FocusState private var typing: Bool
 
     /// Instagram's sheet, measured (references/comments-work, 393 pt wide).
@@ -170,6 +172,12 @@ struct FeedCommentSheet: View {
         .background(Hue.surface)
         .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contextMenu { if !comment.posting { menu(comment) } }
+        .confirmationDialog("Delete comment?",
+                            isPresented: Binding { deleting == comment.id } set: { if !$0 { deleting = nil } },
+                            titleVisibility: .visible) {
+            Button(CommentCopy.delete, role: .destructive) { delete(comment) }
+            Button("Cancel", role: .cancel) {}
+        }
         .accessibilityElement(children: .combine)
         .accessibilityActions {
             if !comment.posting { menu(comment) }
@@ -192,7 +200,7 @@ struct FeedCommentSheet: View {
             }
         }
         if comment.canDelete {
-            Button(CommentCopy.delete, systemImage: "trash", role: .destructive) { delete(comment) }
+            Button(CommentCopy.delete, systemImage: "trash", role: .destructive) { deleting = comment.id }
         }
     }
 

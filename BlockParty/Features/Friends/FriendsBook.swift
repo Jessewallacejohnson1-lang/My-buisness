@@ -76,10 +76,12 @@ final class FriendsBook {
     /// Unfriend or Block picked in someone's ••• menu, asked once in Apple's alert on the app's root (BP app break-it 49).
     var asking: Question?
 
-    /// A question from the friend menu: which, and about whom.
+    /// A question from the friend menu: which, about whom, and the menu that asked (`friendMenuAsks`), whose button the
+    /// question opens from; nil asks on the app's root.
     struct Question: Equatable {
         let action: Action
         let person: Neighbor
+        var asker: UUID? = nil
     }
     /// Profile's Blocked list as the last read gave it.
     private(set) var blockedRead: [Neighbor] = []

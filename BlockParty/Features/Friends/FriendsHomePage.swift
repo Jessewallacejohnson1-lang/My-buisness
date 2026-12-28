@@ -638,6 +638,7 @@ struct MoreButton: View {
         }
         .menuStyle(.button)
         .buttonStyle(.press(.dim))
+        .friendMenuAsks()
         .accessibilityLabel("More options, \(person.displayName)")
     }
 }
@@ -754,6 +755,7 @@ struct RelationButtons: View {
                 .buttonStyle(.press(.squish))
                 .accessibilityLabel("Friends, \(person.displayName)")
                 .accessibilityHint("More options")
+                .friendMenuAsks()
             case .blocked:
                 EmptyView()
             }
@@ -878,6 +880,7 @@ struct NeighborPage: View {
                     .menuStyle(.button)
                     .buttonStyle(.press(.squish))
                     .accessibilityLabel("More options, \(neighbor.displayName)")
+                    .friendMenuAsks()
                 }
             } row: {
                 // Where you stand fades in once it is read (`settled`); its room is kept meanwhile, so Message

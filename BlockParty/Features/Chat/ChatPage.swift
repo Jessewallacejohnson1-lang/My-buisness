@@ -170,24 +170,13 @@ struct ChatPage: View {
         #if DEBUG
         .onAppear { if let draft = LaunchFlags.value(.chatDraft) { words = draft } }
         #endif
-        .alert("Block \(blocking?.firstName ?? "")?", isPresented: blockAsked, presenting: blocking) { person in
-            Button("Block", role: .destructive) {
-                book.act(.block, person)
-                thread?.dropMessages(from: person.id)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("You won't see each other's messages or profiles. They won't be told.")
-        }
-        .alert("Leave this chat?", isPresented: tab?.askingLeave ?? $askingLeave) {
-            Button("Leave", role: .destructive) { leave() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            if goingCard != nil {
-                Text("You'll still be going. Tap Going chat on the Event to come back.")
-            } else if clubID != nil {
-                Text("You'll stay in the group. Tap Group chat on its page to come back.")
-            }
+        // A Group page's chat tab has no bar: there Block asks on the page.
+        .modifier(BlockChatQuestion(blocking: $blocking, here: tab != nil, block: block))
+        // The Group page's ••• asked "Leave this chat?" and heard Leave.
+        .onChange(of: tab?.leaving.wrappedValue) { _, leaving in
+            guard leaving == true else { return }
+            tab?.leaving.wrappedValue = false
+            leave()
         }
         .alert(problem ?? "", isPresented: problemShown) {
             Button("OK", role: .cancel) { if thread?.gone == true { close() } }
@@ -230,8 +219,9 @@ struct ChatPage: View {
         }
     }
 
-    private var blockAsked: Binding<Bool> {
-        Binding { blocking != nil } set: { if !$0 { blocking = nil } }
+    private func block(_ person: Neighbor) {
+        book.act(.block, person)
+        thread?.dropMessages(from: person.id)
     }
 
     private var problemShown: Binding<Bool> {
@@ -373,6 +363,11 @@ struct ChatPage: View {
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("More options")
+            .modifier(LeaveChatQuestion(asking: $askingLeave,
+                                        why: goingCard != nil ? LeaveChatQuestion.stillGoing
+                                            : clubID != nil ? LeaveChatQuestion.stillInGroup : nil,
+                                        leave: leave))
+            .modifier(BlockChatQuestion(blocking: $blocking, here: true, block: block))
             .padding(.trailing, ChatMetric.pencilTrail)
         }
         .frame(height: ChatMetric.backMid * 2)
@@ -793,9 +788,53 @@ struct ChatTab {
     let shown: Bool
     /// Back to Details: the chat is left, or gone.
     let close: () -> Void
-    /// The page's ••• asks "Leave this chat?".
-    let askingLeave: Binding<Bool>
+    /// The page's ••• asked "Leave this chat?" and heard Leave: the chat leaves, and sets it back.
+    let leaving: Binding<Bool>
     let hello: ChatHello
+}
+
+/// "Leave this chat?" in Apple's list, from the ••• that asked (BP app break-it 42): a chat's own bar, or a Group
+/// page's while its Group chat tab is up.
+struct LeaveChatQuestion: ViewModifier {
+    static let stillGoing = "You'll still be going. Tap Going chat on the Event to come back."
+    static let stillInGroup = "You'll stay in the group. Tap Group chat on its page to come back."
+
+    @Binding var asking: Bool
+    /// What you keep, and the way back; none for a chat that is only a chat.
+    let why: String?
+    let leave: () -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Leave this chat?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Leave", role: .destructive, action: leave)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let why { Text(why) }
+        }
+    }
+}
+
+/// "Block Marlene?" in Apple's list (BP app break-it 42), from the chat bar's •••, whichever of the •••, a held
+/// message or the first message's card asked; `here` is false where another view asks it.
+struct BlockChatQuestion: ViewModifier {
+    @Binding var blocking: Neighbor?
+    let here: Bool
+    let block: (Neighbor) -> Void
+    /// The last person asked about, kept while the list fades so its words don't change.
+    @State private var asked: Neighbor?
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog("Block \((blocking ?? asked)?.firstName ?? "")?",
+                                isPresented: Binding { here && blocking != nil } set: { if !$0 { blocking = nil } },
+                                titleVisibility: .visible, presenting: blocking) { person in
+                Button("Block", role: .destructive) { block(person) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("You won't see each other's messages or profiles. They won't be told.")
+            }
+            .onChange(of: blocking) { _, person in if let person { asked = person } }
+    }
 }
 
 /// An empty Group chat's hello in its tab (mock 6): the members' faces and a line in the middle, and when the Group

@@ -38,8 +38,9 @@ struct GroupPage: View {
     /// The Group chat tab's chat, kept from its first open for as long as this page is: its thread, typed words and
     /// anything unsent stay while Details shows (start-a-group 14).
     @State private var chatKept = false
-    /// "Leave this chat?" from the ••• while the chat tab is up.
+    /// "Leave this chat?" from the ••• while the chat tab is up, and its Leave, for the chat to act on.
     @State private var askingLeaveChat = false
+    @State private var leavingChat = false
     /// Whether the chat shows for you, and its birthday ask (`ChatGate`, as an Event's Going chat row).
     @State private var gate = ChatGate()
     @Environment(ChatBook.self) private var chats: ChatBook?
@@ -292,7 +293,6 @@ struct GroupPage: View {
             }, group: group, day: newEventDay)
             .presentationDragIndicator(.visible)
         }
-        .modifier(LeaveGroupQuestion(group: group, asking: $leaving, edit: { editing = true }, leave: flip))
         // Left while still waiting on its checks, and the Groups were read again without it.
         .onChange(of: groups.all?.contains { $0.id == opened.id }) { _, listed in
             if listed == false, shut, !reviewing { dismiss() }
@@ -368,7 +368,7 @@ struct GroupPage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ChatPage(chat: nil, club: group,
-                         tab: ChatTab(shown: onChat, close: closeChat, askingLeave: $askingLeaveChat,
+                         tab: ChatTab(shown: onChat, close: closeChat, leaving: $leavingChat,
                                       hello: ChatHello(faces: faces.members, name: group.name,
                                                        created: DateHelpers.timestamp(group.created))))
             }
@@ -591,6 +591,11 @@ struct GroupPage: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("More")
+                // Each asks in Apple's list, from the ••• that asked (break-it 42).
+                .modifier(LeaveGroupQuestion(group: group, asking: $leaving, edit: { editing = true }, leave: flip))
+                .modifier(LeaveChatQuestion(asking: $askingLeaveChat, why: LeaveChatQuestion.stillInGroup) {
+                    leavingChat = true
+                })
             }
         }
         .padding(.horizontal, PageMetric.backLead)
