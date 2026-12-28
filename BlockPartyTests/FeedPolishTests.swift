@@ -265,8 +265,9 @@ final class FeedWhenLineTests: XCTestCase {
         walk.friendsOnly = false
         XCTAssertEqual(walk.cardWhen(at: at(20, 12))?.spoken, (plain?.spoken ?? "") + ", 21+", "a Public Event says nothing new")
 
-        XCTAssertEqual(WhenWords.words("Fri · 7 PM", friends: false), Text("Fri · 7 PM"), "a Public Event's line is its words alone")
-        XCTAssertNotEqual(WhenWords.words("Fri · 7 PM", friends: true), Text("Fri · 7 PM"))
+        let words = "Fri · 7 PM"
+        XCTAssertEqual(WhenWords.words(words, friends: false), Text(words), "a Public Event's line is its words alone")
+        XCTAssertNotEqual(WhenWords.words(words, friends: true), Text(words))
     }
 
     /// From 60 minutes before a real happening's start, the time line counts down by the minute, then the
