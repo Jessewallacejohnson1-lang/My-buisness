@@ -379,6 +379,8 @@ venue_at:
   "great hall": [45.58008, -94.39325]
   "Alice R. Rogers and Target Galleries": [45.58085, -94.3968]
   "alice r. rogers": [45.58085, -94.3968]
+  "rogers and target galler": [45.58085, -94.3968]
+  "Pellegrene Auditorium": [45.5806, -94.39063]
   "Stephen B. Humphrey Theater": [45.5808, -94.39328]
   "stephen b. humphrey": [45.5808, -94.39328]
   "sbh auditorium": [45.5808, -94.39328]
@@ -395,6 +397,7 @@ venue_at:
 Notes: Proposed 2026-10-16 so events at SJU's buildings show a Saint John's picture (`venues`). Watched since 2026-11-15: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 7 and 8 of 10, both above 5 (Jesse's rule, 2026-11-15: "rank them 1-10 and every above 5 gets added"): Outdoor U's own program page (free, dates in text) is the only source of its programs, which arrived once by hand; 6 spring and winter programs are not in the feed and nothing else reads it each morning.
 Its events already arrive through `csbsju-events` and `activities-athletic-sju`; this entry
 publishes nothing.
+2026-12-29 (BP app no-one-place 03): two venue names, each after two separate checks agreed on its building. "Rogers and Target Gallery", as its own visual arts page writes it, is the Art Center's two galleries, already above. Pellegrene Auditorium is joined to the Peter Engel Science Center (the campus map's 9a): Overture's pin for the auditorium, inside OpenStreetMap's outline of the Science Center.
 
 ## Saint John's Abbey
 ```yaml
@@ -1233,8 +1236,10 @@ venue_at:
   "benedicta arts center": [45.55921, -94.32159]
   "colman theater": [45.55921, -94.32159]
   "escher auditorium": [45.55921, -94.32159]
+  "gorecki gallery": [45.55921, -94.32159]
 ```
 Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.55921, -94.32159. Watched since 2026-11-15: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 6 and 6 of 10, both above 5 (Jesse's rule, 2026-11-15: "rank them 1-10 and every above 5 gets added"): Fine Arts Programming's own show list caught one 5-night play the campus portal missed; most other shows reach the portal, so about one new item a month, free.
+2026-12-29 (BP app no-one-place 03): `venue_at` names the Gorecki Gallery, so a line that ends with the wrong town ("Gorecki Gallery, CSB, Collegeville", from the colleges' shared visual arts page) still lands here: two separate checks agreed the gallery is inside this building, at Saint Ben's in St. Joseph.
 
 ## Bo-Diddley's
 ```yaml

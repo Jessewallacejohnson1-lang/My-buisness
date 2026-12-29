@@ -420,6 +420,17 @@ def selftest():
           f"a nearby town's namesake is not the home town's Place (nothing-scheduled 07): {w}")
     w = real.where("SJU", None, "csbsju-events")
     check(w["place"] == "sju" and w["spot"] == [45.57967, -94.39362], f"a Place's short name: {w}")
+    # Lines that opened the wrong place in Apple Maps, as they are stored, each with its poster (BP app no-one-place 03).
+    for line, poster, want in (
+            ("Rogers and Target Gallery, Collegeville", "sju", [45.58085, -94.3968]),
+            ("Gorecki Gallery, CSB, Collegeville", "sju", [45.55921, -94.32159]),  # at Saint Ben's, whatever town the line says
+            ("Pellegrene Auditorium, Collegeville", "minnesota-prescribed-fire-council", [45.5806, -94.39063]),
+            ("Guild Hall, Collegeville", "st-johns-prep", [45.5804, -94.395]),
+            ("Government Center Field", "city-of-st-joseph", [45.5611, -94.31434]),
+            ("Park Center Activities Entrance North Gym (Auxiliary)", "sauk-rapids-rice-high-school", [45.08966, -93.34341]),
+            ("Park Center Activities Entrance South Gym (Main)", "sauk-rapids-rice-high-school", [45.08966, -93.34341]),
+            ("Diocese event", "church-jospehs-st", NOWHERE)):
+        check(real.where(line, None, poster)["spot"] == want, f"{line!r} from {poster}: {real.where(line, None, poster)['spot']}, want {want}")
     # The town lists as main had them: NEARBY's towns and the parish towns are near, Freeport is not, so the Joes'
     # games keep "vs Freeport Black Sox" (codebase-health-3 review).
     w = real.where("Collegeville", None, "sju")
