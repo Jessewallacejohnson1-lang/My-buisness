@@ -812,6 +812,21 @@ final class TownFeedEventsTests: XCTestCase {
         assertShows("Senior Night", of: night, in: 246)
         let tooLong = ["Prime West Runestone Community Center Old National Bank Arena"]
         XCTAssertEqual(size(SmallLine(tries: tooLong).fitted, in: 246).width, 0, "nothing, not a cut line")
+        // A small card's place runs on, whole, over two lines: its pin never stands alone (school-feed 07).
+        let line = size(Text("Arena").lineLimit(1), in: 246).height
+        let arena = ["Scheels Athletic Complex Bernicks Arena, Sartell", "Scheels Athletic Complex Bernicks Arena"]
+        func whole(_ name: String, in room: CGFloat) -> CGSize {
+            size(Text(name).fixedSize(horizontal: false, vertical: true), in: room)
+        }
+        let ran = size(SmallLine(tries: arena, runsOn: true).fitted, in: 200)
+        XCTAssertEqual(ran, whole(arena[0], in: 200))
+        XCTAssertGreaterThan(ran.height, line * 1.9, "two lines")
+        XCTAssertLessThanOrEqual(ran.width, 200)
+        let high = ["Buffalo High School", "Buffalo High"]
+        XCTAssertEqual(size(SmallLine(tries: high, runsOn: true).fitted, in: 55), whole(high[0], in: 55))
+        XCTAssertNotEqual(whole(high[0], in: 55), whole(high[1], in: 55), "the whole name, not its shorter try")
+        XCTAssertEqual(size(SmallLine(tries: meet, runsOn: true).fitted, in: 215).height, line, accuracy: 0.5,
+                       "one that fits stays on one line")
         XCTAssertEqual(size(SmallLine(tries: meet), in: 242).width, 242,
                        "it fills its width, so no parent can hand its own size back a hair short")
     }
