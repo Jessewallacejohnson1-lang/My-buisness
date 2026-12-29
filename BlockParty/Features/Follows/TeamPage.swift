@@ -90,6 +90,7 @@ struct TeamPage: View {
 
     private var team: Game.Team { model.team }
     private var profile: TeamProfile? { model.profile }
+    private var logo: URL? { profile?.logo.flatMap(URL.init(string:)) ?? team.logo }
 
     var body: some View {
         // On the minute, so a page left open past midnight moves its big card and chips to the new day.
@@ -137,7 +138,7 @@ struct TeamPage: View {
         .refreshable { await Task { await model.load(actions) }.value }
         .background(colors.deep.ignoresSafeArea())
         .overlay(alignment: .top) {
-            SchoolFeedBar(fold: fold, name: title, logo: profile?.logo.flatMap(URL.init(string:)) ?? team.logo,
+            SchoolFeedBar(fold: fold, name: title, logo: logo,
                           initial: team.initial, ground: colors.deep, tint: colors.glass, chipsShown: chipsShown, back: { dismiss() }) {
                 chips(colors, now: now)
             }
@@ -344,6 +345,7 @@ struct TeamPage: View {
         } else {
             SmallEventCard(item: item, now: now, onShare: { ShareCenter.shared.present(.event(item)) },
                            school: SmallCardSchool(
+                               id: team.id, logo: logo,
                                label: SchoolEvents.label(title: item.title, activity: activity(card.activity)?.name),
                                title: SchoolEvents.title(item.title),
                                place: SchoolEvents.place(SmallEventCard.place(item), school: title)))

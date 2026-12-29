@@ -9,10 +9,12 @@ import SwiftUI
 
 /// The first of `tries` that fits on one line, and nothing when none does: a small line never cuts off.
 /// With `wraps`, an accessibility text size shows the first whole, over as many lines as it takes
-/// (measured 2026-09-22: at AX3 and AX5 a clipped line lost the place).
+/// (measured 2026-09-22: at AX3 and AX5 a clipped line lost the place). With `runsOn`, when none fits the last, the
+/// shortest, shows whole over the lines it takes: a small card's place, whose pin would stand alone.
 struct SmallLine: View {
     let tries: [String]
     var wraps = false
+    var runsOn = false
     var alignment: Alignment = .leading
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -34,7 +36,11 @@ struct SmallLine: View {
     var fitted: some View {
         ViewThatFits(in: .horizontal) {
             ForEach(tries, id: \.self) { Text($0).lineLimit(1) }
-            Color.clear.frame(width: 0, height: 0)
+            if runsOn, let last = tries.last {
+                Text(last).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Color.clear.frame(width: 0, height: 0)
+            }
         }
     }
 }

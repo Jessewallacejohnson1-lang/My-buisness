@@ -119,6 +119,27 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertEqual(scene.smallSquare.photo, coverURL)
     }
 
+    /// On a school's page an Event another school hosts shows the page's school, not the host (Jesse, 2026-12-28: "why
+    /// does the nordic ski show apollo?", school-feed 07); its photo, its own school's and a business's logo stay.
+    func testASchoolsPageShowsItsOwnLogoOnAnotherSchoolsMeet() {
+        let apollo = URL(string: "https://example.com/apollo.webp")!, rocori = URL(string: "https://example.com/rocori.webp")!
+        func school(_ id: String, _ logo: URL?) -> SmallCardSchool {
+            SmallCardSchool(id: id, logo: logo, label: nil, title: "", place: [])
+        }
+        var meet = card("Brainerd Nordic Invite", .placeLogo(PlacePicture(url: apollo, kind: .logo)))
+        meet.host = FollowRow(targetType: .team, targetId: "apollo", name: "Apollo High School", kind: nil,
+                              picture: apollo.absoluteString, pictureKind: "logo")
+        XCTAssertEqual(meet.squareLogo(on: school("rocori", rocori)), rocori)
+        XCTAssertEqual(meet.squareLogo(on: school("rocori", nil)), apollo, "a school with no logo keeps the host's")
+        XCTAssertEqual(meet.squareLogo(on: school("apollo", rocori)), apollo, "its own page keeps its own")
+        XCTAssertEqual(meet.squareLogo(on: nil), apollo, "off a school's page, the host's")
+        XCTAssertNil(meet.smallSquare.photo)
+
+        meet.host = FollowRow(targetType: .place, targetId: "m", name: "Mission Nutrition", kind: nil,
+                              picture: apollo.absoluteString, pictureKind: "logo")
+        XCTAssertEqual(meet.squareLogo(on: school("rocori", rocori)), apollo, "a business is no other school")
+    }
+
     /// With no picture the card has its host's initials on one of the picked colors, the name's own every time, and
     /// never yellow (town-feed 102).
     func testTheInitialsCircleKeepsItsColorAndIsNeverYellow() {
