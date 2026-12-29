@@ -231,6 +231,7 @@ private struct BusinessPageContent: View {
     /// Edit page is open.
     @State private var editing = false
     @Environment(SearchModel.self) private var search
+    @Environment(EventCalendarModel.self) private var calendar: EventCalendarModel?
 
     /// Where its Claim stands for you: your own Claim at once (no Follow before Post), else the page's read.
     private var state: ClaimState? {
@@ -405,11 +406,14 @@ private struct BusinessPageContent: View {
                 .transition(.opacity)
             }
 
-            // Its Events, last on the page (profile-left 05): no section when nothing is coming up.
+            // Its latest News (BP app area-news 11), then its Events, last on the page (profile-left 05): no section when
+            // it has none.
             if let entry = item.entryId {
-                // Right under the About pill, its hairline 20 pt under it.
-                PlaceEventsSection(entryId: entry, top: item.about != nil && !asksClaim ? SearchMetric.bizPillBottom
-                                                                                        : PlaceEventsMetric.sectionTop)
+                // The first of them right under the About pill, its hairline 20 pt under it.
+                let first = item.about != nil && !asksClaim ? SearchMetric.bizPillBottom : PlaceEventsMetric.sectionTop
+                let hasNews = calendar?.latestNews[.place(entry)]?.isEmpty == false
+                LatestNewsSection(from: .place(entry), top: first)
+                PlaceEventsSection(entryId: entry, top: hasNews ? PlaceEventsMetric.sectionTop : first)
             }
         }
         .padding(.horizontal, Metric.inset)

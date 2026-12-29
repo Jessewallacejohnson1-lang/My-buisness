@@ -29,6 +29,10 @@ final class EventCalendarModel {
     /// Each place's Events by registry id, from the 1st of this month (place-pages 05): which of the calendar's
     /// Events its page shows. Read once per place per app open; a failed read shows no row.
     private(set) var placeEventIDs: [String: Set<String>] = [:]
+    /// Each Newsroom's latest News for its page (BP app area-news 11), empty for a Place with none; nil until read. Read
+    /// again on a later visit, so a story that came in since shows; a failed read keeps the last.
+    private(set) var latestNews: [NewsFrom: [TownNews]] = [:]
+    @ObservationIgnored private var newsReadAt: [NewsFrom: Date] = [:]
     /// Told each time the Events on screen change: Search's typing finds them (search-helpful 07).
     @ObservationIgnored var onShow: (_ now: Date) -> Void = { _ in }
     /// The day the read on screen was laid out on: Still on runs from its month.
@@ -116,8 +120,23 @@ final class EventCalendarModel {
         }
     }
 
-    /// A place's page's Events (place-pages 05): the year, read here when nothing has yet, and the place's Event ids.
+    /// A Newsroom's latest News, unless read under a minute ago; `again` (a pull to refresh) reads it anyway.
+    func loadNews(_ from: NewsFrom, again: Bool = false, now: Date = .now) async {
+        if !again, let last = newsReadAt[from], now.timeIntervalSince(last) < Self.fresh { return }
+        guard let news = try? await api.getLatestNews(from, now: now) else { return }
+        newsReadAt[from] = now
+        if latestNews[from] != news { latestNews[from] = news }
+    }
+
+    /// A place's page's News and Events (place-pages 05): the year, read here when nothing has yet, and the place's
+    /// Event ids.
     func loadPlace(_ entry: String) async {
+        async let news: Void = loadNews(.place(entry))
+        await loadPlaceEvents(entry)
+        await news
+    }
+
+    private func loadPlaceEvents(_ entry: String) async {
         // Both at once. Never a second read over one in flight: a newer read drops the one in flight.
         let needsYear = events == nil && !reading
         async let year: Void = needsYear ? load() : ()
