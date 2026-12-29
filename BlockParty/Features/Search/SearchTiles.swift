@@ -226,6 +226,8 @@ private struct SearchFieldPage: View {
     @State private var tilt = PhoneTilt()
     /// How far the page has scrolled under its header, up to the soft edge's height, as Search's.
     @State private var scrolled = BarTravel()
+    /// The page's bottom safe area, for the logo wall's bottom edge.
+    @State private var foot: CGFloat = 0
     @Environment(SearchModel.self) private var model
     @Environment(Opener.self) private var opener
     @Environment(\.dismiss) private var dismiss
@@ -250,6 +252,7 @@ private struct SearchFieldPage: View {
         .environment(\.colorScheme, chip.isDark ? .dark : scheme)
         .following(tilt)
         .toolbar(.hidden, for: .navigationBar)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { foot = $0 }
         .onChange(of: fieldFocused) { _, focused in
             if focused { searching = true }
         }
@@ -320,7 +323,7 @@ private struct SearchFieldPage: View {
 
     @ViewBuilder private var content: some View {
         switch chip {
-        case .businesses: LogoWall(items: model.row(.business))
+        case .businesses: LogoWall(items: model.row(.business), head: SearchMetric.fieldFoot, foot: foot)
         case .sports: SportsGrid()
         case .schools: SchoolsGrid()
         case .events: KindShelves(kind: .event)

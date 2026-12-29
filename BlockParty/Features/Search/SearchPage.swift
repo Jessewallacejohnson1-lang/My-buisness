@@ -83,6 +83,25 @@ nonisolated enum SearchMetric {
     static let wallGapX: CGFloat = 8
     static let wallGapY: CGFloat = 6
     static let logoOnWall: CGFloat = 96
+    /// A wall logo eases in at the wall's edges as it scrolls (BP app business-micro; Jesse picked Small, 92%,
+    /// from the mock): this much smaller and fainter until it starts to clear an edge, and itself once it is clear
+    /// of it. At the top that runs from its middle `edgeTopOut` above the bar's edge over `edgeTopReach`; at the
+    /// bottom from `edgeBottomOut` below the screen's foot, where the last of it has gone, over `edgeBottomReach`.
+    static let edgeShrink: CGFloat = 0.08
+    static let edgeFade: Double = 0.45
+    static let edgeTopOut: CGFloat = 20
+    static let edgeTopReach: CGFloat = 70
+    static let edgeBottomOut: CGFloat = 59
+    static let edgeBottomReach: CGFloat = 110
+    /// A pressed wall logo's cast shadow keeps this share of its drop and spread: the logo sinks to the page.
+    static let sunkShadow: CGFloat = 0.35
+
+    /// How fully a wall logo is there, 0 to 1, with its middle at `mid` on a wall seen between `top` and
+    /// `bottom`: on a half cosine, so it never jumps as the wall moves.
+    static func edgeEase(mid: CGFloat, top: CGFloat, bottom: CGFloat) -> CGFloat {
+        let inside = min((mid - top + edgeTopOut) / edgeTopReach, (bottom + edgeBottomOut - mid) / edgeBottomReach)
+        return (1 - cos(.pi * min(max(inside, 0), 1))) / 2
+    }
     static let gridTop: CGFloat = 12
     static let gridGapY: CGFloat = 20
 
@@ -689,6 +708,8 @@ struct PlaceMark: View {
     var shadow: Color? = nil
 
     @ObservedObject private var logos = POILogoCache.shared
+    @Environment(\.logoSunk) private var sunk
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let logo = item.logo {
@@ -705,7 +726,10 @@ struct PlaceMark: View {
                         .accessibilityHidden(true)
                         .transition(.opacity)
                 } else if !failed {
-                    CastLogo(logo: logo, side: side, shadow: shadow)
+                    // Pressed on the wall, its shadow pulls in under it on the squish's own timing.
+                    CastLogo(logo: logo, side: side, shadow: shadow,
+                             stretch: sunk && !reduceMotion ? SearchMetric.sunkShadow : 1)
+                        .animation(Press.animation(down: sunk, reduceMotion: reduceMotion), value: sunk)
                         .transition(.opacity)
                 }
                 // A logo whose fetch failed leaves its spot empty, and it can still be opened. `CastLogo` isn't
@@ -726,16 +750,54 @@ struct PlaceMark: View {
 /// `SearchModel.row(.business)` keeps those off the wall (Jesse, 2026-12-16).
 struct LogoWall: View {
     let items: [SearchItem]
+    /// How far the page's header covers the scroll view's top: the wall's top edge.
+    let head: CGFloat
+    /// The page's bottom safe area: the wall shows down to the screen's foot, past its scroll view's own bounds.
+    let foot: CGFloat
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SearchMetric.wallGapX), count: 3),
                   spacing: SearchMetric.wallGapY) {
             ForEach(items) { item in
-                WallLogo(item: item)
+                WallLogo(item: item).modifier(EdgeEase(head: head, foot: foot))
             }
         }
         .padding(.horizontal, SearchMetric.side)
         .padding(.top, SearchMetric.wallTop)
+    }
+}
+
+/// A wall logo is a touch smaller and fainter as it crosses the wall's top or bottom edge, read from its place
+/// in the scroll view each frame, so it follows the finger both ways and rests whole (Jesse: "give the page micro
+/// animations", business-micro). Still with Reduce Motion.
+private struct EdgeEase: ViewModifier {
+    let head: CGFloat
+    let foot: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let still = reduceMotion
+        content.visualEffect { effect, proxy in
+            // The scroll view's bounds in this logo's own space, the safe area's: the page's header covers their
+            // top, and the wall shows on below them to the screen's foot.
+            let wall = proxy.bounds(of: .scrollView(axis: .vertical)) ?? .zero
+            let there = still || wall.isEmpty ? 1 : SearchMetric.edgeEase(
+                mid: proxy.size.height * SearchMetric.logoCenterY, top: wall.minY + head, bottom: wall.maxY + foot)
+            return effect
+                .scaleEffect(1 - SearchMetric.edgeShrink * (1 - there),
+                             anchor: UnitPoint(x: 0.5, y: SearchMetric.logoCenterY))
+                .opacity(1 - SearchMetric.edgeFade * (1 - there))
+        }
+    }
+}
+
+/// The wall's press: the squish, and the logo's cast shadow pulls in under it (`PlaceMark` reads `logoSunk`), so
+/// the logo goes down to the page, as the Attend pill does.
+private struct WallPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .environment(\.logoSunk, configuration.isPressed)
+            .press(.squish, down: configuration.isPressed)
     }
 }
 
@@ -762,7 +824,7 @@ private struct WallLogo: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.press(.squish))
+        .buttonStyle(WallPress())
         .accessibilityLabel(item.name)
     }
 }
@@ -1234,6 +1296,7 @@ private struct NoPhoto: View {
 struct SearchShelfPage: View {
     let shelf: SearchShelf
     @State private var tilt = PhoneTilt()
+    @State private var foot: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -1248,12 +1311,13 @@ struct SearchShelfPage: View {
         }
         .following(tilt)
         .toolbar(.hidden, for: .navigationBar)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { foot = $0 }
     }
 
     @ViewBuilder private var list: some View {
         switch shelf.kind {
         case .business:
-            LogoWall(items: shelf.items)
+            LogoWall(items: shelf.items, head: PageMetric.bar, foot: foot)
         default:
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SearchMetric.cardGap), count: 2),
                       spacing: SearchMetric.gridGapY) {
@@ -1287,4 +1351,6 @@ final class NewsOpener {
 
 extension EnvironmentValues {
     @Entry var openNews: NewsOpener? = nil
+    /// True under a pressed logo on the Businesses wall (`WallPress`): its cast shadow pulls in.
+    @Entry var logoSunk = false
 }
