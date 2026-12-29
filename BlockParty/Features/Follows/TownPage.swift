@@ -638,6 +638,10 @@ private struct TownPageLists: View {
 
     var body: some View {
         if let page = model.page {
+            // The City is a Newsroom (BP app area-news 11): its News carry its name.
+            if model.shown == .city {
+                LatestNewsSection(from: .source(page.name), top: TownPageMetric.sectionTop)
+            }
             if asPlace {
                 Hue.hairline
                     .frame(height: PlaceEventsMetric.hairline)

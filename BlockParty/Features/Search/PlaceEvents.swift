@@ -407,6 +407,27 @@ struct PlaceEventsSection: View {
     }
 }
 
+/// "See all" under a Place page's list, then "Show less": the rest open in place.
+struct SeeAllButton: View {
+    @Binding var all: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : Motion.smooth) { all.toggle() }
+        } label: {
+            Text(all ? "Show less" : "See all")
+                .font(.displaySemi(15))
+                .foregroundStyle(Hue.ink)
+                .frame(maxWidth: .infinity, minHeight: PlaceEventsMetric.seeAll)
+                .background(Capsule().fill(Hue.fill))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.press(.squish))
+        .padding(.top, PlaceEventsMetric.seeAllTop)
+    }
+}
+
 /// Each day's title and its Events, the next ten and then "See all" (profile-left 05): a place's page under
 /// "Events".
 struct PlaceEventList: View {
@@ -427,20 +448,7 @@ struct PlaceEventList: View {
                     .padding(.top, Size.dayTop)
                 ForEach(day.rows) { row($0, now: now).padding(.top, Size.listRowTop) }
             }
-            if PlaceEvents.seeAll(rows) {
-                Button {
-                    withAnimation(reduceMotion ? nil : Motion.smooth) { all.toggle() }
-                } label: {
-                    Text(all ? "Show less" : "See all")
-                        .font(.displaySemi(15))
-                        .foregroundStyle(Hue.ink)
-                        .frame(maxWidth: .infinity, minHeight: Size.seeAll)
-                        .background(Capsule().fill(Hue.fill))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.press(.squish))
-                .padding(.top, Size.seeAllTop)
-            }
+            if PlaceEvents.seeAll(rows) { SeeAllButton(all: $all) }
         }
     }
 

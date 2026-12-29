@@ -39,6 +39,11 @@ struct TownNewsCard: View {
     var inset: CGFloat = TownFeedMetric.contentInset
     /// The Town feed's own card, Nextdoor's local news (BP app news 02); off, the photo or white card (Liked).
     var nextdoor = false
+    /// A row of its Newsroom's own page (`LatestNewsSection`, BP app area-news 11), which already says whose it is.
+    var pageRow = false
+    /// A tap goes straight to its post: the Town feed no longer holds this News, so its page would show no hearts and no
+    /// comments it may have.
+    var opensPost = false
 
     /// The headline keeps 26 pt clear on its right for the heart: 242 pt of a 402 pt phone's 268 (BP app
     /// inside-cards SPEC.md, "The Town cards").
@@ -64,7 +69,7 @@ struct TownNewsCard: View {
 
     var body: some View {
         Group {
-            if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
+            if pageRow { row } else if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
             else if nextdoor { newsroomCard } else { classic }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -102,6 +107,56 @@ struct TownNewsCard: View {
         .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
                                story: { Self.story(news) }))
         .padding(.horizontal, inset)
+    }
+
+    /// The headline, its short line, then "2d" or "Sartell · 2d"; the News's own photo at the right when it has one
+    /// (mock `references/newsroom-latest/`, version B).
+    private var row: some View {
+        Button(action: open) {
+            HStack(alignment: .top, spacing: LatestNewsMetric.photoGap) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(news.headline)
+                        .font(.sansSemibold(17))
+                        .foregroundStyle(Hue.ink)
+                        .lineLimit(3)
+                    if let facts = news.facts {
+                        Text(facts)
+                            .font(.sans(15))
+                            .foregroundStyle(Hue.inkSecondary)
+                            .lineLimit(2)
+                            .padding(.top, LatestNewsMetric.lineTop)
+                    }
+                    if let when = LatestNews.when(news) {
+                        Text(when)
+                            .font(.sans(15))
+                            .foregroundStyle(Hue.inkSecondary)
+                            .lineLimit(1)
+                            .padding(.top, LatestNewsMetric.whenTop)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                PhotoOr(news.photo) { url, failed in
+                    Hue.fill
+                        .frame(width: LatestNewsMetric.photo, height: LatestNewsMetric.photo)
+                        .overlay { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.fill) }
+                        .pictureGrows()
+                        .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                } fallback: {
+                    EmptyView()
+                }
+            }
+            .padding(.vertical, LatestNewsMetric.rowPad)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(news.photo != nil ? .picture(corner: 0) : .row))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([news.headline, news.facts, news.town, news.published?.formatted(.relative(presentation: .named))]
+            .compactMap { $0 }.joined(separator: ". "))
+        .accessibilityHint(opensPage && !opensPost ? "Opens the story" : "Opens the post")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open() }
+        .accessibilityIdentifier("latest-news-row")
     }
 
     private var spoken: String {
@@ -435,7 +490,7 @@ struct TownNewsCard: View {
     /// reel in the app" instead of the reel: "open the post in the Instagram or Facebook app when
     /// it's on the phone, else the in-app browser".
     private func open() {
-        guard let opener, news.via != nil else { return openPost() }
+        guard let opener, news.via != nil, !opensPost else { return openPost() }
         tap.open(read: opensPage, words: { await words.caption(news.id) != nil },
                  page: { opener.push(NewsRoute(news: news)) }, post: openPost)
     }
