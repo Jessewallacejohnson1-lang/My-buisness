@@ -24,7 +24,7 @@ enum SampleClaim {
     private static let asking = LaunchFlags.value(.claim) == "asked"
     private static let decidedAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-120))
     private static let badHabitLogo =
-        "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/ChIJIQh2uc9ZtFIRmCpM-CN5dTw/pin-129ddbe9.png"
+        "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/ChIJIQh2uc9ZtFIRmCpM-CN5dTw/pin-41612263.png"
 
     /// The Places the samples know with an email of their own.
     static let domains = ["bad-habit-brewing": "badhabitbeer.com", festival: "millstreamartsfestival.org"]
