@@ -88,6 +88,18 @@ final class GlassColorTests: XCTestCase {
         XCTAssertEqual(profile.colorFailures, 1)
     }
 
+    /// A color picked before your row was read (a slow signal) still gets the rest of the row after it.
+    func testAColorPickedBeforeYourRowIsReadStillReadsIt() async {
+        server.answers["town_profiles"] = row(color: "teal")
+        let profile = model()
+
+        await profile.setColor(.teal)
+
+        XCTAssertTrue(profile.rowRead)
+        XCTAssertEqual(profile.displayName, "Avery")
+        XCTAssertEqual(profile.color, .teal)
+    }
+
     /// Settings' Interests save sends the Interests alone, and Edit profile's save sends neither them nor the color
     /// (BP app settings-appearance 01), so neither page clears what the other holds.
     func testInterestsAndEditProfileSaveOnlyTheirOwn() async {
@@ -100,6 +112,7 @@ final class GlassColorTests: XCTestCase {
         XCTAssertEqual(saves.last?["interests"] as? [String], ["coffee", "music"])
         XCTAssertEqual(Set(saves.last?.keys.map { $0 } ?? []), ["user_id", "updated_at", "interests"], "nothing else travels")
         XCTAssertEqual(profile.interestIds, ["coffee", "music"])
+        XCTAssertEqual(profile.lateLandings, 1, "the Town feed reads again, sorted by them")
         XCTAssertEqual(profile.displayName, "Avery")
 
         _ = await profile.save(name: "Avery Lund", image: nil, bio: "")
@@ -107,6 +120,7 @@ final class GlassColorTests: XCTestCase {
         XCTAssertNil(saves.last?["interests"])
         XCTAssertNil(saves.last?["color"])
         XCTAssertEqual(profile.color, .blue)
+        XCTAssertEqual(profile.lateLandings, 1, "a new name moves nothing in Town")
     }
 
     func testANeighboursColorComesWithTheirProfile() throws {

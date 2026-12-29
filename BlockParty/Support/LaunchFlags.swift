@@ -680,7 +680,7 @@ nonisolated enum LaunchFlags {
         case townFriendsEvent = "-town-friends-event"
         /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
         /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending
-        /// nothing, so its "Couldn't save your profile" shows; every Join, heart and save gets no answer, so it stays
+        /// nothing, so its "Couldn't save" line shows; every Join, heart and save gets no answer, so it stays
         /// tapped and keeps trying, with no shake (town-feed 24); Friends' searches and friends reads fail, and so do
         /// You's Liked and every Profile's counts. Like `-town-samples`, it makes no account, offers Join and the heart
         /// with no account, and Your code shows the sample owner. It beats `-town-samples` on every screen when both

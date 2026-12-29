@@ -42,7 +42,11 @@ struct InterestsSheet: View {
                          schoolsOpened: { readSchools() }, bottomInset: 40) {
                 EmptyView()
             }
-            .safeAreaInset(edge: .top, spacing: 0) { SaveProblemLine(problem: saveProblem) }
+            // With the last pick off, the check is grey: the line says why.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SaveProblemLine(line: changed && count == 0 ? "Pick 1" : saveProblem?.line)
+                    .animation(.easeOut(duration: 0.2), value: count == 0)
+            }
             .background(Hue.paper.ignoresSafeArea())
             .editSheet("Interests", changed: changed, canSave: changed && count > 0) { try await save() }
         }

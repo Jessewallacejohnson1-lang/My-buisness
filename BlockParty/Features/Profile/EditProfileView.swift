@@ -52,7 +52,7 @@ struct EditProfileView: View {
                 .padding(24)
             }
             // Save waits for the two checks' answer (break-it 33): the sheet stays to show it, under the bar.
-            .safeAreaInset(edge: .top, spacing: 0) { SaveProblemLine(problem: saveProblem) }
+            .safeAreaInset(edge: .top, spacing: 0) { SaveProblemLine(line: saveProblem?.line) }
             .background(Hue.paper.ignoresSafeArea())
             .editSheet("Edit profile", changed: changed, canSave: changed) { try await save() }
         }
@@ -234,11 +234,11 @@ private struct GreyCapsule: ViewModifier {
 
 /// Why the last save didn't land, at the top of its sheet, where it's seen from anywhere on it.
 struct SaveProblemLine: View {
-    let problem: ProfileModel.SaveProblem?
+    let line: String?
 
     var body: some View {
-        if let problem {
-            Text(problem.line)
+        if let line {
+            Text(line)
                 .font(.sansBold(13))
                 .foregroundStyle(Hue.ink)
                 .multilineTextAlignment(.center)

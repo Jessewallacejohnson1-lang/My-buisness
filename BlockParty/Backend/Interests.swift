@@ -117,7 +117,7 @@ enum Interests {
         migrate(tags.map { legacy[$0]?.first ?? $0 })
     }
 
-    /// Edit Profile's 13 rows (BP app onboarding 48, Jesse 2026-11-19; Business & networking, friends 10): Schools and the Interests step's 12 circles, in its
+    /// Settings' Interests, 13 rows (BP app onboarding 48, Jesse 2026-11-19; Business & networking, friends 10): Schools and the Interests step's 12 circles, in its
     /// order, each a row that picks at once or opens to the smaller picks. Schools opens to the kinds of school.
     static let rows = [
         InterestRow("schools", "🏫", "Schools", .schools),

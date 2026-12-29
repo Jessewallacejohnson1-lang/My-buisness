@@ -258,7 +258,7 @@ struct SettingsPage: View {
                     let count = Interests.count(model.interestIds)
                     SettingsRow(icon: SettingsIcon(symbol: "star.fill", tint: Hue.settingsIndigo), title: "Interests",
                                 value: count == 0 ? nil : "\(count)", action: { showInterests = true })
-                        .accessibilityValue(count == 0 ? "None" : "\(count) chosen")
+                        .accessibilityValue(count == 0 ? "" : "\(count) chosen")
                 }
                 SettingsDivider()
                 // Your Going in your iPhone Calendar (ticket 05): Apple's switch, on while iOS is asked; a refusal

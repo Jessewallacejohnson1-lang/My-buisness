@@ -71,7 +71,7 @@ final class ProfileModel {
     /// first read has them (BP app onboarding 24). An account change leaves it: tabs that came up stay.
     private(set) var answersLanded = false
     /// Onboarding's answers that reached the account after the tabs came up (a slow signal, or the
-    /// account came later): the Town feed reads again on each, sorted by them.
+    /// account came later), and new Interests from Settings: the Town feed reads again on each, sorted by them.
     private(set) var lateLandings = 0
     /// ponytail: a fixed wait; a slower signal gets the feed's second read instead.
     nonisolated static let answersWait: Duration = .seconds(2.5)
@@ -454,7 +454,7 @@ final class ProfileModel {
         var line: String {
             switch self {
             case .signedOut: "Couldn't save. Log in and try again."
-            case .other: "Couldn't save your profile. Check your connection and try again."
+            case .other: "Couldn't save. Check your connection and try again."
             case .refused(let why): why
             case .unchecked: "Couldn't check that. Try again."
             case .limit: "You've hit today's limit."
@@ -495,7 +495,10 @@ final class ProfileModel {
         let shown = held == nil
         if let newName, shown || newName.isEmpty { displayName = newName }
         if let newUrl, shown { avatarUrl = newUrl }
-        if let newInterests { interestIds = newInterests }
+        if let newInterests {
+            interestIds = newInterests
+            lateLandings += 1
+        }
         if let newBio, shown || newBio.isEmpty { self.bio = newBio }
         keep()
         return held
@@ -651,6 +654,8 @@ final class ProfileModel {
             defer { turn += 1 }
             try await profiles.upsert(displayName: nil, avatarUrl: nil, interests: nil, onboarded: false, color: .some(want))
         }
+        // A tap before your row was read put that read off: your name, bio and switches still need it.
+        if !rowRead { await read() }
     }
 
     private func flip(_ value: ReferenceWritableKeyPath<ProfileModel, Bool?>, to on: Bool,
