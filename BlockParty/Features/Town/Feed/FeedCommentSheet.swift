@@ -157,7 +157,7 @@ struct FeedCommentSheet: View {
                             .padding(.trailing, 16)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press(.dim))
                     .padding(.top, -10)
                     .padding(.bottom, -14)
                     .accessibilityHidden(true)

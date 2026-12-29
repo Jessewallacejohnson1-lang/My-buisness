@@ -39,7 +39,7 @@ struct EditProfileView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 26) {
                     PhotosPicker(selection: $pick, matching: .images, photoLibrary: .shared()) { avatarWell }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press(.squish))
                         .padding(.top, 8)
                     nameField
                     if model.canDescribe { bioField }

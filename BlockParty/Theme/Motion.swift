@@ -55,9 +55,16 @@ nonisolated enum Press: Equatable {
     case dim
     /// A list row darkens a touch under the finger.
     case row
+    /// The row's shade for a row inset from the screen's sides: round corners, a little past its words and picture,
+    /// so it never reads as a box drawn tight round them. `white` on a dark page, where the ink's shade can't show; no
+    /// `reach` where the row holds its own side room.
+    case softRow(white: Bool = false, corner: CGFloat = Radius.button, reach: CGSize = Press.rowReach)
     /// The Picture press (GLOSSARY): the button keeps its size, its picture (`pictureGrows`) grows in its frame, and
     /// everything else on the screen dims, the dim cut to the button's `corner`.
     case picture(corner: CGFloat)
+    /// The Picture press of a card with words under its picture: the dim leaves the picture alone lit, in its own
+    /// shape (`pictureSpot`). Cut to the whole button, it left a square white box round the words (2026-12-29).
+    case pictureInside
 
     /// A squish takes the same 5 pt off anything's width, so a big card and a small icon
     /// read alike, between these two: a Town card's and Attend's 97%, a 44 pt icon's 88%.
@@ -81,6 +88,9 @@ nonisolated enum Press: Equatable {
 
     static let dimmed: Double = 0.45
     static let rowShade: Double = 0.05
+    /// Guessed: the white that reads on a dark Event page as `rowShade` does on paper.
+    static let rowShadeWhite: Double = 0.10
+    static let rowReach = CGSize(width: 8, height: 6)
 }
 
 extension View {
@@ -94,6 +104,8 @@ private struct PressEffect: ViewModifier {
     let press: Press
     let down: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// On a page on glass the ink's shade is lost in the dark: white there.
+    @Environment(\.pageGlass) private var glass
 
     func body(content: Content) -> some View {
         switch press {
@@ -110,12 +122,25 @@ private struct PressEffect: ViewModifier {
         case .dim:
             content.opacity(down ? Press.dimmed : 1)
         case .row:
-            content.background(Hue.ink.opacity(down ? Press.rowShade : 0))
+            content.background(rowShade(white: false))
+        case .softRow(let white, let corner, let reach):
+            content.background {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(rowShade(white: white))
+                    .padding(.horizontal, -reach.width)
+                    .padding(.vertical, -reach.height)
+            }
         case .picture(let corner):
             content
                 .environment(\.picturePressed, down)
                 .picturePress(down, reduceMotion: reduceMotion, corner: corner)
+        case .pictureInside:
+            content.environment(\.picturePressed, down)
         }
+    }
+
+    private func rowShade(white: Bool) -> Color {
+        white || glass != nil ? .white.opacity(down ? Press.rowShadeWhite : 0) : Hue.ink.opacity(down ? Press.rowShade : 0)
     }
 }
 
@@ -128,6 +153,16 @@ struct PressStyle: ButtonStyle {
         configuration.label
             .press(press, down: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, down in if haptic && down { Haptics.light() } }
+    }
+}
+
+/// Draws nothing itself: it says when the finger is down, for a card whose button is one part of it and whose press
+/// moves the whole (`press(_:down:)` on the card).
+struct PressReport: ButtonStyle {
+    @Binding var down: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.onChange(of: configuration.isPressed) { _, isPressed in down = isPressed }
     }
 }
 

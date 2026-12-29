@@ -677,7 +677,7 @@ struct MainTabsView: View {
         }
         // A card's picture under a finger: everything else on the screen dims, the bars too (the Picture press, BP
         // app framed-card 01; Jesse: "i want everywhere but the card to dim").
-        .picturePressDim()
+        .picturePressDim(overToasts: true)
         #if DEBUG
         // The timing runs and the share demo a launch asked for (`FrameGapRuns`, `ShareCenter.demoAtLaunch`).
         .onAppear {

@@ -157,7 +157,7 @@ struct AddQuestion: View {
                 .strokeBorder(on ? Hue.ink : Hue.hairline, lineWidth: on ? 2 : 1.5))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.press(.row))
+        .buttonStyle(.press(.squish))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -411,7 +411,7 @@ private struct AddCategory: View {
                             .frame(minHeight: 52)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.press(.row))
+                        .buttonStyle(.press(.softRow(reach: CGSize(width: 8, height: 0))))
                         .accessibilityAddTraits(flow.addCategory == kind.key ? .isSelected : [])
                         Divider().overlay(Hue.hairline)
                     }
@@ -437,7 +437,7 @@ private struct AddCategory: View {
                 .strokeBorder(on ? Hue.ink : Hue.hairline, lineWidth: on ? 2 : 1.5))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.press(.row))
+        .buttonStyle(.press(.squish))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -492,7 +492,9 @@ private struct AddPlace: View {
                                 .buttonStyle(.press(.row))
                             }
                         }
-                        .background(Hue.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(Hue.surface)
+                        // Cut to its corners, so the first and last row's shade is too.
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         .shadow(color: Hue.ink.opacity(0.12), radius: 8, y: 4)
                     }
                 }

@@ -155,6 +155,6 @@ struct ShellPage: ViewModifier {
             .environment(session.calendar)
             // A pushed page's preferences stop at its stack, so the shell's dim never sees its pictures: each page
             // dims for its own (the Picture press, framed-card 04; the Event page's host and map showed no dim).
-            .picturePressDim()
+            .picturePressDim(overToasts: true)
     }
 }
