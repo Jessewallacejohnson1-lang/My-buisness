@@ -14,14 +14,12 @@ struct YourBusinessRow: View {
     let mine: OwnerModel.Mine?
     /// The name of your open Add your business request, when you have no Claim.
     var asked: String? = nil
-    @Environment(SearchModel.self) private var search
     @Environment(OwnerModel.self) private var owner
     @Environment(Opener.self) private var opener
     /// On your color's glass (BP app backlog 133): white words, frosted fills.
     @Environment(\.pageGlass) private var glass
 
-    private var item: SearchItem? { mine.flatMap { m in m.kind == "page" ? nil : search.items.first { $0.entryId == m.target } } }
-    private var name: String { item?.name ?? mine?.name ?? asked ?? "Your business" }
+    private var name: String { (mine == nil ? asked : owner.claimName) ?? "Your business" }
 
     var body: some View {
         HStack(spacing: 12) {

@@ -234,7 +234,7 @@ private struct BusinessPageContent: View {
 
     /// Where its Claim stands for you: your own Claim at once (no Follow before Post), else the page's read.
     private var state: ClaimState? {
-        if let mine = owner.mine, mine.kind == "place", mine.target == item.entryId { return mine.state }
+        if let mine = owner.claim(place: item.entryId) { return mine.state }
         return claim?.state
     }
 

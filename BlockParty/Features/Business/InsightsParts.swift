@@ -318,11 +318,10 @@ private extension Array {
 struct InsightsItemPage: View {
     let item: Insights.Item
     @Environment(OwnerModel.self) private var owner
-    @Environment(SearchModel.self) private var search
 
     /// Your Place's Search item, for its logo where the item has no picture.
     private var place: SearchItem? {
-        owner.linked.flatMap { mine in mine.kind == "page" ? nil : search.items.first { $0.entryId == mine.target } }
+        owner.yourItem
     }
 
     var body: some View {

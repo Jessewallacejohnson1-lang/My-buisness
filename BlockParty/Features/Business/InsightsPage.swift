@@ -50,8 +50,6 @@ private typealias M = InsightsSize
 
 /// An Owner's Insights tab.
 struct InsightsTab: View {
-    /// Search's Places, for the Place's logo where an Event or News has no picture.
-    let places: [SearchItem]
     /// Pushed from the strip on your page: a back button and a small title in place of the big one.
     var pushed = false
     @Environment(OwnerModel.self) private var owner
@@ -61,7 +59,7 @@ struct InsightsTab: View {
         InsightsFrame(title: "Insights", back: pushed,
                       info: owner.linked == nil ? nil : { showingAbout = true }) {
             if let mine = owner.linked {
-                InsightsBody(mine: mine, place: mine.kind == "page" ? nil : places.first { $0.entryId == mine.target })
+                InsightsBody(mine: mine, place: owner.yourItem)
             } else {
                 waiting
             }
@@ -72,7 +70,7 @@ struct InsightsTab: View {
 
     /// The Place or Organizer page waiting, by name.
     private var name: String {
-        owner.mine.flatMap { mine in places.first { $0.entryId == mine.target }?.name ?? mine.name } ?? "your business"
+        owner.claimName ?? "your business"
     }
 
     /// The Check-in 1 page's waiting screen (Jesse's yes, 2026-12-07).

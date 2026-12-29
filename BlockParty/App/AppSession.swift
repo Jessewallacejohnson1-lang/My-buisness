@@ -105,7 +105,7 @@ final class AppSession {
                               inbox: hello, phone: phone)
         self.supabase = supabase
         self.phone = phone
-        owner = OwnerModel(supabase: supabase)
+        owner = OwnerModel(supabase: supabase, search: searchModel)
         opener = Opener(search: searchModel, feed: townFeed, actions: actions, groups: groups, friends: friendsBook)
         opener.readPost = { [api = CommunityAPI(supabase)] in await api.post($0) }
         opener.readInsight = { [api = InsightsAPI(db: supabase)] crowd in

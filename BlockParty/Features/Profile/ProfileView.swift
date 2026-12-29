@@ -29,7 +29,6 @@ struct ProfileView: View {
     @Environment(YouModel.self) private var you
     @Environment(GroupsModel.self) private var groups
     @Environment(OwnerModel.self) private var owner
-    @Environment(SearchModel.self) private var search
     @Environment(\.dismiss) private var dismiss
 
     @State private var editing = ProfileView.debugEdit()
@@ -98,7 +97,7 @@ struct ProfileView: View {
             if glass { AppearanceStore.shared.releaseClock() }
         }
         .sheet(isPresented: $editing) { EditProfileView(model: model) }
-        .sheet(isPresented: $switching) { OwnerSwitchSheet(me: model, places: search.items) }
+        .sheet(isPresented: $switching) { OwnerSwitchSheet(me: model) }
         .sheet(isPresented: $startingGroup) {
             StartGroupSheet(groups: groups.all ?? []) { opener.open(.group($0)) }
         }
