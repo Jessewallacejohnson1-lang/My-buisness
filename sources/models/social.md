@@ -164,6 +164,7 @@ carry on with the rest.
    `sources/social/st-joseph-mn.json` is the registry job's, with Jesse's yes.
    A `Hosts a found Event` line is a proposed page (watch-every-place 34): it joins the page list when two separate
    agent checks agree it is the own page of a place in or serving the town (the registry job's, after this check).
+   The host's page in the app is not this list's: BP app's Town data loop makes it the next night (watch-every-place 73).
 
 ## Rules
 
