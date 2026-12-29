@@ -236,8 +236,7 @@ struct LinkedClaimsPage: View {
 
     private func row(_ claim: ReviewClaim) -> some View {
         HStack(spacing: LinkedMetric.gap) {
-            LogoDisc(logo: claim.logoURL, initial: String(claim.placeName.prefix(1)), logoSide: LinkedMetric.logo,
-                     letter: .display(26))
+            LogoDisc(logo: claim.logoURL, name: claim.placeName, size: LinkedMetric.face, logoSide: LinkedMetric.logo)
                 .frame(width: LinkedMetric.face, height: LinkedMetric.face)
                 .overlay(Circle().strokeBorder(Hue.ink.opacity(0.16), lineWidth: 0.5))
                 .accessibilityHidden(true)

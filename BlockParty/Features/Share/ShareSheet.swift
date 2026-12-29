@@ -37,7 +37,7 @@ struct ShareSheet: View {
     @ObservedObject private var center = ShareCenter.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var photo: CGImage?
-    /// With no photo, its mark's logo or profile picture; `markFailed` once it couldn't load (its first letter).
+    /// With no photo, its mark's logo or profile picture; `markFailed` once it couldn't load (its initials circle).
     @State private var markPicture: CGImage?
     @State private var markFailed = false
     @State private var look: ShareLook

@@ -5,7 +5,7 @@
 //  please", "circles", ending backlog 40's squircle).
 //
 //  A person without a photo is Instagram's blank profile picture (Jesse said yes to it everywhere,
-//  2026-10-26); a place, group or host without one keeps its first letter. The photo
+//  2026-10-26); a place, group or host without one shows its initials circle (2026-12-28). The photo
 //  loads through the feed's cache (`FeedCardURLPhoto`), never `AsyncImage` (no cache), so a face
 //  already decoded draws in its first frame.
 //
@@ -21,8 +21,10 @@ struct Avatar: View {
     enum Blank {
         /// Instagram's blank figure: a person.
         case figure
-        /// The name's first letter on the light fill, at `font` points: a place, group or host.
-        case initial(String, font: CGFloat = 14)
+        /// The name's initials on its own color (`InitialsCircle`): a place, group or host.
+        case initials(String)
+        /// The name's first letter on the light fill, at `font` points: a team.
+        case initial(String, font: CGFloat)
     }
 
     let url: URL?
@@ -86,6 +88,8 @@ struct Avatar: View {
             case .figure:
                 Hue.blankAvatar
                 BlankFigure().fill(Hue.blankAvatarFigure)
+            case .initials(let name):
+                InitialsCircle(name: name, size: size)
             case .initial(let name, let font):
                 Hue.fill
                 Text(name.initial)

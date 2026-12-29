@@ -50,7 +50,7 @@ extension BellRow {
             case .item(let item):
                 switch item.row(now: now, town: town).picture {
                 case .photo(let url): return url.flatMap(URL.init(string:))
-                case .logo(let url), .place(let url): return url
+                case .logo(let url), .team(let url), .place(let url): return url
                 case .tick, .clock, .turnedDown: return nil
                 }
             }
@@ -438,11 +438,9 @@ private struct HelloItemFace: View {
         case .photo(let url):
             Avatar(avatarUrl: url, size: side, outlined: true)
         case .logo(let logo):
-            LogoDisc(logo: logo, initial: String(name.prefix(1)), logoSide: NoticeMetric.logo * side / NoticeMetric.face,
-                     letter: .sansSemibold(17))
-                .frame(width: side, height: side)
-                .overlay(Circle().strokeBorder(glass?.ringColor ?? Hue.hairline, lineWidth: GlassMetric.rim))
-                .accessibilityHidden(true)
+            onDisc(LogoDisc(logo: logo, name: name, size: side, logoSide: logoSide))
+        case .team(let logo):
+            onDisc(LogoDisc(logo: logo, initial: String(name.prefix(1)), logoSide: logoSide, letter: .sansSemibold(17)))
         case .place(let url):
             NoticeFace(url: url, side: side)
         case .tick:
@@ -462,6 +460,15 @@ private struct HelloItemFace: View {
                 .frame(width: side, height: side)
                 .accessibilityHidden(true)
         }
+    }
+
+    private var logoSide: CGFloat { NoticeMetric.logo * side / NoticeMetric.face }
+
+    private func onDisc(_ logo: LogoDisc) -> some View {
+        logo
+            .frame(width: side, height: side)
+            .overlay(Circle().strokeBorder(glass?.ringColor ?? Hue.hairline, lineWidth: GlassMetric.rim))
+            .accessibilityHidden(true)
     }
 }
 

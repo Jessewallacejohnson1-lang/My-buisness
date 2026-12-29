@@ -585,7 +585,7 @@ struct Shelf: View {
         }
         .contentMargins(.horizontal, SearchMetric.side, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
-        // A logo swings in from above its tile (`LogoPop`): the row mustn't cut its top off.
+        // A logo's cast shadow falls past its tile: the row mustn't cut it off.
         .scrollClipDisabled(Self.showsLogos(kind))
     }
 
@@ -681,37 +681,48 @@ private struct RowCrest: View {
     }
 }
 
-/// A place's mark at `side`: its logo, cast on the page and popping in once loaded, or, with no logo yet,
-/// its first letter on a disc of the light fill, as a young team's (place-pages 01).
+/// A place's mark at `side`: its logo, cast on the page and there at once when already read, or, with no logo yet,
+/// its initials circle (Jesse, 2026-12-28).
 struct PlaceMark: View {
     let item: SearchItem
     let side: CGFloat
     var shadow: Color? = nil
 
+    @ObservedObject private var logos = POILogoCache.shared
+
     var body: some View {
         if let logo = item.logo {
-            CastLogo(logo: logo, side: side, shadow: shadow)
-                .logoPop(logo.url, skeleton: SkeletonBlock(cornerRadius: Radius.logoTile).frame(width: side, height: side))
+            let failed = logos.failed.contains(logo.url)
+            let waiting = LogoReveal.waits(open: LogoReveal.shared.open, loaded: logos.image(for: logo.url) != nil,
+                                           failed: failed)
+            // A logo already read is there on the first frame; one still on its way takes its skeleton's
+            // place by a fade, where it stands (`LogoReveal`).
+            ZStack {
+                if waiting {
+                    SkeletonBlock(cornerRadius: Radius.logoTile)
+                        .frame(width: side, height: side)
+                        .shimmering()
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                } else if !failed {
+                    CastLogo(logo: logo, side: side, shadow: shadow)
+                        .transition(.opacity)
+                }
+                // A logo whose fetch failed leaves its spot empty, and it can still be opened. `CastLogo` isn't
+                // drawn for it: its own ask on coming on would start the fetch, the wait and the failure over.
+            }
+            .frame(width: side, height: side)
+            .animation(LogoReveal.fade, value: waiting)
+            // The logo itself isn't drawn while it waits, so it is asked for here: once each time it comes on
+            // screen, a failed one too.
+            .task(id: logo.url) { logos.prefetch([logo.url]) }
         } else {
-            LetterDisc(initial: item.initial, side: side)
+            InitialsCircle(name: item.name, size: side)
         }
     }
 }
 
-/// The first letter of a place's name on a disc of the light fill, the size a logo would be: the mark of a
-/// place with no logo yet, as a young team's on the game card (`LogoDisc`, Jesse 2026-11-05 and 2026-11-08).
-struct LetterDisc: View {
-    let initial: String
-    let side: CGFloat
-
-    var body: some View {
-        LogoDisc(logo: nil, initial: initial, logoSide: side, letter: .sansSemibold((side * 0.42).rounded()),
-                 disc: false, blank: Hue.fill)
-            .frame(width: side, height: side)
-    }
-}
-
-/// Every business logo, cut out and bare on the page. A letter disc only for an item with no logo;
+/// Every business logo, cut out and bare on the page. An initials circle only for an item with no logo;
 /// `SearchModel.row(.business)` keeps those off the wall (Jesse, 2026-12-16).
 struct LogoWall: View {
     let items: [SearchItem]
@@ -977,8 +988,8 @@ struct ItemRow: View {
     }
 
     /// A picture on every row (search-helpful 08): a person's face, a logo bare on the page, else its photo, credited
-    /// ones too with the credit on the page it opens (Jesse's yes), else what kind of thing it is, bare: Search has
-    /// no backdrops (taste, 2026-10-26).
+    /// ones too with the credit on the page it opens (Jesse's yes), else a business's initials circle, as its page
+    /// shows; anything else, what kind of thing it is, bare: Search has no backdrops (taste, 2026-10-26).
     @ViewBuilder private var avatar: some View {
         if item.kind == .person {
             SearchPhoto(item: item).clipShape(Circle())
@@ -987,6 +998,9 @@ struct ItemRow: View {
         } else if item.rowPhoto != nil, !photoFailed {
             SearchPhoto(item: shown, credit: false, onFailure: { photoFailed = true })
                 .clipShape(RoundedRectangle(cornerRadius: Radius.searchField, style: .continuous))
+        } else if item.opens {
+            // Its page's picture (Jesse, 2026-12-28).
+            InitialsCircle(name: item.name, size: SearchMetric.avatar)
         } else {
             Image(systemName: item.glyph)
                 .font(.glyph(SearchMetric.rowGlyph))
@@ -1196,7 +1210,7 @@ private struct SavedPhoto: View {
     }
 }
 
-/// No photo: the logo bare, a place with none yet its letter disc, else what kind of place it is.
+/// No photo: the logo bare, a place with none yet its initials circle, else what kind of place it is.
 private struct NoPhoto: View {
     let item: SearchItem
 
@@ -1205,7 +1219,7 @@ private struct NoPhoto: View {
             if let logo = item.logo {
                 CastLogo(logo: logo, side: SearchMetric.logoOnTile)
             } else if item.opens {
-                LetterDisc(initial: item.initial, side: SearchMetric.logoOnTile)
+                InitialsCircle(name: item.name, size: SearchMetric.logoOnTile)
             } else {
                 Image(systemName: item.glyph)
                     .font(.glyph(28, weight: .light))

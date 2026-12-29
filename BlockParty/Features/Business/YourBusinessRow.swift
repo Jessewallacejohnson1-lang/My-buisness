@@ -19,7 +19,9 @@ struct YourBusinessRow: View {
     /// On your color's glass (BP app backlog 133): white words, frosted fills.
     @Environment(\.pageGlass) private var glass
 
-    private var name: String { (mine == nil ? asked : owner.claimName) ?? "Your business" }
+    /// Empty until Search has read it: its circle is plain grey till then.
+    private var known: String { (mine == nil ? asked : owner.claimName) ?? "" }
+    private var name: String { known.isEmpty ? "Your business" : known }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -55,7 +57,7 @@ struct YourBusinessRow: View {
     private var label: some View {
         HStack(spacing: 12) {
             // Its Town card's mark, not Search's logo, which some Places lack (business-accounts 15); a request's letter.
-            HostMarkDisc(picture: mine?.face, name: name, size: Self.logo, ringColor: glass?.gap ?? Hue.paper)
+            HostMarkDisc(picture: mine?.face, name: known, size: Self.logo, ringColor: glass?.gap ?? Hue.paper)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name)
                     .font(.sansSemibold(16))

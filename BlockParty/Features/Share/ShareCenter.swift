@@ -42,7 +42,7 @@ struct ShareStory: Equatable {
         return story
     }
 
-    /// The same card with its mark's first letter: its logo or picture didn't load.
+    /// The same card with its mark's initials circle: its logo or picture didn't load.
     var lettered: ShareStory {
         var story = self
         story.mark = .letter(mark.name)
@@ -57,19 +57,19 @@ enum ShareMark: Equatable {
     case logo(SearchLogo, name: String)
     /// A person's profile picture, round.
     case face(URL, name: String)
-    /// No logo and no picture: the name's first letter in a white circle, as the Town card shows it.
+    /// No logo and no picture: the name's initials circle, as the Town card shows it.
     case letter(String)
     /// Invite friends, with no place or person: the BlockParty. name.
     case wordmark
 
-    /// A place's or person's picture as the app holds it: a logo on its colour, a photo round; none, the first letter.
+    /// A place's or person's picture as the app holds it: a logo on its colour, a photo round; none, the initials circle.
     static func of(_ picture: PlacePicture?, name: String) -> ShareMark {
         guard let picture else { return .letter(name) }
         if let logo = FeedCardImageSource(picture).logo { return .logo(logo, name: name) }
         return .face(picture.url, name: name)
     }
 
-    /// A person's photo, or none: their first letter.
+    /// A person's photo, or none: their initials circle.
     static func of(face: URL?, name: String) -> ShareMark {
         face.map { .face($0, name: name) } ?? .letter(name)
     }
@@ -190,7 +190,7 @@ final class ShareCenter: ObservableObject {
 
     /// The card's picture, once decoded: what Save image sends, and Messages and More for all but an Event with a link.
     var shownPhoto: CGImage?
-    /// With no photo, its mark's picture once decoded; nil while it loads or when it failed (its first letter).
+    /// With no photo, its mark's picture once decoded; nil while it loads or when it failed (its initials circle).
     var shownMark: CGImage?
 
     func present(_ payload: SharePayload) {
@@ -257,7 +257,7 @@ final class ShareCenter: ObservableObject {
     /// The picture that goes out, drawn at 3x: the card with square corners, so none shows a background (Jesse,
     /// 2026-12-02, BP app framed-card 05), and our name small at its foot (framed-card 09).
     /// nil while its photo is still on its way, so a loading shimmer is never sent; a mark's picture not yet in, or that
-    /// failed, sends its first letter, so a text still gets the card alone.
+    /// failed, sends its initials circle, so a text still gets the card alone.
     func renderedImage() -> UIImage? {
         guard let payload, payload.story.photo == nil || shownPhoto != nil else { return nil }
         let story = payload.story.photo == nil && payload.story.mark.url != nil && shownMark == nil
