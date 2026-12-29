@@ -555,7 +555,7 @@ struct FeedPostCard: View {
 
     private func share() {
         ShareCenter.shared.present(.post(words: post.words, name: post.poster.name, photo: post.photo,
-                                         face: post.posterPhoto,
+                                         face: post.posterPhoto, choices: post.poll?.choices ?? [],
                                          sends: .init(id: post.id, friendsOnly: post.friendsOnly, mine: mine)))
     }
 }
