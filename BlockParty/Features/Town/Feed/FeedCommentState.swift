@@ -112,6 +112,13 @@ final class CommentThread {
             let read = try await api.postComments(id)
             // Yours still on their way stay at the bottom.
             comments = read + comments.filter { $0.posting && !read.map(\.id).contains($0.id) }
+            #if DEBUG
+            if LaunchFlags.has(.commentPosting), !comments.contains(where: \.posting) {
+                comments.append(PostComment(id: "sample-posting", body: "Count us in next time #JoeTownNights",
+                                            createdAt: Date(), author: .init(id: "sample:you", name: "You"), mine: true,
+                                            posting: true))
+            }
+            #endif
             loaded = true
             unread = 0
             failed = false

@@ -111,6 +111,30 @@ final class AtNamesTests: XCTestCase {
         XCTAssertEqual(try ids("NoSuchTag"), [])
     }
 
+    /// Your comment still "Posting…" keeps its tags as plain words: their page can't show it yet (break-it 61). Its
+    /// @ names still open, as their pages don't wait on it.
+    func testAPostingCommentsTagIsNoLink() {
+        let sam = AtName(kind: .user, id: "u1", name: "Sam")
+        let words = "With @Sam #JoeTownNights"
+        XCTAssertEqual(PostWords.attributed(words, names: [sam], tags: false).runs.compactMap(\.link),
+                       [PostWords.url(.name(sam))])
+        XCTAssertEqual(PostWords.targets(words, names: [sam], tags: false), [.name(sam)], "nor in VoiceOver's actions")
+        XCTAssertEqual(PostWords.attributed(words, names: [sam]).runs.compactMap(\.link),
+                       [PostWords.url(.name(sam)), PostWords.url(.tag("JoeTownNights"))], "shown, it opens its page")
+    }
+
+    /// A tag's page says "No posts yet" only once its read answered with nothing: never while it reads, and a failed
+    /// read is Couldn't load (break-it 61).
+    func testATagPageWithNothingSaysSoOnlyOnceItsReadAnswered() async {
+        let empty = PostsRead { [] }
+        XCTAssertEqual(empty.show(nil), .loading)
+        await empty.load()
+        XCTAssertEqual(empty.show(nil), .empty)
+        let failing = PostsRead { throw URLError(.notConnectedToInternet) }
+        await failing.load()
+        XCTAssertEqual(failing.show(nil), .failed)
+    }
+
     func testALinkTapOpensWhatItNames() {
         let habit = AtName(kind: .place, id: "3f3c5259-67f9-491e-9af5-5c4b21a80b58", name: "Bad Habit Brewing")
         XCTAssertEqual(PostWords.target(PostWords.url(.name(habit)), names: [habit]), .name(habit))

@@ -38,6 +38,12 @@ final class PostsRead {
     func shown(_ feed: TownFeed?) -> [TownPost] {
         (posts ?? []).filter { !(feed?.hides.isHidden($0) ?? false) }
     }
+
+    /// What the page shows: its posts, nothing while it reads, Couldn't load, or its empty note once the read
+    /// answered with none to show (BP app break-it 61).
+    func show(_ feed: TownFeed?) -> ReadShow {
+        ReadShow.of(kept: posts.map { _ in !shown(feed).isEmpty }, failed: failed)
+    }
 }
 
 extension EnvironmentValues {
