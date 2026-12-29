@@ -4,7 +4,8 @@
 is narrowed by [ADR-010](ADR-010-completeness-is-the-goal.md). Jesse still sets every
 `active`, and agents still may not — but entries that publish nothing (`listed`, see
 [ADR-011](ADR-011-tiers-and-cadences.md)) are promoted in batches by category. The
-status values, the never-delete rule and `added_by` below stand unchanged.
+status values, the never-delete rule and `added_by` below stand unchanged. Narrowed again by
+[ADR-024](ADR-024-the-hunt-may-watch-a-page.md): the Hunt may set a page live when two agents agree.
 **Date:** 2026-09-22
 
 ## Context

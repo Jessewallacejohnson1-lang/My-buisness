@@ -128,6 +128,7 @@ what keeps an entry written in 2026 readable in 2030.
 | `method` | yes | How this source is read. See [allowed values](#allowed-values). |
 | `read_from` | no | `firecrawl`: a Finalsite calendar that refuses the cloud and whose school allows our reading (District 742, Jesse, 2026-12-25). The morning job reads it through Firecrawl's basic proxy on Mondays and Thursdays (7 credits for the three) and keeps the items in Storage (`place-sources/firecrawl-reads/`) for the days between; a failed read is a failing source, asked again the next day. `mac`: the site refuses the cloud and answers our polite reader on Jesse's Mac. The Mac's 5 AM job reads it (`read_events.py --hand-over`) and leaves its items in Storage (`place-sources/mac-reads/`); the morning job writes them as its own read, and names the source as failing once that copy is over 3 days old (BP app watch-every-place 70). Never for a site that refuses our reader by name or by robots. |
 | `coops` | no | On a school's `mshsl` source: the names of the co-ops its teams play in that name none of its towns (`[River Lakes]`). A co-op joined with a hyphen or slash ("Royalton/Upsala") needs none. A game counts as ours when one of these plays in it (`read_events.ours`, BP app watch-every-place 77). |
+| `added_by` | no | `agent:hunt <day>` on a page the Hunt set live with no yes from Jesse (ADR-024). Absent on every other page. |
 | `kind` | no | What kind of thing the URL is. |
 | `trust` | no | How much one mention from this source is worth. |
 
@@ -161,8 +162,8 @@ Either publishes on its first mention (Jesse, 2026-10-26: "only hold back if its
 
 | Value | Meaning |
 | --- | --- |
-| `proposed` | Not live. The runner ignores it. **This is the only status an agent may set.** |
-| `active` | Live. Read on every run. **Only Jesse sets this.** |
+| `proposed` | Not live. The runner ignores it. **This is the only status an agent may set**, but for the Hunt's pages (ADR-024). |
+| `active` | Live. Read on every run. **Only Jesse sets this**; the Hunt may add a page to an entry that has it (ADR-024). |
 | `paused` | Temporarily skipped — seasonal business, site down for weeks. |
 | `retired` | Permanently out of use. |
 
@@ -176,7 +177,7 @@ independent — a `listed` entry can be `proposed`, `active`, `paused` or `retir
 
 | Value | What it is | Publishes | How it is promoted | Cadence |
 | --- | --- | --- | --- | --- |
-| `watched` | A real URL whose content changes — events, hours, announcements | yes | by Jesse, one approval page per batch (ADR-022) | every run |
+| `watched` | A real URL whose content changes — events, hours, announcements | yes | by Jesse, one approval page per batch (ADR-022); or by the Hunt, two agents agreeing (ADR-024) | every run |
 | `listed` | The place exists: name, location, category. Nothing to fetch | no | **batch, by category** | re-verified quarterly |
 | `submitted` | No web presence; the owner tells Block Party directly | yes | per entry, by Jesse | when something arrives |
 
@@ -187,7 +188,8 @@ a wrong pin on a map — visible, and cheap to fix.
 An entry moving from `listed` to `watched` crosses the publishing line, so Jesse sees each
 one before it moves: `find_calendars.py --pick` chooses up to three pages per place, Jesse
 unticks what he doesn't trust on one approval page, and `find_calendars.py --promote` applies
-his ticks (ADR-022). Discovery never re-tiers on its own.
+his ticks (ADR-022). Discovery never re-tiers on its own. One exception (Jesse, 2026-12-29, "yes to spec"): the Hunt adds the
+page behind an Event the app lacked when two agents agree, at most 2 a night, never Facebook or Instagram (ADR-024).
 
 ---
 
@@ -268,7 +270,7 @@ his ticks (ADR-022). Discovery never re-tiers on its own.
 - **Then `sources/verify` decides what is open** and writes the drafts, the retire list
   and the outreach list. A place only Google knows needs a non-Google source before it
   is proposed (ADR-016); a place is the organisation, not the building (ADR-017). Agents
-  write `proposed` entries only; promoting and retiring stay with Jesse (ADR-008). The
+  write `proposed` entries only; promoting and retiring stay with Jesse (ADR-008; the Hunt's pages: ADR-024). The
   `town-discovery` and `town-verify` skills are the playbook.
 - **The census keeps its working files in `~/Documents/town-census/.runs`**, not in a
   checkout's `.runs/`: the research behind its verdicts took days of searching and is
