@@ -14,14 +14,20 @@ photo and no flyer gets its card, saved once in Storage at places/event-cards/<i
 shows, and its address in club_events.share_card_url, which blockpartymn.com/e/<id> gives Messages as og:image. A card
 whose title, day, logo or letter changed is drawn again under a new name; one already drawn is left alone.
 
+`news`, a step of `morning.py finish` and of the social check: the same for each published News, for
+blockpartymn.com/news/<id> (BP app share-sheet 04). Messages cuts a link's picture to a square from its middle, so a News
+whose photo or flyer isn't square gets it whole on its own blurred self, and one with no photo its place's logo card; saved
+at places/news-cards/, its address in board_items.share_card_url. It runs after the News got its photo.
+
   python3 sources/scripts/share_cards.py keep --dry-run
+  python3 sources/scripts/share_cards.py news --dry-run
   python3 sources/scripts/share_cards.py draw "<title>" "<day line>" <out.jpg> [logo file] [hue]
   python3 sources/scripts/share_cards.py --selftest
 """
 import colorsys, hashlib, io, pathlib, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 IOS = pathlib.Path(__file__).resolve().parents[2] / "BlockParty"
 DUBAI = IOS / "Resources/Fonts/FontDubai-Black.ttf"
@@ -275,6 +281,91 @@ def kept_lines(db, today, dry_run, fetch):
     return [line] + [f"[share cards] failed: {f}" for f in failed[:5]]
 
 
+# --- A News's square --------------------------------------------------------------------------------------------------
+
+NEWS_FOLDER = "news-cards"
+SIDE = 1200
+
+
+def whole(photo):
+    """The whole picture in a square, on its own blurred self: a square is the biggest picture Messages shows whole."""
+    photo = photo.convert("RGB")
+    ground = ImageOps.fit(photo, (150, 150)).filter(ImageFilter.GaussianBlur(14)).resize((SIDE, SIDE), Image.BICUBIC)
+    shown = ImageOps.contain(photo, (SIDE, SIDE), Image.LANCZOS)
+    ground.paste(shown, ((SIDE - shown.width) // 2, (SIDE - shown.height) // 2))
+    return ground
+
+
+def news_wants(news, photo, logo):
+    """What a News's square shows: its photo, else its place's logo or first letter; None when its photo is square."""
+    if photo:
+        w, h = photo.get("width") or 0, photo.get("height") or 0
+        return None if h and abs(w / h - 1) <= 0.02 else {"photo": photo["url"]}
+    logo = logo or {}
+    return {"title": news["title"], "line": "News", "logo": logo.get("url"),
+            "hue": logo.get("hue") if logo.get("chroma") else None,
+            "letter": None if logo.get("url") else (news.get("source_name") or news["title"])}
+
+
+def news_path(news, want):
+    key = "|".join(f"{k}={want[k]}" for k in sorted(want))
+    return f"{BUCKET}/{NEWS_FOLDER}/{news['id']}-{hashlib.sha1(key.encode()).hexdigest()[:10]}.jpg"
+
+
+def news_picture(want, fetch):
+    if "photo" not in want:
+        return picture(want, fetch)
+    out = io.BytesIO()
+    whole(Image.open(io.BytesIO(fetch(want["photo"])))).save(out, "JPEG", quality=88)
+    return out.getvalue()
+
+
+def keep_news(db, dry_run=False, fetch=fetch_url):
+    """Draws and saves each News's square that's missing or out of date; its report lines, how many still lack one last."""
+    try:
+        return news_lines(db, dry_run, fetch)
+    except Exception as e:
+        return [f"[share cards] News failed: {' '.join(str(e).split())[:200]}"]
+
+
+def news_lines(db, dry_run, fetch):
+    from db import every_row
+    rows = every_row(db, "board_items?select=id,title,source_name,place_entry_id,share_card_url&status=eq.published&order=id")
+    photos = {}  # its first live photo, as blockpartymn.com/news/<id> shows first
+    for p in every_row(db, "place_photos?select=news_id,url,width,height,position&news_id=not.is.null&status=eq.live"
+                           "&retired_at=is.null&order=news_id,position,id"):
+        photos.setdefault(p["news_id"], p)
+    logos = {p["entry_id"]: p["search_logo"] for p in every_row(
+        db, "places?select=entry_id,search_logo&search_logo=not.is.null&order=entry_id")}
+    todo = []
+    for n in rows:
+        want = news_wants(n, photos.get(n["id"]), logos.get(n["place_entry_id"]))
+        url = f"{db.url}/storage/v1/object/public/{news_path(n, want)}" if want else None
+        if url != n.get("share_card_url"):
+            todo.append((n, want, url))
+
+    def save(job):
+        n, want, url = job
+        try:
+            if want:
+                try:
+                    db.storage_put(news_path(n, want), news_picture(want, fetch), "image/jpeg")
+                except Exception as err:  # drawn before, its address not saved: the name is the card, so keep it
+                    if getattr(err, "status", None) not in (400, 409):
+                        raise
+            db.rest("PATCH", f"board_items?id=eq.{n['id']}", {"share_card_url": url}, prefer="return=minimal")
+        except Exception as err:
+            return f"{n['title']}: {' '.join(str(err).split())[:120]}"
+
+    failed = []
+    if not dry_run:
+        with ThreadPoolExecutor(4) as pool:
+            failed = [why for why in pool.map(save, todo) if why]
+    end = "dry run: nothing written" if dry_run else f"{len(failed)} still without one"
+    return [f"[share cards] {len(rows)} News, {len(todo)} squares to draw, {end}"] + \
+           [f"[share cards] failed: {f}" for f in failed[:5]]
+
+
 def selftest():
     checks = []
     ok = lambda good, why: checks.append((bool(good), why))
@@ -337,6 +428,46 @@ def selftest():
     ok("dry run" in kept_lines(dry, date(2026, 12, 18), True, None)[0] and not dry.puts and not dry.patches,
        "a dry run writes nothing")
 
+    tall = Image.new("RGB", (800, 1000), (120, 60, 20))
+    ImageDraw.Draw(tall).rectangle((0, 0, 800, 40), fill=(255, 255, 255))  # the words at a flyer's top edge
+    sq = whole(tall)
+    ok(sq.size == (SIDE, SIDE) and min(sq.getpixel((600, 10))) > 240, "a tall flyer is whole in its square, its top edge kept")
+    n1 = {"id": "n1", "title": "Seltzer", "source_name": "Bad Habit", "place_entry_id": "bh", "share_card_url": None}
+    ok(news_wants(n1, {"url": "u", "width": 1254, "height": 1568}, None) == {"photo": "u"}, "a tall flyer gets a square")
+    ok(news_wants(n1, {"url": "u", "width": 1080, "height": 1080}, None) is None, "a square photo needs none")
+    ok(news_wants(n1, None, {"url": "L", "hue": 9, "chroma": False})["hue"] is None, "a grey logo has no hue")
+    ok(news_wants(n1, None, None)["letter"] == "Bad Habit", "no logo: the place's letter")
+    jpg = io.BytesIO()
+    tall.save(jpg, "JPEG")
+
+    class News(Fake):
+        def rest(self, method, path, body=None, prefer=None):
+            first = "offset=0" in path
+            if path.startswith("board_items?select"):
+                return [n1, n1 | {"id": "n2", "share_card_url": "https://x/old.jpg"}, n1 | {"id": "n3"}] if first else []
+            if path.startswith("place_photos"):
+                return [{"news_id": "n1", "url": "tall", "width": 800, "height": 1000},
+                        {"news_id": "n1", "url": "second", "width": 900, "height": 900},  # its first photo leads
+                        {"news_id": "n2", "url": "sq", "width": 900, "height": 900},
+                        {"news_id": "n3", "url": "dead", "width": 800, "height": 1000}] if first else []
+            if path.startswith("places"):
+                return []
+            self.patches.append((path, body["share_card_url"]))
+
+    def get(url):
+        if url == "dead":
+            raise OSError("gone")
+        return jpg.getvalue()
+
+    db = News()
+    lines = keep_news(db, fetch=get)
+    ok(lines[0] == "[share cards] 3 News, 3 squares to draw, 1 still without one" and "gone" in lines[1], lines)
+    ok(sorted(db.patches, key=str) == [("board_items?id=eq.n1", f"https://x/storage/v1/object/public/{news_path(n1, {'photo': 'tall'})}"),
+                                       ("board_items?id=eq.n2", None)],
+       f"the new square's address is saved, a square photo's old one let go: {db.patches}")
+    dry = News()
+    ok("dry run" in keep_news(dry, True, get)[0] and not dry.puts and not dry.patches, "a dry run writes no square")
+
     failed = [why for good, why in checks if not good]
     for why in failed:
         print(f"FAIL {why}")
@@ -356,5 +487,9 @@ if __name__ == "__main__":
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         from db import Db
         print("\n".join(kept_lines(Db(), date.today(), "--dry-run" in sys.argv, fetch_url)))
+    elif sys.argv[1:2] == ["news"]:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        from db import Db
+        print("\n".join(keep_news(Db(), "--dry-run" in sys.argv)))
     else:
         print(__doc__)

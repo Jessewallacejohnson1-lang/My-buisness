@@ -112,6 +112,16 @@ struct HelloItem: Codable, Hashable, Identifiable {
         /// With no picture, this letter on the white disc, as other pills (backlog 20): the poster's name's first. nil in
         /// one saved before.
         var letter: String? = nil
+        /// Left waiting for Review by the instant check (BP app break-it 55): kept with no pill and no row, and asked
+        /// about (`HelloInbox.freshen`). nil in one saved before.
+        var waiting: Bool? = nil
+        /// Its words and photos as they went up, kept while it waits, so one Review turns down opens New post with them.
+        var words: String? = nil
+        var photos: [URL]? = nil
+
+        /// Not up: New post again. Turned down in Review, with its words and photos (BP app break-it 55); by the instant
+        /// check, with why while the phone still holds it (backlog 64).
+        var again: HelloDrop.Target { words == nil ? .newPost : .postAgain(self) }
 
         /// The post as its card's share sends it (`SharePayload.post`).
         struct Share: Codable, Hashable {
@@ -274,6 +284,11 @@ struct HelloItem: Codable, Hashable, Identifiable {
         }
     }
 
+    /// Your post waiting for Review (BP app break-it 55): neither the pill nor the bell says it.
+    var waitingPost: Bool {
+        if case .post(let post) = what { post.waiting == true } else { false }
+    }
+
     /// The neighbour it's about, for a block or an account change.
     var person: Neighbor? {
         switch what {
@@ -309,7 +324,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         // Up, a tap opens it; not, New post again with why (backlog 64).
         case .post(let post):
             HelloDrop.Message(text: post.up ? post.line ?? NewPostCopy.posted : NewPostCopy.notPosted,
-                              target: post.up ? .post(post.id) : .newPost, logo: post.picture, photo: post.photo,
+                              target: post.up ? .post(post.id) : post.again, logo: post.picture, photo: post.photo,
                               letter: post.picture == nil ? post.letter : nil, send: post.up ? post.share : nil)
         case .claim(let claim):
             claim.linked
@@ -357,7 +372,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         // (BP app break-it 03). Waiting: nothing, where the pill opens Town.
         case .posted(let posted): posted.live ? .event(posted.card) : posted.waiting ? nil : .hello(.newEvent(posted))
         // Up: its own page (backlog 64). Not up: New post again, as its pill.
-        case .post(let post): .hello(post.up ? .post(post.id) : .newPost)
+        case .post(let post): .hello(post.up ? .post(post.id) : post.again)
         // Linked: your Place's page (business-accounts 04); an Organizer's page has no Place: nothing, where the pill
         // opens Town. Turned down: an email to Jesse.
         case .claim(let claim): claim.linked ? claim.entry.map { .hello(.place($0)) } : .hello(.mail(claim.mail))
@@ -612,21 +627,34 @@ final class HelloInbox {
         save()
     }
 
-    /// Asks Review's answer for each of your Events still waiting (BP app break-it 03), then reads each of your live
-    /// Events' cards again (inside-cards 29), so its door opens with them on the first frame: as it's shared, each
-    /// time the bell's page opens, and on each open and alert (`AppSession.pushArrived`). A decided one is said again
-    /// once, live or turned down; one deleted while it waited goes. A read that fails keeps what was there.
+    /// Asks Review's answer for each of your Events and posts still waiting (BP app break-it 03, 55), then reads each of
+    /// your live Events' cards again (inside-cards 29), so its door opens with them on the first frame: as it's shared,
+    /// each time the bell's page opens, and on each open and alert (`AppSession.pushArrived`). A decided Event is said
+    /// again once, live or turned down; a post only turned down, as "Your post didn't go up", and one let up goes, as
+    /// before. One deleted while it waited goes. A read that fails keeps what was there.
     func freshen(status: ([String]) async -> [String: String]? = { await CommunityAPI(.app).eventStatuses($0) },
                  read: (String) async -> FeedCardItem? = { await CommunityAPI(.app).eventCard(id: $0) }) async {
         let waiting = items.compactMap { item -> String? in
-            guard case .posted(let posted) = item.what, posted.waiting else { return nil }
-            return posted.eventId
+            switch item.what {
+            case .posted(let posted) where posted.waiting: posted.eventId
+            case .post(let post) where post.waiting == true: post.id
+            default: nil
+            }
         }
         // Only rows still waiting change: another freshen meanwhile may have said it already. A decided one moves to
         // the top, stamped now.
         if !waiting.isEmpty, let statuses = await status(waiting) {
             var decided: [HelloItem] = []
             items = items.compactMap { item in
+                if case .post(var post) = item.what, post.waiting == true, waiting.contains(post.id) {
+                    switch statuses[post.id.lowercased()] {
+                    case "rejected": post.waiting = nil
+                    case "approved", nil: return nil
+                    default: return item
+                    }
+                    decided.append(HelloItem(what: .post(post), at: Date()))
+                    return nil
+                }
                 guard case .posted(var posted) = item.what, posted.waiting, waiting.contains(posted.eventId) else { return item }
                 switch statuses[posted.eventId.lowercased()] {
                 case "approved": posted.live = true
@@ -681,13 +709,14 @@ final class HelloInbox {
 
     /// The one the pill says next: the highest kind, the oldest of it first.
     var next: HelloItem? {
-        items.filter { !$0.told }.min { $0.rank < $1.rank }
+        items.filter { !$0.told && !$0.waitingPost }.min { $0.rank < $1.rank }
     }
 
     /// The bell's rows, newest first. The week's first Event is the pill's alone (Jesse, backlog 83).
     func recent(now: Date) -> [HelloItem] {
         items.filter {
             if case .attended = $0.what { return false }
+            if $0.waitingPost { return false }
             return Town.days(from: $0.at, to: now) < Self.days
         }.reversed()
     }
@@ -836,12 +865,15 @@ final class HelloInbox {
             items.append(HelloItem(what: .posted(posted), at: now - ago, told: true))
         }
         // A final whose team has no page and whose game Town hasn't got, and a post that didn't go up: each row opens
-        // what its pill opens, Town and New post (BP app codebase-health-5 15).
+        // what its pill opens, Town and New post (BP app codebase-health-5 15), this post turned down in Review with
+        // its words and photo (break-it 55).
         if let final = try? JSONDecoder().decode(HelloItem.Final.self, from: Data(
             #"{"eventId": "sample-gone", "team": "Gusties", "text": "Gusties beat Tommies 3–1"}"#.utf8)) {
             items.append(HelloItem(what: .final(final), at: now - 6 * 86_400, told: true))
         }
-        items.append(HelloItem(what: .post(HelloItem.Post(id: "sample-post", picture: photo, photo: true, up: false)),
+        items.append(HelloItem(what: .post(HelloItem.Post(id: "sample-post", picture: photo, photo: true, up: false,
+                                                          words: "Burger night at Sal's. Who's in?",
+                                                          photos: photo.map { [$0] })),
                                at: now - 6 * 86_400 - 3600, told: true))
         items.sort { $0.at < $1.at }
         return items
@@ -850,11 +882,16 @@ final class HelloInbox {
 }
 
 extension HelloItem.Post {
-    /// What the pill shows of a post the check answered.
-    init(_ sent: PostOutbox.Sent, up: Bool, line: String? = nil) {
+    /// What the pill shows of a post the check answered, or keeps of one it left `waiting` for Review (break-it 55).
+    init(_ sent: PostOutbox.Sent, up: Bool, line: String? = nil, waiting: Bool = false) {
         id = sent.id
         self.up = up
         self.line = line
+        if waiting {
+            self.waiting = true
+            words = sent.draft.words
+            photos = sent.photoURLs
+        }
         if up {
             share = Share(words: sent.draft.words, name: sent.name, photo: sent.photoURL,
                           face: sent.asPlace ? sent.mark?.url : sent.picture, postID: sent.id,

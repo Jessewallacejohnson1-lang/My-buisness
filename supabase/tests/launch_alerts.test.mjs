@@ -199,7 +199,8 @@ test('a post decided in Review tells its poster; the instant check and the poste
   await asAdmin(`update public.club_events set status = 'rejected' where id = $1`, [id(907)]);
   assert.deepEqual(await sent(), [
     { user_ids: [ANA], kind: 'post_review', body: 'Your post is live.', post: id(906) },
-    { user_ids: [ANA], kind: 'post_review', body: 'Your post wasn\'t approved.', post: id(907) }]);
+    { user_ids: [ANA], kind: 'post_review', body: 'Your post wasn\'t approved.', post: id(907), thread: 'post-rejected' }],
+    'turned down: thread post-rejected, which a tap opens on the bell (BP app break-it 55)');
 });
 
 test('an Event decided in Review tells its poster, live with its link (BP app break-it 03)', async () => {
