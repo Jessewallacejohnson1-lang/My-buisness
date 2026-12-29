@@ -159,6 +159,8 @@ struct EditGroupSheet: View {
         static let face: CGFloat = 26
         static let faceOverlap: CGFloat = 8
         static let subIndent: CGFloat = 28
+        /// From a row's words to its arrow, as the list's own.
+        static let arrowGap: CGFloat = 12
         /// Frame 5: the cover 150 pt tall with 20 pt corners, Change cover a 32 pt pill 12 pt over its foot.
         static let cover: CGFloat = 150
         static let coverCorner: CGFloat = 20
@@ -231,21 +233,18 @@ struct EditGroupSheet: View {
 
             // Kind, About and Private each in their own capsule, as Start a group's (break-it 48, pick A).
             Section {
-                NavigationLink(value: Route.kind) {
+                opens(.kind) {
                     LabeledContent("Kind", value: draft.kinds.isEmpty ? "None" : draft.kinds.joined(separator: ", "))
                 }
-                // The capsule's own fill hides the list's pressed grey, so each row that opens a page dims itself.
-                .buttonStyle(.press(.dim))
             }
             .listRowBackground(Hue.groupedFill)
 
             Section {
-                NavigationLink(value: Route.about) {
+                opens(.about) {
                     LabeledContent("About") {
                         Text(draft.cleanAbout.isEmpty ? "Add" : draft.cleanAbout).lineLimit(1)
                     }
                 }
-                .buttonStyle(.press(.dim))
             }
             .listRowBackground(Hue.groupedFill)
 
@@ -281,10 +280,9 @@ struct EditGroupSheet: View {
             .listRowBackground(Hue.groupedFill)
 
             Section {
-                NavigationLink(value: Route.admin) {
+                opens(.admin) {
                     LabeledContent("Admin", value: "You")
                 }
-                .buttonStyle(.press(.dim))
             }
             .listRowBackground(Hue.groupedFill)
 
@@ -308,10 +306,26 @@ struct EditGroupSheet: View {
         .background(Hue.paper.ignoresSafeArea())
     }
 
+    /// A row that opens a page. The capsules' own fill hides the grey a list puts on a pressed link, and a link in a
+    /// list never tells its style it's down, so the row is a button that dims, with the list's own arrow drawn.
+    private func opens(_ route: Route, @ViewBuilder row: () -> some View) -> some View {
+        Button { path.append(route) } label: {
+            HStack(spacing: Metric.arrowGap) {
+                row()
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color(.tertiaryLabel))
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press(.dim))
+    }
+
     /// The members picked, their faces and first names; opens the list to pick from.
     private var pickedRow: some View {
         let picked = (members ?? []).filter { draft.editors.contains($0.id) }
-        return NavigationLink(value: Route.pick) {
+        return opens(.pick) {
             HStack(spacing: 10) {
                 if !picked.isEmpty {
                     HStack(spacing: -Metric.faceOverlap) {
@@ -329,7 +343,6 @@ struct EditGroupSheet: View {
             }
             .font(.sans(15))
         }
-        .buttonStyle(.press(.dim))
         .padding(.leading, Metric.subIndent)
         .disabled(members == nil)
     }
