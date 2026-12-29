@@ -556,7 +556,7 @@ final class NewPostModel {
     /// One id for every try at one post, so a retry finishes it rather than posting it twice.
     private(set) var id = UUID().uuidString.lowercased()
     /// What the last failed try sent: its row may be saved all the same, its answer lost or its poll refused.
-    private var tried: (id: String, draft: NewPostDraft, asPlace: PostingAs?, photos: Int)?
+    private var tried: (id: String, draft: NewPostDraft, asPlace: PostingAs?, photos: [URL])?
 
     /// The poll as you left its page, by its x or a swipe back: the Poll tile brings it back (backlog 158).
     private var setAside: (poll: PollDraft, friendsOnly: Bool)?
@@ -767,8 +767,9 @@ final class NewPostModel {
         }
         do {
             // Changed since a try that failed: what that one may have saved goes first, or the old words would go up.
-            if let tried, tried.id != id || tried.draft != draft || tried.asPlace != asPlace {
-                try await api.deletePost(tried.id, photos: tried.photos)
+            let sending = draft.poll == nil ? photos : []
+            if let tried, tried.id != id || tried.draft != draft || tried.asPlace != asPlace || tried.photos != sending.map(\.file) {
+                try await api.deletePost(tried.id, photos: tried.photos.count)
                 if tried.id == id { id = UUID().uuidString.lowercased() }
                 self.tried = nil
             }
@@ -776,8 +777,8 @@ final class NewPostModel {
             var urls: [String] = []
             let id = id
             // A poll goes without photos (Jesse, 2026-12-22: "yes to all 3").
-            let photos = draft.poll == nil ? photos : []
-            tried = (id, draft, asPlace, photos.count)
+            let photos = sending
+            tried = (id, draft, asPlace, photos.map(\.file))
             for start in stride(from: 0, to: photos.count, by: 3) {
                 let batch = photos[start..<min(start + 3, photos.count)].enumerated().map { offset, photo in
                     Task { try await Self.upload(photo, n: start + offset + 1, id: id, api: api) }

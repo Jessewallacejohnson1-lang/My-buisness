@@ -226,6 +226,7 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertEqual(payload.story.title, "First post!")
         XCTAssertEqual(payload.story.choices, ["Pizza", "Burger"])
         XCTAssertEqual(payload.shareText, "Sam: First post!\n• Pizza\n• Burger")
+        XCTAssertEqual(payload.copied, "Sam: First post!\n• Pizza\n• Burger\n" + FriendsInvite.link.host()!, "the website on its own line")
         XCTAssertEqual(SharePayload.post(words: "Hi", name: "Sam", photo: nil, face: nil).shareText, "Sam: Hi", "a plain post as before")
 
         var draft = NewPostDraft()
