@@ -998,8 +998,8 @@ struct ItemRow: View {
         } else if item.rowPhoto != nil, !photoFailed {
             SearchPhoto(item: shown, credit: false, onFailure: { photoFailed = true })
                 .clipShape(RoundedRectangle(cornerRadius: Radius.searchField, style: .continuous))
-        } else if item.opens {
-            // Its page's picture (Jesse, 2026-12-28).
+        } else if item.opens || item.kind == .club {
+            // Its page's picture (Jesse, 2026-12-28; a Group's, 2026-12-29).
             InitialsCircle(name: item.name, size: SearchMetric.avatar)
         } else {
             Image(systemName: item.glyph)
@@ -1218,7 +1218,7 @@ private struct NoPhoto: View {
         ZStack {
             if let logo = item.logo {
                 CastLogo(logo: logo, side: SearchMetric.logoOnTile)
-            } else if item.opens {
+            } else if item.opens || item.kind == .club {
                 InitialsCircle(name: item.name, size: SearchMetric.logoOnTile)
             } else {
                 Image(systemName: item.glyph)

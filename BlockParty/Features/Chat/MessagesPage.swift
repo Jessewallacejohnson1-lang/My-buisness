@@ -642,19 +642,16 @@ struct ChatEventFace: View {
     }
 }
 
-/// A Group in a Group chat's row and bar: its logo on its backdrop, else Search's group icon (the spec's rule), in the
-/// Going chat's rounded square. nil: the Group isn't read yet, which shows the icon.
+/// A Group in a Group chat's row and bar: its logo or its photo in the Going chat's rounded square, else its initials
+/// circle in the square's place (BP app town-feed 107). nil: the Group isn't read yet, a plain grey circle.
 struct ChatGroupFace: View {
     let group: TownGroup?
     var size = ChatMetric.face
 
     var body: some View {
         let scale = size / ChatMetric.face
-        Hue.chatFill
+        YouGroupPicture(group: group, side: size, logoSide: YouMetric.groupLogo * scale)
             .frame(width: size, height: size)
-            .overlay {
-                YouGroupPicture(group: group, logoSide: YouMetric.groupLogo * scale, glyph: YouMetric.groupGlyph * scale)
-            }
             .clipShape(RoundedRectangle(cornerRadius: ChatMetric.eventFaceCorner * scale, style: .continuous))
             .accessibilityHidden(true)
     }
