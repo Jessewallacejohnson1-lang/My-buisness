@@ -905,6 +905,39 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(opener.last, .tab(.town), "not shown to you: Town")
     }
 
+    /// A News's link (share-sheet 04) opens the News as a tap on its card does while the feed has it, after one full read
+    /// when it hadn't; one the feed no longer holds opens its page on the website.
+    func testANewsLinkOpensTheNewsOrItsWebPage() async {
+        let id = "bb42e212-0995-440c-93d7-67d933014232"
+        let news = TownNews(id: id.uppercased(), place: "Bad Habit Brewing", words: "Seltzer.",
+                            post: URL(string: "https://www.instagram.com/p/1/")!, leavesAt: .distantFuture)
+        let actions = RealLifeActions(signedIn: true, needsAccount: true, hold: .zero, flip: .zero,
+                                      setGoing: { _, _ in }, setHeart: { _, _ in })
+        var entries: [TownFeedEntry] = []
+        let feed = TownFeed(read: { entries }, actions: actions)
+        await feed.refresh()
+        let send = FakeServer().send
+        let supabase = Supabase(auth: FakeTokenProvider(), send: send)
+        let opener = Opener(search: SearchModel(supabase: supabase, defaults: UserDefaults(suiteName: "OpenerTests")!, actions: actions),
+                            feed: feed, actions: actions, groups: GroupsModel(supabase: supabase),
+                            friends: FriendsBook(read: { [] }, readDot: { false }, markSeen: {}, write: { _, _ in .stranger },
+                                                 hasAccount: { true }))
+        opener.hasWords = { _ in true }
+        var pages: [URL] = []
+        opener.openOurPage = { pages.append($0) }
+
+        var waiting = Opener.Waiting()
+        XCTAssertTrue(waiting.opened(NewsLink.link(for: id)!, signedOut: false))
+        for read in opener.openWaiting(&waiting, ready: true) { await read.value }
+        XCTAssertEqual(pages, [NewsLink.inApp(for: id)!], "gone from the feed: its web page")
+        XCTAssertEqual(opener.path.count, 0)
+
+        entries = [TownFeedEntry(item: .news(news), leavesAt: .distantFuture)]
+        await opener.open(.newsLink(id))?.value
+        XCTAssertEqual(opener.last, .push(NewsRoute(news: news)))
+        XCTAssertEqual(pages.count, 1)
+    }
+
     /// At a cold start the list on screen is the one kept on the phone: a link to an Event it lacks reads the feed
     /// once more, and opens its page when that read has it.
     func testAnEventsLinkReadsTheFeedOnceMoreFirst() async {

@@ -453,18 +453,28 @@ struct TownNewsCard: View {
     }
 
     /// The share window, from its hold menu and its News page's send: the white card alone, no heart.
-    /// What a share sends: its headline, then the facts when they add to it, then the post (backlog 20).
+    /// What a sample's share says, as it has no page of its own: its headline, then the facts when they add to it, then
+    /// the post (backlog 20).
     nonisolated static func shareText(_ news: TownNews) -> String {
         [news.place + ":", news.headline, news.facts, news.post.absoluteString].compactMap { $0 }.joined(separator: " ")
     }
 
     static func share(_ news: TownNews) {
-        ShareCenter.shared.present(SharePayload(story: story(news), shareText: shareText(news)))
+        ShareCenter.shared.present(payload(news))
+    }
+
+    /// Its own link alone (share-sheet 04).
+    static func payload(_ news: TownNews) -> SharePayload {
+        var payload = SharePayload(story: story(news), shareText: shareText(news))
+        payload.isNews = true
+        payload.link = NewsLink.link(for: news.id)
+        return payload
     }
 
     /// Its share card's headline, line and photo.
     static func story(_ news: TownNews) -> ShareStory {
         ShareStory(title: news.headline, line: "News · \(news.place)", photo: news.photo,
+                   flyer: news.photo != nil && news.photoIsFlyer,
                    mark: .of(news.picture?.kind == .logo ? news.picture : nil, name: news.place))
     }
 }

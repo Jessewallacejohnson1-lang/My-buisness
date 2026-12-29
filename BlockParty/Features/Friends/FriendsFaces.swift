@@ -139,7 +139,7 @@ struct FriendsFacesRow: View {
                     }
                 }
                 .overlay(FaceShape().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring))
-                .overlay(alignment: .bottomTrailing) { badge(relation == .stranger || relation == .received ? "plus" : "checkmark") }
+                .overlay(alignment: .bottomTrailing) { FaceBadge(symbol: relation == .stranger || relation == .received ? "plus" : "checkmark") }
             }
             Group {
                 if relation == .stranger {
@@ -157,7 +157,7 @@ struct FriendsFacesRow: View {
                 slot(first) {
                     ContactFace(contact: contact, size: FriendsFacesMetric.face)
                         .overlay(FaceShape().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring))
-                        .overlay(alignment: .bottomTrailing) { badge(nil) }
+                        .overlay(alignment: .bottomTrailing) { FaceBadge(symbol: nil) }
                 }
             }
             .buttonStyle(.press(.squish))
@@ -226,11 +226,17 @@ struct FriendsFacesRow: View {
             .frame(width: FriendsFacesMetric.face, height: FriendsFacesMetric.face)
             .background(Circle().fill(Hue.fill))
     }
+}
 
+/// The black circle on a face's corner, here and on Search's Suggested for you (BP app backlog 148).
+struct FaceBadge: View {
     /// Phosphor Bold's fat share arrow (`Tabler/share-fat`; BP app post-card 10, Jesse 2026-12-23: "Yes, change it",
     /// mock `references/faces-arrow/`), white in a black circle ringed with the page; for a
     /// contact on BlockParty, `symbol` in its place (Instagram's plus, then a check).
-    private func badge(_ symbol: String?) -> some View {
+    let symbol: String?
+    var side = FriendsFacesMetric.badge
+
+    var body: some View {
         Group {
             if let symbol {
                 Image(systemName: symbol)
@@ -243,7 +249,7 @@ struct FriendsFacesRow: View {
             }
         }
         .foregroundStyle(Hue.surface)
-        .frame(width: FriendsFacesMetric.badge, height: FriendsFacesMetric.badge)
+        .frame(width: side, height: side)
         .background(Circle().fill(Hue.ink))
         .overlay(Circle().strokeBorder(Hue.paper, lineWidth: FriendsFacesMetric.badgeRing))
         .offset(x: FriendsFacesMetric.badgeOut, y: FriendsFacesMetric.badgeOut)

@@ -490,6 +490,11 @@ nonisolated enum LaunchFlags {
         /// `-search-words <text>` (with `-open-tab search`) opens Search with those words typed, on their results,
         /// since nothing types on BP Build.
         case searchWords = "-search-words"
+        /// `-search-waiting none|request|requests|notice|friend|friends|suggested` (with `-open-tab search` and samples:
+        /// `-daily-samples -notice-samples` have them all) shows that one thing under Search's field in place of the
+        /// first in line; several with commas between take turns, 3 s each, so the tiles are seen making room (BP app
+        /// backlog 148). `friend` is an Event one friend is going to, `friends` one several are.
+        case searchWaiting = "-search-waiting"
         /// `-send-feed-actions` lets a simulator send its Town feed views, opens and taps (and which News went by) to
         /// the live tables after all (BP app feed-learns 02); without it a simulator sends none, so it stays out of the
         /// weekly numbers. Use it only with a throwaway proof account signed in.

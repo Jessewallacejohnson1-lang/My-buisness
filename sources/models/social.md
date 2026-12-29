@@ -137,20 +137,24 @@ carry on with the rest.
    `.runs/morning/feed-judge/a.jsonl`, the second's to `b.jsonl` there. What both say is done (Jesse, 2026-11-25); never
    answer for them. Then run `python3 sources/scripts/feed_judge.py keep`. A failure here is a line: go on to Live News.
 
-**Live News.** On the `busy` check only (`weekly` goes on to Mark it read; the next `busy` one is half an hour later). Every
+**Live News.** On the `busy` check only (`weekly` goes on to News squares; the next `busy` one is half an hour later). Every
    News in the app is read again for two things only: what is over, and what is told twice
    (Jesse, 2026-12-28, BP app news 06). Run `python3 sources/scripts/live_news.py prepare`; `nothing to go over` skips to Mark
    it read. Start two helpers on your own model, each on its own and with the same words: "Read
    `sources/models/live-news.md` and follow it for `.runs/morning/live-news/batch.txt`. Answer with the JSON lines only."
    The first's lines go to `.runs/morning/live-news/a.jsonl`, the second's to `b.jsonl` there; never answer for them. What
-   both say comes out. Then run `python3 sources/scripts/live_news.py keep`. A failure here is a line: go on to Mark it read.
+   both say comes out. Then run `python3 sources/scripts/live_news.py keep`. A failure here is a line: go on to News squares.
+
+**News squares.** Every check ends its News with the picture a texted link shows (BP app share-sheet 04). Run
+   `python3 sources/scripts/share_cards.py news`; its line's last number is the News still without one, 0 on a good check.
+   A failure here is a line: go on.
 
 **Mark it read.** Only after `morning.py save` has printed its summary, run
    `python3 sources/scripts/social.py done`. It marks this check's Apify runs read, so the next
    one starts after them; runs a check stopped before this line on (a usage limit, a failure)
    are read by the next. Run it once, at the end, and never before the write.
 
-**Answer** with the summary as `save` printed it, keep's `[photos]` line, the `[importance]` News lines, the `[feed judge]` lines, the `[live news]` lines, `done`'s lines (the pictures line is what
+**Answer** with the summary as `save` printed it, keep's `[photos]` line, the `[importance]` News lines, the `[feed judge]` lines, the `[live news]` lines, the `[share cards]` line, `done`'s lines (the pictures line is what
    reading pictures added to the cost), every `[social] FAILED`, `[social] Events tab lists events` and `[social] Hosts a found Event` line
    from Prepare, any `[helpers]` line (Wait in the turn), then one line per flag you dropped that a neighbour might have wanted, and why. After Prepare's
    `[social] stories:` line, say what each `stories-` page became: the Event or News title it gave (or the one it
@@ -172,6 +176,6 @@ carry on with the rest.
   picture is shown, uploaded or kept past this check. `.runs/` goes with the copy.
 - Apify's own schedules start every paid run, each task with its own spending cap; the routine
   starts none. A run that failed or is still going is a line in the answer.
-- The database is written only by `morning.py save`, `event_photos.py keep`, `importance.py news-keep`, `feed_judge.py keep` and
-  `live_news.py keep`. SQL by hand stays unused.
+- The database is written only by `morning.py save`, `event_photos.py keep`, `importance.py news-keep`, `feed_judge.py keep`,
+  `live_news.py keep` and `share_cards.py news`. SQL by hand stays unused.
 - Nothing is committed or pushed; `.runs/` is scratch.
