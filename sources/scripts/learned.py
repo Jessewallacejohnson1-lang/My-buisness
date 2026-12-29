@@ -28,6 +28,7 @@ def departments(answers):
     """The Departments lines (BP app learning-loops 32) from learned_since's `promises`, each Promise's newest answer
     since the last report: how many are kept, broken and not checked, then each broken one (the most rows first) and
     each one not checked, by its Department and its sentence. `nights`: the nights in a row it has had that answer.
+    A broken screen (the Screen walk's, BP app learning-loops 35) says where its still is, not a row count.
     Not checked is never counted kept; no answer at all means the Nightly job's Promise check did not run."""
     if not answers:
         return ["- Departments: the Promise check did not run"]
@@ -36,7 +37,9 @@ def departments(answers):
              f"{count('not checked')} not checked"]
     for a in sorted(answers, key=lambda a: (a["answer"] != "broken", -(a.get("count") or 0), a["key"])):
         night = f", night {a['nights']}" if (a.get("nights") or 1) > 1 else ""
-        if a["answer"] == "broken":
+        if a["answer"] == "broken" and a.get("still"):
+            lines.append(f"- Broken: {a['department']}: {a['sentence']} (the screen did not open{night}; still: {a['still']})")
+        elif a["answer"] == "broken":
             lines.append(f"- Broken: {a['department']}: {a['sentence']} "
                          f"({a['count']} break{'s' if a['count'] == 1 else ''} it{night})")
         elif a["answer"] == "not checked":
@@ -223,6 +226,15 @@ def selftest():
         "- Not checked: Schools and teams: h holds. (the read took over 10 s, night 2)"],
         f"a Promise not checked is never counted kept and says why; the broken come first, the most rows first; a first "
         f"night says no night ({block({**night, 'promises': mixed}, since, now)[2:7]})")
+    # A screen Promise (BP app learning-loops 35, the Screen walk): its broken line says where its still is.
+    screen = {**answer("school-page-opens", "broken", 1, nights=2), "sentence": "The school page opens and shows its games.",
+              "still": "docs/night/2026-12-29/screen-walk/school-page-opens.png"}
+    check(block({**night, "promises": kept + [screen]}, since, now)[2:4] == [
+        "- Departments: 6 of 7 Promises kept, 1 broken, 0 not checked",
+        "- Broken: Schools and teams: The school page opens and shows its games. (the screen did not open, night 2; "
+        "still: docs/night/2026-12-29/screen-walk/school-page-opens.png)"],
+        f"a broken screen: named by its sentence, with its still's path and no row count "
+        f"({block({**night, 'promises': kept + [screen]}, since, now)[2:4]})")
     # Spec eval 4, through to the line: the Promise check's own answer for a read the database stopped at its limit.
     import promise_check
     late = RuntimeError("SUPABASE_RUN_READ_ONLY_QUERY: Bad request: Failed to run sql query: ERROR:  57014: canceling "
