@@ -209,6 +209,11 @@ final class OwnerModel {
 
         /// Its picture wherever it shows as yours (You, Switch, New post, Insights, a post on its way); nil, its letter.
         var face: PlacePicture? { mark }
+
+        /// Its page: an Organizer's, or the Place's as Search opens it.
+        func open(_ opener: Opener) {
+            if kind == "page" { opener.open(.townPage(.page(id: target, name: name ?? ""))) } else { opener.openPlace(entry: target) }
+        }
     }
 
     /// Where the business setup opens.
@@ -289,6 +294,9 @@ final class OwnerModel {
         linked.flatMap { $0.kind == "page" && $0.target == id ? $0 : nil }
     }
 
+    /// Switch opens from your name once a Place or page is yours (New post, You).
+    var canSwitch: Bool { linked != nil }
+
     /// The tabs the shell's bar shows for this account (five-tabs 17): an Owner's has Insights in Friends' place.
     var bar: [Tab] { Tab.bar(business: business) }
 
@@ -337,12 +345,12 @@ final class OwnerModel {
     }
 
     let api: ClaimAPI
-    /// Search's read, for your Place's name and page (the session's); nil in a test that reads no Places.
-    private let search: SearchModel?
-    private var places: [SearchItem] { search?.items ?? [] }
-    private var placesLoaded: Bool { search?.placesLoaded ?? true }
+    /// Search's read, for your Place's name and page (the session's).
+    private let search: SearchModel
+    private var places: [SearchItem] { search.items }
+    private var placesLoaded: Bool { search.placesLoaded }
 
-    init(supabase: Supabase, search: SearchModel? = nil) {
+    init(supabase: Supabase, search: SearchModel) {
         api = ClaimAPI(db: supabase)
         self.search = search
     }

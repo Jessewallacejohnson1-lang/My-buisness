@@ -75,7 +75,7 @@ final class BusinessClaimTests: XCTestCase {
     func testTheClaimCountsAsReadOnceAsked() async {
         let server = FakeServer()
         server.answers["place_claims"] = .init(status: 500, body: "")
-        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send), search: searched())
         XCTAssertFalse(owner.read)
         await owner.refresh()
         XCTAssertTrue(owner.read, "a failed read still counts: no Insights tab waits forever")
@@ -89,7 +89,7 @@ final class BusinessClaimTests: XCTestCase {
         let server = FakeServer()
         server.answers["place_claims"] = .init(body: #"[{"target":"holistic-flower-farm","state":"linked","kind":"place"}]"#)
         server.answers["rpc/place_mark"] = .init(body: #"{"url":"https://x/holistic-logo.png","kind":"logo","hue":null}"#)
-        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send), search: searched())
         await owner.refresh()
         let logo = PlacePicture(url: URL(string: "https://x/holistic-logo.png")!, kind: .logo)
         XCTAssertEqual(owner.mark, logo)
@@ -634,7 +634,7 @@ final class BusinessClaimTests: XCTestCase {
     func testAnOpenRequestShowsOnYouUntilAClaimOrAnAnswer() async {
         let server = FakeServer()
         server.answers["place_proposals"] = .init(body: #"[{"name":"Joetown Winter Rock Festival","kind":"page"}]"#)
-        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send), search: searched())
         await owner.refresh()
         XCTAssertEqual(owner.asked, "Joetown Winter Rock Festival")
         XCTAssertFalse(owner.business, "a request alone keeps the tab bar a neighbour's")

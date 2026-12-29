@@ -26,11 +26,7 @@ struct YourBusinessRow: View {
             if let mine {
                 Button {
                     Haptics.selection()
-                    if mine.kind == "page" {
-                        opener.open(.townPage(.page(id: mine.target, name: mine.name ?? "")))
-                    } else {
-                        opener.openPlace(entry: mine.target)
-                    }
+                    mine.open(opener)
                 } label: { label }
                 .buttonStyle(.press(.squish))
                 .accessibilityHint("Opens its page")

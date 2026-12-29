@@ -1069,7 +1069,7 @@ struct NewPostSheet: View {
     /// Posting as your Place: a new post or Event only, never an edit or a Group's.
     private var asPlace: PostingAs? { model.editing == nil && group == nil ? owner.actingAs : nil }
     /// Your name opens Switch once a Place is yours.
-    private var canSwitch: Bool { model.editing == nil && group == nil && owner.linked != nil }
+    private var canSwitch: Bool { model.editing == nil && group == nil && owner.canSwitch }
     /// A Group's New event and a turned-down Event shared again open on New event itself.
     private var eventOnly: Bool { group != nil || again != nil }
     @State private var picking = false

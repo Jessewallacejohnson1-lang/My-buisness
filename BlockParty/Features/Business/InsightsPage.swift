@@ -57,7 +57,7 @@ struct InsightsTab: View {
 
     var body: some View {
         InsightsFrame(title: "Insights", back: pushed,
-                      info: owner.linked == nil ? nil : { showingAbout = true }) {
+                      info: !owner.canSwitch ? nil : { showingAbout = true }) {
             if let mine = owner.linked {
                 InsightsBody(mine: mine, place: owner.yourItem)
             } else {
