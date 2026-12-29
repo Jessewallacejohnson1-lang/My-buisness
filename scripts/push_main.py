@@ -24,6 +24,7 @@ Exits:
   5  app code (*.swift, *.xcassets, *.pbxproj) changed both in what main brought and in this branch:
      merged, not pushed, so it can be tested merged
   6  a check failed, or the push changes a Promise main holds with no dated words of Jesse's in its commit
+     (the Department loop's own Promise, in its first 3 nights on main, aside)
   7  GitHub couldn't be read, or the push landed nothing
   8  main moved during each of three tries (the first, and two more)
 """
@@ -37,6 +38,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import date
 from pathlib import Path
 
 # BP_PUSH_LOCK and BP_PUSH_WAIT are for test_push_main.py.
@@ -185,27 +187,40 @@ def check(sha):
     passed(*filter(None, todo.values()), sha)
 
 
-# Jesse's own words with their day ("…" beside `Jesse, 2026-12-29`), or the Department loop's line: what lets a
-# commit change a Promise that main holds.
-SAID = re.compile(r'["“][^"”]{3,}["”]')
-DATED = re.compile(r"\bJesse, 20\d\d-\d\d-\d\d\b")
+# Only Jesse loosens or removes a Promise (BP app learning-loops 30). What lets a push change one main holds: his own
+# words with their day, three words or more, on one line of the commit's body (HIS); or the Department loop's line
+# (LOOP) on a Promise the loop itself added to main at most TRIAL nights ago. The loop's landing holds the same rule
+# and the same TRIAL (BP app .claude/skills/shared/loop_night.py, DepartmentMain): change the two together.
+HIS = re.compile(r'(?m)^(?=.*\bJesse, 20\d\d-\d\d-\d\d\b).*["“][ \t]*[^"”\s]+(?:[ \t]+[^"”\s]+){2,}[ \t]*["”].*$')
 LOOP = re.compile(r"(?m)^Department-loop: row \d+$")
+TRIAL = 3
 
 
-def promises(main, sha):
-    """Only Jesse loosens or removes a Promise (BP app learning-loops 30): a push that changes or deletes a file main
-    holds under supabase/promises needs, in a commit of its own that touches the file, his dated words, or the
-    Department loop's line (its landing, BP app loop_night.py, lets it change only its own Promise on trial). A new
-    Promise is a new file and is anyone's to add. Here and not in ci_checks.sh: that runs on a copy with no history,
-    and GitHub's run comes after the push, when main already holds the change."""
+def promise_rule(main, sha):
+    """Stops a push that changes or deletes a file main holds under supabase/promises, unless a commit of its own
+    that touches the file says who may: Jesse (HIS), or the Department loop on its own Promise on trial. Both are read
+    from history: the loop's line alone lets nothing through, since any commit can carry it. A new Promise is a new
+    file and is anyone's to add. Here and not in ci_checks.sh: that runs on a copy with no history, and GitHub's run
+    comes after the push, when main already holds the change."""
     out = git("diff", "--name-only", "--no-renames", "--diff-filter=MD", "-z", main, sha, "--", "supabase/promises")
     for path in filter(None, out.stdout.split("\0")):
-        said = git("log", "--format=%B", f"{main}..{sha}", "--", path).stdout
-        if not LOOP.search(said) and not (DATED.search(said) and SAID.search(said)):
-            raise Stop(6, f"{path} is a Promise main holds, and only Jesse loosens or removes one, so {sha[:7]} was "
-                          f"not pushed.",
-                       'Put his words and their day in the commit that changes it ("…" Jesse, <YYYY-MM-DD>), or take '
-                       "the change out; then run this again.")
+        if HIS.search(git("log", "--format=%b", f"{main}..{sha}", "--", path).stdout):
+            continue
+        why = "only Jesse loosens or removes one"
+        if LOOP.search(git("log", "--format=%B", f"{main}..{sha}", "--", path).stdout):
+            # The commit that added it to main: its day here, then its message.
+            added = git("log", main, "-1", "--diff-filter=A", "--date=format-local:%Y-%m-%d", "--format=%cd%n%B",
+                        "--", path).stdout
+            if not LOOP.search(added):
+                why += ": the Department loop did not add it"
+            else:
+                nights = (date.today() - date.fromisoformat(added.split("\n")[0])).days
+                if nights <= TRIAL:
+                    continue
+                why += f": its trial of {TRIAL} nights ended, {nights} nights after the loop added it"
+        raise Stop(6, f"{path} is a Promise main holds, and {why}, so {sha[:7]} was not pushed.",
+                   "Give the commit that changes it a line of its own in its body, his words (three or more) and "
+                   'their day: Jesse, <YYYY-MM-DD>: "<his words>". Or take the change out. Then run this again.')
 
 
 def github_main():
@@ -282,7 +297,7 @@ def land(branch):
             move_local_main(main, branch)
             say(f"{sha[:7]} is already on main, so there was nothing to push.")
             return
-        promises(main, sha)
+        promise_rule(main, sha)
         check(sha)
         out = push(sha)
         now = github_main()

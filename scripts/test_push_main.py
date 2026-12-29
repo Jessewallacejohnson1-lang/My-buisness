@@ -88,13 +88,15 @@ class PushMainTests(unittest.TestCase):
         self.commit(self.tmp / name, files, f"{name} work")
         return self.tmp / name
 
-    def cloud(self, files, message="cloud work"):
-        """A push from elsewhere (the morning job): no hooks, no line."""
+    def cloud(self, files, message="cloud work", days=0):
+        """A push from elsewhere (the morning job): no hooks, no line. `days`: how old its commit is."""
         path = self.tmp / "cloud"
         if not path.exists():
             self.git(self.tmp, "clone", "-q", "origin.git", "cloud")
         self.git(path, "pull", "-q", "--ff-only")
+        self.env["GIT_COMMITTER_DATE"] = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - days * 86400))
         sha = self.commit(path, files, message)
+        del self.env["GIT_COMMITTER_DATE"]
         self.git(path, "push", "-q", "origin", "HEAD:main")
         return sha
 
@@ -410,25 +412,38 @@ class PushMainTests(unittest.TestCase):
         new = self.worktree("new", {"supabase/promises/schools-and-teams/logo-file.sql": "-- Promise: new\n"})
         self.assertEqual(self.push(new)[0], 0)
         edit = self.worktree("edit", {promise: "-- Promise: A school page shows mostly its own games.\n"})
-        out = self.stopped(edit, 6, promise, "Jesse, <YYYY-MM-DD>", checks=1)  # the one check run: the new Promise's
+        # The refusal says what to write. The one check run: the new Promise's.
+        out = self.stopped(edit, 6, promise, 'Jesse, <YYYY-MM-DD>: "<his words', checks=1)
         self.assertNotIn("Traceback", out)
         gone = self.worktree("gone", {"gone.txt": "g"})
         self.git(gone, "rm", "-q", promise)
         self.git(gone, "commit", "-q", "-m", "chore: drop a Promise (Jesse, 2026-12-29)")  # a date and no words of his
         self.stopped(gone, 6, promise, checks=1)
+        # His words and their day are one line of the commit's body: not the subject, not two lines, not a word or two.
+        for thin in ('fix: the school page Promise "mostly is fine for co-ops" Jesse, 2026-12-29',
+                     'fix: the school page Promise\n\nJesse, 2026-12-29: "ok"',
+                     'fix: the school page Promise\n\n"mostly is fine for co-ops"\nsaid on a call. Jesse, 2026-12-29'):
+            self.git(edit, "commit", "-q", "--amend", "-m", thin)
+            self.stopped(edit, 6, promise, checks=1)
         self.git(edit, "commit", "-q", "--amend", "-m",
                  'fix: the school page Promise\n\nJesse, 2026-12-29: "mostly is fine for co-ops"')
         self.assertEqual((self.push(edit)[0], self.main()), (0, self.head(edit)))
 
-    def test_the_department_loops_own_commit_may_change_a_promise(self):
-        # Whether the Promise is the loop's own and still on trial is its landing's check (BP app loop_night.py).
-        promise = "supabase/promises/schools-and-teams/own-games.sql"
-        self.cloud({promise: "-- Promise: a\n"})
+    def test_the_department_loops_line_lets_through_only_its_own_promise_on_trial(self):
+        # What the loop's landing lets through (BP app loop_night.py), read here from main's history, not from the
+        # line alone: a Promise the loop itself added to main at most 3 nights ago.
+        folder, line = "supabase/promises/schools-and-teams/", "Department-loop: row"
+        self.cloud({folder + "own-games.sql": "-- Promise: a\n"}, "feat: a chat's Promise")
+        self.cloud({folder + "old.sql": "-- Promise: a\n"}, f"feat: a Promise\n\n{line} 7", days=4)
+        self.cloud({folder + "young.sql": "-- Promise: a\n"}, f"feat: a Promise\n\n{line} 8", days=3)
         self.git(self.repo, "fetch", "-q", "origin")
-        a = self.worktree("a", {"a.txt": "a"})
-        (a / promise).write_text("-- Promise: b\n")
-        self.git(a, "commit", "-q", "-m", "fix: a Promise on trial said too much\n\nDepartment-loop: row 12", "--", promise)
-        self.assertEqual((self.push(a)[0], self.main()), (0, self.head(a)))
+        for name, why in (("own-games", "the Department loop did not add it"), ("old", "its trial of 3 nights ended")):
+            wt = self.worktree(name, {folder + f"{name}.sql": "-- Promise: b\n"})
+            self.git(wt, "commit", "-q", "--amend", "-m", f"fix: a Promise said too much\n\n{line} 12")
+            self.stopped(wt, 6, folder + f"{name}.sql", why)
+        wt = self.worktree("young", {folder + "young.sql": "-- Promise: b\n"})
+        self.git(wt, "commit", "-q", "--amend", "-m", f"fix: a Promise on trial said too much\n\n{line} 12")
+        self.assertEqual((self.push(wt)[0], self.main()), (0, self.head(wt)))
 
     def test_works_from_a_branch_whose_folder_is_not_the_top(self):
         a = self.worktree("a", {"a.txt": "a"})
