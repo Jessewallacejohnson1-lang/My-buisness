@@ -681,7 +681,7 @@ private struct RowCrest: View {
     }
 }
 
-/// A place's mark at `side`: its logo, cast on the page and popping in once loaded, or, with no logo yet,
+/// A place's mark at `side`: its logo, cast on the page and there at once when already read, or, with no logo yet,
 /// its initials circle (Jesse, 2026-12-28).
 struct PlaceMark: View {
     let item: SearchItem
@@ -692,8 +692,9 @@ struct PlaceMark: View {
 
     var body: some View {
         if let logo = item.logo {
+            let failed = logos.failed.contains(logo.url)
             let waiting = LogoReveal.waits(open: LogoReveal.shared.open, loaded: logos.image(for: logo.url) != nil,
-                                           failed: logos.failed.contains(logo.url))
+                                           failed: failed)
             // A logo already read is there on the first frame; one still on its way takes its skeleton's
             // place by a fade, where it stands (`LogoReveal`).
             ZStack {
@@ -703,14 +704,17 @@ struct PlaceMark: View {
                         .shimmering()
                         .accessibilityHidden(true)
                         .transition(.opacity)
-                } else {
+                } else if !failed {
                     CastLogo(logo: logo, side: side, shadow: shadow)
                         .transition(.opacity)
                 }
+                // A logo whose fetch failed leaves its spot empty, and it can still be opened. `CastLogo` isn't
+                // drawn for it: its own ask on coming on would start the fetch, the wait and the failure over.
             }
             .frame(width: side, height: side)
             .animation(LogoReveal.fade, value: waiting)
-            // The logo itself isn't drawn while it waits, so it is asked for here.
+            // The logo itself isn't drawn while it waits, so it is asked for here: once each time it comes on
+            // screen, a failed one too.
             .task(id: logo.url) { logos.prefetch([logo.url]) }
         } else {
             InitialsCircle(name: item.name, size: side)

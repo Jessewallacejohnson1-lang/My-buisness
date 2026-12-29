@@ -48,6 +48,8 @@ final class POILogoCache: ObservableObject {
     private var used: Set<URL> = []
     /// What leaving let go, read back from disk on coming back, or sooner by a view that asks.
     private var dropped: Set<URL> = []
+    /// The app is off the screen: a logo that lands now isn't kept.
+    private var away = false
 
     /// Leaving, every logo no view asked for lets go: the whole of Search's roster sits here from
     /// launch, 116 MB at 1 MB each, and iOS shuts the biggest apps down first (BP app backlog 21).
@@ -67,11 +69,13 @@ final class POILogoCache: ObservableObject {
     /// Back, what leaving let go is read from disk again, as at launch: a page of logos opened next
     /// (Search's Businesses) then shows whole, not as skeletons (BP app business-page-clean).
     private func cameBack() {
+        away = false
         prefetch(Array(dropped))
         dropped = []
     }
 
     private func wentAway() {
+        away = true
         dropped.formUnion(images.keys.filter { !used.contains($0) })
         images = images.filter { used.contains($0.key) }
         used = []
@@ -103,7 +107,8 @@ final class POILogoCache: ObservableObject {
                 let raw = (try? await Self.session.data(from: url).0).flatMap { UIImage(data: $0) }
                 let image = await raw?.byPreparingForDisplay() ?? raw
                 inflight.remove(url)
-                if let image { images[url] = image } else { failed.insert(url) }
+                // One that lands after the app left (a read-back cut short) waits on disk for the next return.
+                if let image, away { dropped.insert(url) } else if let image { images[url] = image } else { failed.insert(url) }
                 // A failed fetch stays absent → glyph fallback; the next prefetch
                 // (foreground retry) may try again.
             }
