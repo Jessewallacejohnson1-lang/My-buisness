@@ -117,22 +117,33 @@ def one_page(db, t, text, teams, today, dry_run):
     return lines, missing, len(games)
 
 
-def site_events(db, t, text, teams, today, dry_run):
+def make_site_events(db, t, text, teams, today, dry_run):
     """Makes one Event for each of the tournament's sites in town (`here`), for everyone, and yields the report's lines
     (Jesse, 2026-12-29, BP app watch-every-place 74). A site's Event is known by the tournament's page, its own link or a
-    Mention's. Before it begins it follows the page's first start and last day; one begun, taken out or called off stays as it is."""
-    games = [g for g in page_games(text, today) if g["site"] in t.get("here", {})]
-    listed = write_judged.listed_in_db(db) if games else []
+    Mention's, or by the tournament's name in another host's live listing there. Before it begins it follows the page's
+    first start and last day; one begun, taken out, called off or another host's stays as it is."""
+    games = page_games(text, today)
+    for site in dict.fromkeys(g["site"] for g in games if g["site"] not in t["sites"]):
+        yield f"- {t['name']}: no site {site!r} in the town file, so it may be in town ({t['url']})"
+    listed = write_judged.listed_in_db(db) if any(g["site"] in t.get("here", {}) for g in games) else []
+    named, show = write_judged.words(t["name"]), lambda d: f"{d:%a %b} {d.day}"
     for site, town in t.get("here", {}).items():
         its, name = [g for g in games if g["site"] == site], t["sites"][site][0]
         if not its:
             continue
         first, last = min(its, key=lambda g: (g["day"], g["start"])), max(g["day"] for g in its)
         place = write_judged.place_of(name, t["host"], town)[0]
-        old = next((r for r in listed if r.get("place_entry_id") == place and not r.get("sport")
-                    and t["url"] in (r.get("source_url"), *(m.get("source_url") for m in r.get("mentions") or []))), None)
-        if old and (old["status"] != "approved" or old.get("cancelled_at") or old["source_name"] != t["host"]
-                    or str(old["event_date"])[:10] < str(today)):
+        there = [e for e in listed if e.get("place_entry_id") == place and not write_judged.is_game(e)]
+        live = lambda e: e["status"] == "approved" and not e.get("cancelled_at")
+        old = next((e for e in there if t["url"] in (e.get("source_url"), *(m.get("source_url") for m in e.get("mentions") or []))), None) \
+            or next((e for e in there if live(e) and not e.get("followers_only") and named <= write_judged.words(e["title"])
+                     and abs((date.fromisoformat(str(e["event_date"])[:10]) - first["day"]).days) <= 7), None)
+        if old and (not live(old) or old["source_name"] != t["host"]):
+            continue
+        if old and str(old["event_date"])[:10] < str(today):  # the writer takes no start that is past
+            ends = write_judged.event_days(old)[1]
+            if ends != last:
+                yield f"- Not settled: {t['name']} at {old['location']} has begun and ends {show(ends)}, its page now says {show(last)} ({t['url']})"
             continue
         sexes = " and ".join(sorted({g["sex"].lower() for g in its}))
         r = write_judged.plan([{
@@ -145,12 +156,12 @@ def site_events(db, t, text, teams, today, dry_run):
         what, why = r["outcomes"][0]
         if not dry_run and any(write_judged.payloads(r).values()):
             write_judged.apply(r, db)
-        if what == "skipped":
+        if what == "skipped" or what == "merged" and not old:
             yield f"- Not made: {t['name']} at {name}: {why}"
         elif what == "published":
             row = r["events"][0]["row"]
-            yield (f"- Made: {row['title']} at {row['location']}, {first['day']:%a %b} {first['day'].day}, {row['start_time']}"
-                   + (f", to {last:%a %b} {last.day}" if last > first["day"] else "") + f" ({t['url']})")
+            yield (f"- Made: {row['title']} at {row['location']}, {show(first['day'])}, {row['start_time']}"
+                   + (f", to {show(last)}" if last > first["day"] else "") + f" ({t['url']})")
         elif old and (fix := {k: v for k, v in (r["events"][0].get("change") or {}).items() if k in ("event_date", "start_time")}):
             yield f"- Fixed: {t['name']} at {old['location']}: {main_source.said(fix, old)}, on its page ({t['url']})"
 
@@ -162,19 +173,24 @@ def keep(run_, dry_run=False, read=polite, pages=None):
     for t in (TOWNS[DEFAULT].get("tournaments") or []) if pages is None else pages:
         if t["url"] in part.saved["done"]:
             continue
+        lines, missing, why = [], [], lambda e: " ".join(str(e).split())[:200]
         try:
             teams = teams or write_judged.known_teams(run_.db)
             text = read(t["url"])
-            lines, missing, n = one_page(run_.db, t, text, teams, run_.today, dry_run)
         except Exception as e:  # a page or a save that fails is one line, never a lost report
-            lines, missing, n = [f"- {t['name']}'s page not read ({t['url']}): {' '.join(str(e).split())[:200]}"], [], 0
-        if n:
-            lines.insert(0, f"- {t['name']}: {n} games to come on its page, {sum(ln.startswith('- Fixed') for ln in lines)} fixed in the app")
+            lines.append(f"- {t['name']}'s page not read ({t['url']}): {why(e)}")
+        else:
             try:
-                for ln in site_events(run_.db, t, text, teams, run_.today, dry_run):
-                    lines.append(ln)
-            except Exception as e:  # the games' own lines stand
-                lines.append(f"- {t['name']}: its Event not written: {' '.join(str(e).split())[:200]}")
+                lines, missing, n = one_page(run_.db, t, text, teams, run_.today, dry_run)
+                if n:
+                    lines.insert(0, f"- {t['name']}: {n} games to come on its page, {sum(ln.startswith('- Fixed') for ln in lines)} fixed in the app")
+            except Exception as e:
+                lines.append(f"- {t['name']}: its games not checked ({t['url']}): {why(e)}")
+            try:
+                for ln in make_site_events(run_.db, t, text, teams, run_.today, dry_run):
+                    lines.append(ln)  # one at a time: those before a failed write stand
+            except Exception as e:
+                lines.append(f"- {t['name']}: its Event not written: {why(e)}")
         part.saved["done"][t["url"]] = [lines, missing]
         part.save()
     got = list(part.saved["done"].values())
@@ -280,7 +296,7 @@ def selftest():
     # An Event for each site in town (BP app watch-every-place 74), and none for the four sites in other towns.
     def make(on, listed=(), dry_run=False, page=t):
         db = FakeDb(answers={"teams?": teams, "rpc/listed_for_writer": list(listed)})
-        lines = list(site_events(db, page, text, write_judged.known_teams(db), on, dry_run))
+        lines = list(make_site_events(db, page, text, write_judged.known_teams(db), on, dry_run))
         return lines, [e for c in db.writes("rpc/apply_judged") for e in c[2]["p_events"]]
 
     said, made = make(today)
@@ -317,6 +333,18 @@ def selftest():
        and moved == [f"- Fixed: Granite City Classic at CSB: start 9 AM to 10 AM, on its page ({t['url']})"],
        f"a new first start moves the Event, before it begins: {moved} {sent}")
     ok(make(today, page={**t, "here": {}}) == ([], []), "no site in town: no Event")
+    for n, own in enumerate(({"title": "Granite City Classic Girls Basketball"}, {"start_time": "8 AM", "end_at": None}, {})):
+        campus = dict(held[0], source_name="CSB", source_uid="9", source_url="https://www.csbsju.edu/classic", **own)
+        for on in (today, second):
+            ok([e["place_entry_id"] for e in make(on, [campus])[1]] == ["sju"], f"the campus's own listing in other words is the one Event: {n} {on}")
+    gone = dict(held[0], source_name="CSB", source_uid="9", source_url="https://www.csbsju.edu/classic", status="rejected", review_reason="other")
+    ok(any(ln.startswith("- Not made: Granite City Classic at College of Saint Benedict: into ") for ln in make(today, [gone])[0]),
+       f"joined to a listing taken out: said, never silent: {make(today, [gone])[0]}")
+    snow, sent = make(second, [dict(held[0], end_at="2026-12-30T06:00:00+00:00"), held[1]])
+    ok(not sent and snow == [f"- Not settled: Granite City Classic at CSB has begun and ends Tue Dec 29, its page now says Wed Dec 30 ({t['url']})"],
+       f"begun, with another last day: a line: {snow}")
+    odd = make(today, page={**t, "sites": {k: v for k, v in t["sites"].items() if k != "SCSU"}})[0]
+    ok(odd[0] == f"- Granite City Classic: no site 'SCSU' in the town file, so it may be in town ({t['url']})", f"a heading nobody named is said: {odd}")
     ok(not any("Hopkins" in ln or "Hill-Murray" in ln for ln in go(rows)[0]), "a game between two teams from away is not missing")
 
     # Through keep: the Event is made once a run, and a write that fails is a line beside the games' own.
@@ -332,6 +360,12 @@ def selftest():
 
     def refuse(*_):
         raise RuntimeError("no such luck")
+    real, main_source.write_time = main_source.write_time, refuse
+    try:
+        got, _ = whole([])
+    finally:
+        main_source.write_time = real
+    ok(sum(ln.startswith("- Made: ") for ln in got) == 2 and any("games not checked" in ln for ln in got), f"a game's failed fix stops no Event: {got}")
     got, _ = whole(refuse)
     ok(any("Event not written" in ln for ln in got) and any(ln.startswith("- Fixed: apollo") for ln in got), f"a failed write is one line: {got}")
     with tempfile.TemporaryDirectory() as tmp:
