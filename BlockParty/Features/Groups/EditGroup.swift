@@ -313,7 +313,7 @@ struct EditGroupSheet: View {
             HStack(spacing: Metric.arrowGap) {
                 row().frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.forward")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.sansSemibold(14))
                     .foregroundStyle(Color(.tertiaryLabel))
                     .accessibilityHidden(true)
             }

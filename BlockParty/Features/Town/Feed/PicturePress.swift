@@ -151,8 +151,8 @@ extension View {
     }
 
     /// Dims everything here but the pressed card, the card's corners cut out: over the whole screen, its bars included,
-    /// and over what sits on the card (`dimsOverPicture`). `overToasts`: on a pushed page, whose dim is under the shell's
-    /// toasts, it tells them to dim too (`dimsWithPage`).
+    /// and over what sits on the card (`dimsOverPicture`). `overToasts`: on a tab or a pushed page, whose dim is under
+    /// the shell's toasts, it tells them to dim too (`dimsWithPage`).
     func picturePressDim(overToasts: Bool = false) -> some View {
         overlayPreferenceValue(PicturePressKey.self) { spots in
             GeometryReader { proxy in
@@ -200,14 +200,14 @@ private struct PicturePressDim: View {
     }
 }
 
-/// A picture on a pushed page is held. The shell's toasts sit over the page and its dim, so they dim themselves.
+/// A picture on a tab or a pushed page is held. The shell's toasts sit over both and their dims, so they dim themselves.
 @Observable final class PicturePressPage {
     static let shared = PicturePressPage()
     var held = false
 }
 
 extension View {
-    /// A toast of the shell's: it dims in its own shape with a pushed page's Picture press.
+    /// A toast of the shell's: it dims in its own shape with the Picture press under it.
     func dimsWithPage<S: Shape>(in shape: S) -> some View { modifier(DimsWithPage(shape: shape)) }
 }
 
