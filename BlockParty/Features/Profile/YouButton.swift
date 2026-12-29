@@ -26,7 +26,6 @@ struct YouButton: View {
     /// Optional, so the Town bar renders alone in a test.
     @Environment(ProfileModel.self) private var profile: ProfileModel?
     @Environment(OwnerModel.self) private var owner: OwnerModel?
-    @Environment(SearchModel.self) private var search: SearchModel?
     @Environment(Opener.self) private var opener: Opener?
 
     var body: some View {
@@ -51,10 +50,7 @@ struct YouButton: View {
     }
 
     /// Switched to your Place: its picture (business-accounts 14).
-    private var place: PostingAs? {
-        guard let owner, let search else { return nil }
-        return owner.pageAs(places: search.items, placesLoaded: search.placesLoaded)
-    }
+    private var place: PostingAs? { owner?.pageAs }
 
     @ViewBuilder private var face: some View {
         if let place {

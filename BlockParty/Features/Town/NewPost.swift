@@ -1067,9 +1067,9 @@ struct NewPostSheet: View {
     /// Switch, from a tap on the name (business-accounts 09).
     @State private var switching = false
     /// Posting as your Place: a new post or Event only, never an edit or a Group's.
-    private var asPlace: PostingAs? { model.editing == nil && group == nil ? owner.postingAs(places: places) : nil }
+    private var asPlace: PostingAs? { model.editing == nil && group == nil ? owner.actingAs : nil }
     /// Your name opens Switch once a Place is yours.
-    private var canSwitch: Bool { model.editing == nil && group == nil && owner.linked != nil }
+    private var canSwitch: Bool { model.editing == nil && group == nil && owner.canSwitch }
     /// A Group's New event and a turned-down Event shared again open on New event itself.
     private var eventOnly: Bool { group != nil || again != nil }
     @State private var picking = false
@@ -1118,7 +1118,7 @@ struct NewPostSheet: View {
         .interactiveDismissDisabled(model.busy || model.edited)
         .task { if !me.loaded { await me.read() } }
         .onChange(of: asPlace, initial: true) { _, now in model.asPlace = now }
-        .sheet(isPresented: $switching) { OwnerSwitchSheet(me: me, places: places) }
+        .sheet(isPresented: $switching) { OwnerSwitchSheet(me: me) }
         // Your friends for the `@` row.
         .task { if !book.loaded { await book.refresh() } }
         .onAppear(perform: start)

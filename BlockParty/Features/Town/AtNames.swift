@@ -117,8 +117,9 @@ nonisolated enum PostWords {
     }
 
     /// Every `@name` the post kept, wherever it sits in the words and not running on into a longer word, then every
-    /// #tag, in the words' order; where two overlap the longer name wins.
-    static func links(_ words: String, names: [AtName]) -> [Link] {
+    /// #tag, in the words' order; where two overlap the longer name wins. `tags` false: the tags stay plain words, as
+    /// in your comment while it says "Posting…": its tag's page can't show it yet (BP app break-it 61).
+    static func links(_ words: String, names: [AtName], tags withTags: Bool = true) -> [Link] {
         var found: [Link] = []
         for name in names.sorted(by: { $0.name.count > $1.name.count }) {
             var from = words.startIndex
@@ -130,14 +131,14 @@ nonisolated enum PostWords {
                 from = r.upperBound
             }
         }
-        found += tags(words).filter { tag in !found.contains { $0.range.overlaps(tag.range) } }
+        if withTags { found += tags(words).filter { tag in !found.contains { $0.range.overlaps(tag.range) } } }
         return found.sorted { $0.range.lowerBound < $1.range.lowerBound }
     }
 
     /// The words' links, each target once: VoiceOver's actions on a post's words and on a comment.
-    static func targets(_ words: String, names: [AtName]) -> [Target] {
+    static func targets(_ words: String, names: [AtName], tags: Bool = true) -> [Target] {
         var seen = Set<Target>()
-        return links(words, names: names).map(\.target).filter { seen.insert($0).inserted }
+        return links(words, names: names, tags: tags).map(\.target).filter { seen.insert($0).inserted }
     }
 
     /// The link a run carries: `bp-words://place/<id>`, `bp-words://user/<id>`, `bp-words://tag/<word>`.
@@ -161,9 +162,9 @@ nonisolated enum PostWords {
     }
 
     /// The words with each link on its run; the Text's tint colours them.
-    static func attributed(_ words: String, names: [AtName]) -> AttributedString {
+    static func attributed(_ words: String, names: [AtName], tags: Bool = true) -> AttributedString {
         var text = AttributedString(words)
-        for link in links(words, names: names) {
+        for link in links(words, names: names, tags: tags) {
             if let r = Range(link.range, in: text) { text[r].link = url(link.target) }
         }
         return text
@@ -241,8 +242,8 @@ struct AtRow: View {
         case .person(let url):
             Avatar(avatarUrl: url, size: Metric.picture)
         case .place(let item) where item.logo == nil:
-            // No logo yet: its letter disc fills the circle, as a friend's photo does.
-            LetterDisc(initial: item.initial, side: Metric.picture)
+            // No logo yet: its initials circle fills the circle, as a friend's photo does.
+            InitialsCircle(name: item.name, size: Metric.picture)
         case .place(let item):
             Circle().fill(.white)
                 .overlay { PlaceMark(item: item, side: Metric.logo) }

@@ -16,7 +16,9 @@ enum SampleClaim {
             case "asked": nil
             // `-claim page`: you run the sample Organizer page, linked (business-accounts 14).
             case "page": (festival, "linked", "page")
-            default: ("bad-habit-brewing", flag, "place")
+            case "waiting", "linked", "turned_down", "taken": ("bad-habit-brewing", flag, "place")
+            // `-claim <entry>`: you run that Place, linked; one with no logo shows its initials circle (town-feed 103).
+            default: (flag, "linked", "place")
             }
         }
     /// `-claim asked`: no Claim, but an Add your business request the AI check left open for an agent, Jesse's own

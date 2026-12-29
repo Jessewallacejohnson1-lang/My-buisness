@@ -247,6 +247,16 @@ enum TownFixtures {
         }
     }
 
+    /// The merch News's three comments (BP app break-it 61): Kim's #JoetownMerch is on no post, so its page has nothing.
+    static func newsCommentRows(now: Date) -> [[String: Any]] {
+        [("Kim Thao", "Need the winter cap #JoetownMerch", 50.0), ("Joe Brandt", "Got the hoodie, so warm", 30.0),
+         ("Mae Olson", "Do they have kids sizes?", 10.0)].enumerated().map { n, comment in
+            ["id": "sample-news-comment-\(n + 1)", "body": comment.1,
+             "created_at": stamp(now.addingTimeInterval(-comment.2 * 60)),
+             "author": ["id": "sample:\(comment.0)", "name": comment.0]] as [String: Any]
+        }
+    }
+
     /// The places' saved logos in Storage, read from the network.
     private static let logos = "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/"
 

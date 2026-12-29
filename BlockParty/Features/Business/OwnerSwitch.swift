@@ -10,26 +10,26 @@ import SwiftUI
 
 struct OwnerSwitchSheet: View {
     let me: ProfileModel
-    /// Search's read, for your Place's name.
-    let places: [SearchItem]
     @Environment(OwnerModel.self) private var owner
     @Environment(\.dismiss) private var dismiss
 
     private static let picture: CGFloat = 56
     private static let row: CGFloat = 72
 
-    private var mine: OwnerModel.Mine? { owner.linked }
-    private var item: SearchItem? { mine.flatMap { m in m.kind == "page" ? nil : places.first { $0.entryId == m.target } } }
-    private var placeName: String { owner.postingAs(places: places)?.name ?? item?.name ?? mine?.name ?? "Your business" }
+    /// Its name; blank while switched and Search hasn't read it, as New post's name line.
+    private var placeName: String {
+        guard let yours = owner.yours else { return "Your business" }
+        return yours.name.isEmpty && !owner.asPlace ? "Your business" : yours.name
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             row(me.displayName, on: !owner.asPlace) {
                 Avatar(avatarUrl: me.avatarUrl, size: Self.picture)
             } pick: { owner.asPlace = false }
-            if mine != nil {
+            if owner.yours != nil {
                 row(placeName, on: owner.asPlace) {
-                    HostMarkDisc(picture: owner.mark, name: placeName, size: Self.picture, ringColor: Hue.paper)
+                    HostMarkDisc(picture: owner.mark, name: owner.yours?.name ?? "", size: Self.picture, ringColor: Hue.paper)
                 } pick: { owner.asPlace = true }
             }
         }
@@ -100,11 +100,10 @@ struct OwnerYou<Profile: View>: View {
     let me: ProfileModel
     @ViewBuilder let profile: Profile
     @Environment(OwnerModel.self) private var owner
-    @Environment(SearchModel.self) private var search
 
     var body: some View {
         @Bindable var bound = owner
-        let shows = owner.youShows(places: search.items, placesLoaded: search.placesLoaded)
+        let shows = owner.youShows
         Group {
             switch shows {
             case .profile: profile
@@ -119,7 +118,7 @@ struct OwnerYou<Profile: View>: View {
         .environment(\.ownerYou, shows != .profile)
         // Switching swaps the page under the sheet as it goes, as Instagram's switch accounts does (picked).
         .animation(Motion.smooth, value: shows.key)
-        .sheet(isPresented: $bound.switching) { OwnerSwitchSheet(me: me, places: search.items) }
+        .sheet(isPresented: $bound.switching) { OwnerSwitchSheet(me: me) }
     }
 }
 

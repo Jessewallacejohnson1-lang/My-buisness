@@ -234,7 +234,7 @@ private struct BusinessPageContent: View {
 
     /// Where its Claim stands for you: your own Claim at once (no Follow before Post), else the page's read.
     private var state: ClaimState? {
-        if let mine = owner.mine, mine.kind == "place", mine.target == item.entryId { return mine.state }
+        if let mine = owner.claim(place: item.entryId) { return mine.state }
         return claim?.state
     }
 
@@ -855,7 +855,7 @@ private struct TopButtons: View {
 
 /// The logo at its spot at the left, a person's picture's, on its white disc with its ring of paper
 /// (profile-left 03): its middle on the cover's foot, or at the top with no cover. It scrolls with the
-/// page. A place with no logo yet shows its letter disc (place-pages 01).
+/// page. A place with no logo yet shows its initials circle (Jesse, 2026-12-28).
 private struct PlaceLogo: View {
     let item: SearchItem
     let width: CGFloat
@@ -874,7 +874,7 @@ private struct PlaceLogo: View {
             if let logo = item.logo {
                 CastLogo(logo: logo, side: rest.width * grow, shadow: item.markShadow, strength: 0)
             } else {
-                LetterDisc(initial: item.initial, side: rest.width)
+                InitialsCircle(name: item.name, size: rest.width)
             }
         }
             // The file's empty border spills past the disc's box; the disc stays centred on it.
