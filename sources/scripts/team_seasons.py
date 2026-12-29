@@ -1366,7 +1366,7 @@ def hs_lines(db, today, dry_run, every=False, fetch=run.fetch, budget=OTHER_CHEC
 # --- Finals against the schools' own schedules (BP app team-pages 12) -------------------------------------------------
 
 def final_check(db):
-    """(how many finals a school's own schedule also has, a line for each that differs). An Event's final follows its
+    """(how many finals were read, how many a school's own schedule also has, a line for each that differs). An Event's final follows its
     team_ids' order (team_season() reads final_score[side]); five college away games were stored the other way round
     and each team page named the wrong winner (2026-12-26). Each approved Event with two teams and a final is held
     against the newest season read of each of its teams (team_seasons.games) by school, other team, day and sport, so
@@ -1383,10 +1383,10 @@ def final_check(db):
                 for school in {a.get("fielded_by") or a["team_id"], a.get("coop")} - {None}:
                     played.setdefault((school, g["team_id"], g["date"]), []).append((a["name"], float(g["us"]), float(g["them"])))
     if not played:
-        return 0, []
+        return 0, 0, []
     rows = db.rest("GET", "club_events?select=id,title,event_date,sport,team_ids,final_score&status=eq.approved"
                           "&cancelled_at=is.null&final_score=not.is.null&team_ids=not.is.null"
-                          f"&event_date=gte.{min(k[2] for k in played)}&order=event_date&limit=1000") or []
+                          f"&event_date=gte.{min(k[2] for k in played)}&order=event_date.desc&limit=1000") or []
     checked, lines = 0, []
     for r in rows:
         ids, final, sport = r["team_ids"], r["final_score"], r.get("sport") or ""
@@ -1404,16 +1404,19 @@ def final_check(db):
             lines.append(f"- Final differs: {r['title']}, {day:%a %b} {day.day} ({r['id'][:8]}): the app has {school} "
                          f"{ours[0]}-{ours[1]}, its own schedule has {us:g}-{them:g}"
                          + (", the other way round" if (them, us) == ours and us != them else ""))
-    return checked, lines
+    return len(rows), checked, lines[::-1]  # oldest first, as the report reads
 
 
 def final_lines(db):
     """The morning report's lines: each final that differs from a school's own schedule, under one count. It changes
-    no score; a chat settles each against the school's page. Nothing differs: no line."""
+    no score; a chat settles each against the school's page. Nothing differs: no line. Finals in the app and none
+    held against a schedule is a line too: a check that holds nothing would read as a clean morning."""
     try:
-        checked, lines = final_check(db)
+        read, checked, lines = final_check(db)
     except Exception as e:  # never a lost report
         return [f"[morning] finals against schedules failed: {' '.join(str(e).split())[:200]}"]
+    if read and not checked:
+        return [f"[morning] finals against schedules: none of {read} finals is in a school's own schedule, so none was checked"]
     return [f"Finals: {len(lines)} of {checked} differ from a school's own schedule (no score changed)"] + lines if lines else []
 
 
@@ -1801,13 +1804,16 @@ Final Standings | Score | Scoring Order
           ["Finals: 1 of 2 differ from a school's own schedule (no score changed)",
            "- Final differs: UW-Stevens Point Basketball vs SJU, Sat Dec 12 (aaaaaaaa): the app has saint-johns 75-82, "
            "its own schedule has 82-75, the other way round"])
-    check("it reads, and writes nothing", (db.writes(), "event_date=gte.2026-12-12" in db.calls[-1][1]), ([], True))
+    check("it reads the newest finals first, and writes nothing",
+          (db.writes(), "event_date=gte.2026-12-12&order=event_date.desc" in db.calls[-1][1]), ([], True))
     check("every final agrees: no line", finals([game("b", "Basketball", [75, 82])])[0], [])
     check("another score, not the other way round",
           finals([game("a", "Basketball", [75, 80])])[0][1].endswith("the app has saint-johns 80-75, its own schedule has 82-75"), True)
     twice = sju[:1] + [dict(sju[0], us=3, them=9)]
     check("a doubleheader: either game's score agrees", finals([game("a", "Baseball", [9, 3])], twice, "Baseball")[0], [])
     check("no season read: nothing to say", finals([game("a", "Basketball", [82, 75])], [])[0], [])
+    check("finals, and none in a schedule: said, never a clean morning", finals([game("c", "Hockey", [1, 5])])[0],
+          ["[morning] finals against schedules: none of 1 finals is in a school's own schedule, so none was checked"])
     broke = type("Db", (), {"rest": lambda *a, **k: 1 / 0})()
     check("a read that breaks is a line", final_lines(broke)[0][:44], "[morning] finals against schedules failed: d")
     print("team_seasons selftest:", "ok" if ok else "FAILED")
@@ -1827,8 +1833,8 @@ if __name__ == "__main__":
         sys.exit(0 if selftest() else 1)
     from db import Db
     if a.finals:
-        checked, lines = final_check(Db())
-        sys.exit(print("\n".join([f"{checked} finals checked against the schools' own schedules, {len(lines)} differ"] + lines)))
+        read, checked, lines = final_check(Db())
+        sys.exit(print("\n".join([f"{read} finals read, {checked} checked against the schools' own schedules, {len(lines)} differ"] + lines)))
     for line in (kept_lines(Db(), date.today(), a.dry_run, every=a.all) if not a.high_schools else []) + \
             hs_lines(Db(), date.today(), a.dry_run, every=a.all, budget=a.checks):
         print(line)
