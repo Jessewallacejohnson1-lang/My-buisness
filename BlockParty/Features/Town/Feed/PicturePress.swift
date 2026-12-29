@@ -106,6 +106,12 @@ extension View {
         modifier(PictureGrows())
     }
 
+    /// The picture of a `Press.pictureInside` button: everything on the screen but it dims, cut to its own frame and
+    /// `corner`. Put it after the picture's clip.
+    func pictureSpot(corner: CGFloat) -> some View {
+        modifier(PictureSpot(corner: corner))
+    }
+
     /// A round thing that can sit over a pressed picture without being it: it dims with the rest of the screen.
     func dimsOverPicture() -> some View {
         anchorPreference(key: PicturePressKey.self, value: .bounds) { PicturePressSpots(over: [$0]) }
@@ -136,6 +142,16 @@ extension View {
 extension EnvironmentValues {
     /// A `Press.picture` button is down: its picture grows (`pictureGrows`).
     @Entry var picturePressed = false
+}
+
+private struct PictureSpot: ViewModifier {
+    let corner: CGFloat
+    @Environment(\.picturePressed) private var pressed
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.picturePress(pressed, reduceMotion: reduceMotion, corner: corner)
+    }
 }
 
 private struct PictureGrows: ViewModifier {

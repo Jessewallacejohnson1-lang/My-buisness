@@ -58,6 +58,9 @@ nonisolated enum Press: Equatable {
     /// The Picture press (GLOSSARY): the button keeps its size, its picture (`pictureGrows`) grows in its frame, and
     /// everything else on the screen dims, the dim cut to the button's `corner`.
     case picture(corner: CGFloat)
+    /// The Picture press of a card with words under its picture: the dim leaves the picture alone lit, in its own
+    /// shape (`pictureSpot`). Cut to the whole button, it left a square white box round the words (2026-12-29).
+    case pictureInside
 
     /// A squish takes the same 5 pt off anything's width, so a big card and a small icon
     /// read alike, between these two: a Town card's and Attend's 97%, a 44 pt icon's 88%.
@@ -115,6 +118,8 @@ private struct PressEffect: ViewModifier {
             content
                 .environment(\.picturePressed, down)
                 .picturePress(down, reduceMotion: reduceMotion, corner: corner)
+        case .pictureInside:
+            content.environment(\.picturePressed, down)
         }
     }
 }
