@@ -46,7 +46,7 @@ final class ShareSheetTests: XCTestCase {
 
     // MARK: What each share's card shows
 
-    private static let photo = URL(string: "https://example.com/market.jpg")!
+    private nonisolated static let photo = URL(string: "https://example.com/market.jpg")!
 
     private func item(imageUrl: String?) -> FeedCardItem {
         FeedCardItem(UpcomingEvent(id: "share-1", title: "Holiday Market", eventDate: "2033-12-06", startTime: "4:00 PM",
@@ -249,7 +249,7 @@ final class ShareSheetTests: XCTestCase {
 
     // MARK: An Event's own link (share-sheet 03)
 
-    private static let realID = "263e5bba-dc2e-4261-91e9-055f412e5edd"
+    private nonisolated static let realID = "263e5bba-dc2e-4261-91e9-055f412e5edd"
 
     private func real(groupID: String? = nil) -> FeedCardItem {
         var card = FeedCardItem(UpcomingEvent(id: Self.realID.uppercased(), title: "Santa and Mrs. Claus Arrive",
