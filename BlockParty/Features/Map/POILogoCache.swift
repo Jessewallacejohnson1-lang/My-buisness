@@ -108,7 +108,11 @@ final class POILogoCache: ObservableObject {
                 let image = await raw?.byPreparingForDisplay() ?? raw
                 inflight.remove(url)
                 // One that lands after the app left (a read-back cut short) waits on disk for the next return.
-                if let image, away { dropped.insert(url) } else if let image { images[url] = image } else { failed.insert(url) }
+                if let image {
+                    if away { dropped.insert(url) } else { images[url] = image }
+                } else {
+                    failed.insert(url)
+                }
                 // A failed fetch stays absent → glyph fallback; the next prefetch
                 // (foreground retry) may try again.
             }
