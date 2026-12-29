@@ -464,6 +464,9 @@ def summary_lines(prep, result, written):
              + (f", {count['folded']} folded into the News of the post they came in" if count.get("folded") else ""),
              *([f"- Area news: {len(area)} stories from the outlets wait for their level (shown at 4 or 5)"] if area else []),
              f"- Skipped: {count.get('skipped', 0)} (past, outside the area or unreadable)"]
+    away = sorted({d.removeprefix(write_judged.FROM_AWAY) for what, d in result["outcomes"]
+                   if what == "skipped" and d.startswith(write_judged.FROM_AWAY)})
+    lines += [f"- Games left out, no team from here: {len(away)}: {'; '.join(away)}"] * bool(away)
     lines += [f"- Source failed: {f}" for f in prep.get("failed", [])]
     lines += [f"- {a}" for a in prep.get("aside", [])]
     lines += not_recorded_lines(prep)
@@ -2268,6 +2271,11 @@ def selftest():
     checks.append((lines[3].endswith(", 1 folded into the News of the post they came in")
                    and "- Folded: 'Wrinkle-Free Wednesdays' into 'Molly now at Well & Company', the News of the post "
                        "they share" in lines, "the summary names each News folded into its post's News"))
+    away = [("skipped", f"{write_judged.FROM_AWAY}{g}") for g in ("Duluth East Hockey vs Simley, Dec 29", "Benilde Hockey vs Simley, Dec 30",
+                                                                   "Duluth East Hockey vs Simley, Dec 29")]
+    checks.append(("- Games left out, no team from here: 2: Benilde Hockey vs Simley, Dec 30; Duluth East Hockey vs Simley, Dec 29"
+                   in summary_lines(prep, {**result, "outcomes": away}, None) and not any("no team from here" in ln for ln in lines),
+                   "the summary counts and names the games with no team from here (BP app watch-every-place 77)"))
     long_news, short_news = "Pumpkin Crafted Cold Brew at Caribou", "Pumpkin Cold Brew at Caribou"
     told = summary_lines(prep, {**result, "news": [{"title": long_news, "source_name": "Caribou"},
                                                    {"title": short_news, "source_name": "Caribou"}]}, None)

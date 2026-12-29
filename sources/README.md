@@ -127,6 +127,7 @@ what keeps an entry written in 2026 readable in 2030.
 | `url` | yes | The URL to read, or the literal `TODO` when it is not known yet. **Never invent a URL** — a guessed URL scrapes a stranger's site under a local business's name (ADR-007). An `active` entry may not carry a `TODO` url **when its `method` is `fetch` or `api`** — those mean "go and read this", and there is nothing at TODO to read. A `submission` source may carry `TODO` at any status: it is never read, and two thirds of this town has no website (ADR-015). |
 | `method` | yes | How this source is read. See [allowed values](#allowed-values). |
 | `read_from` | no | `firecrawl`: a Finalsite calendar that refuses the cloud and whose school allows our reading (District 742, Jesse, 2026-12-25). The morning job reads it through Firecrawl's basic proxy on Mondays and Thursdays (7 credits for the three) and keeps the items in Storage (`place-sources/firecrawl-reads/`) for the days between; a failed read is a failing source, asked again the next day. `mac`: the site refuses the cloud and answers our polite reader on Jesse's Mac. The Mac's 5 AM job reads it (`read_events.py --hand-over`) and leaves its items in Storage (`place-sources/mac-reads/`); the morning job writes them as its own read, and names the source as failing once that copy is over 3 days old (BP app watch-every-place 70). Never for a site that refuses our reader by name or by robots. |
+| `coops` | no | On a school's `mshsl` source: the names of the co-ops its teams play in that name none of its towns (`[River Lakes]`). A co-op joined with a hyphen or slash ("Royalton/Upsala") needs none. A game counts as ours when one of these plays in it (`read_events.ours`, BP app watch-every-place 77). |
 | `kind` | no | What kind of thing the URL is. |
 | `trust` | no | How much one mention from this source is worth. |
 
@@ -369,6 +370,12 @@ rewrite a rule's line when Jesse changes it.
   when the page or post it came from, read again by both helpers, no longer gives it; a read that lacks it keeps it.
   **Supersedes**, for times only, "go closest to main source" of 2026-12-09: the listing still settles two checks
   that disagree.
+- 2026-12-29 — **A game goes in only when a school or club we cover plays in it** (Jesse, of Spring Lake Park vs Duluth East at
+  Sartell: "those teams aren't even like in the area"; BP app watch-every-place 77). Covered: every team the registry
+  reads, its co-ops (`coops`), and a team with a page in the app (`teams.local`). The writer leaves the rest out
+  (`write_judged.event_of`) and the morning report counts and names them. A game's host is a school that plays in it or
+  whose gym it is, and its link a page of a team that plays or the game's own. **Supersedes** "whichever schools play" of
+  2026-10-14. A meet keeps its own rule.
 - 2026-12-25 — **A tournament's own page wins over the schools' calendars for its games' starts and places** (Jesse: "yes to
   both"; BP app watch-every-place 68; Apollo vs Champlin Park, 8 PM at St. Cloud State on every school's page, 5:30 PM at
   Apollo on the organizer's). The town file's `tournaments` names each page; `scripts/tournaments.py` reads it every morning,
