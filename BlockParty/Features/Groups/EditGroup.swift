@@ -234,6 +234,8 @@ struct EditGroupSheet: View {
                 NavigationLink(value: Route.kind) {
                     LabeledContent("Kind", value: draft.kinds.isEmpty ? "None" : draft.kinds.joined(separator: ", "))
                 }
+                // The capsule's own fill hides the list's pressed grey, so each row that opens a page dims itself.
+                .buttonStyle(.press(.dim))
             }
             .listRowBackground(Hue.groupedFill)
 
@@ -243,6 +245,7 @@ struct EditGroupSheet: View {
                         Text(draft.cleanAbout.isEmpty ? "Add" : draft.cleanAbout).lineLimit(1)
                     }
                 }
+                .buttonStyle(.press(.dim))
             }
             .listRowBackground(Hue.groupedFill)
 
@@ -281,6 +284,7 @@ struct EditGroupSheet: View {
                 NavigationLink(value: Route.admin) {
                     LabeledContent("Admin", value: "You")
                 }
+                .buttonStyle(.press(.dim))
             }
             .listRowBackground(Hue.groupedFill)
 
@@ -325,6 +329,7 @@ struct EditGroupSheet: View {
             }
             .font(.sans(15))
         }
+        .buttonStyle(.press(.dim))
         .padding(.leading, Metric.subIndent)
         .disabled(members == nil)
     }
