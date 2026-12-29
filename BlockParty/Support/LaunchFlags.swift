@@ -490,6 +490,11 @@ nonisolated enum LaunchFlags {
         /// `-search-words <text>` (with `-open-tab search`) opens Search with those words typed, on their results,
         /// since nothing types on BP Build.
         case searchWords = "-search-words"
+        /// `-search-waiting none|request|requests|notice|friend|friends|suggested` (with `-open-tab search` and samples:
+        /// `-daily-samples -notice-samples` have them all) shows that one thing under Search's field in place of the
+        /// first in line; several with commas between take turns, 3 s each, so the tiles are seen making room (BP app
+        /// backlog 148). `friend` is an Event one friend is going to, `friends` one several are.
+        case searchWaiting = "-search-waiting"
         /// `-send-feed-actions` lets a simulator send its Town feed views, opens and taps (and which News went by) to
         /// the live tables after all (BP app feed-learns 02); without it a simulator sends none, so it stays out of the
         /// weekly numbers. Use it only with a throwaway proof account signed in.
@@ -759,7 +764,8 @@ nonisolated enum LaunchFlags {
         /// picture and each neighbour's from that folder (`me.jpg`, `marlene.jpg`), and Going opens on tomorrow's trivia
         /// night. With `-town-posts`, Town opens on a neighbour's post with hearts and comments (`post.jpg`), then
         /// JoeTown's. With `-open-friends`, JoeTown's new merch is alone in Community, its words one line: its date clears
-        /// the tab bar and no second post peeks from behind it.
+        /// the tab bar and no second post peeks from behind it. A `rows.json` in the folder answers the
+        /// reads it names instead (`TownFixtures.storeAnswer`).
         case storeShots = "-store-shots"
         /// `-whole-flyer <url>` dresses samples in that flyer, shown whole, for a flyer no Event in the Town feed shows
         /// today; add `#<width over height>` to the URL as one number (such as `#0.8`) for its shape, square without

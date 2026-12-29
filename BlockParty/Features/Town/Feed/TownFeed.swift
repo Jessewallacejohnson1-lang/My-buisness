@@ -404,6 +404,12 @@ final class TownFeed {
     /// The events still on, in the database's order.
     var cards: [FeedCardItem] { shown.compactMap(\.card) }
 
+    /// A News the feed holds, hidden or not: a link someone sent opens it (share-sheet 04).
+    func news(_ id: String) -> TownNews? {
+        for case .news(let news) in (entries ?? []).map(\.item) where news.id.lowercased() == id { return news }
+        return nil
+    }
+
     /// The same, timed: the hello pill's and the bell's "added" counts read these (added-pill 07).
     var events: [DailyEvent] { cards.compactMap(YouCalendar.event(from:)) }
 

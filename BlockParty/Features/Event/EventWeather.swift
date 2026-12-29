@@ -123,31 +123,42 @@ struct EventWeather {
 /// card): Apple asks every app that shows its weather to show both.
 struct WeatherCredit: View {
     let weather: EventWeather
-    /// In from the map's left: the Event page's 10.5; none after the map card's ⓘ.
-    var lead: CGFloat = EventLook.weatherMarkInset
+    /// At the top right of Search's map, before its ⓘ (BP app backlog 148); else at the foot of the Event page's map.
+    /// On top only the word opens Apple's page: a tap on the mark is the map's, so fewer fingers land there by accident.
+    var onTop = false
 
     var body: some View {
-        Button {
-            InAppBrowser.open(weather.legal)
-        } label: {
-            HStack(alignment: .bottom, spacing: EventLook.weatherLegalGap) {
-                Image(uiImage: weather.mark)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: EventLook.weatherMark)
-                Text("Legal")
-                    .appleFont(EventLook.weatherLegal, weight: .medium)
-                    .underline()
-                    .foregroundStyle(Hue.ink.onLightCanvas.opacity(0.55))
+        HStack(alignment: .lastTextBaseline, spacing: 0) {
+            if onTop { mark.allowsHitTesting(false) }
+            Button {
+                InAppBrowser.open(weather.legal)
+            } label: {
+                HStack(alignment: .bottom, spacing: 0) {
+                    if !onTop { mark }
+                    Text("Legal")
+                        .appleFont(EventLook.weatherLegal, weight: .medium)
+                        .underline()
+                        .foregroundStyle(Hue.ink.onLightCanvas.opacity(0.55))
+                        // The mark's foot on the word's, on top too, where the word's button is 44 pt tall.
+                        .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
+                }
+                .padding(.horizontal, onTop ? 0 : EventLook.weatherMarkInset)
+                .padding(.bottom, onTop ? 0 : EventLook.weatherMarkFoot)
+                .frame(minHeight: MeetupPillStyle.minTarget, alignment: onTop ? .leading : .bottomLeading)
+                .contentShape(Rectangle())
             }
-            .padding(.leading, lead)
-            .padding(.trailing, EventLook.weatherMarkInset)
-            .padding(.bottom, EventLook.weatherMarkFoot)
-            .frame(minHeight: MeetupPillStyle.minTarget, alignment: .bottomLeading)
-            .contentShape(Rectangle())
+            .buttonStyle(.press(.dim))
+            .accessibilityLabel("Apple Weather, Legal")
         }
-        .buttonStyle(.press(.dim))
-        .accessibilityLabel("Apple Weather, Legal")
         .transition(.opacity)
+    }
+
+    private var mark: some View {
+        Image(uiImage: weather.mark)
+            .resizable()
+            .scaledToFit()
+            .frame(height: EventLook.weatherMark)
+            .padding(.trailing, EventLook.weatherLegalGap)
+            .accessibilityHidden(true)
     }
 }

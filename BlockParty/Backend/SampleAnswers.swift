@@ -22,6 +22,7 @@ enum SampleAnswers {
     /// `you`: the id the client reads as (`Supabase.userID`), so `get_profile` tells your page from a neighbour's.
     static func answer(_ request: URLRequest, you: String? = nil, now: Date = Date()) throws -> Data? {
         guard let path = request.url?.path.replacing("/rest/v1/", with: "") else { return nil }
+        if let given = TownFixtures.storeAnswer(path, now: now) { return try? JSONSerialization.data(withJSONObject: given) }
         let args = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
         if let claim = try SampleClaim.answer(path, args, query: request.url?.query ?? "") { return claim }
         let query = request.url?.query ?? ""

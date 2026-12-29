@@ -1650,6 +1650,8 @@ def finish(run, dry_run):
                        ("share cards", lambda: share_cards.keep(run, dry_run)),
                        ("who it's for", lambda: audience.keep(run, dry_run)),
                        ("importance", lambda: importance.keep(run, dry_run)),
+                       # After importance, which publishes Area news (share-sheet 04 review).
+                       ("News squares", lambda: share_cards.keep_news(db, dry_run)),
                        ("card tags", lambda: card_tags.keep(run, dry_run)),
                        ("event parts", lambda: event_parts.keep(run, dry_run)),
                        ("sign-ups", lambda: signups.keep(run, dry_run)),
@@ -3916,6 +3918,7 @@ def whole_morning():
     real_read, find_spots.read = find_spots.read, lambda folder, minutes: None
     # share_cards.py's own self-test covers the cards: here they'd draw a picture for every Event.
     real_cards, share_cards.keep = share_cards.keep, lambda run, dry_run: []
+    real_squares, share_cards.keep_news = share_cards.keep_news, lambda db, dry_run: []
     real_check, apple_maps.check = apple_maps.check, lambda db, write, today: ["- Apple Maps: 60 places checked, 0 closed for good, 24 with no Apple Maps place"]
     clock = type("Clock", (), {"t": 1000.0, "monotonic": lambda self: self.t, "time": lambda self: self.t})()
     sites = ["p0", "p1", "p2", "p3", "dsl"]
@@ -4089,7 +4092,7 @@ def whole_morning():
             evening_laid = (out / "tag").exists() or (out / "describe").exists()
     finally:
         spots.fill, find_spots.read = real_fill, real_read
-        apple_maps.check, share_cards.keep = real_check, real_cards
+        apple_maps.check, share_cards.keep, share_cards.keep_news = real_check, real_cards, real_squares
         (runner.read_page, runner.validate, runner.find_root, runner.time, runner.NOW, social.limits, social.missed_checks,
          Supabase, load, start_reader, fetch_watched, find_root, own_page, write_judged.interest_ids, firecrawl_credits,
          social.blocked) = saved

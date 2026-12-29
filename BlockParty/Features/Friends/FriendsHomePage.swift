@@ -670,7 +670,7 @@ struct ResultRow: View {
 
 /// The name, and under it the friends you share (a suggestion's reason line), or "Request sent"
 /// in that place once you asked (Facebook's), so the row doesn't grow a line.
-private struct NameAndMutual: View {
+struct NameAndMutual: View {
     let person: Neighbor
     var nameFont: Font = .sansSemibold(17)
     var suggested = false
