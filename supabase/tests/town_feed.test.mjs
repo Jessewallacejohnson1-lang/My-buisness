@@ -3037,31 +3037,30 @@ test("following a school lifts the games its activities play under another team'
   await reset();
   await schools();
   await db.exec(`insert into public.teams (id, name, short_name, local) values
-    ('kennedy', 'Kennedy', 'Kennedy', true), ('st-cloud', 'St. Cloud', 'St. Cloud', false) on conflict do nothing`);
-  // Kennedy's Girls Tennis 7-12 is Apollo's team (fielded_by); its Wrestling 7-12 also wrestles as the St. Cloud
-  // co-op (coop); its Girls Basketball 6-8 is its own; it has no football.
-  await game('Apollo Girls Tennis vs Sartell', '2026-10-09', 'Girls Tennis', ['apollo', 'sartell']);
+    ('cathedral', 'Cathedral', 'Cathedral', true), ('st-cloud', 'St. Cloud', 'St. Cloud', false) on conflict do nothing`);
+  // Cathedral's Girls Tennis and Wrestling play as the St. Cloud co-op (coop); its Girls Basketball is its own.
+  await game('St. Cloud Girls Tennis vs Sartell', '2026-10-09', 'Girls Tennis', ['st-cloud', 'sartell']);
   await game('St. Cloud Wrestling vs Sartell', '2026-10-09', 'Wrestling', ['st-cloud', 'sartell']);
-  await game('Kennedy Girls Basketball vs Sartell', '2026-10-09', 'Girls Basketball', ['kennedy', 'sartell']);
+  await game('Cathedral Girls Basketball vs Sartell', '2026-10-09', 'Girls Basketball', ['cathedral', 'sartell']);
   await game('Apollo Football vs Sartell', '2026-10-09', 'Football', ['apollo', 'sartell']);
-  await follow(ME, 'team', 'kennedy');
+  await follow(ME, 'team', 'cathedral');
   await signIn(ME);
   assert.deepEqual(await why('2026-10-08 12:00'), {
-    'Apollo Girls Tennis vs Sartell': ['follow', 'Kennedy'],
-    'St. Cloud Wrestling vs Sartell': ['follow', 'Kennedy'],
-    'Kennedy Girls Basketball vs Sartell': ['follow', 'Kennedy'],
+    'St. Cloud Girls Tennis vs Sartell': ['follow', 'Cathedral'],
+    'St. Cloud Wrestling vs Sartell': ['follow', 'Cathedral'],
+    'Cathedral Girls Basketball vs Sartell': ['follow', 'Cathedral'],
     'Apollo Football vs Sartell': ['tomorrow', null] });
-  await follow(ME, 'activity', 'kennedy', 'Girls Basketball 6-8');
+  await follow(ME, 'activity', 'cathedral', 'Girls Basketball');
   await signIn(ME);
-  assert.deepEqual((await why('2026-10-08 12:00'))['Kennedy Girls Basketball vs Sartell'],
-                   ['follow', 'Kennedy Girls Basketball 6-8'], 'a starred activity names itself before its school');
+  assert.deepEqual((await why('2026-10-08 12:00'))['Cathedral Girls Basketball vs Sartell'],
+                   ['follow', 'Cathedral Girls Basketball'], 'a starred activity names itself before its school');
   // Two schools followed that share a game: the school the game names, before the one playing under its name.
   await follow(ME, 'team', 'apollo');
   await signIn(ME);
   assert.deepEqual(await why('2026-10-08 12:00'), {
-    'Apollo Girls Tennis vs Sartell': ['follow', 'Apollo'],
+    'St. Cloud Girls Tennis vs Sartell': ['follow', 'Apollo'],
     'St. Cloud Wrestling vs Sartell': ['follow', 'Apollo'],
-    'Kennedy Girls Basketball vs Sartell': ['follow', 'Kennedy Girls Basketball 6-8'],
+    'Cathedral Girls Basketball vs Sartell': ['follow', 'Cathedral Girls Basketball'],
     'Apollo Football vs Sartell': ['follow', 'Apollo'] });
 });
 
@@ -3071,22 +3070,22 @@ test("a followed game's card names the caller's side as game.mine, a co-op's tea
   await reset();
   await schools();
   await db.exec(`insert into public.teams (id, name, short_name, local) values
-    ('kennedy', 'Kennedy', 'Kennedy', true), ('st-cloud', 'St. Cloud', 'St. Cloud', false) on conflict do nothing`);
+    ('cathedral', 'Cathedral', 'Cathedral', true), ('st-cloud', 'St. Cloud', 'St. Cloud', false) on conflict do nothing`);
   await game('St. Cloud Wrestling vs Sartell', '2026-10-09', 'Wrestling', ['st-cloud', 'sartell']);
-  await game('Kennedy Girls Basketball vs Sartell', '2026-10-09', 'Girls Basketball', ['kennedy', 'sartell']);
+  await game('Cathedral Girls Basketball vs Sartell', '2026-10-09', 'Girls Basketball', ['cathedral', 'sartell']);
   await game('Apollo Football vs Sartell', '2026-10-09', 'Football', ['apollo', 'sartell']);
-  // Found on Kennedy's own calendar: the school is named as the Event's activity_team, but plays as St. Cloud.
-  const listed = await game('Kennedy-listed Wrestling vs Tech', '2026-10-09', 'Wrestling', ['st-cloud', 'tech']);
-  await db.query(`update public.club_events set activity_team = 'kennedy' where id = $1`, [listed]);
-  await follow(ME, 'team', 'kennedy');
+  // Found on Cathedral's own calendar: the school is named as the Event's activity_team, but plays as St. Cloud.
+  const listed = await game('Cathedral-listed Wrestling vs Tech', '2026-10-09', 'Wrestling', ['st-cloud', 'tech']);
+  await db.query(`update public.club_events set activity_team = 'cathedral' where id = $1`, [listed]);
+  await follow(ME, 'team', 'cathedral');
   const uuid = async (id) => (await db.query('select uuid from public.teams where id = $1', [id])).rows[0].uuid;
-  const [stCloud, kennedy] = [await uuid('st-cloud'), await uuid('kennedy')];
+  const [stCloud, cathedral] = [await uuid('st-cloud'), await uuid('cathedral')];
   const games = async () => (await db.query(`select title, game from public.flat_town_feed(
     ('2026-10-08 12:00'::timestamp at time zone 'America/Chicago'))`)).rows;
   await signIn(ME);
   const mine = Object.fromEntries((await games()).map((r) => [r.title, r.game?.mine ?? null]));
-  assert.deepEqual(mine, { 'St. Cloud Wrestling vs Sartell': stCloud, 'Kennedy Girls Basketball vs Sartell': kennedy,
-                           'Apollo Football vs Sartell': null, 'Kennedy-listed Wrestling vs Tech': stCloud });
+  assert.deepEqual(mine, { 'St. Cloud Wrestling vs Sartell': stCloud, 'Cathedral Girls Basketball vs Sartell': cathedral,
+                           'Apollo Football vs Sartell': null, 'Cathedral-listed Wrestling vs Tech': stCloud });
   await db.exec('reset role; reset request.jwt.claim.sub; set role anon');
   assert.ok((await games()).every((r) => r.game.mine === undefined), 'signed out, no side');
 });
