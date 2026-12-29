@@ -209,6 +209,11 @@ final class OwnerModel {
 
         /// Its picture wherever it shows as yours (You, Switch, New post, Insights, a post on its way); nil, its letter.
         var face: PlacePicture? { mark }
+
+        /// Its page: an Organizer's, or the Place's as Search opens it.
+        func open(_ opener: Opener) {
+            if kind == "page" { opener.open(.townPage(.page(id: target, name: name ?? ""))) } else { opener.openPlace(entry: target) }
+        }
     }
 
     /// Where the business setup opens.
@@ -255,13 +260,45 @@ final class OwnerModel {
     }
     static let asPlaceKey = "owner.switchedTo"
 
-    /// Who New post posts as: your Place while switched to it (its name from Search's read, `places`), else nil (you).
-    func postingAs(places: [SearchItem]) -> PostingAs? {
-        guard asPlace, let mine = linked else { return nil }
+    /// The Place or Organizer page you run, once linked, with its name (a Place's from Search's read) and picture,
+    /// switched to it or not: Switch's row and Insights. nil while waiting, or with none.
+    var yours: PostingAs? {
+        guard let mine = linked else { return nil }
         if mine.kind == "page" { return PostingAs(kind: .page, id: mine.target, name: mine.name ?? "", mark: mark) }
-        let name = places.first { $0.entryId == mine.target }?.name ?? mine.name ?? ""
-        return PostingAs(kind: .place, id: mine.target, name: name, mark: mark)
+        return PostingAs(kind: .place, id: mine.target, name: yourItem?.name ?? mine.name ?? "", mark: mark)
     }
+
+    /// Your Place's Search item once linked, for its page and its letter; nil for an Organizer's page, or before Search
+    /// has read it.
+    var yourItem: SearchItem? {
+        guard let mine = linked, mine.kind != "page" else { return nil }
+        return places.first { $0.entryId == mine.target }
+    }
+
+    /// Who the account acts as (codebase-health-4 05): your Place or page while switched to it, else nil (you). New
+    /// post posts as it.
+    var actingAs: PostingAs? { asPlace ? yours : nil }
+
+    /// Your Claim's Place or page by name, waiting or linked; nil with none, or a Place Search hasn't read.
+    var claimName: String? {
+        mine.flatMap { mine in (mine.kind == "page" ? nil : places.first { $0.entryId == mine.target }?.name) ?? mine.name }
+    }
+
+    /// Your Claim when it is on this Place (`entry`), waiting or linked: its page's Post or Waiting at once.
+    func claim(place entry: String?) -> Mine? {
+        mine.flatMap { $0.kind == "place" && $0.target == entry ? $0 : nil }
+    }
+
+    /// The Organizer page you run, when it is this one: its Post and Insights.
+    func runs(page id: String) -> Mine? {
+        linked.flatMap { $0.kind == "page" && $0.target == id ? $0 : nil }
+    }
+
+    /// Switch opens from your name once a Place or page is yours (New post, You).
+    var canSwitch: Bool { linked != nil }
+
+    /// The tabs the shell's bar shows for this account (five-tabs 17): an Owner's has Insights in Friends' place.
+    var bar: [Tab] { Tab.bar(business: business) }
 
     /// What the You tab shows (business-accounts 14, 07's screen 6): switched to your Place, its page as Search opens it;
     /// your Organizer page, that page; else your own Profile. Switched on this phone but your Claim not read yet (a cold
@@ -284,18 +321,16 @@ final class OwnerModel {
         }
     }
 
-    func youShows(places: [SearchItem], placesLoaded: Bool) -> YouShows {
+    var youShows: YouShows {
         if !read, switchedTo != nil { return .loading }
-        guard asPlace, let mine = linked else { return .profile }
-        if mine.kind == "page" { return .page(id: mine.target, name: mine.name ?? "") }
-        if let item = places.first(where: { $0.entryId == mine.target && $0.opens }) { return .place(item) }
+        guard let acting = actingAs else { return .profile }
+        if acting.kind == .page { return .page(id: acting.id, name: acting.name) }
+        if let item = yourItem, item.opens { return .place(item) }
         return placesLoaded ? .profile : .loading
     }
 
     /// Your Place while You shows its page: the round button's and Settings' top card's face and name; nil, you.
-    func pageAs(places: [SearchItem], placesLoaded: Bool) -> PostingAs? {
-        youShows(places: places, placesLoaded: placesLoaded) == .profile ? nil : postingAs(places: places)
-    }
+    var pageAs: PostingAs? { youShows == .profile ? nil : actingAs }
 
     /// Switch is up from your Place's name on the You tab (business-accounts 14).
     var switching = false
@@ -310,8 +345,15 @@ final class OwnerModel {
     }
 
     let api: ClaimAPI
+    /// Search's read, for your Place's name and page (the session's).
+    private let search: SearchModel
+    private var places: [SearchItem] { search.items }
+    private var placesLoaded: Bool { search.placesLoaded }
 
-    init(supabase: Supabase) { api = ClaimAPI(db: supabase) }
+    init(supabase: Supabase, search: SearchModel) {
+        api = ClaimAPI(db: supabase)
+        self.search = search
+    }
 
     func refresh() async {
         // A Claim turned down or cancelled reads as none; no signal keeps what was there.

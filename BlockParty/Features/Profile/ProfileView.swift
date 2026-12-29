@@ -29,7 +29,6 @@ struct ProfileView: View {
     @Environment(YouModel.self) private var you
     @Environment(GroupsModel.self) private var groups
     @Environment(OwnerModel.self) private var owner
-    @Environment(SearchModel.self) private var search
     @Environment(\.dismiss) private var dismiss
 
     @State private var editing = ProfileView.debugEdit()
@@ -55,7 +54,7 @@ struct ProfileView: View {
         ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) },
                                                        findEvents: { opener.open(.calendar(opener.firstEventDay(from: $0))) }),
                     liked: LikedList(model: likes), posts: posts, business: business, linkedIn: linkedInRow,
-                    canSwitch: owner.linked != nil,
+                    canSwitch: owner.canSwitch,
                     // An Owner's tab bar has no Friends tab: the list of every Group in its place. Not before the
                     // Groups are read, so a member is never told "No Groups yet".
                     findGroups: groups.all == nil ? nil : { opener.open(owner.business ? .friends(.groups) : .friendsTab(.groups)) }) {
@@ -98,7 +97,7 @@ struct ProfileView: View {
             if glass { AppearanceStore.shared.releaseClock() }
         }
         .sheet(isPresented: $editing) { EditProfileView(model: model) }
-        .sheet(isPresented: $switching) { OwnerSwitchSheet(me: model, places: search.items) }
+        .sheet(isPresented: $switching) { OwnerSwitchSheet(me: model) }
         .sheet(isPresented: $startingGroup) {
             StartGroupSheet(groups: groups.all ?? []) { opener.open(.group($0)) }
         }

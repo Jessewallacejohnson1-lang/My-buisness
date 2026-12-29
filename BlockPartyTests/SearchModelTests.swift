@@ -161,14 +161,14 @@ final class SearchModelTests: XCTestCase {
     }
 
     /// Restaurants and coffee shops open their page as a business does, with a logo or, until one is
-    /// made, their letter disc (Jesse, 2026-11-08).
+    /// made, their initials circle (Jesse, 2026-12-28).
     func testWhatOpens() {
         let items = SearchModel.places(from: [
             poi("ChIJmTKJ0M9ZtFIRm7FAmBzwApc", "The Local Blend", .food, "coffee_shop", logo: logo()),
             poi("stjoe-krewe", "Krewe Restaurant", .food, "cajun_restaurant"),
         ])
         XCTAssertEqual(items.first { $0.name == "The Local Blend" }?.opens, true)
-        XCTAssertEqual(items.first { $0.name == "Krewe" }?.opens, true, "no logo: its letter disc flies")
+        XCTAssertEqual(items.first { $0.name == "Krewe" }?.opens, true, "no logo: its initials circle flies")
         XCTAssertEqual(items.first { $0.name == "Krewe" }?.initial, "K")
     }
 

@@ -955,7 +955,7 @@ struct ReviewQueueRow: View {
     @ViewBuilder private var face: some View {
         switch who.face {
         case .person(let url): Avatar(url, size: ReviewMetric.face)
-        case .host(let name, let logo): Avatar(logo, size: ReviewMetric.face, blank: .initial(name, font: 11))
+        case .host(let name, let logo): Avatar(logo, size: ReviewMetric.face, blank: .initials(name))
         }
     }
 }

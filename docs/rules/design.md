@@ -42,8 +42,8 @@ allowlist of the palettes named below). A call split across lines is still caugh
   - **`heartBurst`** #FE002E and **`heartBurstPink`** #F62482 — the long and short lines a heart
     sends out as it is liked (`HeartPumpGlyph`, BP app references/heart-pump), and nothing else.
   - **`initialsTop`** #B1C3DF to **`initialsBottom`** #7D87BA, with white **`initialsInk`** — your initials in
-    your Profile's round button when you have no photo, the App Store's (`YouButton`, BP app you-tab 17), and
-    nothing else.
+    your Profile's round button when you have no photo, the App Store's (`YouButton`, BP app you-tab 17), on the pill
+    of your own post too (town-feed 103), and nothing else.
   - **`brandYellowHex`** #FCE804 — the app's accent, taken from the logo's yellow field.
     **`brandDisc`** is that yellow at full strength, solid, for the Post button and the launch (the Town bar's
     map disc wore it until 2026-12-17, BP app you-tab 17)

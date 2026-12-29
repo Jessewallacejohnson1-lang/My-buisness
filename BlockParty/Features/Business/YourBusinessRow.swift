@@ -14,25 +14,21 @@ struct YourBusinessRow: View {
     let mine: OwnerModel.Mine?
     /// The name of your open Add your business request, when you have no Claim.
     var asked: String? = nil
-    @Environment(SearchModel.self) private var search
     @Environment(OwnerModel.self) private var owner
     @Environment(Opener.self) private var opener
     /// On your color's glass (BP app backlog 133): white words, frosted fills.
     @Environment(\.pageGlass) private var glass
 
-    private var item: SearchItem? { mine.flatMap { m in m.kind == "page" ? nil : search.items.first { $0.entryId == m.target } } }
-    private var name: String { item?.name ?? mine?.name ?? asked ?? "Your business" }
+    /// Empty until Search has read it: its circle is plain grey till then.
+    private var known: String { (mine == nil ? asked : owner.claimName) ?? "" }
+    private var name: String { known.isEmpty ? "Your business" : known }
 
     var body: some View {
         HStack(spacing: 12) {
             if let mine {
                 Button {
                     Haptics.selection()
-                    if mine.kind == "page" {
-                        opener.open(.townPage(.page(id: mine.target, name: mine.name ?? "")))
-                    } else {
-                        opener.openPlace(entry: mine.target)
-                    }
+                    mine.open(opener)
                 } label: { label }
                 .buttonStyle(.press(.squish))
                 .accessibilityHint("Opens its page")
@@ -61,7 +57,7 @@ struct YourBusinessRow: View {
     private var label: some View {
         HStack(spacing: 12) {
             // Its Town card's mark, not Search's logo, which some Places lack (business-accounts 15); a request's letter.
-            HostMarkDisc(picture: mine?.face, name: name, size: Self.logo, ringColor: glass?.gap ?? Hue.paper)
+            HostMarkDisc(picture: mine?.face, name: known, size: Self.logo, ringColor: glass?.gap ?? Hue.paper)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name)
                     .font(.sansSemibold(16))

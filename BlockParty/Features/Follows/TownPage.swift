@@ -195,11 +195,6 @@ final class TownPageModel {
         next.map { "Next meeting " + EventWhen.dated(date: $0.date, time: $0.time) }
     }
 
-    /// A board's tile: "City Council" is "CC", "Economic Development Authority" "EDA".
-    static func initials(_ name: String) -> String {
-        String(name.split(separator: " ").compactMap(\.first).filter(\.isUppercase).prefix(3))
-    }
-
     /// `town_page`.
     static func live(_ kind: TownPageKind) async throws -> TownPageInfo? {
         try await CommunityAPI(.app).townPage(kind)
@@ -464,7 +459,7 @@ private struct PageHead: View {
                 if let page {
                     Group {
                         // Your own Organizer page: Post in place of Follow, as a Place's (07's screen 6).
-                        if let mine = owner.linked, mine.kind == "page", mine.target == page.id {
+                        if owner.runs(page: page.id) != nil {
                             Button { owner.post() } label: {
                                 SideCapsule { Image(systemName: "plus"); Text("Post") }
                             }
@@ -489,7 +484,7 @@ private struct PageHead: View {
                 .padding(.top, SearchMetric.bizKindTop)
 
             // Your own Organizer page: its Insights (business-accounts 11).
-            if let page, let mine = owner.linked, mine.kind == "page", mine.target == page.id {
+            if let page, let mine = owner.runs(page: page.id) {
                 InsightsStrip(mine: mine).padding(.top, 16)
             }
 
@@ -529,8 +524,15 @@ private struct PageHead: View {
 
     /// 80 pt, a 4 pt ring of paper round it, its lower half under the cover's foot.
     private func disc(_ page: TownPageInfo?) -> some View {
-        LogoDisc(logo: page?.logo.flatMap { URL(string: $0.url) }, initial: (page?.name ?? model.shown.name).initial,
-                 logoSide: BusinessPage.logoSide, letter: .display(34), fits: true)
+        Group {
+            if let page {
+                LogoDisc(logo: page.logo.flatMap { URL(string: $0.url) }, name: page.name, size: ProfileMetric.picture,
+                         logoSide: BusinessPage.logoSide, fits: true)
+            } else {
+                // Not read yet: whether it has a logo isn't known, so no color shows.
+                Circle().fill(.white)
+            }
+        }
             .frame(width: ProfileMetric.picture, height: ProfileMetric.picture)
             .overlay { Circle().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring) }
             .padding(ProfileMetric.ring)
@@ -768,7 +770,7 @@ private struct TownBoardRow: View {
         HStack(spacing: TownPageMetric.tileGap) {
             NavigationLink(value: TownBoardRoute(board: board, city: city)) {
                 HStack(spacing: TownPageMetric.tileGap) {
-                    TownBoardTile(name: board.name)
+                    InitialsCircle(name: board.name, size: TownPageMetric.tile)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(board.name)
                             .font(.sansSemibold(15))
@@ -791,20 +793,6 @@ private struct TownBoardRow: View {
             .accessibilityHint("Shows its meetings")
             FollowButton(target: board.target, name: board.name, size: .row)
         }
-    }
-}
-
-/// A board's initials on the rows' grey tile.
-private struct TownBoardTile: View {
-    let name: String
-
-    var body: some View {
-        Text(TownPageModel.initials(name))
-            .font(.sansSemibold(12))
-            .foregroundStyle(Hue.inkSecondary)
-            .frame(width: TownPageMetric.tile, height: TownPageMetric.tile)
-            .background(Hue.fill, in: RoundedRectangle(cornerRadius: TownPageMetric.tileCorner, style: .continuous))
-            .accessibilityHidden(true)
     }
 }
 
@@ -838,7 +826,7 @@ struct TownBoardPage: View {
 
     private var header: some View {
         HStack(spacing: TownPageMetric.pictureGap) {
-            TownBoardTile(name: route.board.name)
+            InitialsCircle(name: route.board.name, size: TownPageMetric.tile)
             VStack(alignment: .leading, spacing: 2) {
                 Text(route.board.name)
                     .font(.display(28))

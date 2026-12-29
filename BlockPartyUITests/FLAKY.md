@@ -10,6 +10,10 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-28 · `LaunchBallTests.testTownIsThereAndTappableAfterTheLaunch` ("Town's card didn't open after the launch",
+  both tries) and `EventCardPhotoTapTests.testASidewaysSwipeOnTheCardOpensNothing` (red, then green on its second try) ·
+  in one `xc.sh test` on the Mac that ended at load 79 (BP app town-feed 103, which changes only what stands in for a
+  missing logo); both green in the full runs before it and in the next one, at load 3 · cause not found
 - 2026-12-28 · `NewsPostPillUITests.testTheLineUnderTheWordsOpensThePost` ("Not hittable" on the posted line at
   y 712, then "a tap on the posted line didn't open the post" on its second try) · red in one `xc.sh test` on the Mac
   (BP app break-it 62, which changed only the Group chat's Block; 2127 passed), then its class 3 of 3 green alone ·

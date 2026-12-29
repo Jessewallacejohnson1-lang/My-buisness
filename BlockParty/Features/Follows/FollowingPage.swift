@@ -169,7 +169,7 @@ struct FollowedNeighborPage: View {
 }
 
 /// A Place's or person's round picture: a person's photo (Instagram's blank picture without one), a
-/// Place's photo (its initial without one), or its logo on white, sized as a host's mark. The Town's own page
+/// Place's photo (its initials circle without one), or its logo on white, sized as a host's mark. The Town's own page
 /// draws the app's Town logo (follows 04). With `corner`, a rounded square instead (an Event's host card).
 struct FollowPicture: View {
     let row: FollowRow
@@ -188,10 +188,12 @@ struct FollowPicture: View {
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         } else if row.pictureKind == "logo" {
-            // As a Town card's host mark: the file's empty border cut, a round badge filling the circle; its first letter
-            // until it's in, or when it can't load.
-            LogoDisc(logo: url, initial: row.name.initial, logoSide: size - 2 * HostMarkDisc.ring,
-                     letter: .sansSemibold(size * 0.4), fits: true)
+            // As a Town card's host mark: the file's empty border cut, a round badge filling the circle; its initials
+            // circle, or a team's letter, when it can't load.
+            let inside = size - 2 * HostMarkDisc.ring
+            (row.targetType.isTeam
+                ? LogoDisc(logo: url, initial: row.name.initial, logoSide: inside, letter: .sansSemibold(size * 0.4), fits: true)
+                : LogoDisc(logo: url, name: row.name, size: size, logoSide: inside, fits: true))
                 .frame(width: size, height: size)
                 .background(Hue.surface)
                 .clipShape(shape)
@@ -202,10 +204,10 @@ struct FollowPicture: View {
         }
     }
 
-    /// A photo, else with none the blank person or the first letter.
+    /// A photo, else with none the blank person, the initials circle or a team's letter.
     @ViewBuilder private func face(_ url: URL?, _ shape: RoundedRectangle) -> some View {
-        if corner != nil, url == nil, row.targetType != .profile {
-            // On the host card's grey, a first letter sits on white, as a logo does: on the grey it
+        if corner != nil, url == nil, row.targetType.isTeam {
+            // On the host card's grey, a team's letter sits on white, as a logo does: on the grey it
             // had no edge.
             shape
                 .fill(Hue.surface)
@@ -218,7 +220,8 @@ struct FollowPicture: View {
                 .overlay(shape.strokeBorder(Hue.hairline, lineWidth: FriendsMetric.hairline))
                 .accessibilityHidden(true)
         } else {
-            Avatar(url, size: size, blank: row.targetType == .profile ? .figure : .initial(row.name, font: size * 0.4),
+            Avatar(url, size: size, blank: row.targetType == .profile ? .figure
+                   : row.targetType.isTeam ? .initial(row.name, font: size * 0.4) : .initials(row.name),
                    corner: corner)
         }
     }
@@ -525,13 +528,15 @@ private struct EventHostLine: View {
     }
 
     /// The host's logo as its Town card draws it (`FollowRow.face`), trimmed and fitted on a white disc in a white ring
-    /// (BP app inside-cards 31); a photo (`EventHostRow.showsPhoto`); else the first letter.
+    /// (BP app inside-cards 31); a photo (`EventHostRow.showsPhoto`); else its initials circle, or a team's letter.
     @ViewBuilder private func hostPicture(_ host: FollowRow, size: CGFloat) -> some View {
         if let face = host.face, face.kind == .logo {
             HostMarkDisc(picture: face, name: host.name, size: size)
                 .accessibilityHidden(true)
         } else if EventHostRow.showsPhoto(host, cover: cover) {
             FollowPicture(row: host, size: size)
+        } else if !host.targetType.isTeam {
+            InitialsCircle(name: host.name, size: size)
         } else {
             Circle()
                 .fill(.white)

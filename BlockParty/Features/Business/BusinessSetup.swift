@@ -941,7 +941,7 @@ private struct Rise: ViewModifier {
     }
 }
 
-/// A match's picture: a Place's logo as Search draws it, else its own picture (an Organizer page's), else its letter.
+/// A match's picture: a Place's logo as Search draws it, else its own picture (an Organizer page's), else its initials circle.
 private struct MatchMark: View {
     let place: PlaceMatch
     let item: SearchItem?
@@ -957,8 +957,8 @@ private struct MatchMark: View {
             if circled, let item, let logo = item.logo {
                 SeatedLogo(logo: logo, disc: side)
                     .frame(width: side, height: side)
-                    // Its letter until the logo is in (or when it can't load), as Search's letter disc.
-                    .background { if logos.image(for: logo.url) == nil { LetterDisc(initial: item.initial, side: side) } else { Hue.fill } }
+                    // Its initials circle when the logo can't load.
+                    .background { if logos.failed.contains(logo.url) { InitialsCircle(name: item.name, size: side) } else { Hue.fill } }
                     .clipShape(Circle())
             } else if let item, item.logo != nil || place.picture == nil {
                 PlaceMark(item: item, side: side)

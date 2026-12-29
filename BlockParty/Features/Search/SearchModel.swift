@@ -158,7 +158,7 @@ struct SearchItem: Identifiable, Hashable {
     static func schoolID(_ uuid: String) -> String { "s:\(uuid)" }
 
     /// A business or food place opens onto its own page of photos; the logo flies there (Jesse,
-    /// 2026-10-04: restaurants and coffee open like logos). One with no logo yet flies its letter disc
+    /// 2026-10-04: restaurants and coffee open like logos). One with no logo yet flies its initials circle
     /// instead (Jesse, 2026-11-08, BP app place-pages: the directory is complete, logos follow).
     var opens: Bool { [.business, .restaurant, .coffee].contains(kind) }
 
@@ -561,7 +561,7 @@ final class SearchModel {
 
     // MARK: Rows
 
-    /// One kind's row, in order. Businesses show only with their own logo, each shown once: no letter disc, and a
+    /// One kind's row, in order. Businesses show only with their own logo, each shown once: no initials circle, and a
     /// church, school or public place keeps its logo off the wall (`wall: false`; Jesse, 2026-12-16: "only
     /// businesses"). Schools show their crests, not their activities. A Thin place taken out is in none. An Event with
     /// no photo is in none either (Jesse, 2026-12-27: "I need a photo there or that not shown"; BP app logo-cutouts 12):
