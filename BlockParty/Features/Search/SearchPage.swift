@@ -585,7 +585,7 @@ struct Shelf: View {
         }
         .contentMargins(.horizontal, SearchMetric.side, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
-        // A logo swings in from above its tile (`LogoPop`): the row mustn't cut its top off.
+        // A logo's cast shadow falls past its tile: the row mustn't cut it off.
         .scrollClipDisabled(Self.showsLogos(kind))
     }
 
@@ -688,10 +688,30 @@ struct PlaceMark: View {
     let side: CGFloat
     var shadow: Color? = nil
 
+    @ObservedObject private var logos = POILogoCache.shared
+
     var body: some View {
         if let logo = item.logo {
-            CastLogo(logo: logo, side: side, shadow: shadow)
-                .logoPop(logo.url, skeleton: SkeletonBlock(cornerRadius: Radius.logoTile).frame(width: side, height: side))
+            let waiting = LogoReveal.waits(open: LogoReveal.shared.open, loaded: logos.image(for: logo.url) != nil,
+                                           failed: logos.failed.contains(logo.url))
+            // A logo already read is there on the first frame; one still on its way takes its skeleton's
+            // place by a fade, where it stands (`LogoReveal`).
+            ZStack {
+                if waiting {
+                    SkeletonBlock(cornerRadius: Radius.logoTile)
+                        .frame(width: side, height: side)
+                        .shimmering()
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                } else {
+                    CastLogo(logo: logo, side: side, shadow: shadow)
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: side, height: side)
+            .animation(LogoReveal.fade, value: waiting)
+            // The logo itself isn't drawn while it waits, so it is asked for here.
+            .task(id: logo.url) { logos.prefetch([logo.url]) }
         } else {
             InitialsCircle(name: item.name, size: side)
         }
