@@ -20,7 +20,7 @@ struct InitialsCircle: View {
 
     var body: some View {
         Text(letters)
-            .font(.glyph((size * Self.share).rounded(), weight: .semibold, design: .rounded))
+            .font(.glyph(Self.letterSize(size), weight: .semibold, design: .rounded))
             .foregroundStyle(Hue.initialsInk)
             .frame(width: size, height: size)
             .background(LinearGradient(colors: [top, foot], startPoint: .top, endPoint: .bottom))
@@ -32,6 +32,10 @@ struct InitialsCircle: View {
 extension InitialsCircle {
     /// Two letters don't read on a circle under this, the mark beside a small card's host: it shows the first alone.
     static let twoLetters: CGFloat = 20
+    /// That one letter's size over its circle's, larger than two letters' so it reads: 9 pt on 14.
+    static let oneShare: CGFloat = 9 / 14
+
+    static func letterSize(_ size: CGFloat) -> CGFloat { (size * (size < twoLetters ? oneShare : share)).rounded() }
 
     /// A host's or Place's: the color is its name's own. A name not read yet is plain grey, so no wrong letters or color
     /// show first.

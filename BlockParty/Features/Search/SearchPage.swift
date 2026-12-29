@@ -964,8 +964,8 @@ struct ItemRow: View {
     }
 
     /// A picture on every row (search-helpful 08): a person's face, a logo bare on the page, else its photo, credited
-    /// ones too with the credit on the page it opens (Jesse's yes), else what kind of thing it is, bare: Search has
-    /// no backdrops (taste, 2026-10-26).
+    /// ones too with the credit on the page it opens (Jesse's yes), else a business's initials circle, as its page
+    /// shows; anything else, what kind of thing it is, bare: Search has no backdrops (taste, 2026-10-26).
     @ViewBuilder private var avatar: some View {
         if item.kind == .person {
             SearchPhoto(item: item).clipShape(Circle())
@@ -974,6 +974,9 @@ struct ItemRow: View {
         } else if item.rowPhoto != nil, !photoFailed {
             SearchPhoto(item: shown, credit: false, onFailure: { photoFailed = true })
                 .clipShape(RoundedRectangle(cornerRadius: Radius.searchField, style: .continuous))
+        } else if item.opens {
+            // Its page's picture (Jesse, 2026-12-28).
+            InitialsCircle(name: item.name, size: SearchMetric.avatar)
         } else {
             Image(systemName: item.glyph)
                 .font(.glyph(SearchMetric.rowGlyph))
