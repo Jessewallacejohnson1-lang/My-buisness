@@ -126,6 +126,8 @@ def make_site_events(db, t, text, teams, today, dry_run):
     for site in dict.fromkeys(g["site"] for g in games if g["site"] not in t["sites"]):
         yield f"- {t['name']}: no site {site!r} in the town file, so it may be in town ({t['url']})"
     listed = write_judged.listed_in_db(db) if any(g["site"] in t.get("here", {}) for g in games) else []
+    sport_at = {site: " and ".join(s for s in ("Boys", "Girls") if any(g["sex"] == s and g["site"] == site for g in games))
+                + f" {t['sport']}" for site in t.get("here", {})}
     named, show = write_judged.words(t["name"]), lambda d: f"{d:%a %b} {d.day}"
     for site, town in t.get("here", {}).items():
         its, name = [g for g in games if g["site"] == site], t["sites"][site][0]
@@ -145,13 +147,17 @@ def make_site_events(db, t, text, teams, today, dry_run):
             if ends != last:
                 yield f"- Not settled: {t['name']} at {old['location']} has begun and ends {show(ends)}, its page now says {show(last)} ({t['url']})"
             continue
-        sexes = " and ".join(sorted({g["sex"].lower() for g in its}))
+        # Its sport in the title (the title-and-place skill), else its place: the Town feed shows one card for one host's
+        # Events of one title (private.series_key), so two sites under one name would show as one.
+        title = f"{t['name']}: {sport_at[site]}"
+        if len(title) > write_judged.TITLE_MAX or list(sport_at.values()).count(sport_at[site]) > 1:
+            title = f"{t['name']} at {write_judged.tidy_place(name)}"
         r = write_judged.plan([{
-            "kind": "event", "title": t["name"], "start": datetime.combine(first["day"], first["start"], LOCAL).isoformat(), "end": str(last),
+            "kind": "event", "title": title, "start": datetime.combine(first["day"], first["start"], LOCAL).isoformat(), "end": str(last),
             "place": name, "town": town, "area": "town" if town == TOWNS[DEFAULT]["display"] else "campus", "source_name": t["host"],
             "source_url": t["url"], "trust": "official", "size": "notable", "interest": "watch_sports",
             "source_uid": old["source_uid"] if old else f"tournament:{write_judged.team_id(t['name'])}:{first['day'].year}:{place}",
-            "blurb": f"High school {sexes} {t['sport'].lower()}: {len(its)} game{'s' * (len(its) > 1)}, in a tournament played at"
+            "blurb": f"High school {sport_at[site].lower()}: {len(its)} game{'s' * (len(its) > 1)}, in a tournament played at"
                      f" {len(t['sites'])} gyms around the area."}], listed, today, write_judged.interest_ids(), teams=teams)
         what, why = r["outcomes"][0]
         if not dry_run and any(write_judged.payloads(r).values()):
@@ -302,19 +308,25 @@ def selftest():
     said, made = make(today)
     facts = lambda e: tuple(e[k] for k in ("title", "event_date", "start_time", "end_at", "location", "place_entry_id"))
     ok([facts(e) for e in made] == [
-        ("Granite City Classic", "2026-12-29", "10 AM", "2026-12-31T00:00:00-06:00", "CSB", "csb"),
-        ("Granite City Classic", "2026-12-29", "12 PM", "2026-12-31T00:00:00-06:00", made[1]["location"], "sju")],
+        ("Granite City Classic: Girls Basketball", "2026-12-29", "10 AM", "2026-12-31T00:00:00-06:00", "CSB", "csb"),
+        ("Granite City Classic: Boys Basketball", "2026-12-29", "12 PM", "2026-12-31T00:00:00-06:00", made[1]["location"], "sju")],
        f"one Event each for Saint Ben's and Saint John's, first game to last day: {[facts(e) for e in made]}")
     ok(all(e["status"] == "approved" and not e["followers_only"] and not e["team_ids"] and not e["sport"]
            and e["category"] == "watch_sports" and e["source_name"] == "Breakdown Sports USA" for e in made), "for everyone, no teams")
     ok("girls basketball: 14 games" in made[0]["description"] and "boys basketball: 12 games" in made[1]["description"],
        f"the About counts its games: {[e['description'] for e in made]}")
-    ok(said == [f"- Made: Granite City Classic at {p}, Tue Dec 29, {at}, to Wed Dec 30 ({t['url']})"
-                for p, at in (("CSB", "10 AM"), (made[1]["location"], "12 PM"))], f"the report names each: {said}")
+    ok(said == [f"- Made: Granite City Classic: {sex} Basketball at {p}, Tue Dec 29, {at}, to Wed Dec 30 ({t['url']})"
+                for sex, p, at in (("Girls", "CSB", "10 AM"), ("Boys", made[1]["location"], "12 PM"))], f"the report names each: {said}")
     ok(make(today, dry_run=True) == (said, []), "a dry run names both and writes nothing")
     held = [dict(e, id=f"m{n}", cancelled_at=None, review_reason=None, found=True, about_written_at=None, judge_was={}, mentions=[])
             for n, e in enumerate(made)]
     ok(make(today, held) == ([], []), f"a second morning makes no copy: {make(today, held)}")
+    # The Town feed shows one card for one host's Events of one title (private.series_key): two sites never share one.
+    db = FakeDb(answers={"teams?": teams})
+    alike = text.replace("(G)", "(B)")
+    list(make_site_events(db, t, alike, write_judged.known_teams(db), today, False))
+    ok([e["title"] for c in db.writes("rpc/apply_judged") for e in c[2]["p_events"]] == ["Granite City Classic at CSB", "Granite City Classic at SJU"],
+       "both sites alike: each says its place")
     second = date(2026, 12, 30)
     ok(make(second, held) == ([], []), "nor its second day, when its first game is another")
     hand = dict(held[0], source_uid="hand:granite-city-classic:2026", description="Seven varsity games each day.", start_time="10 AM")
