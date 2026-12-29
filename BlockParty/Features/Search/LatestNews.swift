@@ -94,8 +94,10 @@ enum LatestNewsMetric {
 
 struct LatestNewsSection: View {
     let from: NewsFrom
-    /// Above its hairline.
+    /// Above it.
     let top: CGFloat
+    /// The City's page sets every section's title at 17 with no hairline ("Coming up", "Boards").
+    var onTownPage = false
 
     @Environment(EventCalendarModel.self) private var model: EventCalendarModel?
     @Environment(TownFeed.self) private var feed: TownFeed?
@@ -107,13 +109,13 @@ struct LatestNewsSection: View {
         VStack(alignment: .leading, spacing: 0) {
             if !news.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    Hue.hairline.frame(height: PlaceEventsMetric.hairline)
+                    if !onTownPage { Hue.hairline.frame(height: PlaceEventsMetric.hairline) }
                     Text("Latest news")
-                        .font(.display(20))
+                        .font(onTownPage ? .displaySemi(17) : .display(20))
                         .foregroundStyle(Hue.ink)
                         .accessibilityAddTraits(.isHeader)
-                        .frame(height: PlaceEventsMetric.headerHeight)
-                        .padding(.top, PlaceEventsMetric.headerTop)
+                        .frame(height: onTownPage ? nil : PlaceEventsMetric.headerHeight)
+                        .padding(.top, onTownPage ? 0 : PlaceEventsMetric.headerTop)
                     list(news)
                 }
                 .padding(.top, top)
