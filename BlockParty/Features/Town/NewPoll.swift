@@ -92,6 +92,7 @@ struct NewPollCard: View {
             .font(.composer(Metric.question))
             .foregroundStyle(Hue.ink)
             .focused($focus, equals: .question)
+            .accessibilityIdentifier("new-poll-question")
             .submitLabel(.next)
             .onSubmit { focus = .choice(0) }
             .onChange(of: question) { _, typed in
@@ -101,7 +102,9 @@ struct NewPollCard: View {
                 if typed.count > TownPoll.questionLimit { question = String(typed.prefix(TownPoll.questionLimit)) }
             }
             .padding(.horizontal, Metric.inset)
-            .padding(.top, Metric.questionTop - (Metric.removeTop + Metric.remove + (NewPostMetric.tap - Metric.remove) / 2))
+            .padding(.top, Metric.overQuestion)
+            .padding(.bottom, Metric.choicesTop)
+            .background { GeometryReader { room in questionRoom(room.frame(in: .global)) } }
 
             VStack(spacing: Metric.choiceGap) {
                 ForEach(poll.choices.indices, id: \.self) { index in
@@ -109,7 +112,6 @@ struct NewPollCard: View {
                 }
             }
             .padding(.horizontal, Metric.inset)
-            .padding(.top, Metric.choicesTop)
 
             if poll.canAdd {
                 Button(action: add) {
@@ -137,6 +139,34 @@ struct NewPollCard: View {
         .animation(reduceMotion ? nil : Motion.smooth, value: poll.choices.count)
         // The question has the keyboard as the card opens (the mock's caret).
         .onAppear { if question.isEmpty { focus = .question } }
+    }
+
+    /// The room over and under the question's words takes the tap too: they are 32 pt tall, so a finger a few points
+    /// off did nothing and the keyboard stayed in the choice (Jesse, 2026-12-29: "I kept pressing it"). The cursor goes
+    /// to the letter nearest the finger. A tap on the words stays the field's own.
+    private func questionRoom(_ frame: CGRect) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
+                let words = frame.inset(by: UIEdgeInsets(top: Metric.overQuestion, left: Metric.inset,
+                                                         bottom: Metric.choicesTop, right: Metric.inset)).insetBy(dx: 1, dy: 1)
+                let near = CGPoint(x: min(max(tap.location.x, words.minX), words.maxX),
+                                   y: min(max(tap.location.y, words.minY), words.maxY))
+                if !Self.putCursor(near) { focus = .question }
+            })
+            .accessibilityHidden(true)
+    }
+
+    /// The cursor in the text view at `point`, in the window: false when none is there.
+    private static func putCursor(_ point: CGPoint) -> Bool {
+        let window = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        var view = window?.hitTest(point, with: nil)
+        while let over = view, !(over is UITextView) { view = over.superview }
+        guard let field = view as? UITextView, field.becomeFirstResponder() else { return false }
+        if let spot = field.closestPosition(to: field.convert(point, from: nil)) {
+            field.selectedTextRange = field.textRange(from: spot, to: spot)
+        }
+        return true
     }
 
     /// Apple's menu: 1 day, 3 days, 1 week.
@@ -169,6 +199,7 @@ struct NewPollCard: View {
         .font(.apple(17))
         .foregroundStyle(Hue.ink)
         .focused($focus, equals: .choice(index))
+        .accessibilityIdentifier("new-poll-choice-\(index + 1)")
         .submitLabel(index + 1 < poll.choices.count ? .next : .done)
         .onSubmit { focus = index + 1 < poll.choices.count ? .choice(index + 1) : nil }
         .onChange(of: poll.choices[index]) { _, typed in
@@ -203,6 +234,8 @@ struct NewPollCard: View {
         static let chevron: CGFloat = 9
         static let question: CGFloat = 26
         static let questionTop: CGFloat = 58
+        /// From the x's 44 pt tap room to the question.
+        static let overQuestion = questionTop - (removeTop + remove + (NewPostMetric.tap - remove) / 2)
         /// The mock's Details line went (Jesse, 2026-12-22): the choices sit its 14 pt gap under the question.
         static let choicesTop: CGFloat = 14
         static let choice: CGFloat = 56
