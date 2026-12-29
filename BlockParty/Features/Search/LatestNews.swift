@@ -53,13 +53,15 @@ nonisolated enum LatestNews {
         guard let post = row.sourceUrl.flatMap(URL.init(string:)), post.host() != nil,
               let published = DateHelpers.timestamp(row.publishedAt), let created = DateHelpers.timestamp(row.createdAt)
         else { return nil }
-        // When the Town card says it went up and its last day, by the card's own rule (`private.news_cards`).
+        // When the Town card says it went up, by the card's own rule (`private.news_cards`).
         let heldBack = published > created.addingTimeInterval(3600)
         let shows = heldBack ? published : min(DateHelpers.timestamp(row.postedAt) ?? published, published)
+        // Its last day. A start on the day it was published is a story's own date, not an end: the Town feed drops that
+        // story the next day, and its Newsroom's page keeps it its 30 days, as the approved mock does.
         let calendar = Town.gregorian
         let starts = DateHelpers.timestamp(row.startsAt).map { calendar.startOfDay(for: $0) }
         let last = DateHelpers.townDay(row.endsOn)
-            ?? starts.flatMap { $0 >= calendar.startOfDay(for: published) ? $0 : nil }
+            ?? starts.flatMap { $0 > calendar.startOfDay(for: published) ? $0 : nil }
         if let last, last < calendar.startOfDay(for: now) { return nil }
         let words = row.blurb?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let photos = row.placePhotos ?? []

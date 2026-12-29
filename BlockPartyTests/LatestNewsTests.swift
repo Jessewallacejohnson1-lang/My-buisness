@@ -40,8 +40,10 @@ final class LatestNewsTests: XCTestCase {
         let news = try stories(row("ended", "Offices closed on Christmas", ends: "2026-12-28"),
                                row("last-day", "Drop-off closes tonight", ends: "2026-12-29"),
                                row("was-on", "Meeting last night", starts: "2026-12-28T23:00:00+00:00"),
+                               row("its-own-date", "Swim academy coming", published: "2026-12-19T12:17:42+00:00",
+                                   starts: "2026-12-19T06:00:00+00:00"),
                                row("told-after", "What the council decided", starts: "2026-12-20T23:00:00+00:00"))
-        XCTAssertEqual(Set(news.map(\.id)), ["last-day", "told-after"])
+        XCTAssertEqual(Set(news.map(\.id)), ["last-day", "its-own-date", "told-after"])
     }
 
     func testATitleToldAgainShowsOnceAtItsNewest() throws {
