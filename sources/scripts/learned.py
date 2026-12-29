@@ -2,7 +2,8 @@
 """
 learned.py: the morning report's Learned block (BP app learning-loops 03). Each Learning loop's line from the ledger
 (private.learned, private.learned_runs; learning-loops 02): Misses in, fixed by itself, waiting for Jesse's yes,
-Repeats, then what waits for his yes, what was undone, and the loops' share of the week's Claude use.
+Repeats, then each new page a loop made for a host, what waits for his yes, what was undone, and the loops' share of the
+week's Claude use.
 
   python3 sources/scripts/learned.py --selftest
 
@@ -44,6 +45,9 @@ def block(got, since, now=None):
         repeats = sum(bool(m.get("repeated_at")) and at(m["repeated_at"]) > since for m in rows if m["status"] != "undone")
         lines.append(f"- {LOOPS.get(loop, loop)}: {total('misses')} in, {total('fixed')} fixed, {waiting} waiting, "
                      f"{repeats} {'Repeat' if repeats == 1 else 'Repeats'}")
+    # A host's page (BP app watch-every-place 73): its key is `profile|page|<host>`, its note the parts it went live without.
+    lines += [f"- New page: {m['key'].split('|', 2)[2]}" + (f" ({m['note']})" if m.get("note") else "") for m in misses
+              if m["status"] == "fixed" and str(m.get("fix") or "").startswith("page ") and at(m["updated_at"]) > since]
     # `note`: why it waits, what was tried, why it was undone (learning-loops 02).
     what = lambda m: f"{LOOPS.get(m['loop'], m['loop'])}: {m.get('quote') or m['key']}"
     lines += [f"- Waiting for your yes: {what(m)} (came back twice, so the loop stopped" + (f": {m['note']})" if m.get("note") else ")")
@@ -108,6 +112,17 @@ def selftest():
     check(block(undone_only, since, now)[1:3] == ["- Town data: 0 in, 0 fixed, 0 waiting, 0 Repeats", "- Agents: did not run"],
           f"a loop with no run since the last report did not run, even when the undo step changed one of its rows "
           f"({block(undone_only, since, now)[1:3]})")
+    page = lambda host, status="fixed", **kw: {**miss(status, key=f"profile|page|{host}", quote=f"{host}: 1 coming, no page"),
+                                               "fix": "page red-dirt-road", **kw}
+    pages = {"learned": [page("Red Dirt Road", note="no photo yet"), page("Dented K Quarter Horse Ranch"),
+                         page("The Old Band", updated_at="2026-12-10T08:20:00+00:00"), miss("fixed"),
+                         page("The BLT Band", "waiting", fix=None, note="is_the_host: its page is a fan page")],
+             "runs": [run("town_data", misses=5, fixed=3)], "loops": ["town_data"]}
+    check(block(pages, since, now)[2:] == [
+        "- New page: Red Dirt Road (no photo yet)", "- New page: Dented K Quarter Horse Ranch",
+        "- Waiting for your yes: Town data: The BLT Band: 1 coming, no page (is_the_host: its page is a fan page)"],
+        f"a page made since the last report by its host's name, with what it lacks; a host the two agents split on waits "
+        f"for a yes ({block(pages, since, now)[2:]})")
     old = "2026-11-30T08:20:00+00:00"
     still = {"learned": [{**miss("stopped", key="firecrawl|410", quote="Firecrawl: HTTP Error 410: Gone", note="last tried: x"),
                           "updated_at": old},
