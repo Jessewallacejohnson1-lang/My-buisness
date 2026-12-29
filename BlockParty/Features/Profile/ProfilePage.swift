@@ -534,7 +534,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             ForEach(face.groups) { group in
                 Button { openGroup(group) } label: { groupRow(group) }
                     // A logo or the glyph keeps its squish (framed-card 04).
-                    .buttonStyle(.press(YouGroupPicture.isPhoto(group, placePhoto: true) ? .picture(corner: 0) : .squish))
+                    .buttonStyle(.press(YouGroupPicture.isPhoto(group, placePhoto: true) ? .softRow() : .squish))
                     .padding(.top, Sizes.rowTop)
             }
             if let startGroup {
@@ -741,7 +741,6 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             tileFill
                 .overlay { YouGroupPicture(group: group, placePhoto: true) }
                 .frame(width: Sizes.tile, height: Sizes.tile)
-                .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
                 // Asks to join waiting on a Group you run (start-a-group 03): the quiet yellow dot.
                 .overlay(alignment: .topTrailing) {

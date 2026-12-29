@@ -463,6 +463,9 @@ final class HelloDropTests: XCTestCase {
         inbox.look(at: [old, away], now: town("2026-10-21 09:00"))
         guard case .added(let found) = inbox.next?.what else { return XCTFail("found") }
         XCTAssertEqual(found.page, school, "ROCORI's page, from your side of the game")
+        let item = HelloItem(what: .added(found), at: town("2026-10-21 09:00"))
+        XCTAssertEqual(item.message(town: feed([away]), now: town("2026-10-21 09:00"))?.team, true, "a team keeps its letter")
+        XCTAssertEqual(item.row(town: []).picture, .team(found.picture))
         inbox.look(at: [old, concert], now: town("2026-10-21 11:00"))
         guard case .added(let both) = inbox.next?.what else { return XCTFail("one item") }
         XCTAssertEqual(both.count, 2)
@@ -475,6 +478,7 @@ final class HelloDropTests: XCTestCase {
         atTheHouse.groupID = "g-knit"
         XCTAssertNil(HelloItem.Added.found([atTheHouse], now: town("2026-10-21 09:00")).first?.page,
                      "a Group's Event at the Place you follow: not the Place's page")
+        XCTAssertEqual(HelloItem.Added.found([knit], now: town("2026-10-21 09:00")).first?.isTeam, false, "a Group wears its circle")
     }
 
     /// The pill's memory saved before this change (no ids) still loads, and its item acts as its one Event.
@@ -588,8 +592,8 @@ final class HelloDropTests: XCTestCase {
         library.place = .placePhoto(URL(string: "https://x/library.jpg")!, credit: nil)
         let none = HelloItem(what: .added(added(library, follows: [kay, city])!), at: now)
         XCTAssertNil(none.message(town: feed([library]), now: now)?.logo, "nothing known: no other host's or Place's picture")
-        XCTAssertEqual(none.message(town: feed([library]), now: now)?.letter, "C", "the name's first letter")
-        XCTAssertEqual(none.row(now: now, town: []).picture, .logo(nil), "the bell's white disc, with its letter")
+        XCTAssertEqual(none.message(town: feed([library]), now: now)?.name, "Clemens Library", "its initials circle")
+        XCTAssertEqual(none.row(now: now, town: []).picture, .logo(nil), "the bell, the same")
     }
 
     /// A post as a Place (business-accounts 15) carries no source name, only its host row: the Place's own Following
@@ -634,15 +638,15 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(item.row(now: now, town: []).picture, .logo(Town.logoURL), "the bell's row, the same")
     }
 
-    /// One saved before this change with no picture (a photo, by its old default) still gets the letter on the bell.
-    func testAnOldItemWithNoPictureShowsTheLetter() {
+    /// One saved before this change with no picture (a photo, by its old default) still gets its initials on the bell.
+    func testAnOldItemWithNoPictureShowsItsInitials() {
         let old = HelloItem(what: .added(HelloItem.Added(name: "Clemens Library", day: "2026-10-21", eventId: "e",
                                                          title: "Board Game Night", eventDate: nil, startTime: nil,
                                                          count: 1, picture: nil, pictureIsPhoto: true, photo: nil)),
                             at: town("2026-10-21 09:00"))
         XCTAssertEqual(old.row(town: []).picture, .logo(nil))
         XCTAssertEqual(old.message(town: [event("e", "2026-10-23", "6 PM")])?.photo, false)
-        XCTAssertEqual(old.message(town: [event("e", "2026-10-23", "6 PM")])?.letter, "C")
+        XCTAssertEqual(old.message(town: [event("e", "2026-10-23", "6 PM")])?.name, "Clemens Library")
     }
 
     /// Found while what you follow is known, an "added" item takes its own follow's picture; one found before takes
@@ -689,9 +693,9 @@ final class HelloDropTests: XCTestCase {
     }
 
     /// A count's row of something you follow (added-pill review): the Event's own photo, else whose picture as the
-    /// "added" line picks it, else the name's first letter on white; never its Place's photo or another host's
-    /// picture. A row of nothing you follow keeps its photo (its Place's too), else who puts it on, with its title's
-    /// letter under a logo that can't be drawn.
+    /// "added" line picks it, else the name's initials; never its Place's photo or another host's
+    /// picture. A row of nothing you follow keeps its photo (its Place's too), else who puts it on, and its host's
+    /// initials when that logo can't load.
     func testACountsRowOfWhatYouFollowNeverShowsItsPlaceOrAnotherHost() {
         func listed(_ title: String, followed: String?, photo: String? = nil, place: PlacePicture? = nil,
                     host: String = "", hostPicture: PlacePicture? = nil, game: Game? = nil) -> HelloDrop.Listed {
@@ -715,13 +719,12 @@ final class HelloDropTests: XCTestCase {
                           hostPicture: albanyHigh, game: awayGame())
         XCTAssertEqual(away.picture, URL(string: "https://x/rocori.png"), "your side's logo, not Albany's arena")
         XCTAssertTrue(away.logo)
-        XCTAssertEqual(away.letter, "R", "ROCORI's letter while its logo can't be drawn")
+        XCTAssertEqual(away.name, "ROCORI", "whose initials show when its logo can't load")
 
         let recital = listed("Spring Recital", followed: "ROCORI", place: arena, host: "Paramount Center",
                              hostPicture: paramount)
         XCTAssertNil(recital.picture, "never its Place's photo or another host's logo")
-        XCTAssertTrue(recital.logo, "the white square")
-        XCTAssertEqual(recital.letter, "R")
+        XCTAssertEqual(recital.name, "ROCORI")
 
         let fair = listed("Fall Fair", followed: nil, place: arena)
         XCTAssertEqual(fair.picture, arena.url, "nothing you follow: as before")
@@ -729,12 +732,12 @@ final class HelloDropTests: XCTestCase {
         let trivia = listed("Trivia Night", followed: nil, host: "Paramount Center", hostPicture: paramount)
         XCTAssertEqual(trivia.picture, paramount.url)
         XCTAssertTrue(trivia.logo)
-        XCTAssertEqual(trivia.letter, "T", "its title's letter")
+        XCTAssertEqual(trivia.name, "Paramount Center", "its host, as its small card")
     }
 
-    /// Never an empty white disc on the pill: a logo that can't be drawn shows a letter, what you follow's, else the
-    /// line's own first, which names whose picture it is.
-    func testALogoThatCantBeDrawnShowsALetter() {
+    /// Never an empty white disc on the pill: a logo that can't be drawn shows a team's letter, the line's own
+    /// first, or the initials of what you follow.
+    func testALogoThatCantBeDrawnShowsALetterOrInitials() {
         let score = HelloItem(what: .final(HelloItem.Final(TeamFinal.sample(won: true))!), at: Date())
         XCTAssertEqual(score.message(town: [])?.initial, "J", "Johnnies")
         let pint = event("e", "2026-10-23", "6 PM")
@@ -743,7 +746,7 @@ final class HelloDropTests: XCTestCase {
                                                            picture: URL(string: "https://x/bad-habit.png"),
                                                            pictureIsPhoto: false, photo: nil)),
                               at: Date())
-        XCTAssertEqual(added.message(town: [pint])?.initial, "B")
+        XCTAssertEqual(added.message(town: [pint])?.name, "Bad Habit Brewing")
     }
 
     /// Each kind as the pill and the bell say it.

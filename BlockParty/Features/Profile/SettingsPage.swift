@@ -39,7 +39,6 @@ struct SettingsPage: View {
     @Environment(CalendarSync.self) private var calendarSync
     @Environment(FriendsBook.self) private var friendsBook
     @Environment(OwnerModel.self) private var owner
-    @Environment(SearchModel.self) private var search
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var revealed = false
@@ -68,7 +67,7 @@ struct SettingsPage: View {
     }
 
     /// Your Place, while you're switched to it.
-    private var place: PostingAs? { owner.pageAs(places: search.items, placesLoaded: search.placesLoaded) }
+    private var place: PostingAs? { owner.pageAs }
 
     var body: some View {
         ScrollViewReader { proxy in

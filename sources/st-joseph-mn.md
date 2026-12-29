@@ -379,6 +379,8 @@ venue_at:
   "great hall": [45.58008, -94.39325]
   "Alice R. Rogers and Target Galleries": [45.58085, -94.3968]
   "alice r. rogers": [45.58085, -94.3968]
+  "rogers and target galler": [45.58085, -94.3968]
+  "Pellegrene Auditorium": [45.5806, -94.39063]
   "Stephen B. Humphrey Theater": [45.5808, -94.39328]
   "stephen b. humphrey": [45.5808, -94.39328]
   "sbh auditorium": [45.5808, -94.39328]
@@ -395,6 +397,7 @@ venue_at:
 Notes: Proposed 2026-10-16 so events at SJU's buildings show a Saint John's picture (`venues`). Watched since 2026-11-15: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 7 and 8 of 10, both above 5 (Jesse's rule, 2026-11-15: "rank them 1-10 and every above 5 gets added"): Outdoor U's own program page (free, dates in text) is the only source of its programs, which arrived once by hand; 6 spring and winter programs are not in the feed and nothing else reads it each morning.
 Its events already arrive through `csbsju-events` and `activities-athletic-sju`; this entry
 publishes nothing.
+2026-12-29 (BP app no-one-place 03): two venue names, each after two separate checks agreed on its building. "Rogers and Target Gallery", as its own visual arts page writes it, is the Art Center's two galleries, already above. Pellegrene Auditorium is joined to the Peter Engel Science Center (the campus map's 9a): Overture's pin for the auditorium, inside OpenStreetMap's outline of the Science Center.
 
 ## Saint John's Abbey
 ```yaml
@@ -648,7 +651,8 @@ which verification skips).
 One source covers them all: the Minnesota State High School League's own schedule data,
 varsity only. `reader: mshsl` reads the school's page for its sports and their seasons, then
 each sport in season, and keeps games at venues within 20 miles (`NEARBY` in
-scripts/read_events.py). robots.txt (www.mshsl.org) allows `/group/` and `/api/` and asks no
+scripts/read_events.py) that one of these schools, a co-op of theirs (`coops`) or another team we read
+plays in (Jesse, 2026-12-29, BP app watch-every-place 77). robots.txt (www.mshsl.org) allows `/group/` and `/api/` and asks no
 Crawl-delay; measured 2026-10-14 and re-checked by every run. About 100 requests a morning in
 the fall. JV and younger teams' schedules are on Bound and Arbiter Live, which both refuse
 bots. King's Academy (Waite Park, 4.8 miles) is left out: its own games aren't in the league's
@@ -673,6 +677,7 @@ sources:
     reader: mshsl
     league_id: 542
     team: St. John's Prep
+    coops: [River Lakes]
 at: [45.57972, -94.38854]
 venue_at:
   "john's prep": [45.57972, -94.38854]
@@ -709,6 +714,7 @@ sources:
     reader: mshsl
     league_id: 635
     team: St. Cloud Apollo
+    coops: [St. Cloud]
 at: [45.57013, -94.21069]
 venue_at:
   "apollo high school": [45.57013, -94.21069]
@@ -737,6 +743,7 @@ sources:
     reader: mshsl
     league_id: 537
     team: St. Cloud Tech
+    coops: [St. Cloud]
   - url: https://tech.isd742.org/calendar
     kind: website
     method: fetch
@@ -826,6 +833,7 @@ sources:
     reader: mshsl
     league_id: 535
     team: St. Cloud Cathedral
+    coops: [St. Cloud]
 at: [45.56343, -94.1626]
 venue_at:
   "cathedral high school": [45.56343, -94.1626]
@@ -889,6 +897,7 @@ sources:
     reader: mshsl
     league_id: 491
     team: ROCORI
+    coops: [River Lakes]
 venue_at:
   "Richmond Elementary": [45.45716, -94.51752]
   "John Clark Elementary": [45.46954, -94.34333]
@@ -920,6 +929,7 @@ sources:
     reader: mshsl
     league_id: 506
     team: Sauk Rapids-Rice
+    coops: [SRR, Sauk Rapids]
 at: [45.60967, -94.12642]
 venue_at:
   "sauk rapids-rice high school": [45.60967, -94.12642]
@@ -942,6 +952,7 @@ sources:
     reader: mshsl
     league_id: 8
     team: Albany
+    coops: [River Lakes]
 at: [45.63152, -94.56017]
 venue_at:
   "albany high school": [45.63152, -94.56017]
@@ -1023,6 +1034,7 @@ sources:
     reader: mshsl
     league_id: 152
     team: Eden Valley-Watkins
+    coops: [River Lakes, EVW]
 at: [45.3251, -94.54466]
 venue_at:
   "eden valley-watkins high school": [45.3251, -94.54466]
@@ -1233,8 +1245,10 @@ venue_at:
   "benedicta arts center": [45.55921, -94.32159]
   "colman theater": [45.55921, -94.32159]
   "escher auditorium": [45.55921, -94.32159]
+  "gorecki gallery": [45.55919, -94.32142]
 ```
 Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.55921, -94.32159. Watched since 2026-11-15: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 6 and 6 of 10, both above 5 (Jesse's rule, 2026-11-15: "rank them 1-10 and every above 5 gets added"): Fine Arts Programming's own show list caught one 5-night play the campus portal missed; most other shows reach the portal, so about one new item a month, free.
+2026-12-29 (BP app no-one-place 03): `venue_at` names the Gorecki Gallery, so a line that ends with the wrong town ("Gorecki Gallery, CSB, Collegeville", from the colleges' shared visual arts page) still lands here: two separate checks agreed the gallery is inside this building, at Saint Ben's in St. Joseph. Its point is Overture's pin for the building, inside OpenStreetMap's outline.
 
 ## Bo-Diddley's
 ```yaml
@@ -10032,6 +10046,25 @@ sources:
 ```
 Notes: Added 2026-11-20 for BP app watch-every-place 34: the social search kept finding its Facebook events (Holiday Hooplah sale, Fly-Out Tour Meet & Greet, Mystery Daycation tours) with no entry to read them from. A tour company with a gift shop (What Not's Shoppe) at its office, 124 1st Ave SE, the building Little Saints Academy uses too. Two separate checks agreed: its own website gives the office address, phone (320) 345-1581 and Facebook page jeannebstoursandshoppe, and that page's own Facebook events name the same office. Its Facebook page and Events tab are read weekly (`sources/social/st-joseph-mn.json`); the website (`/upcomingtours`, `/meet-greet-schedule`) stays `listed` until Jesse says to watch it.
 
+## Dented K Quarter Horse Ranch
+```yaml
+id: dented-k-quarter-horse-ranch
+status: active
+tier: listed
+place_type: "Business"
+category: horse_ranch
+address: "33202 County Road 3, Avon, MN 56310"
+at: [45.603825, -94.332542]
+aka: ["Dented K Ranch", "Dented K"]
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/dentedkranch
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Place, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed. Website dentedkquarterhorseranch.com left out 2026-12-28: it answers with a restored Wayback Machine copy whose inner pages show that tool's adverts; its Facebook page still names it. Same address and family as dented-k-auto-body.
+
 # Organizers: put on Events here with no spot of their own (BP app business-accounts 08)
 
 <!-- Jesse, 2026-12-06: "yes to all three" (each Organizer gets a registry entry and an app page, a `town_pages` row).
@@ -10571,3 +10604,75 @@ sources:
     trust: squishy
 ```
 Notes: Weekly paper (Tuesdays) for Cold Spring, Richmond and Rockville, ROCORI schools included: about 6 stories a week, legal notices and classifieds among them (answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22). 2026-12-25 (BP app area-news 06; Jesse: "make an account for that news station", "yes toall 8"): a Place in the app, so its News card shows its logo and its name opens its page. Its office. Two separate readers read the address and phone on its own site.
+
+## Red Dirt Road
+```yaml
+id: red-dirt-road
+status: active
+tier: listed
+place_type: "Business"
+category: band
+added_by: agent:claude
+sources:
+  - url: https://www.reddirtroadband.com/
+    kind: website
+    method: fetch
+    trust: official
+  - url: https://www.facebook.com/RedDirtRoadBandMN
+    kind: facebook
+    method: search_snippet
+    trust: official
+  - url: https://www.instagram.com/reddirtroadband/
+    kind: instagram
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed.
+
+## Frank Jaymes & The Saints
+```yaml
+id: frank-jaymes-and-the-saints
+status: active
+tier: listed
+place_type: "Business"
+category: band
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/people/Frank-Jaymes-The-Saints/61594979337984/
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed.
+
+## The BLT Band
+```yaml
+id: the-blt-band
+status: active
+tier: listed
+place_type: "Business"
+category: band
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/bltbandmn
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed.
+
+## Yellow Brick Knits
+```yaml
+id: yellow-brick-knits
+status: active
+tier: listed
+place_type: "Business"
+category: knitting-classes
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/people/Yellow-Brick-Knits/61580946884776/
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed.

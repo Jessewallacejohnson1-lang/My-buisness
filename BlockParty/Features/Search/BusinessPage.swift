@@ -231,10 +231,11 @@ private struct BusinessPageContent: View {
     /// Edit page is open.
     @State private var editing = false
     @Environment(SearchModel.self) private var search
+    @Environment(EventCalendarModel.self) private var calendar: EventCalendarModel?
 
     /// Where its Claim stands for you: your own Claim at once (no Follow before Post), else the page's read.
     private var state: ClaimState? {
-        if let mine = owner.mine, mine.kind == "place", mine.target == item.entryId { return mine.state }
+        if let mine = owner.claim(place: item.entryId) { return mine.state }
         return claim?.state
     }
 
@@ -405,11 +406,14 @@ private struct BusinessPageContent: View {
                 .transition(.opacity)
             }
 
-            // Its Events, last on the page (profile-left 05): no section when nothing is coming up.
+            // Its latest News (BP app area-news 11), then its Events, last on the page (profile-left 05): no section when
+            // it has none.
             if let entry = item.entryId {
-                // Right under the About pill, its hairline 20 pt under it.
-                PlaceEventsSection(entryId: entry, top: item.about != nil && !asksClaim ? SearchMetric.bizPillBottom
-                                                                                        : PlaceEventsMetric.sectionTop)
+                // The first of them right under the About pill, its hairline 20 pt under it.
+                let first = item.about != nil && !asksClaim ? SearchMetric.bizPillBottom : PlaceEventsMetric.sectionTop
+                let hasNews = calendar?.latestNews[.place(entry)]?.isEmpty == false
+                LatestNewsSection(from: .place(entry), top: first)
+                PlaceEventsSection(entryId: entry, top: hasNews ? PlaceEventsMetric.sectionTop : first)
             }
         }
         .padding(.horizontal, Metric.inset)
@@ -855,7 +859,7 @@ private struct TopButtons: View {
 
 /// The logo at its spot at the left, a person's picture's, on its white disc with its ring of paper
 /// (profile-left 03): its middle on the cover's foot, or at the top with no cover. It scrolls with the
-/// page. A place with no logo yet shows its letter disc (place-pages 01).
+/// page. A place with no logo yet shows its initials circle (Jesse, 2026-12-28).
 private struct PlaceLogo: View {
     let item: SearchItem
     let width: CGFloat
@@ -874,7 +878,7 @@ private struct PlaceLogo: View {
             if let logo = item.logo {
                 CastLogo(logo: logo, side: rest.width * grow, shadow: item.markShadow, strength: 0)
             } else {
-                LetterDisc(initial: item.initial, side: rest.width)
+                InitialsCircle(name: item.name, size: rest.width)
             }
         }
             // The file's empty border spills past the disc's box; the disc stays centred on it.

@@ -100,7 +100,7 @@ struct NoPhotoCard: View {
 }
 
 /// The white card's mark: the place's logo, clear, with no disc or tile of its own (Jesse: "dont put
-/// logo in its own card"), else a neighbour's photo, else the first letter on the light fill. Read as
+/// logo in its own card"), else a neighbour's photo, else the initials circle. Read as
 /// whose it is.
 struct NoPhotoCardMark: View {
     let logo: URL?
@@ -110,19 +110,15 @@ struct NoPhotoCardMark: View {
     var body: some View {
         Group {
             if let logo {
-                LogoDisc(logo: logo, initial: initial, logoSide: NoPhotoCard.Metric.mark, letter: .sansSemibold(22),
-                         fits: true, disc: false, blank: Hue.fill)
+                LogoDisc(logo: logo, name: name, size: NoPhotoCard.Metric.mark, logoSide: NoPhotoCard.Metric.mark,
+                         fits: true, disc: false)
             } else {
-                Avatar(photo, size: NoPhotoCard.Metric.mark, blank: .initial(name, font: 22))
+                Avatar(photo, size: NoPhotoCard.Metric.mark, blank: .initials(name))
             }
         }
         .frame(width: NoPhotoCard.Metric.mark, height: NoPhotoCard.Metric.mark)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
-    }
-
-    private var initial: String {
-        name.initial
     }
 }
 

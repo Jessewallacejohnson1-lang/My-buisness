@@ -469,6 +469,8 @@ final class SupabaseRequestTests: XCTestCase {
         XCTAssertFalse(calendar.contains(where: \.rsvpd), "the Town's, none of them yours")
         let atPlace = try await api.getPlaceEventIDs("krewe", from: "2026-01-01")
         XCTAssertEqual(atPlace, Set(calendar.prefix(6).map(\.id)))
+        let latest = try await api.getLatestNews(.place("krewe"))
+        XCTAssertEqual(latest, [], "no sample Place is a Newsroom")
 
         let yours = try await ProfileAPI(db).getProfile(db.userID)
         XCTAssertEqual(yours, ProfileExtras(friends: 24, following: 9, followers: 3))

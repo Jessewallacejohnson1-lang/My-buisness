@@ -322,7 +322,9 @@ def from_school_site(p, get=run.fetch):
     """The last source for any team (learning-loops 29): its school's own site (the league page's link to it, or the
     school article's official website on Wikidata), whose home page shows an image named a logo and the team's
     nickname or school ("Huskies Logo2 (OFFICIAL).png" on northlakesacademy.org); its largest copy. A logo named only
-    "logo" is the school's own mark, not the team's. None when there is no site or no such image."""
+    "logo" is the school's own mark, not the team's. With no such image, the header's logo
+    (header_logo, its mark alone: mark_of), else the site's home-screen icon (home_icon). None when there is no site or
+    none of them."""
     if not p.get("site"):
         return None
     _, page = get(p["site"])
@@ -334,7 +336,51 @@ def from_school_site(p, get=run.fetch):
             name = urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1]).lower()
             if "logo" in name and any(w <= set(re.findall(r"[a-z0-9]+", name)) for w in said):
                 return {"logo": htmllib.unescape(url), "page": p["site"], "source": "its school's site"}
+    header, icon = header_logo(page, p["site"]), home_icon(page, p["site"])
+    return (header or icon) and {"logo": header or icon, "page": p["site"], "source": "its school's site",
+                                 "header": bool(header), "icon": icon}
+
+
+def header_logo(page, site):
+    """The first image on the site's own home page named a logo, which is its header's (partners' come further down):
+    None when another site holds it."""
+    host = lambda u: urllib.parse.urlsplit(u).netloc.lower().removeprefix("www.")
+    for tag in re.findall(r"<img\b[^>]*>", page, re.I):
+        src = re.search(r'\bsrc="([^"]+)"', tag)
+        url = src and urllib.parse.urljoin(site, htmllib.unescape(src.group(1)))
+        name = url and url.split("?")[0].rsplit("/", 1)[-1].lower()
+        if name and "logo" in name and not name.endswith(".svg"):
+            return url if host(url) == host(site) else None
     return None
+
+
+def mark_of(im):
+    """A header logo's mark, without the school's name set beside it (Heritage Christian's oval, BP app backlog 117): the
+    left part, up to the first empty columns past half its height. None when what is left is still a line of words, or
+    too small to draw at 4x."""
+    im = trimmed(im.convert("RGBA"))
+    alpha = im.getchannel("A").point(lambda a: 255 if a > 20 else 0)
+    if im.width > 1.6 * im.height:
+        empty = [alpha.crop((x, 0, x + 1, im.height)).getbbox() is None for x in range(im.width)]
+        gap = next((x for x in range(im.height // 2, im.width) if empty[x]), None)
+        if gap:
+            im = im.crop((0, 0, gap, im.height))
+            im = im.crop(im.getchannel("A").getbbox())
+    return im if im.width <= 1.6 * im.height and im.height >= 100 else None
+
+
+def home_icon(page, site, least=120):
+    """The site's largest home-screen icon (apple-touch-icon) of `least` px or more: the school's mark, drawn square and
+    alone (Heritage Christian's eagle, BP app backlog 117: its header's file is its seal and its name side by side).
+    None for a smaller one, or one that names no size. The two helpers judge it, so a district's or a site builder's
+    goes no further."""
+    icons = []
+    for tag in re.findall(r"<link\b[^>]*>", page, re.I):
+        at = dict(re.findall(r"""([a-z-]+)\s*=\s*["']([^"']*)["']""", tag, re.I))
+        size = re.match(r"(\d+)x\1$", at.get("sizes", ""), re.I)
+        if "apple-touch-icon" in at.get("rel", "").lower() and at.get("href") and size and int(size.group(1)) >= least:
+            icons.append((int(size.group(1)), urllib.parse.urljoin(site, htmllib.unescape(at["href"]))))
+    return max(icons)[1] if icons else None
 
 
 def from_infobox(name, university, ask=wiki):
@@ -535,8 +581,19 @@ def prepare(folder, db, today, league=from_league, wikipedia=from_wikipedia, bou
         except Exception as e:
             missed.append({**t, "why": f"its logo wouldn't download ({' '.join(str(e).split())[:100]})"})
             continue
-        im = trimmed(Image.open(raw))
+        im = mark_of(Image.open(raw)) if p.get("header") else trimmed(Image.open(raw))
         raw.unlink()
+        if im is None:  # the header is only words: the site's home-screen icon
+            if not p.get("icon") or p["icon"] in t.get("refused", []):
+                missed.append({**t, "why": f"{p['title']}'s site shows only its name in words"})
+                continue
+            try:
+                grab(p["icon"], raw)
+            except Exception as e:
+                missed.append({**t, "why": f"its logo wouldn't download ({' '.join(str(e).split())[:100]})"})
+                continue
+            p["logo"], im = p["icon"], trimmed(Image.open(raw))
+            raw.unlink()
         if t.get("replaces") and shows_already(im, t["replaces"]):
             missed.append({**t, "why": f"{p['title']}'s page shows the logo it has now", "confirmed": True})
             continue
@@ -1040,6 +1097,40 @@ def selftest():
     ok([(t["logo_of"], t["source"], t["page"]) for t in got["teams"]]
        == [("North Lakes Academy", "its school's site", "http://www.northlakesacademy.org")],
        f"North Lakes: the league's page has no logo, Bound none, so its school's own site's: {got}")
+
+    hca = {"site": "http://www.heritageweb.org", "nickname": "Eagles", "title": "Heritage Christian Academy"}
+    icons = lambda *px: "".join(f'<link rel="apple-touch-icon" sizes="{n}x{n}" href="/apple-icon-{n}x{n}.png" />' for n in px)
+    seen = lambda page: (from_school_site(hca, get=lambda u: (200, page)) or {}).get("logo")
+    ok(seen(icons(57, 144, 114)) == "http://www.heritageweb.org/apple-icon-144x144.png",
+       "a school's site with no logo in its header: its largest home-screen icon")
+    ok([seen(x) for x in ("", icons(57, 114), '<link rel="apple-touch-icon" href="/a.png">', '<link rel="icon" sizes="192x192" href="/f.png">')]
+       == [None] * 4, "no icon, a small one, one that says no size, or a favicon: nothing")
+    top = '<img src="https://heritageweb.org/home-header-logo-v3.png"><img src="/acsi-affiliate-logo.png">' + icons(144)
+    ok(seen(top) == "https://heritageweb.org/home-header-logo-v3.png", "its header's logo comes before a partner's and the icon")
+    ok(seen('<img src="https://partner.org/logo.png">' + icons(144)) == "http://www.heritageweb.org/apple-icon-144x144.png",
+       "a logo another site holds is not the school's")
+    header = Image.new("RGBA", (415, 128), (0, 0, 0, 0))
+    ImageDraw.Draw(header).ellipse([0, 0, 179, 127], fill=(30, 40, 120, 255))
+    oval = header.crop((0, 0, 180, 128))
+    ImageDraw.Draw(header).rectangle([190, 40, 414, 90], fill=(255, 255, 255, 255))
+    ok(mark_of(header) and mark_of(header).size == oval.size, f"a header's oval without the name beside it: {mark_of(header)}")
+    ok(mark_of(Image.new("RGBA", (415, 128), (30, 40, 120, 255))) is None and mark_of(header.resize((207, 64))) is None,
+       "a header with no gap, or a mark under 100 px, is not taken")
+
+    words_only = {"title": "Heritage Christian Academy", "logo": None, "nickname": "Eagles", "colors": "", "town": "", "coop": None,
+                  "site": hca["site"], "page": "https://www.mshsl.org/schools/heritage-christian-academy", "source": "the state league"}
+    for icon, logos, why in (("https://h.test/icon.png", ["https://h.test/icon.png"], []),
+                             (None, [], ["Heritage Christian Academy's site shows only its name in words"])):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = FakeDb(answers={"club_events?": [{"team_ids": ["hca", "sauk"], "sport": "Boys Basketball"}],
+                                 "teams?": [{"id": "hca", "name": "Heritage Christian"}]})
+            prepare(Path(tmp) / "logos", db, date(2026, 12, 29), league=lambda t: dict(words_only), bound=lambda p: None,
+                    school=lambda p: {"logo": "https://h.test/logo.png", "page": hca["site"], "source": "its school's site",
+                                      "header": True, "icon": icon},
+                    grab=lambda url, dest: (Image.new("RGBA", (415, 128), (30, 40, 120, 255)) if "logo" in url else red).save(dest))
+            got = json.loads((Path(tmp) / "logos" / "found.json").read_text())
+        ok([t["logo_url"] for t in got["teams"]] == logos and [t["why"] for t in got["missed"]] == why,
+           f"a header that is only words: the home-screen icon, else the team waits: {got}")
 
     def bare_ask(params):  # an article with no image named like a logo, its Wikidata item naming the school's site
         if params.get("list") == "search":

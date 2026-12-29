@@ -346,14 +346,17 @@ private struct InviteRow: View {
                 .foregroundStyle(Hue.ink)
                 .lineLimit(1)
             Spacer(minLength: 8)
-            Button("Invite") { FriendsInvitePresenter.messages(to: contact.phone) }
-                .font(.displaySemi(15))
-                .foregroundStyle(Hue.ink)
-                .frame(minWidth: FriendsMetric.invitePillWidth, minHeight: FriendsMetric.invitePill)
-                .background(Capsule().fill(Hue.fill))
-                .contentShape(Capsule().inset(by: -6))
-                .buttonStyle(.press(.squish))
-                .accessibilityLabel("Invite \(contact.name)")
+            Button { FriendsInvitePresenter.messages(to: contact.phone) } label: {
+                // The pill is in the label, so it sinks with its word.
+                Text("Invite")
+                    .font(.displaySemi(15))
+                    .foregroundStyle(Hue.ink)
+                    .frame(minWidth: FriendsMetric.invitePillWidth, minHeight: FriendsMetric.invitePill)
+                    .background(Capsule().fill(Hue.fill))
+                    .contentShape(Capsule().inset(by: -6))
+            }
+            .buttonStyle(.press(.squish))
+            .accessibilityLabel("Invite \(contact.name)")
         }
         .padding(.horizontal, FriendsMetric.side)
         .frame(height: FriendsMetric.row)

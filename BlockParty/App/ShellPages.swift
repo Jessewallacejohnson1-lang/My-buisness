@@ -116,7 +116,7 @@ struct ShellPages: ViewModifier {
             }
             // Insights from the strip on your own page, and one Event's or News story's (business-accounts 11).
             .navigationDestination(for: InsightsRoute.self) { _ in
-                InsightsTab(places: session.searchModel.items, pushed: true).modifier(ShellPage(session: session))
+                InsightsTab(pushed: true).modifier(ShellPage(session: session))
             }
             .navigationDestination(for: InsightsItemRoute.self) {
                 InsightsItemPage(item: $0.item).modifier(ShellPage(session: session))
@@ -151,6 +151,6 @@ struct ShellPage: ViewModifier {
             .environment(session.calendar)
             // A pushed page's preferences stop at its stack, so the shell's dim never sees its pictures: each page
             // dims for its own (the Picture press, framed-card 04; the Event page's host and map showed no dim).
-            .picturePressDim()
+            .picturePressDim(overToasts: true)
     }
 }

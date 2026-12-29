@@ -28,7 +28,8 @@ nonisolated enum LaunchFlags {
         /// turned down, Jesse decided it two minutes ago, so the hello pill and the bell say so; `taken`: someone else runs
         /// it, so its page's ••• can report the owner (business-accounts 04); `asked`: no Claim, but an Add your business
         /// request left open for an agent, so You shows it and a second Send is refused (business-accounts 19); `page`: you
-        /// run the sample Organizer page, the Millstream Arts Festival, linked, so Switch and You show it (business-accounts 14).
+        /// run the sample Organizer page, the Millstream Arts Festival, linked, so Switch and You show it (business-accounts 14);
+        /// any other word: a Place's registry id, which you run, linked, such as one with no logo (town-feed 103).
         case claim = "-claim"
         /// `-insights-audience` (with `-claim linked`): Bad Habit Brewing's Insights with 214 followers and a made-up
         /// audience, to see the Audience tab past 100 followers, which no Place has yet (business-accounts 11).
@@ -661,6 +662,11 @@ nonisolated enum LaunchFlags {
         /// Brewing's real id), and its Comments show the box though the sample run has no account, so the box's
         /// words for a Place's post can be shot: "Add a comment for Bad Habit Brewing" (BP app break-it 26).
         case townPostsPlace = "-town-posts-place"
+        /// `-comment-posting` (with `-town-samples`) ends every post's and News's sample comments with one of yours
+        /// still with the check, "Posting…" and faded, tagging #JoeTownNights, so its plain tag can be shot (BP app
+        /// break-it 61). It never answers. The sample News "New Joetown merch" has three comments too, Kim's tagging
+        /// #JoetownMerch, which no post carries.
+        case commentPosting = "-comment-posting"
         /// `-town-neighbor-event` (with `-town-samples`) has the first sample Event posted by a neighbour as themself, Marlene
         /// Ostendorf, as `private.card_host` sends one, so Report's thanks after it shows Block (BP app break-it 60).
         case townNeighborEvent = "-town-neighbor-event"

@@ -83,6 +83,22 @@ nonisolated enum SearchMetric {
     static let wallGapX: CGFloat = 8
     static let wallGapY: CGFloat = 6
     static let logoOnWall: CGFloat = 96
+    /// A wall logo eases in at the wall's edges as it scrolls (BP app business-micro; Jesse picked Small, 92%,
+    /// from the mock): this much smaller and fainter with its middle `edgeOut` past an edge, the header's foot or
+    /// the screen's, and itself `edgeReach` further in, where the whole logo is clear of the edge.
+    static let edgeShrink: CGFloat = 0.08
+    static let edgeFade: Double = 0.45
+    static let edgeOut: CGFloat = 20
+    static let edgeReach: CGFloat = 70
+    /// A pressed wall logo's cast shadow keeps this share of its drop and spread: the logo sinks to the page.
+    static let sunkShadow: CGFloat = 0.35
+
+    /// How fully a wall logo is there, 0 to 1, with its middle at `mid` on a wall seen between `top` and
+    /// `bottom`: on a half cosine, so it never jumps as the wall moves.
+    static func edgeEase(mid: CGFloat, top: CGFloat, bottom: CGFloat) -> CGFloat {
+        let inside = min(mid - top, bottom - mid) + edgeOut
+        return (1 - cos(.pi * min(max(inside / edgeReach, 0), 1))) / 2
+    }
     static let gridTop: CGFloat = 12
     static let gridGapY: CGFloat = 20
 
@@ -240,7 +256,8 @@ struct SearchPage: View {
         .environment(model)
         .following(tilt)
         .navigationDestination(for: SearchShelf.self) { shelf in
-            SearchShelfPage(shelf: shelf).environment(model)
+            // Its own dim: a pushed page's pictures don't reach the shell's (`ShellPage`).
+            SearchShelfPage(shelf: shelf).environment(model).picturePressDim(overToasts: true)
         }
         .navigationDestination(for: SportShelf.self) { sport in
             SportPage(sport: sport).environment(model)
@@ -585,7 +602,7 @@ struct Shelf: View {
         }
         .contentMargins(.horizontal, SearchMetric.side, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
-        // A logo swings in from above its tile (`LogoPop`): the row mustn't cut its top off.
+        // A logo's cast shadow falls past its tile: the row mustn't cut it off.
         .scrollClipDisabled(Self.showsLogos(kind))
     }
 
@@ -641,7 +658,8 @@ struct ShelfSkeleton: View {
             }
         }
         .padding(.horizontal, SearchMetric.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Cut to the page's width: with no `minWidth` the tiles widen the whole page while it loads.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
         .shimmering()
         .accessibilityLabel("Loading")
@@ -681,50 +699,107 @@ private struct RowCrest: View {
     }
 }
 
-/// A place's mark at `side`: its logo, cast on the page and popping in once loaded, or, with no logo yet,
-/// its first letter on a disc of the light fill, as a young team's (place-pages 01).
+/// A place's mark at `side`: its logo, cast on the page and there at once when already read, or, with no logo yet,
+/// its initials circle (Jesse, 2026-12-28).
 struct PlaceMark: View {
     let item: SearchItem
     let side: CGFloat
     var shadow: Color? = nil
 
+    @ObservedObject private var logos = POILogoCache.shared
+    @Environment(\.logoSunk) private var sunk
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         if let logo = item.logo {
-            CastLogo(logo: logo, side: side, shadow: shadow)
-                .logoPop(logo.url, skeleton: SkeletonBlock(cornerRadius: Radius.logoTile).frame(width: side, height: side))
+            let failed = logos.failed.contains(logo.url)
+            let waiting = LogoReveal.waits(open: LogoReveal.shared.open, loaded: logos.image(for: logo.url) != nil,
+                                           failed: failed)
+            // A logo already read is there on the first frame; one still on its way takes its skeleton's
+            // place by a fade, where it stands (`LogoReveal`).
+            ZStack {
+                if waiting {
+                    SkeletonBlock(cornerRadius: Radius.logoTile)
+                        .frame(width: side, height: side)
+                        .shimmering()
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                } else if !failed {
+                    // Pressed on the wall, its shadow pulls in under it on the squish's own timing.
+                    CastLogo(logo: logo, side: side, shadow: shadow,
+                             stretch: sunk && !reduceMotion ? SearchMetric.sunkShadow : 1)
+                        .animation(Press.animation(down: sunk, reduceMotion: reduceMotion), value: sunk)
+                        .transition(.opacity)
+                }
+                // A logo whose fetch failed leaves its spot empty, and it can still be opened. `CastLogo` isn't
+                // drawn for it: its own ask on coming on would start the fetch, the wait and the failure over.
+            }
+            .frame(width: side, height: side)
+            .animation(LogoReveal.fade, value: waiting)
+            // The logo itself isn't drawn while it waits, so it is asked for here: once each time it comes on
+            // screen, a failed one too.
+            .task(id: logo.url) { logos.prefetch([logo.url]) }
         } else {
-            LetterDisc(initial: item.initial, side: side)
+            InitialsCircle(name: item.name, size: side)
         }
     }
 }
 
-/// The first letter of a place's name on a disc of the light fill, the size a logo would be: the mark of a
-/// place with no logo yet, as a young team's on the game card (`LogoDisc`, Jesse 2026-11-05 and 2026-11-08).
-struct LetterDisc: View {
-    let initial: String
-    let side: CGFloat
-
-    var body: some View {
-        LogoDisc(logo: nil, initial: initial, logoSide: side, letter: .sansSemibold((side * 0.42).rounded()),
-                 disc: false, blank: Hue.fill)
-            .frame(width: side, height: side)
-    }
-}
-
-/// Every business logo, cut out and bare on the page. A letter disc only for an item with no logo;
+/// Every business logo, cut out and bare on the page. An initials circle only for an item with no logo;
 /// `SearchModel.row(.business)` keeps those off the wall (Jesse, 2026-12-16).
 struct LogoWall: View {
     let items: [SearchItem]
+    /// How far the page's header covers the scroll view's top: the wall's top edge.
+    let head: CGFloat
+    /// The page's bottom safe area, nil until it is read: the wall shows down to the screen's foot, past its scroll
+    /// view's own bounds.
+    let foot: CGFloat?
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SearchMetric.wallGapX), count: 3),
                   spacing: SearchMetric.wallGapY) {
             ForEach(items) { item in
-                WallLogo(item: item)
+                WallLogo(item: item).modifier(EdgeEase(head: head, foot: foot))
             }
         }
         .padding(.horizontal, SearchMetric.side)
         .padding(.top, SearchMetric.wallTop)
+    }
+}
+
+/// A wall logo is a touch smaller and fainter as it crosses the wall's top or bottom edge, read from its place
+/// in the scroll view each frame, so it follows the finger both ways and rests whole (Jesse: "give the page micro
+/// animations", business-micro). Still with Reduce Motion.
+private struct EdgeEase: ViewModifier {
+    let head: CGFloat
+    let foot: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let still = reduceMotion, head = head, foot = foot
+        content.visualEffect { effect, proxy in
+            // The scroll view's bounds in this logo's own space, the safe area's: the page's header covers their
+            // top, and the wall shows on below them to the screen's foot. Whole until both are known, so no logo
+            // changes size on the page's first frame.
+            let there: CGFloat = if !still, let foot, let wall = proxy.bounds(of: .scrollView(axis: .vertical)) {
+                SearchMetric.edgeEase(mid: proxy.size.height * SearchMetric.logoCenterY,
+                                      top: wall.minY + head, bottom: wall.maxY + foot)
+            } else { 1 }
+            return effect
+                .scaleEffect(1 - SearchMetric.edgeShrink * (1 - there),
+                             anchor: UnitPoint(x: 0.5, y: SearchMetric.logoCenterY))
+                .opacity(1 - SearchMetric.edgeFade * (1 - there))
+        }
+    }
+}
+
+/// The wall's press: the squish, and the logo's cast shadow pulls in under it (`PlaceMark` reads `logoSunk`), so
+/// the logo goes down to the page, as the Attend pill does.
+private struct WallPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .environment(\.logoSunk, configuration.isPressed)
+            .press(.squish, down: configuration.isPressed)
     }
 }
 
@@ -751,7 +826,7 @@ private struct WallLogo: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.press(.squish))
+        .buttonStyle(WallPress())
         .accessibilityLabel(item.name)
     }
 }
@@ -765,12 +840,13 @@ struct PhotoCard: View {
 
     var body: some View {
         // A logo in place of a photo keeps its squish (framed-card 04).
-        OpenButton(item: item, press: item.photo != nil ? .picture(corner: Radius.photoCard) : .squish, tap: tap) {
+        OpenButton(item: item, press: item.photo != nil ? .pictureInside : .squish, tap: tap) {
             VStack(alignment: .leading, spacing: 0) {
                 SearchPhoto(item: item)
                     .frame(maxWidth: .infinity)
                     .frame(height: SearchMetric.cardPhoto)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.photoCard, style: .continuous))
+                    .pictureSpot(corner: Radius.photoCard)
                 Text(item.name)
                     .font(.sansSemibold(15))
                     .foregroundStyle(Hue.ink)
@@ -898,7 +974,7 @@ struct ItemRow: View {
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            OpenButton(item: item, press: press, tap: tap) {
+            OpenButton(item: item, press: .row, tap: tap) {
                 HStack(spacing: SearchMetric.rowGap) {
                     // The star's room: it lies over the row, so a tap on it never opens the page.
                     if star != nil { Color.clear.frame(width: SearchMetric.star) }
@@ -955,13 +1031,6 @@ struct ItemRow: View {
         scheme == .dark ? Hue.ink : ActivityStar.onPaper(item.team?.colors ?? []).map { Color(hex: $0) } ?? Hue.ink
     }
 
-    private var press: Press { Self.press(item, photoFailed: photoFailed) }
-
-    /// A row with a photo takes the Picture press; a face, a logo or a glyph keeps the row's shade (framed-card 04).
-    static func press(_ item: SearchItem, photoFailed: Bool) -> Press {
-        item.kind != .person && item.logo == nil && item.rowPhoto != nil && !photoFailed ? .picture(corner: 0) : .row
-    }
-
     /// The item as its row draws it: with `SearchItem.rowPhoto`.
     private var shown: SearchItem {
         var shown = item
@@ -977,8 +1046,8 @@ struct ItemRow: View {
     }
 
     /// A picture on every row (search-helpful 08): a person's face, a logo bare on the page, else its photo, credited
-    /// ones too with the credit on the page it opens (Jesse's yes), else what kind of thing it is, bare: Search has
-    /// no backdrops (taste, 2026-10-26).
+    /// ones too with the credit on the page it opens (Jesse's yes), else a business's initials circle, as its page
+    /// shows; anything else, what kind of thing it is, bare: Search has no backdrops (taste, 2026-10-26).
     @ViewBuilder private var avatar: some View {
         if item.kind == .person {
             SearchPhoto(item: item).clipShape(Circle())
@@ -987,6 +1056,9 @@ struct ItemRow: View {
         } else if item.rowPhoto != nil, !photoFailed {
             SearchPhoto(item: shown, credit: false, onFailure: { photoFailed = true })
                 .clipShape(RoundedRectangle(cornerRadius: Radius.searchField, style: .continuous))
+        } else if item.opens {
+            // Its page's picture (Jesse, 2026-12-28).
+            InitialsCircle(name: item.name, size: SearchMetric.avatar)
         } else {
             Image(systemName: item.glyph)
                 .font(.glyph(SearchMetric.rowGlyph))
@@ -1196,7 +1268,7 @@ private struct SavedPhoto: View {
     }
 }
 
-/// No photo: the logo bare, a place with none yet its letter disc, else what kind of place it is.
+/// No photo: the logo bare, a place with none yet its initials circle, else what kind of place it is.
 private struct NoPhoto: View {
     let item: SearchItem
 
@@ -1205,7 +1277,7 @@ private struct NoPhoto: View {
             if let logo = item.logo {
                 CastLogo(logo: logo, side: SearchMetric.logoOnTile)
             } else if item.opens {
-                LetterDisc(initial: item.initial, side: SearchMetric.logoOnTile)
+                InitialsCircle(name: item.name, size: SearchMetric.logoOnTile)
             } else {
                 Image(systemName: item.glyph)
                     .font(.glyph(28, weight: .light))
@@ -1236,18 +1308,14 @@ struct SearchShelfPage: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    @ViewBuilder private var list: some View {
-        switch shelf.kind {
-        case .business:
-            LogoWall(items: shelf.items)
-        default:
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SearchMetric.cardGap), count: 2),
-                      spacing: SearchMetric.gridGapY) {
-                ForEach(shelf.items) { PhotoCard(item: $0, width: nil) }
-            }
-            .padding(.horizontal, SearchMetric.side)
-            .padding(.top, SearchMetric.gridTop)
+    /// A shelf is only ever a row of Events (`KindShelves`, "This week"); the logo wall is the Businesses tile's page.
+    private var list: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SearchMetric.cardGap), count: 2),
+                  spacing: SearchMetric.gridGapY) {
+            ForEach(shelf.items) { PhotoCard(item: $0, width: nil) }
         }
+        .padding(.horizontal, SearchMetric.side)
+        .padding(.top, SearchMetric.gridTop)
     }
 }
 
@@ -1273,4 +1341,6 @@ final class NewsOpener {
 
 extension EnvironmentValues {
     @Entry var openNews: NewsOpener? = nil
+    /// True under a pressed logo on the Businesses wall (`WallPress`): its cast shadow pulls in.
+    @Entry var logoSunk = false
 }

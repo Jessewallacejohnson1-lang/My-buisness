@@ -235,6 +235,7 @@ struct AgendaToast: View {
         .background(contrast == .increased ? Hue.toastStrong : Hue.toast,
                     in: RoundedRectangle(cornerRadius: Metric.corner, style: .continuous))
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: Metric.corner, style: .continuous))
+        .dimsWithPage(in: RoundedRectangle(cornerRadius: Metric.corner, style: .continuous))
         .offset(y: max(0, drag))
         .gesture(DragGesture(minimumDistance: 4)
             .onChanged { drag = $0.translation.height }

@@ -169,7 +169,7 @@ struct FollowedNeighborPage: View {
 }
 
 /// A Place's or person's round picture: a person's photo (Instagram's blank picture without one), a
-/// Place's photo (its initial without one), or its logo on white, sized as a host's mark. The Town's own page
+/// Place's photo (its initials circle without one), or its logo on white, sized as a host's mark. The Town's own page
 /// draws the app's Town logo (follows 04). With `corner`, a rounded square instead (an Event's host card).
 struct FollowPicture: View {
     let row: FollowRow
@@ -188,10 +188,12 @@ struct FollowPicture: View {
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         } else if row.pictureKind == "logo" {
-            // As a Town card's host mark: the file's empty border cut, a round badge filling the circle; its first letter
-            // until it's in, or when it can't load.
-            LogoDisc(logo: url, initial: row.name.initial, logoSide: size - 2 * HostMarkDisc.ring,
-                     letter: .sansSemibold(size * 0.4), fits: true)
+            // As a Town card's host mark: the file's empty border cut, a round badge filling the circle; its initials
+            // circle, or a team's letter, when it can't load.
+            let inside = size - 2 * HostMarkDisc.ring
+            (row.targetType.isTeam
+                ? LogoDisc(logo: url, initial: row.name.initial, logoSide: inside, letter: .sansSemibold(size * 0.4), fits: true)
+                : LogoDisc(logo: url, name: row.name, size: size, logoSide: inside, fits: true))
                 .frame(width: size, height: size)
                 .background(Hue.surface)
                 .clipShape(shape)
@@ -202,10 +204,10 @@ struct FollowPicture: View {
         }
     }
 
-    /// A photo, else with none the blank person or the first letter.
+    /// A photo, else with none the blank person, the initials circle or a team's letter.
     @ViewBuilder private func face(_ url: URL?, _ shape: RoundedRectangle) -> some View {
-        if corner != nil, url == nil, row.targetType != .profile {
-            // On the host card's grey, a first letter sits on white, as a logo does: on the grey it
+        if corner != nil, url == nil, row.targetType.isTeam {
+            // On the host card's grey, a team's letter sits on white, as a logo does: on the grey it
             // had no edge.
             shape
                 .fill(Hue.surface)
@@ -218,7 +220,8 @@ struct FollowPicture: View {
                 .overlay(shape.strokeBorder(Hue.hairline, lineWidth: FriendsMetric.hairline))
                 .accessibilityHidden(true)
         } else {
-            Avatar(url, size: size, blank: row.targetType == .profile ? .figure : .initial(row.name, font: size * 0.4),
+            Avatar(url, size: size, blank: row.targetType == .profile ? .figure
+                   : row.targetType.isTeam ? .initial(row.name, font: size * 0.4) : .initials(row.name),
                    corner: corner)
         }
     }
@@ -324,7 +327,7 @@ extension EnvironmentValues {
 /// Instagram's Follow (70 x 32, 8 pt corners) on the page's colour; on a game's page still Meetup's grey card
 /// under the day and place (event-page-formats 06; ticket 21). Its card says who hosts it (codebase-health-3 10), so the
 /// row is there when the page opens. Nothing for an Event with no host to follow. The row opens the host's page,
-/// its picture growing in the Picture press; Follow keeps its own tap. A host with no page: the row stays still.
+/// sinking or shading under the finger; Follow keeps its own tap. A host with no page: the row stays still.
 struct EventHostRow: View {
     let item: FeedCardItem
     /// Paper above it once it shows; none while it doesn't.
@@ -389,7 +392,7 @@ struct EventHostRow: View {
 }
 
 /// One host on an Event page: Meetup's grey card on a game's page, else the plain row. The row opens the host's page,
-/// its picture growing in the Picture press; Follow keeps its own tap. A host with no page: the row stays still. Each of
+/// sinking or shading under the finger; Follow keeps its own tap. A host with no page: the row stays still. Each of
 /// an Event's hosts (town-feed 58) is its own row, so each presses alone.
 private struct EventHostLine: View {
     let host: FollowRow
@@ -406,7 +409,7 @@ private struct EventHostLine: View {
     @Environment(\.hostOpener) private var opener
     /// The last open, so a quick second tap doesn't push the page twice.
     @State private var openedAt = Date.distantPast
-    /// The button under the card is down: its picture grows.
+    /// The button under the card is down.
     @State private var pressed = false
 
     var body: some View {
@@ -414,8 +417,8 @@ private struct EventHostLine: View {
         Group {
             if plain { row(host, opens: opens) } else { card(host, opens: opens) }
         }
-        // The Picture press (framed-card 04): the row keeps its size, its picture grows and the rest of the screen dims.
-        .press(.picture(corner: !plain ? Radius.card : 0), down: pressed)
+        // A small picture, so no Picture press (Jesse, 2026-12-29): the card squishes, the row on its dark page shades.
+        .press(plain ? .softRow(white: true) : .squish, down: pressed)
         .animation(Motion.smooth, value: actions.follow(host.target).count)
     }
 
@@ -433,7 +436,6 @@ private struct EventHostLine: View {
                                       corner: host.targetType == .profile ? nil : EventHostRow.pictureCorner)
                     }
                 }
-                .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: host.targetType == .profile ? EventHostRow.picture / 2
                                             : EventHostRow.pictureCorner, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
@@ -479,7 +481,6 @@ private struct EventHostLine: View {
             Group {
                 // Every picture on the plain row is round.
                 hostPicture(host, size: sun ? EventLook.lumaHostFace : EventLook.hostLogo)
-                    .pictureGrows()
                     .clipShape(Circle())
                 VStack(alignment: .leading, spacing: sun ? EventLook.lumaHostKindGap : 1) {
                     let name = Text(host.name)
@@ -525,13 +526,15 @@ private struct EventHostLine: View {
     }
 
     /// The host's logo as its Town card draws it (`FollowRow.face`), trimmed and fitted on a white disc in a white ring
-    /// (BP app inside-cards 31); a photo (`EventHostRow.showsPhoto`); else the first letter.
+    /// (BP app inside-cards 31); a photo (`EventHostRow.showsPhoto`); else its initials circle, or a team's letter.
     @ViewBuilder private func hostPicture(_ host: FollowRow, size: CGFloat) -> some View {
         if let face = host.face, face.kind == .logo {
             HostMarkDisc(picture: face, name: host.name, size: size)
                 .accessibilityHidden(true)
         } else if EventHostRow.showsPhoto(host, cover: cover) {
             FollowPicture(row: host, size: size)
+        } else if !host.targetType.isTeam {
+            InitialsCircle(name: host.name, size: size)
         } else {
             Circle()
                 .fill(.white)
@@ -548,7 +551,7 @@ private struct EventHostLine: View {
     /// The button under the row that opens the host's page; VoiceOver presses the words instead.
     private func pressButton(_ host: FollowRow) -> some View {
         Button { open(host) } label: { Color.clear.contentShape(Rectangle()) }
-            .buttonStyle(HostCardPress(pressed: $pressed))
+            .buttonStyle(PressReport(down: $pressed))
             .accessibilityHidden(true)
     }
 
@@ -557,14 +560,5 @@ private struct EventHostLine: View {
         openedAt = Date()
         if let eventID { taps?.tapped(eventID, .place) }
         opener?.open(host)
-    }
-}
-
-/// Tells the host card when the button under it is down, so its picture grows.
-private struct HostCardPress: ButtonStyle {
-    @Binding var pressed: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.onChange(of: configuration.isPressed) { _, down in pressed = down }
     }
 }

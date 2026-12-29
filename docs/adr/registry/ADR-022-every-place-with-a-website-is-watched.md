@@ -49,7 +49,7 @@ forces a read.
 
 **The Town feed's area is wider than the town's ZIP codes** (Jesse, 2026-10-14): besides
 events in St. Joseph's ZIP codes it carries every CSB/SJU event, high school games played
-within 20 miles, and any event a St. Joseph source posts wherever it happens, marked with
+within 20 miles (since 2026-12-29 only with a team we cover in it, Jesse), and any event a St. Joseph source posts wherever it happens, marked with
 its town. ADR-019 still decides which file a *place* belongs in; this widens which *events*
 the feed shows, and lifts ADR-021's in-town-only rule.
 

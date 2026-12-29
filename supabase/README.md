@@ -30,6 +30,18 @@ waitlist website.
   The migrations load on empty tables, so a migration's one-time change to rows already live has
   no story: read a count on the live database before and after applying it.
 
+- `promises/`: each Department's Promises (BP app `GLOSSARY.md`), one file each: a plain sentence that must always
+  be true, the read that lists what breaks it, and a bad example. `sources/scripts/promise_check.py` reads them
+  against the live database each night (its top says how a file is written); `tests/promises.test.mjs` puts each bad
+  example in and the check must list it. A Promise's sentence, check and bad example are loosened or removed only by
+  Jesse: `scripts/push_main.py` refuses a push that changes or deletes a Promise main holds unless a commit that
+  touches the file has, on one line of its body, his words (three or more, in quotes) and their day
+  (`Jesse, 2026-12-29: "…"`). One more way through: the Department loop's commit (the line `Department-loop: row <ID>`)
+  on a Promise the loop itself added to main at most 3 nights ago, its trial; that line on any other Promise is
+  refused. A new Promise is a new file and needs neither. A check, key or trigger that makes a Promise's bad rows
+  impossible is named `promised_…`: the test takes those away before a bad example goes in, so the Promise's file
+  stays as it is.
+
 ## Changing the schema
 
 A schema change is a new migration file here, committed with the Swift change that needs

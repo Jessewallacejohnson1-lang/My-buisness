@@ -31,7 +31,7 @@ final class FriendsTabTurnsUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["Friends, new friend request"].waitForExistence(timeout: 20))
         // The Town bar keeps a second copy off screen: the one a thumb can reach.
-        let you = app.buttons.matching(identifier: "Your profile").allElementsBoundByIndex.first { $0.isHittable }
+        let you = app.buttons.matching(identifier: "Your profile").onScreen(in: app)
         XCTAssertNotNil(you, "no Profile button on Town")
         you?.tap()
         let groups = app.buttons["Groups"]

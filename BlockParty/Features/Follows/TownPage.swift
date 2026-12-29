@@ -177,11 +177,13 @@ final class TownPageModel {
     var page: TownPageInfo? { pages[shown] }
     var boards: [TownPageInfo.Board] { page?.boards ?? [] }
 
-    /// Reads the shown page; its boards' Follow comes from the read. A failed read keeps the last.
-    func load(_ actions: RealLifeActions) async {
+    /// Reads the shown page; its boards' Follow comes from the read. A failed read keeps the last. `ahead` runs before
+    /// the page shows, for what must show with it.
+    func load(_ actions: RealLifeActions, ahead: (TownPageInfo) async -> Void = { _ in }) async {
         let kind = shown
         do {
             guard let info = try await read(kind) else { failed.insert(kind); return }
+            if kind == .city { await ahead(info) }
             pages[kind] = info
             failed.remove(kind)
             actions.read(boards: info.boards)
@@ -193,11 +195,6 @@ final class TownPageModel {
     /// `board-next-meeting`: "Next meeting Tue, Oct 28 · 6 PM"; nil with none set.
     static func nextMeeting(_ next: TownPageInfo.Board.Next?) -> String? {
         next.map { "Next meeting " + EventWhen.dated(date: $0.date, time: $0.time) }
-    }
-
-    /// A board's tile: "City Council" is "CC", "Economic Development Authority" "EDA".
-    static func initials(_ name: String) -> String {
-        String(name.split(separator: " ").compactMap(\.first).filter(\.isUppercase).prefix(3))
     }
 
     /// `town_page`.
@@ -274,6 +271,7 @@ nonisolated enum TownPageMetric {
 /// A Town page: the Town's own as Luma's (`WhatsHappeningPage`), the City's and any other as below.
 struct TownPageView: View {
     @State private var model: TownPageModel
+    @Environment(EventCalendarModel.self) private var calendar: EventCalendarModel?
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.feedViews) private var taps
     @Environment(\.dismiss) private var dismiss
@@ -322,7 +320,7 @@ struct TownPageView: View {
                                                                  style: .continuous))
             }
         }
-        .refreshable { await model.load(actions) }
+        .refreshable { await model.load(actions) { await readNews($0, again: true) } }
         .onScrollGeometryChange(for: Bool.self) { [asPlace] geo in
             let aspect = asPlace ? BusinessPage.heroAspect : GroupPage.Metric.heroAspect
             return geo.contentOffset.y + geo.contentInsets.top > geo.containerSize.width / aspect - 80
@@ -335,9 +333,21 @@ struct TownPageView: View {
         .overlay(alignment: .top) { top }
         .toolbar(.hidden, for: .navigationBar)
         .task(id: model.shown) {
-            await model.load(actions)
+            await model.load(actions) { await readNews($0) }
             // Each page shown counts as an open for its Insights (business-accounts 10); the server keeps one a day.
             if let page = model.page { taps?.insight(page.id, .page, .open) }
+        }
+    }
+
+    /// The City's News, read before its page shows so both show at once (Jesse, 2026-12-09, a Place page's rule), for at
+    /// most a Place page's 0.4 s (`Opener.placeWait`): a slow read fades in after.
+    private func readNews(_ page: TownPageInfo, again: Bool = false) async {
+        guard let calendar else { return }
+        await withCheckedContinuation { shown in
+            var waiting = true
+            let show = { if waiting { waiting = false; shown.resume() } }
+            Task { await calendar.loadNews(.source(page.name), again: again); show() }
+            Task { try? await Task.sleep(for: .milliseconds(400)); show() }
         }
     }
 
@@ -464,7 +474,7 @@ private struct PageHead: View {
                 if let page {
                     Group {
                         // Your own Organizer page: Post in place of Follow, as a Place's (07's screen 6).
-                        if let mine = owner.linked, mine.kind == "page", mine.target == page.id {
+                        if owner.runs(page: page.id) != nil {
                             Button { owner.post() } label: {
                                 SideCapsule { Image(systemName: "plus"); Text("Post") }
                             }
@@ -489,7 +499,7 @@ private struct PageHead: View {
                 .padding(.top, SearchMetric.bizKindTop)
 
             // Your own Organizer page: its Insights (business-accounts 11).
-            if let page, let mine = owner.linked, mine.kind == "page", mine.target == page.id {
+            if let page, let mine = owner.runs(page: page.id) {
                 InsightsStrip(mine: mine).padding(.top, 16)
             }
 
@@ -529,8 +539,15 @@ private struct PageHead: View {
 
     /// 80 pt, a 4 pt ring of paper round it, its lower half under the cover's foot.
     private func disc(_ page: TownPageInfo?) -> some View {
-        LogoDisc(logo: page?.logo.flatMap { URL(string: $0.url) }, initial: (page?.name ?? model.shown.name).initial,
-                 logoSide: BusinessPage.logoSide, letter: .display(34), fits: true)
+        Group {
+            if let page {
+                LogoDisc(logo: page.logo.flatMap { URL(string: $0.url) }, name: page.name, size: ProfileMetric.picture,
+                         logoSide: BusinessPage.logoSide, fits: true)
+            } else {
+                // Not read yet: whether it has a logo isn't known, so no color shows.
+                Circle().fill(.white)
+            }
+        }
             .frame(width: ProfileMetric.picture, height: ProfileMetric.picture)
             .overlay { Circle().strokeBorder(Hue.ink.opacity(0.16), lineWidth: FriendsMetric.ring) }
             .padding(ProfileMetric.ring)
@@ -636,6 +653,10 @@ private struct TownPageLists: View {
 
     var body: some View {
         if let page = model.page {
+            // The City is a Newsroom (BP app area-news 11): its News carry its name.
+            if model.shown == .city {
+                LatestNewsSection(from: .source(page.name), top: TownPageMetric.sectionTop, onTownPage: true)
+            }
             if asPlace {
                 Hue.hairline
                     .frame(height: PlaceEventsMetric.hairline)
@@ -710,7 +731,7 @@ struct TownEventRow: View {
     var body: some View {
         // Opens its Event page, as a Town card does; the route Notifications uses, so an open from
         // here doesn't count toward the Town feed's popularity.
-        NavigationLink(value: NoticeEventRoute(item: Self.item(event, feed: feed.cards))) { row }
+        NavigationLink(value: NoticeEventRoute(item: Self.item(event, feed: feed.cards))) { row.contentShape(Rectangle()) }
             .buttonStyle(.press(.squish))
             // Seen on an Organizer's page counts for its Insights (business-accounts 10).
             .countsSeen(event.id, .event)
@@ -768,7 +789,7 @@ private struct TownBoardRow: View {
         HStack(spacing: TownPageMetric.tileGap) {
             NavigationLink(value: TownBoardRoute(board: board, city: city)) {
                 HStack(spacing: TownPageMetric.tileGap) {
-                    TownBoardTile(name: board.name)
+                    InitialsCircle(name: board.name, size: TownPageMetric.tile)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(board.name)
                             .font(.sansSemibold(15))
@@ -791,20 +812,6 @@ private struct TownBoardRow: View {
             .accessibilityHint("Shows its meetings")
             FollowButton(target: board.target, name: board.name, size: .row)
         }
-    }
-}
-
-/// A board's initials on the rows' grey tile.
-private struct TownBoardTile: View {
-    let name: String
-
-    var body: some View {
-        Text(TownPageModel.initials(name))
-            .font(.sansSemibold(12))
-            .foregroundStyle(Hue.inkSecondary)
-            .frame(width: TownPageMetric.tile, height: TownPageMetric.tile)
-            .background(Hue.fill, in: RoundedRectangle(cornerRadius: TownPageMetric.tileCorner, style: .continuous))
-            .accessibilityHidden(true)
     }
 }
 
@@ -838,7 +845,7 @@ struct TownBoardPage: View {
 
     private var header: some View {
         HStack(spacing: TownPageMetric.pictureGap) {
-            TownBoardTile(name: route.board.name)
+            InitialsCircle(name: route.board.name, size: TownPageMetric.tile)
             VStack(alignment: .leading, spacing: 2) {
                 Text(route.board.name)
                     .font(.display(28))

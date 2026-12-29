@@ -1345,8 +1345,8 @@ struct GameScoring: View {
     }
 }
 
-/// A logo fitted on a white disc, or its first letter: while the logo loads, for a school or
-/// place with none yet, and for one that fails. A game's schools, and town news's places.
+/// A logo fitted on a white disc. A game's school with none yet, or one loading or failed, shows its first letter; a
+/// host or Place (`init(logo:name:size:…)`) its initials circle.
 struct LogoDisc: View {
     let logo: URL?
     let initial: String
@@ -1358,11 +1358,16 @@ struct LogoDisc: View {
     var fits = false
     /// On the white game card the logo, or its letter, stands bare (game-card 06).
     var disc = true
-    /// Behind the letter alone, while the logo loads or when it can't: the Town's white card shows a
-    /// place with no logo as a letter on the light fill (no-photo-cards), so one still loading matches.
-    var blank: Color? = nil
     /// A game's logo lifted off what's under it, the picture alone (game-card 26): a letter stays flat.
     var lift: Lift? = nil
+    /// A host's or Place's name and how wide its picture is: with no logo, or one that can't load, its initials circle
+    /// in place of the letter (Jesse, 2026-12-28); while the logo loads, plain grey, so no color flashes before it.
+    var host: Host? = nil
+
+    struct Host {
+        let name: String
+        let size: CGFloat
+    }
 
     enum Lift {
         /// Search's cast in the team's own hue, on the white card.
@@ -1425,10 +1430,11 @@ struct LogoDisc: View {
                         .castShadow(.black, side: logoSide, strength: GameMatchup.Metric.cast)
                         .transition(.opacity)
                 }
+            } else if let host {
+                // Plain grey while the logo loads: never the letters first, nor a blank white disc on a slow network.
+                InitialsCircle(name: logo.map(logos.failed.contains) ?? true ? host.name : "", size: host.size)
+                    .transition(.opacity)
             } else {
-                if let blank {
-                    Circle().fill(blank).transition(.opacity)
-                }
                 Text(initial)
                     .font(letter)
                     .foregroundStyle(letterInk)
@@ -1442,5 +1448,13 @@ struct LogoDisc: View {
         #if DEBUG
         .onAppear { if let logo, !town { ReadAheadLog.cameOn("logo", ready: logos.images[logo] != nil, logo) } }
         #endif
+    }
+}
+
+extension LogoDisc {
+    /// A host's or Place's logo in a picture `size` across.
+    init(logo: URL?, name: String, size: CGFloat, logoSide: CGFloat, fits: Bool = false, disc: Bool = true) {
+        self.init(logo: logo, initial: "", logoSide: logoSide, letter: .sansSemibold(12), fits: fits, disc: disc,
+                  host: Host(name: name, size: size))
     }
 }
