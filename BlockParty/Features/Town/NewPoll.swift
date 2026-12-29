@@ -10,7 +10,7 @@
 import SwiftUI
 
 /// A poll as New post holds it: its choices as typed, and how many days it runs.
-struct PollDraft: Equatable {
+struct PollDraft: Codable, Hashable {
     var choices = ["", ""]
     var days = TownPoll.startLength
 
@@ -49,6 +49,9 @@ enum NewPollCopy {
     static let add = "Add choice"
     static let remove = "Remove poll"
     static let length = "How long it runs"
+    static let noPhotos = "Polls go up without photos."
+    static let noPlace = "Polls go up without a place."
+    static let noPhotosOrPlace = "Polls go up without photos or a place."
 }
 
 /// The poll's card (02-poll.html, at 1 CSS px = 1 pt): an outlined box with the x at its top left and the length at its

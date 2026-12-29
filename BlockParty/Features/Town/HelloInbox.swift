@@ -117,6 +117,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         /// Its words and photos as they went up, kept while it waits, so one Review turns down opens New post with them.
         var words: String? = nil
         var photos: [URL]? = nil
+        /// Its poll's choices and length, and only for Friends, kept the same way (backlog 158). nil in one saved before.
+        var poll: PollDraft? = nil
+        var friendsOnly: Bool? = nil
 
         /// Not up: New post again. Turned down in Review, with its words and photos (BP app break-it 55); by the instant
         /// check, with why while the phone still holds it (backlog 64).
@@ -895,6 +898,8 @@ extension HelloItem.Post {
             self.waiting = true
             words = sent.draft.words
             photos = sent.photoURLs
+            poll = sent.draft.poll
+            friendsOnly = sent.draft.friendsOnly
         }
         if up {
             share = Share(words: sent.draft.words, name: sent.name, photo: sent.photoURL,
