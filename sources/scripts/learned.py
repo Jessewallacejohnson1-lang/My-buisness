@@ -2,8 +2,8 @@
 """
 learned.py: the morning report's Learned block (BP app learning-loops 03). Each Learning loop's line from the ledger
 (private.learned, private.learned_runs; learning-loops 02): Misses in, fixed by itself, waiting for Jesse's yes,
-Repeats, then each new page a loop made for a host, what waits for his yes, what was undone, and the loops' share of the
-week's Claude use.
+Repeats, then the Departments lines (each night's Promises: kept, broken, not checked; learning-loops 32), each new
+page a loop made for a host, what waits for his yes, what was undone, and the loops' share of the week's Claude use.
 
   python3 sources/scripts/learned.py --selftest
 
@@ -17,11 +17,31 @@ from zoneinfo import ZoneInfo
 LOCAL = ZoneInfo("America/Chicago")
 CAP = 25  # all loops together, % of the week's Claude limit (learning-loops map, Q4)
 LOOPS = {"town_data": "Town data", "agents": "Agents", "app_health": "App health", "feedback": "Neighbour feedback",
-         "search": "Search"}  # the nightly job's order (learning-loops 04)
+         "search": "Search", "departments": "Department loop"}  # the nightly job's order (learning-loops 04)
 
 
 def at(stamp):
     return datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+
+
+def departments(answers):
+    """The Departments lines (BP app learning-loops 32) from learned_since's `promises`, each Promise's newest answer
+    since the last report: how many are kept, broken and not checked, then each broken one (the most rows first) and
+    each one not checked, by its Department and its sentence. `nights`: the nights in a row it has had that answer.
+    Not checked is never counted kept; no answer at all means the Nightly job's Promise check did not run."""
+    if not answers:
+        return ["- Departments: the Promise check did not run"]
+    count = lambda answer: sum(a["answer"] == answer for a in answers)
+    lines = [f"- Departments: {count('kept')} of {len(answers)} Promises kept, {count('broken')} broken, "
+             f"{count('not checked')} not checked"]
+    for a in sorted(answers, key=lambda a: (a["answer"] != "broken", -(a.get("count") or 0), a["key"])):
+        night = f", night {a['nights']}" if (a.get("nights") or 1) > 1 else ""
+        if a["answer"] == "broken":
+            lines.append(f"- Broken: {a['department']}: {a['sentence']} "
+                         f"({a['count']} break{'s' if a['count'] == 1 else ''} it{night})")
+        elif a["answer"] == "not checked":
+            lines.append(f"- Not checked: {a['department']}: {a['sentence']} ({a.get('why') or 'no reason kept'}{night})")
+    return lines
 
 
 def block(got, since, now=None):
@@ -45,6 +65,8 @@ def block(got, since, now=None):
         repeats = sum(bool(m.get("repeated_at")) and at(m["repeated_at"]) > since for m in rows if m["status"] != "undone")
         lines.append(f"- {LOOPS.get(loop, loop)}: {total('misses')} in, {total('fixed')} fixed, {waiting} waiting, "
                      f"{repeats} {'Repeat' if repeats == 1 else 'Repeats'}")
+    if "promises" in got:  # a database from before the answers were kept has no such key, and no line
+        lines += departments(got["promises"] or [])
     # A host's page (BP app watch-every-place 73): its key is `profile|page|<host>`, its note the parts it went live without.
     lines += [f"- New page: {m['key'].split('|', 2)[2]}" + (f" ({m['note']})" if m.get("note") else "") for m in misses
               if m["status"] == "fixed" and str(m.get("fix") or "").startswith("page ") and at(m["updated_at"]) > since]
@@ -164,6 +186,55 @@ def selftest():
     check(block(week, "2026-12-10T12:00:00+00:00", datetime.fromisoformat("2026-12-11T09:00:00+00:00"))[-1]
           == "- Loops used 8% of the week (25% cap)", "Friday before 5 AM is still last week")
     check(not any("of the week" in x for x in block(night, since, now)), "no run with its use read: no use line")
+    # The Departments lines (BP app learning-loops 32): each Promise's newest answer since the last report.
+    answer = lambda name, answer="kept", count=0, nights=1, why=None, department="Schools and teams": {
+        "key": f"{department.lower().replace(' ', '-')}|{name}", "night": "2026-12-12", "department": department,
+        "sentence": f"{name} holds.", "answer": answer, "count": count, "ids": [f"k {n}" for n in range(min(count or 0, 5))],
+        "why": why, "still": None, "nights": nights, "was": None, "checked_at": "2026-12-12T11:02:00+00:00"}
+    kept = [answer(n) for n in "abcdef"]
+    check(not any("Departments" in x for x in block(night, since, now)),
+          "a database that keeps no answers yet (learned_since without `promises`): no Departments line")
+    check(block({**night, "promises": []}, since, now)[1:3] == ["- Town data: 4 in, 3 fixed, 1 waiting, 0 Repeats",
+                                                              "- Departments: the Promise check did not run"],
+          f"a night with no answers: the Promise check did not run, said after the loops' lines "
+          f"({block({**night, 'promises': []}, since, now)[1:3]})")
+    check(block({**night, "promises": kept}, since, now)[2:4] == [
+        "- Departments: 6 of 6 Promises kept, 0 broken, 0 not checked", "- Waiting for your yes: Town data: Holiday hours posted as an Event"],
+        f"every Promise kept: one line, before what waits ({block({**night, 'promises': kept}, since, now)[2:4]})")
+    one_broken = kept + [answer("own-games", "broken", 50, nights=3)]
+    check(block({**night, "promises": one_broken}, since, now)[2:4] == [
+        "- Departments: 6 of 7 Promises kept, 1 broken, 0 not checked",
+        "- Broken: Schools and teams: own-games holds. (50 break it, night 3)"],
+        f"a broken Promise: counted, then named by its Department and its sentence, how many rows break it and which "
+        f"night in a row this is ({block({**night, 'promises': one_broken}, since, now)[2:4]})")
+    mixed = [answer("g", "not checked", None, why="42501: permission denied for function school_feed"),
+             answer("few", "broken", 1), answer("chat-sends", "broken", 7, department="Friends and Chat"),
+             answer("h", "not checked", None, nights=2, why="the read took over 10 s")] + kept[:2]
+    check(block({**night, "promises": mixed}, since, now)[2:7] == [
+        "- Departments: 2 of 6 Promises kept, 2 broken, 2 not checked",
+        "- Broken: Friends and Chat: chat-sends holds. (7 break it)",
+        "- Broken: Schools and teams: few holds. (1 breaks it)",
+        "- Not checked: Schools and teams: g holds. (42501: permission denied for function school_feed)",
+        "- Not checked: Schools and teams: h holds. (the read took over 10 s, night 2)"],
+        f"a Promise not checked is never counted kept and says why; the broken come first, the most rows first; a first "
+        f"night says no night ({block({**night, 'promises': mixed}, since, now)[2:7]})")
+    # Spec eval 4, through to the line: the Promise check's own answer for a read the database stopped at its limit.
+    import promise_check
+    late = RuntimeError("SUPABASE_RUN_READ_ONLY_QUERY: Bad request: Failed to run sql query: ERROR:  57014: canceling "
+                        "statement due to statement timeout")
+
+    def stopped(sql, limit):
+        raise late
+    slow = promise_check.answers([{"key": "schools-and-teams|own-games", "department": "Schools and teams",
+                                   "sentence": "A school page shows only its own games.", "from": "school-feed 08",
+                                   "check": "select id from public.teams, pg_sleep(12)", "bad": "insert into t values (1);"}],
+                                 stopped, set())
+    as_kept = [{**a, "nights": 1, "was": "kept"} for a in slow]  # as private.keep_promise_answers keeps it
+    check(block({**night, "promises": as_kept}, since, now)[2:4] == [
+        "- Departments: 0 of 1 Promises kept, 0 broken, 1 not checked",
+        "- Not checked: Schools and teams: A school page shows only its own games. (the read took over 10 s)"],
+        f"eval 4: a check made to time out reads not checked on the line, never kept "
+        f"({block({**night, 'promises': as_kept}, since, now)[2:4]})")
     from morning_run import FakeDb
     db = FakeDb(answers={"morning_reports": [{"saved_at": since}], "rpc/learned_since": night})
     lines = report_lines(db, date(2026, 12, 12), now)
