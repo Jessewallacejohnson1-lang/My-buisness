@@ -390,12 +390,15 @@ meets_at:
   - {host: City of St. Joseph, titles: '\b(City Council|Economic Development Authority)\b', place: City Hall}
 # Tournaments whose own page settles their games' starts and places over the schools' calendars (tournaments.py; BP app
 # watch-every-place 68; Jesse, 2026-12-25). `sites`: each site as the page heads it, then the place line the app writes, then
-# other words a school's calendar uses for it. `teams`: a name only the page uses, and the app's. The page is the same every
-# year. Breakdown's nine other pages listed no game of a team with a page in the app on 2026-12-25, so they aren't here.
+# other words a school's calendar uses for it. `here`: the sites in St. Joseph or Collegeville, each with its town; each gets one
+# Event for everyone, by `host` (watch-every-place 74; Jesse, 2026-12-29). `teams`: a name only the page uses, and the app's.
+# The page is the same every year. Breakdown's nine other pages listed no game of a team with a page in the app on 2026-12-25, so they aren't here.
 tournaments:
   - name: Granite City Classic
     url: https://breakdownsportsusa.com/granite-city-classic/
     sport: Basketball
+    host: Breakdown Sports USA
+    here: {College of St Benedict: St. Joseph, St. John's: Collegeville}
     sites:
       SCSU: [St Cloud State University, St. Cloud State, Halenbeck]
       St. John's: [Saint John's University, SJU, St. John's, Sexton Arena, Guild Hall]
