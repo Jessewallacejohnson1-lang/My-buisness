@@ -49,11 +49,15 @@ async function build() {
   // The API roles (service_role skips row security), their grants and the owner's default grants, and
   // stand-ins for the platform's auth, storage and Realtime (row security on, as live), cron, Vault and pgsql-http,
   // and pg_trgm in schema extensions, as live, and pg_net's http_post.
+  // supabase_read_only_user is the role the dashboard's read-only SQL runs as, and so the nightly Promise check
+  // (sources/scripts/promise_check.py): it reads every table past row security, writes nothing, and runs only the
+  // functions granted to it or to everyone (live: member of pg_read_all_data, read 2026-12-29).
   // No other role may use schema auth, as live. A web call is kept in fake.calls and answered from the
   // one row a story puts in fake.answer, and its time limit is the setting fake.curlopt_timeout; a pg_net call is kept there too, and fails while a story has
   // `set fake.net_down = 'on'`. A pg_cron job is kept by its name in fake.schedules.
   await db.exec(`
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+    create role supabase_read_only_user nologin bypassrls; grant pg_read_all_data to supabase_read_only_user;
     create schema extensions; create extension pg_trgm schema extensions; create schema auth; create schema storage; create schema cron; create schema fake;
     grant usage on schema public, extensions, auth, storage to anon, authenticated, service_role;
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
