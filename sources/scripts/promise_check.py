@@ -128,9 +128,9 @@ def why_not(ex, limit):
     return line.split(': "')[0].strip()[:160]
 
 
-def answers(promises, read, towns, clock=time.monotonic):
+def answers(promises, run, towns, clock=time.monotonic):
     """One answer per Promise, in order, one read at a time: kept (no rows), broken (the count and up to SHOW ids) or
-    not checked (why). `read(sql, limit)` gives (count, ids) or raises. Whatever goes wrong with a Promise's file or
+    not checked (why). `run(sql, limit)` gives (count, ids) or raises. Whatever goes wrong with a Promise's file or
     its read, it is not checked, never kept, and the next Promise still gets its turn while the WHOLE seconds last."""
     start, out = clock(), []
     for p in promises:
@@ -145,7 +145,7 @@ def answers(promises, read, towns, clock=time.monotonic):
             a["why"] = f"the check's {WHOLE // 60} minutes ran out before its turn"
         else:
             try:
-                count, ids = read(sql_for(p), limit)
+                count, ids = run(sql_for(p), limit)
                 a.update(answer="broken" if int(count) else "kept", count=int(count), ids=[str(i) for i in ids])
             except Exception as ex:  # anything at all: not checked is never kept
                 a["why"] = why_not(ex, limit)

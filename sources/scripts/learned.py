@@ -25,16 +25,21 @@ def at(stamp):
 
 
 def departments(answers):
-    """The Departments lines (BP app learning-loops 32) from learned_since's `promises`, each Promise's newest answer
-    since the last report: how many are kept, broken and not checked, then each broken one (the most rows first) and
-    each one not checked, by its Department and its sentence. `nights`: the nights in a row it has had that answer.
+    """The Departments lines (BP app learning-loops 32) from learned_since's `promises`, every Promise's answer for the
+    last night: how many are kept, broken and not checked, then each broken one (the most rows first) and each one not
+    checked, by its Department and its sentence. `nights`: the nights in a row it has had that answer.
     A broken screen (the Screen walk's, BP app learning-loops 35) says where its still is, not a row count.
-    Not checked is never counted kept; no answer at all means the Nightly job's Promise check did not run."""
+    Not checked is never counted kept. A Promise with no answer for the night is there too, not checked, with no
+    `checked_at` (learned_since makes it up). When none of the Promise check's Promises has an answer, or none of the
+    Screen walk's (`screen`), that script did not run: the line says so once, in place of a line for each of them."""
+    ran = lambda screen: any(a.get("checked_at") for a in answers if bool(a.get("screen")) == screen)
+    silent = [name for name, screen in (("the Promise check", False), ("the Screen walk", True)) if not ran(screen)]
+    did_not_run = " and ".join(silent) + " did not run"
     if not answers:
-        return ["- Departments: the Promise check did not run"]
+        return [f"- Departments: {did_not_run}"]
     count = lambda answer: sum(a["answer"] == answer for a in answers)
     lines = [f"- Departments: {count('kept')} of {len(answers)} Promises kept, {count('broken')} broken, "
-             f"{count('not checked')} not checked"]
+             f"{count('not checked')} not checked" + (f" ({did_not_run})" if silent else "")]
     for a in sorted(answers, key=lambda a: (a["answer"] != "broken", -(a.get("count") or 0), a["key"])):
         night = f", night {a['nights']}" if (a.get("nights") or 1) > 1 else ""
         if a["answer"] == "broken" and a.get("still"):
@@ -42,7 +47,7 @@ def departments(answers):
         elif a["answer"] == "broken":
             lines.append(f"- Broken: {a['department']}: {a['sentence']} "
                          f"({a['count']} break{'s' if a['count'] == 1 else ''} it{night})")
-        elif a["answer"] == "not checked":
+        elif a["answer"] == "not checked" and ran(bool(a.get("screen"))):
             lines.append(f"- Not checked: {a['department']}: {a['sentence']} ({a.get('why') or 'no reason kept'}{night})")
     return lines
 
@@ -195,31 +200,55 @@ def selftest():
           == "- Loops used 8% of the week (25% cap)", "Friday before 5 AM is still last week")
     check(not any("of the week" in x for x in block(night, since, now)), "no run with its use read: no use line")
     # The Departments lines (BP app learning-loops 32): each Promise's newest answer since the last report.
-    answer = lambda name, answer="kept", count=0, nights=1, why=None, department="Schools and teams": {
-        "key": f"{department.lower().replace(' ', '-')}|{name}", "night": "2026-12-12", "department": department,
-        "sentence": f"{name} holds.", "answer": answer, "count": count, "ids": [f"k {n}" for n in range(min(count or 0, 5))],
-        "why": why, "still": None, "nights": nights, "was": None, "checked_at": "2026-12-12T11:02:00+00:00"}
-    kept = [answer(n) for n in "abcdef"]
+    answer = lambda name, said="kept", count=0, nights=1, why=None, department="Schools and teams", screen=False: {
+        "key": f"{department.lower().replace(' ', '-')}|{name}", "night": "2026-12-11", "department": department,
+        "sentence": f"{name} holds.", "answer": said, "count": count, "ids": [f"k {n}" for n in range(min(count or 0, 5))],
+        "why": why, "still": None, "screen": screen, "nights": nights, "was": None, "checked_at": "2026-12-12T11:02:00+00:00"}
+    # As learned_since makes up a Promise that has no answer for the last night: not checked, no checked_at.
+    silent = lambda name, nights=1, **kw: {**answer(name, "not checked", None, nights, "no answer last night", **kw),
+                                           "checked_at": None}
+    walked = [answer(f"{n}-opens", screen=True) for n in ("town", "school", "map")]
+    kept = [answer(n) for n in "abcdef"] + walked[:1]  # six the Promise check answers, one the Screen walk does
     check(not any("Departments" in x for x in block(night, since, now)),
           "a database that keeps no answers yet (learned_since without `promises`): no Departments line")
     check(block({**night, "promises": []}, since, now)[1:3] == ["- Town data: 4 in, 3 fixed, 1 waiting, 0 Repeats",
-                                                              "- Departments: the Promise check did not run"],
-          f"a night with no answers: the Promise check did not run, said after the loops' lines "
+                                                              "- Departments: the Promise check and the Screen walk did not run"],
+          f"no Promise has an answer: neither the Promise check nor the Screen walk ran, said after the loops' lines "
           f"({block({**night, 'promises': []}, since, now)[1:3]})")
+    # A check that never ran is not checked, never kept and never left out (learning-loops 30): the Promises it
+    # answers are counted not checked, and the line says which script did not run.
+    departments_line = lambda answers: block({**night, "promises": answers}, since, now)[2:-1]
+    no_check = [silent(n) for n in "abcdef"] + walked
+    check(departments_line(no_check) == ["- Departments: 3 of 9 Promises kept, 0 broken, 6 not checked (the Promise check did not run)"],
+          f"the Screen walk kept its screens and the Promise check never ran: its six Promises are counted not checked "
+          f"and the line says it did not run, once ({departments_line(no_check)})")
+    no_walk = kept[:6] + [silent(a["key"].split("|")[1], screen=True) for a in walked]
+    check(departments_line(no_walk) == ["- Departments: 6 of 9 Promises kept, 0 broken, 3 not checked (the Screen walk did not run)"],
+          f"the Promise check answered and the Screen walk's answers never came: its screens are counted not checked "
+          f"({departments_line(no_walk)})")
+    check(departments_line(walked) == ["- Departments: 3 of 3 Promises kept, 0 broken, 0 not checked (the Promise check did not run)"]
+          and departments_line(kept[:6])[0].endswith("0 not checked (the Screen walk did not run)")
+          and departments_line(no_check[:6] + no_walk[6:])[0].endswith("9 not checked (the Promise check and the Screen walk did not run)"),
+          f"a first night with one script's answers only still says the other did not run ({departments_line(walked)})")
+    gone = kept + [silent("old-rule", nights=2)]
+    check(departments_line(gone) == ["- Departments: 7 of 8 Promises kept, 0 broken, 1 not checked",
+                                     "- Not checked: Schools and teams: old-rule holds. (no answer last night, night 2)"],
+          f"one Promise with no answer on a night its script ran (its file is gone) is counted and named not checked "
+          f"({departments_line(gone)})")
     check(block({**night, "promises": kept}, since, now)[2:4] == [
-        "- Departments: 6 of 6 Promises kept, 0 broken, 0 not checked", "- Waiting for your yes: Town data: Holiday hours posted as an Event"],
+        "- Departments: 7 of 7 Promises kept, 0 broken, 0 not checked", "- Waiting for your yes: Town data: Holiday hours posted as an Event"],
         f"every Promise kept: one line, before what waits ({block({**night, 'promises': kept}, since, now)[2:4]})")
     one_broken = kept + [answer("own-games", "broken", 50, nights=3)]
     check(block({**night, "promises": one_broken}, since, now)[2:4] == [
-        "- Departments: 6 of 7 Promises kept, 1 broken, 0 not checked",
+        "- Departments: 7 of 8 Promises kept, 1 broken, 0 not checked",
         "- Broken: Schools and teams: own-games holds. (50 break it, night 3)"],
         f"a broken Promise: counted, then named by its Department and its sentence, how many rows break it and which "
         f"night in a row this is ({block({**night, 'promises': one_broken}, since, now)[2:4]})")
     mixed = [answer("g", "not checked", None, why="42501: permission denied for function school_feed"),
              answer("few", "broken", 1), answer("chat-sends", "broken", 7, department="Friends and Chat"),
-             answer("h", "not checked", None, nights=2, why="the read took over 10 s")] + kept[:2]
+             answer("h", "not checked", None, nights=2, why="the read took over 10 s")] + kept[:2] + walked[:1]
     check(block({**night, "promises": mixed}, since, now)[2:7] == [
-        "- Departments: 2 of 6 Promises kept, 2 broken, 2 not checked",
+        "- Departments: 3 of 7 Promises kept, 2 broken, 2 not checked",
         "- Broken: Friends and Chat: chat-sends holds. (7 break it)",
         "- Broken: Schools and teams: few holds. (1 breaks it)",
         "- Not checked: Schools and teams: g holds. (42501: permission denied for function school_feed)",
@@ -227,10 +256,10 @@ def selftest():
         f"a Promise not checked is never counted kept and says why; the broken come first, the most rows first; a first "
         f"night says no night ({block({**night, 'promises': mixed}, since, now)[2:7]})")
     # A screen Promise (BP app learning-loops 35, the Screen walk): its broken line says where its still is.
-    screen = {**answer("school-page-opens", "broken", 1, nights=2), "sentence": "The school page opens and shows its games.",
+    screen = {**answer("school-page-opens", "broken", 1, nights=2, screen=True), "sentence": "The school page opens and shows its games.",
               "still": "docs/night/2026-12-29/screen-walk/school-page-opens.png"}
     check(block({**night, "promises": kept + [screen]}, since, now)[2:4] == [
-        "- Departments: 6 of 7 Promises kept, 1 broken, 0 not checked",
+        "- Departments: 7 of 8 Promises kept, 1 broken, 0 not checked",
         "- Broken: Schools and teams: The school page opens and shows its games. (the screen did not open, night 2; "
         "still: docs/night/2026-12-29/screen-walk/school-page-opens.png)"],
         f"a broken screen: named by its sentence, with its still's path and no row count "
@@ -246,9 +275,10 @@ def selftest():
                                    "sentence": "A school page shows only its own games.", "from": "school-feed 08",
                                    "check": "select id from public.teams, pg_sleep(12)", "bad": "insert into t values (1);"}],
                                  stopped, set())
-    as_kept = [{**a, "nights": 1, "was": "kept"} for a in slow]  # as private.keep_promise_answers keeps it
+    as_kept = [{**a, "nights": 1, "was": "kept", "screen": False, "checked_at": "2026-12-12T11:02:00+00:00"}
+               for a in slow] + walked[:1]  # as private.keep_promise_answers keeps it
     check(block({**night, "promises": as_kept}, since, now)[2:4] == [
-        "- Departments: 0 of 1 Promises kept, 0 broken, 1 not checked",
+        "- Departments: 1 of 2 Promises kept, 0 broken, 1 not checked",
         "- Not checked: Schools and teams: A school page shows only its own games. (the read took over 10 s)"],
         f"eval 4: a check made to time out reads not checked on the line, never kept "
         f"({block({**night, 'promises': as_kept}, since, now)[2:4]})")
@@ -264,7 +294,7 @@ def selftest():
               "loops": ["agents", "departments", "town_data"], "promises": kept}
     check(block(opened, since, now)[1:] == [
         "- Town data: 0 in, 0 fixed, 0 waiting, 0 Repeats", "- Department loop: 1 in, 2 fixed, 1 waiting, 0 Repeats",
-        "- Agents: 0 in, 0 fixed, 0 waiting, 0 Repeats", "- Departments: 6 of 6 Promises kept, 0 broken, 0 not checked",
+        "- Agents: 0 in, 0 fixed, 0 waiting, 0 Repeats", "- Departments: 7 of 7 Promises kept, 0 broken, 0 not checked",
         "- Opened Business pages: 6 Promises",
         "- Waiting for your yes: Department loop: Groups: not opened (its screens need a signed-in test account (the map, "
         "Not yet specified))"],
