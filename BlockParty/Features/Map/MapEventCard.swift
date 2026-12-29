@@ -35,7 +35,11 @@ struct MapEventCard: View {
     /// Directions' tap goes up with the Town feed's views (feed-learns 02).
     @Environment(\.feedViews) private var taps
 
-    @State private var pressed = false
+    /// The finger is down on the card itself. The system takes it back with the touch, so the card never stays sunk.
+    @GestureState private var pressed: Bool?
+    /// The heart and the X, and Directions, on the screen: a finger that lands there presses them, not the card.
+    @State private var buttonsFrame = CGRect.null
+    @State private var pillFrame = CGRect.null
     @State private var drag: CGFloat = 0
     @State private var scrolled: Int?
     @State private var heartTappedAt = 0
@@ -71,7 +75,7 @@ struct MapEventCard: View {
         .shadow(color: .black.opacity(0.16), radius: 16, x: 0, y: 6)
         .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         // Squishes the moment a finger lands, and follows a drag down to close.
-        .press(.squish, down: pressed)
+        .press(.squish, down: pressed == true)
         .offset(y: drag)
         .onTapGesture { onOpen(item) }
         .simultaneousGesture(touch)
@@ -158,6 +162,7 @@ struct MapEventCard: View {
             .accessibilityLabel("Close")
         }
         // The 32 pt circles sit 12 pt in; their 44 pt targets reach past them.
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { buttonsFrame = $0 }
         .padding(Self.circleInset - (44 - Self.circle) / 2)
     }
 
@@ -215,6 +220,8 @@ struct MapEventCard: View {
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.press(.squish))
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pillFrame = $0 }
+                    .onDisappear { pillFrame = .null }
                     .accessibilityHint("Opens in Maps")
                 }
             }
@@ -316,15 +323,19 @@ struct MapEventCard: View {
     /// Down: squish. A drag that goes down follows the finger (resisting upward) and, far
     /// or fast enough, closes the card; anything less springs back.
     private var touch: some Gesture {
-        DragGesture(minimumDistance: 0)
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($pressed) { v, down, _ in
+                let start = v.startLocation
+                down = down ?? !(buttonsFrame.contains(start) || pillFrame.contains(start))
+                // Paging its photos: the card lets go.
+                if abs(v.translation.width) > max(10, abs(v.translation.height)) { down = false }
+            }
             .onChanged { v in
-                if !pressed { pressed = true }
                 let dy = v.translation.height
                 guard abs(dy) > abs(v.translation.width) else { return }
                 drag = dy > 0 ? dy : -TodayBubbleRules.rubber(-dy)
             }
             .onEnded { v in
-                pressed = false
                 let flung = v.predictedEndTranslation.height > 180
                 // Closing leaves it where the finger let go, to slide on down from there.
                 if drag > 90 || (drag > 20 && flung) { return onClose() }

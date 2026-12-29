@@ -270,6 +270,7 @@ struct EditGroupSheet: View {
                         }
                         .contentShape(Rectangle())
                     }
+                    .buttonStyle(.press(.dim))
                     .accessibilityAddTraits(draft.eventsBy == option ? .isSelected : [])
                     if option == .picked, draft.eventsBy == .picked { pickedRow }
                 }
@@ -285,8 +286,9 @@ struct EditGroupSheet: View {
 
             Section {
                 Button(role: .destructive) { closing = true } label: {
-                    Text("Close group").frame(maxWidth: .infinity)
+                    Text("Close group").foregroundStyle(.red).frame(maxWidth: .infinity).contentShape(Rectangle())
                 }
+                .buttonStyle(.press(.dim))
                 .confirmationDialog("Close this group?", isPresented: $closing, titleVisibility: .visible) {
                     Button("Close group", role: .destructive) { Task { await close() } }
                 } message: {

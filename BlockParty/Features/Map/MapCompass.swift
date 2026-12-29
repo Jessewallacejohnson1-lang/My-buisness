@@ -82,7 +82,7 @@ struct MapCompass: View {
             .frame(width: 44, height: 44)
             .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(.squish))
         .opacity(isVisible ? 1 : 0)
         .scaleEffect(reduceMotion ? 1 : (isVisible ? 1 : 0.86))
         // Adaptive fade — 0.25s, scoped to the visibility flip so it never animates the needle's

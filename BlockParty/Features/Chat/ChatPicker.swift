@@ -410,6 +410,7 @@ struct SentPill: View {
                     .padding(.horizontal, Metric.padX)
                     .padding(.vertical, Metric.padY)
                     .background(Hue.surface, in: Capsule())
+                    .dimsWithPage(in: Capsule())
                     .shadow(color: .black.opacity(Metric.shadow), radius: Metric.shadowRadius, y: Metric.shadowY)
                     .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
             }

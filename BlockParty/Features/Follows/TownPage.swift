@@ -731,7 +731,7 @@ struct TownEventRow: View {
     var body: some View {
         // Opens its Event page, as a Town card does; the route Notifications uses, so an open from
         // here doesn't count toward the Town feed's popularity.
-        NavigationLink(value: NoticeEventRoute(item: Self.item(event, feed: feed.cards))) { row }
+        NavigationLink(value: NoticeEventRoute(item: Self.item(event, feed: feed.cards))) { row.contentShape(Rectangle()) }
             .buttonStyle(.press(.squish))
             // Seen on an Organizer's page counts for its Insights (business-accounts 10).
             .countsSeen(event.id, .event)

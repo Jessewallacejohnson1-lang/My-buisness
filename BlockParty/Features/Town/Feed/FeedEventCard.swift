@@ -813,7 +813,7 @@ struct TownCardHeart: View {
                 glass(hearted: hearted)
             }
         }
-        .buttonStyle(MenuPressStyle())
+        .buttonStyle(HeartPress(pill: pill))
         .turnBackShake(failures: failures, shakes: !reduceMotion && tappedAt != failures)
         .accessibilityLabel("Like, \(heart.count) likes")
         .accessibilityValue(hearted ? "Liked" : "Not liked")
@@ -884,10 +884,27 @@ struct MenuPressStyle: ButtonStyle {
     }
 }
 
+/// The heart's press: the •••'s disc round the round one; in a pill the whole pill sinks, as the buttons beside it.
+private struct HeartPress: ButtonStyle {
+    let pill: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if pill {
+            configuration.label.press(.squish, down: configuration.isPressed)
+        } else {
+            MenuPressStyle().makeBody(configuration: configuration)
+        }
+    }
+}
+
 /// The link draws nothing on press: a Town card holds still under a finger (BP app town-feed 86).
 struct FeedCardLinkStyle: ButtonStyle {
+    /// Ticks on touch-down, for a card that commits something.
+    var haptic = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .onChange(of: configuration.isPressed) { _, down in if haptic && down { Haptics.light() } }
     }
 }
 

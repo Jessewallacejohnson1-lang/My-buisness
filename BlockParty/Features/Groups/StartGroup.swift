@@ -326,8 +326,7 @@ struct StartGroupSheet: View {
             .frame(width: Metric.photo, height: Metric.photo)
             .contentShape(Circle())
         }
-        // A photo that opens something takes the Picture press (taste 2026-12-02); the empty circle squishes.
-        .buttonStyle(.press(image == nil ? .squish : .picture(corner: Metric.photo / 2)))
+        .buttonStyle(.press(.squish))
         .accessibilityLabel(image == nil ? "Add a photo" : "Change photo")
     }
 

@@ -1271,6 +1271,10 @@ struct EventPage: View {
                         .accessibilityElement(children: .combine)
                 }
                 EventSmallMap(item: item, shot: model.mapShot, tried: model.mapTried, weather: model.weather, corner: 0,
+                              cut: .init(topLeading: place == nil ? EventLook.musicCardCorner : 0,
+                                         bottomLeading: EventLook.musicCardCorner,
+                                         bottomTrailing: EventLook.musicCardCorner,
+                                         topTrailing: place == nil ? EventLook.musicCardCorner : 0),
                               height: EventLook.lumaMap, rim: false) {
                     openFullMap(at)
                 }
@@ -1287,7 +1291,7 @@ struct EventPage: View {
                     tapped(.map)
                     openURL(url)
                 } label: { rows.contentShape(Rectangle()) }
-                .buttonStyle(.press(.row))
+                .buttonStyle(.press(.softRow(white: true)))
                 .accessibilityHint("Opens in Maps")
             } else {
                 rows.accessibilityElement(children: .combine)

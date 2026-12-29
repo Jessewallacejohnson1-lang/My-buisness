@@ -825,41 +825,29 @@ struct TeamSeasonPage: View {
     }
 
     private func nextGame(_ next: TeamSeason.Next, _ season: TeamSeason) -> some View {
-        VStack(spacing: 0) {
+        Group {
             if let card = model.nextCard {
                 // The whole card opens the game; Attend stays its own button (Jesse's pick 1: the arrow goes).
-                NavigationLink(value: card) { matchup(next, season).contentShape(Rectangle()) }
-                    .buttonStyle(.press(.row))
-                    .accessibilityHint("Opens the game")
-                NextGameButtons(card: card)
-                    .padding(.horizontal, SchoolMetric.rowPad)
-                    .padding(.bottom, 10)
+                NextCard(card: card, hint: "Opens the game") { matchup(next, season) }
             } else {
-                matchup(next, season)
+                matchup(next, season).schoolCard()
             }
         }
         .accessibilityElement(children: .contain)
-        .schoolCard()
         .padding(.top, SchoolMetric.gap)
     }
 
     /// A meet sport's Next meet (the mock): the meet's flag, or a dual's other team, its name and time; the whole card
     /// opens its Event, with Attend under it, when the app has one.
     private func nextMeet(_ next: TeamSeason.Game) -> some View {
-        VStack(spacing: 0) {
+        Group {
             if let id = next.id, let card = model.cards[id] {
-                NavigationLink(value: card) { meetLine(next).contentShape(Rectangle()) }
-                    .buttonStyle(.press(.row))
-                    .accessibilityHint("Opens the meet")
-                NextGameButtons(card: card)
-                    .padding(.horizontal, SchoolMetric.rowPad)
-                    .padding(.bottom, 10)
+                NextCard(card: card, hint: "Opens the meet") { meetLine(next) }
             } else {
-                meetLine(next)
+                meetLine(next).schoolCard()
             }
         }
         .accessibilityElement(children: .contain)
-        .schoolCard()
         .padding(.top, SchoolMetric.gap)
     }
 
@@ -1119,6 +1107,27 @@ private struct QuietCard: View {
 }
 
 /// The next game's Going: a white pill as the mock drew it, see-through once you're going (the card opens the game).
+private struct NextCard<Face: View>: View {
+    let card: FeedCardItem
+    let hint: String
+    @ViewBuilder let face: Face
+    /// The card's own link is down: the card sinks whole, Attend with it.
+    @State private var pressed = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            NavigationLink(value: card) { face.contentShape(Rectangle()) }
+                .buttonStyle(PressReport(down: $pressed))
+                .accessibilityHint(hint)
+            NextGameButtons(card: card)
+                .padding(.horizontal, SchoolMetric.rowPad)
+                .padding(.bottom, 10)
+        }
+        .schoolCard()
+        .press(.squish, down: pressed)
+    }
+}
+
 private struct NextGameButtons: View {
     let card: FeedCardItem
     @Environment(RealLifeActions.self) private var actions

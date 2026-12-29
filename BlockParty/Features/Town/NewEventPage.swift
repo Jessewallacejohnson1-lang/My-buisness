@@ -179,7 +179,9 @@ struct NewEventPage: View {
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(spacing: 0) { content() }
-            .background(Hue.composerBox, in: RoundedRectangle(cornerRadius: NewEventPageMetric.cardCorner, style: .continuous))
+            .background(Hue.composerBox)
+            // Cut to its corners, so its last row's shade is too.
+            .clipShape(RoundedRectangle(cornerRadius: NewEventPageMetric.cardCorner, style: .continuous))
     }
 
     /// Apple's opaque separator, in from the left as Settings' are.
