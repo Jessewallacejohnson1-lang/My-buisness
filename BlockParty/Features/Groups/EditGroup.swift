@@ -311,7 +311,7 @@ struct EditGroupSheet: View {
     private func opens(_ route: Route, @ViewBuilder row: () -> some View) -> some View {
         Button { path.append(route) } label: {
             HStack(spacing: Metric.arrowGap) {
-                row()
+                row().frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.forward")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color(.tertiaryLabel))
