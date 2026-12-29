@@ -46,7 +46,7 @@ final class POILogoCache: ObservableObject {
 
     /// What a view has asked for since the app last left the screen. Not published: `body` writes it.
     private var used: Set<URL> = []
-    /// What leaving let go: a view asking again reads it back from disk.
+    /// What leaving let go, read back from disk on coming back, or sooner by a view that asks.
     private var dropped: Set<URL> = []
 
     /// Leaving, every logo no view asked for lets go: the whole of Search's roster sits here from
@@ -57,6 +57,18 @@ final class POILogoCache: ObservableObject {
         ) { _ in
             MainActor.assumeIsolated { POILogoCache.shared.wentAway() }
         }
+        _ = NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { POILogoCache.shared.cameBack() }
+        }
+    }
+
+    /// Back, what leaving let go is read from disk again, as at launch: a page of logos opened next
+    /// (Search's Businesses) then shows whole, not as skeletons (BP app business-page-clean).
+    private func cameBack() {
+        prefetch(Array(dropped))
+        dropped = []
     }
 
     private func wentAway() {
