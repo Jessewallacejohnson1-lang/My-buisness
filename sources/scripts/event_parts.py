@@ -302,6 +302,12 @@ def raw_page(url):
     return run.fetch(url)[1]
 
 
+def plain(url):
+    """A page's address without http(s), www and a last "/": one page however its link was saved. What follows "?" stays:
+    stjosephmn.gov/Calendar.aspx?EID=2283 and ?EID=2103 are two Events' own pages."""
+    return re.sub(r"^https?://(www\.)?", "", (url or "").lower()).rstrip("/")
+
+
 LINK = re.compile(r"""(?is)<a\b[^>]*?\bhref\s*=\s*["']([^"'#]+)[^>]*>(.*?)</a>""")
 
 
@@ -310,20 +316,20 @@ def own_page(raw, url, title):
     Event's title, to another page of that site. ccsprek12.org/events' row for SJCS Christmas Program gave "1:00 PM
     8:00 PM"; "Two Programs: 1:00 PM and 6:00 PM" was on /events/sjcs-christmas-program (BP app event-schedule 04, parts
     from detail pages). Two rows of one title to two pages, or no such row: None, never a guess."""
-    want, here = words(title), url.split("?")[0].rstrip("/")
+    want = words(title)
     to = {urllib.parse.urljoin(url, html.unescape(href).strip()) for href, text in LINK.findall(raw or "")
-          if want and words(html.unescape(re.sub(r"(?s)<[^>]+>", " ", text))) == want}
-    to = {u for u in to if site(u) == site(url) and u.split("?")[0].rstrip("/") != here}
+          if want and words(run.to_text(text)) == want}
+    to = {u for u in to if site(u) == site(url) and plain(u) != plain(url)}
     return to.pop() if len(to) == 1 else None
 
 
 def is_its_page(text, event):
     """Whether the page a row linked to is this Event's: it names the Event and one of its days, in its year when the
-    page names years. A list page keeps old rows too (milkandhoneyciders.com/events: "Yule Burn" of January 2025 beside
+    page's dates name years (a footer's "© 2024" or a phone number is no date). A list page keeps old rows too (milkandhoneyciders.com/events: "Yule Burn" of January 2025 beside
     2027's), and last year's page gives last year's times."""
     first, last = event["starts"].date(), (event["ends"] - timedelta(microseconds=1)).date()
     days = {((first + timedelta(i)).month, (first + timedelta(i)).day) for i in range(max(0, (last - first).days) + 1)}
-    years = set(re.findall(r"\b20\d\d\b", text))
+    years = {y for line in text.splitlines() if DATE.search(line) for y in re.findall(r"\b20\d\d\b", line)}
     return bool(naming(text, event["title"]).strip() and days & days_in(text)
                 and (not years or {str(first.year), str(last.year)} & years))
 
@@ -370,8 +376,7 @@ def pages_of(db, events, read=polite, minutes=FETCH_MINUTES, posts=(), raw=raw_p
     hosts = ",".join(sorted({e["place_entry_id"] for e in events if e.get("place_entry_id")})) or "none"
     hosted = db.rest("GET", f"sources?select=entry_id,url&entry_id=in.({hosts})&status=eq.active&method=eq.fetch") or []
     fetched, linked, out = {}, {}, {}
-    shared = {u for u in (e.get("source_url") for e in events) if u
-              and sum(u == x.get("source_url") for x in events) > 1}
+    links = [plain(e.get("source_url")) for e in events]
     for e in events:
         mine = [m for m in mentioned if m["event_id"] == e["id"]]
         placed = [h["url"] for h in hosted if h["entry_id"] == e.get("place_entry_id")]
@@ -391,9 +396,9 @@ def pages_of(db, events, read=polite, minutes=FETCH_MINUTES, posts=(), raw=raw_p
             text = passages(text, e["title"]) if text else ""
             if text.strip():
                 got.append({"url": u, "text": text, "elsewhere": away and u not in ours})
-            if u == own and text and not SOCIAL.search(u) and (u in placed or u in shared):
+            if u == own and text and not SOCIAL.search(u) and (plain(u) in map(plain, placed) or links.count(plain(u)) > 1):
                 row = own_page(once(u, linked, raw), u, e["title"])
-                text = once(row, fetched, read) if row and row not in urls else ""
+                text = once(row, fetched, read) if row and plain(row) not in map(plain, filter(None, urls)) else ""
                 if is_its_page(text, e):
                     got.append({"url": row, "text": passages(text, e["title"]), "elsewhere": False, "own": True})
         out[e["id"]] = got
@@ -1613,6 +1618,13 @@ def selftest():
         ok("1 with a time besides" in out.getvalue(),
            f"a row's page for another year's Event of that title is left out, its times with it: {out.getvalue()}")
         day = dict(sjcs, starts=datetime(2026, 12, 16, 13), ends=datetime(2026, 12, 16, 20))
+        ok(is_its_page("SJCS Christmas Program\nDecember 16\n1:00 PM and 6:00 PM\n© Copyright 2024\n320-258-2011", day)
+           and not is_its_page("SJCS Christmas Program\nDecember 16, 2025\n1:00 PM\n© 2026", day),
+           "the year is read where the page gives a date: a footer's year or a phone number is none")
+        ok(own_page(calendar, "https://www.ccsprek12.org/events/", "SJCS Christmas Program")
+           == "https://www.ccsprek12.org/events/sjcs-christmas-program" and plain("https://www.ccsprek12.org/events/") == plain(listing)
+           and plain("https://x.gov/Calendar.aspx?EID=1") != plain("https://x.gov/Calendar.aspx?EID=2"),
+           "a list page saved with www or a last / is the same page; two Events' pages that differ after ? are two")
         ok(is_its_page(texts[listing + "/sjcs-christmas-program"], day) and not is_its_page("Donate Now\nOffice Hours: 8am-4pm", day)
            and not is_its_page("SJCS Christmas Program\nThursday, December 17\n1:00 PM and 6:00 PM", day)
            and is_its_page("SJCS Christmas Program, Dec. 16: 1:00 PM and 6:00 PM", day),
