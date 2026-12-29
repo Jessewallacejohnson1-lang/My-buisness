@@ -1067,6 +1067,9 @@ NEARBY = {
     "Whitney Recreation Center": ("St. Cloud", None),
     "Whitney Sports Complex": ("St. Cloud", None),
 }
+# A venue the league renamed, read as the name its listed games hold: a new name alone reads as a move, and one NEARBY
+# lacks as a game called off (2026-12-29: 8 home games at the MAC).
+RENAMED = {"Municipal Athletic Complex (MAC)": "Municipal Athletic Complex"}
 NOT_GAMES = re.compile(r"^(music|robotics|speech|visual arts|one act play|debate|cheerleading|clay target)", re.I)
 ONE_GENDER = {"Volleyball", "Gymnastics", "Softball"}
 SPORT_WORDS = {"Cross Country Running": "Cross Country", "Swimming and Diving": "Swim",
@@ -1127,6 +1130,7 @@ def league_listings(rows, sports, entry, src, today):
     it keeps its id when it moves to another day."""
     out, met = [], {}
     team = src.get("team") or entry["_name"]
+    venue = lambda r: RENAMED.get((r.get("location") or "").strip(), (r.get("location") or "").strip())
     for r in sorted(rows, key=lambda r: (datetime.strptime(r["event_date"], "%m/%d/%Y"), r["event_time"])):
         a = r["mshsl_activity_id"]
         if a not in sports:
@@ -1143,7 +1147,7 @@ def league_listings(rows, sports, entry, src, today):
         family, words, *_ = sports[a]
         out.append({"lister": entry["_name"], "school": src.get("team"), "page": src["url"], "activity": a, "family": family,
                     "sport": words, "day": day, "time": r["event_time"].strip(), "team": mine,
-                    "opponent": other, "named": named, "venue": (r.get("location") or "").strip(), "n": n})
+                    "opponent": other, "named": named, "venue": venue(r), "n": n})
     return out
 
 
@@ -2769,6 +2773,15 @@ def t_league_conference_meet():
     assert [(i["title"], i["source_name"], "game" in i) for i in got] == [
         ("CLC Dance Team", "Tech High School", False)], got
 
+def t_league_renamed_venue():
+    """The league's new name for the MAC is the same arena: its games stay on the schedule, at the place line they have."""
+    sports = {132: ("Hockey", "Boys Hockey")}
+    row = {"mshsl_activity_id": 132, "event_date": "10/20/2026", "event_time": "7:00 PM", "school_name": "St. Cloud",
+           "opponent": "Anoka", "location": "Municipal Athletic Complex (MAC)"}
+    got = games(league_listings([row], sports, {"_name": "Apollo High School"}, {"url": "u", "team": "St. Cloud Apollo"}, LEAGUE_DAY), LEAGUE_DAY)[0]
+    assert [(i["title"], i["place"], i["town"]) for i in got] == [("St. Cloud Boys Hockey vs Anoka", "Municipal Athletic Complex", "St. Cloud")], got
+
+
 def t_league_undecided_opponent():
     """"St. Cloud Apollo OR Little Falls" is a bracket not played out yet: the game waits, and makes
     no team (Jesse, 2026-10-26)."""
@@ -3817,7 +3830,7 @@ def t_town_teams():
 
 
 TESTS = [t_a_game_is_its_own_schools, t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
-         t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
+         t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_renamed_venue, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
          t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
          t_bound_two_varsity_games_one_day,
          t_league_collegeville_and_rocori_gyms, t_a_games_title_names_both_teams, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
