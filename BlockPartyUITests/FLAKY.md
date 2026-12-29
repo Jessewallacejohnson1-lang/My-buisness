@@ -31,11 +31,7 @@ flake moves to Fixed, dated, and stays there.
 - 2026-12-26 · `EventCardPhotoTapTests.testAHeldCardOpensItsMenuAndItsButtonsKeepTheirTaps` · red, then green on its
   second try on GitHub (run 52033936303, BP app codebase-health-5 08's Ship, which changed no Town card) · cause not
   found
-- 2026-12-25 · `EventCalendarPageTests.testTheCalendarsButtonsAnswer` · red, then green on its second try in
-  `xc.sh test` on the Mac (BP app break-it 22's Ship after merging main 05b5371; the change is the Friends Contacts
-  page, no Calendar code; load over 30, other chats building beside it) · cause not found
-- 2026-12-25 · `AtNamesUITests.testTypingAtShowsTheRowAndAPickWritesTheName`,
-  `CodeBoxPasteUITests.testTapOnTheOpenBoxPastesTheCode` and
+- 2026-12-25 · `CodeBoxPasteUITests.testTapOnTheOpenBoxPastesTheCode` and
   `EventCardPhotoTapTests.testAHeldCardOpensItsMenuAndItsButtonsKeepTheirTaps` · each red, then green on its second try
   in one `xc.sh test` on the Mac (BP app break-it 22's run, which changed only the Friends Contacts page; load 150 to
   230 from other chats' builds) · cause not found
@@ -148,6 +144,15 @@ flake moves to Fixed, dated, and stays there.
 
 ## Fixed
 
+- 2026-12-29 · `EventCalendarPageTests.testTheCalendarsButtonsAnswer` ("Failed to determine hittability of "Event
+  calendar" Button: Activation point invalid", both tries on GitHub, run 52548605514; once on the Mac 2026-12-25) ·
+  Town's copy of the button stands off screen while Search shows, and XCUITest sometimes throws when asked `isHittable`
+  of it · `onScreen(in:)` (`OnScreen.swift`) asks only the copies whose middle is in the window, shared with
+  `FriendsTabTurnsUITests` · 20 of 20 on the Mac · fix in this commit
+- 2026-12-29 · `AtNamesUITests.testTypingAtShowsTheRowAndAPickWritesTheName` ("Pi @Dale Brunner" on GitHub, run
+  52548605514; "Pith @Dale Brunner" at fa713b4a; once on the Mac 2026-12-25) · only "dal" was typed a key at a time, the
+  words before it still in one burst, and letters were lost · every letter is typed a key at a time · 20 of 20 on the
+  Mac · fix in this commit
 - 2026-12-21 · `NewsPostPillUITests.testATapOnThePhotoStillOpensThePhotos` · red 2 of its first 15 GitHub runs on
   main (042c2ac, 8846c99; both green on the next run): "a tap on the photo didn't open the photos" · cause: the
   `-feed-scrolled-y 1150` launch jump sometimes does nothing (the photo at y 1337, exactly 1150 pt below where it lands,
