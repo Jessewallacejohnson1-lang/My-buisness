@@ -60,7 +60,8 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             places busy with Events in the last 60 days that have no watched page of their own, a `venue_only` entry
             aside (busy_lines; BP app watch-every-place 28). The own page of each Event showing in the
             Town feed is read for sign-ups that filled, closed or opened again (signups.py; BP app watch-every-place 49), and
-            each tournament's own page for its games' starts and places (tournaments.py; watch-every-place 68). Each final that
+            each tournament's own page for its games' starts and places, and an Event for each of its sites in town
+            (tournaments.py; watch-every-place 68, 74). Each final that
             differs from a school's own schedule is a line, no score changed (team_seasons.final_lines; BP app team-pages 12). On Sundays it reads each school's club
             page for its clubs' meeting times, a line per change (meeting_times.sunday; BP app nothing-scheduled 05),
             and ends with how many things with nothing scheduled are due for a walk (nothing_scheduled.due_line; BP app

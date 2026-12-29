@@ -374,6 +374,10 @@ rewrite a rule's line when Jesse changes it.
   Apollo on the organizer's). The town file's `tournaments` names each page; `scripts/tournaments.py` reads it every morning,
   fixes through the one time rule above, and names a game of a team with a page in the app that the app lacks as a
   "Missing date" line. A host's own post still wins over the page.
+- 2026-12-29 — **A tournament held in St. Joseph or Collegeville is one Event for everyone at each site there, even with no
+  local team playing** (Jesse's "Yes", on the Granite City Classic; BP app watch-every-place 74). The sites are the town file's `here`;
+  `tournaments.py` makes the Event through `write_judged`, from the first game's start to the last day, with no teams. Its games
+  between two teams from away stay out. A site in another town makes none.
 - 2026-12-21 — **Two separate checks agree through one module**, `scripts/two_checks.py` (BP app agent-architecture
   C), by one of three rules: `both` (each says yes or agree; anything else is no), `lower` (each gives a level, the
   lowest counts) and `same` (each gives a value; only one they all give counts). A check down means no verdict, the
