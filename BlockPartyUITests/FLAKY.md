@@ -10,6 +10,9 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-29 · `SmallCardsTests.testALogoThatFailedIsReadAgainWhenTheCardComesBack` ("the circle asks for nothing": 3
+  asks, not 0) · red, then green on its second try in one `xc.sh test` on the Mac (BP app area-news 11, which adds a
+  list to a Newsroom's page, no logo code); green first time in the full run an hour before · cause not found
 - 2026-12-28 · `LaunchBallTests.testTownIsThereAndTappableAfterTheLaunch` ("Town's card didn't open after the launch",
   both tries) and `EventCardPhotoTapTests.testASidewaysSwipeOnTheCardOpensNothing` (red, then green on its second try) ·
   in one `xc.sh test` on the Mac that ended at load 79 (BP app town-feed 103, which changes only what stands in for a

@@ -368,7 +368,7 @@ final class Opener {
         push(page)
     }
 
-    /// A Place's page slides in with everything on it at once (Jesse, 2026-12-09): its cover photo and its Events
+    /// A Place's page slides in with everything on it at once (Jesse, 2026-12-09): its cover photo, News and Events
     /// are read first, for at most `placeWait`, while the tapped thing shows its press. Already read, it pushes now.
     private func openWhole(_ item: SearchItem) -> Task<Void, Never>? {
         let route = PlaceRoute(item: item)
@@ -399,8 +399,8 @@ final class Opener {
 
     private func placeIsDrawn(_ item: SearchItem) -> Bool {
         let photo = item.photos.first.map { FeedCardImageLoader.shared.largest(for: $0.url) != nil } ?? true
-        let events = item.entryId.map { calendar.placeEventIDs[$0] != nil } ?? true
-        return photo && events
+        let lists = item.entryId.map { calendar.placeEventIDs[$0] != nil && calendar.latestNews[.place($0)] != nil } ?? true
+        return photo && lists
     }
 
     private func readPlaceAhead(_ item: SearchItem) async {

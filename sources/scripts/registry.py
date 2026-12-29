@@ -145,6 +145,8 @@ def validate(entries):
                             f"with method {s.get('method')!r} — nothing to read there")
             if not s.get("method"):
                 errs.append(f"{where} source[{i}]: method required")
+            if "coops" in s and not (isinstance(s["coops"], list) and all(isinstance(c, str) for c in s["coops"])):
+                errs.append(f"{where} source[{i}]: coops must be a list of team names")
             for key in ("method", "trust", "kind"):
                 if key in s and s[key] not in ENUMS[key]:
                     errs.append(f"{where} source[{i}]: bad {key} {s[key]!r}")

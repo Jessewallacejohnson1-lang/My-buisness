@@ -36,7 +36,7 @@ THE JUDGED ITEM: the contract the judge (ticket 05) produces, one JSON object pe
   town         the town it happens in ("St. Joseph", "Collegeville", "St. Cloud")
   area         "town" (St. Joseph's ZIP codes) | "campus" (any CSB/SJU event, Collegeville and
                athletics included) | "game" (a high school game played within 20 miles of St.
-               Joseph) | "announced" (posted by a St. Joseph source: the City, its schools and
+               Joseph; one with no team of ours in it is skipped: event_of, FROM_AWAY) | "announced" (posted by a St. Joseph source: the City, its schools and
                colleges, or an approved place, wherever it happens; Jesse, 2026-10-14) |
                "outside" (anything else; skipped) | "area" (a news outlet's story from another town within
                the town file's area_miles, or about an area that holds the Town: Area news, BP app area-news 02)
@@ -226,7 +226,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from read_events import BOUND_GENERIC, LOCAL, SCHOOL_KIND, clock
+from read_events import BOUND_GENERIC, LOCAL, SCHOOL_KIND, clock, ours
 from db import DbError
 from run import Supabase
 from towns import TOWNS, DEFAULT, lookup
@@ -1231,6 +1231,9 @@ def places():
     return _PLACES
 
 
+FROM_AWAY = "no team from here: "  # how a skipped game's reason starts; the morning report counts and names them
+
+
 def event_of(it, today, interests, home, notes, titles=None, teams=None, made=None):
     try:
         day, at = when(it.get("start") or "", it.get("all_day"))
@@ -1265,6 +1268,12 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
     place = without_town_start(it.get("place"), it.get("town") or home)
     title, place = own_day(tidy_title(it["title"], it["source_name"], event=not is_game(it)), day), tidy_place(place, home)
     title = (titles or {}).get(title, title)
+    # A game goes in only when a school or club we cover plays in it, whichever source lists it (Jesse, 2026-12-29, BP app
+    # watch-every-place 77): one the registry reads, or a team with a page in the app.
+    game = game_of(it, title)
+    if game and not ours([team_name(t) for t in game["teams"]]) and not any(
+            f and f[0] in getattr(teams, "local", ()) for f in (team_of(t, teams or {}, False, {}) for t in game["teams"])):
+        return None, f"{FROM_AWAY}{title}, {day:%b} {day.day}"
     # The judge once read Sunny Mary Meadow's "Market at the Meadow" as its own place (BP app backlog 66). A place line
     # of the title's words only, naming no Place but the poster's own, is no place: a re-read keeps the stored one, a
     # new Event is its poster's.
@@ -1314,7 +1323,6 @@ def event_of(it, today, interests, home, notes, titles=None, teams=None, made=No
            # The places it was made with (town-feed 58): social.collabs, never the host's own, 2 at most.
            "collab_entry_ids": [c for c in it.get("collabs") or [] if isinstance(c, str) and c][:2],
            "source_words": it.get("source_words") if isinstance(it.get("source_words"), str) else None}
-    game = game_of(it, title)
     if game:
         # A name from a schedule can make a team; the judge's stays a normal card until someone adds it.
         may_make = str(it.get("source_uid") or "").startswith(("mshsl:", "bound:")) or row["source_name"] in CAMPUS_CALENDARS
@@ -3441,6 +3449,28 @@ def t_places_by_the_names_their_hosts_use():
         assert place_of(line, poster) == (entry, True), (line, place_of(line, poster))
 
 
+def t_a_game_has_a_team_from_here():
+    """A game goes in only when a school or club we cover plays in it, whichever source lists it (Jesse, 2026-12-29, BP app
+    watch-every-place 77). One taken out stays out, a new start on it included; a co-op's game stays."""
+    def g(a, b, place="Sartell High School", uid="mshsl:121:x:1", **kw):
+        return item(title=f"{a} Girls Basketball vs {b}", place=place, area="game", interest="watch_sports", town="Sartell", end=None,
+                    source_name="Sartell High School", source_uid=uid, game={"sport": "Girls Basketball", "teams": [a, b]}, **kw)
+    r = run([g("Spring Lake Park", "Duluth East"), g("Dawson-Boyd", "Hope Academy", uid="bound:h1"),
+             g("Albany", "Goodhue", uid="mshsl:121:y:1"), g("River Lakes", "Bemidji", uid="bound:h2"),
+             item(title="SJU Soccer vs Carleton", place="Haws Field", town="Collegeville", area="campus", source_name="SJU Athletics")])
+    assert [o[0] for o in r["outcomes"]] == ["skipped", "skipped", "published", "published", "published"], r["outcomes"]
+    assert r["outcomes"][0][1] == f"{FROM_AWAY}Spring Lake Park Girls Basketball vs Duluth East, Oct 24", r["outcomes"][0]
+    out = listed(title="Spring Lake Park Girls Basketball vs Duluth East", event_date="2026-10-24", start_time="4 PM", location="Sartell High School",
+                 source_name="Sartell High School", source_uid="mshsl:121:x:1", status="rejected", review_reason="other",
+                 sport="Girls Basketball", team_ids=["spring-lake-park", "duluth-east"])
+    again = run([g("Spring Lake Park", "Duluth East", start="2026-10-24T18:00:00-05:00")], [out])
+    assert again["events"] == [] and not again["cancelled"] and not any(payloads(again).values()), "taken out stays out, not back to Review"
+    page = Known({"granite-city": "granite-city"})
+    page.local = frozenset({"granite-city"})
+    local = plan([g("Granite City", "Duluth East")], [], TODAY, INTERESTS, teams=page)
+    assert outcome(local, 0) == "published", "a team with a page in the app counts too"
+
+
 def t_misread_comes_back():
     """Like read_events: a decline for a misread goes back to Review when the source changes it."""
     base = dict(title="Plant Bingo", event_date="2026-10-23", start_time="4 PM", location="Milk & Honey Ciders",
@@ -4113,15 +4143,15 @@ def t_teams_from_their_names():
     wrote it, once, and is reported (Jesse, 2026-11-05), and a cut-off or placeholder name makes none."""
     teams = {"kennedy": "kennedy", "kennedy-community-ms": "kennedy", "stride-academy": "stride-academy",
              "saint-johns": "saint-johns", "carleton": "carleton", "willmar": "willmar",
-             "north-junior-high": "north-junior-high"}
+             "north-junior-high": "north-junior-high", "sartell": "sartell"}
     g = lambda title, names, uid="": item(
         title=title, place="Kennedy Community School", area="game", source_name="Kennedy Community School",
         source_uid=uid, interest="watch_sports", game={"sport": "Girls Basketball", "teams": names})
     r = plan([g("Kennedy Girls Basketball vs Stride Academy", ["Kennedy Community MS (Middle", "Stride Academy"]),
               g("Kennedy Girls Basketball vs Holdingford", ["Kennedy", "Holdingford"]),
               g("Kennedy Girls Basketball vs Breck", ["Kennedy", "Breck School"], "bound:a"),
-              g("Stride Girls Basketball vs Breck", ["Stride Academy", "Breck"], "mshsl:1:b"),
-              g("Stride Girls Basketball vs Breck School", ["Stride Academy", "Breck School"], "bound:b2"),
+              g("Sartell Girls Basketball vs Breck", ["Sartell", "Breck"], "mshsl:1:b"),
+              g("Sartell Girls Basketball vs Breck School", ["Sartell", "Breck School"], "bound:b2"),
               g("Kennedy Girls Basketball vs Willmar", ["Kennedy", "Willmar MS"], "bound:c"),
               g("Kennedy Girls Basketball vs North", ["Kennedy", "North Junior High"], "bound:d"),
               g("Kennedy Girls Basketball vs West", ["Kennedy", "West Junior High"], "bound:e"),
@@ -4139,8 +4169,8 @@ def t_teams_from_their_names():
     assert [n for n in r["notes"] if n.startswith("who is this: 'Holdingford'")], r["notes"]
     breck = rows["Kennedy Girls Basketball vs Breck"]
     assert breck["team_ids"] == ["kennedy", "breck"] and breck["team_names"] == ["Kennedy", "Breck"], "its kind off"
-    assert rows["Stride Girls Basketball vs Breck"]["team_ids"] == ["stride-academy", "breck"], "the next spelling finds it"
-    assert rows["Stride Girls Basketball vs Breck School"]["team_names"] == ["Stride Academy", "Breck"], "one name each run"
+    assert rows["Sartell Girls Basketball vs Breck"]["team_ids"] == ["sartell", "breck"], "the next spelling finds it"
+    assert rows["Sartell Girls Basketball vs Breck School"]["team_names"] == ["Sartell", "Breck"], "one name each run"
     assert sum(n.startswith("new team: 'Breck'") for n in r["notes"]) == 1, "reported once"
     assert rows["Kennedy Girls Basketball vs Willmar"]["team_ids"] == ["kennedy", "willmar"], "a school's kind folds"
     assert rows["Kennedy Girls Basketball vs North"]["team_ids"] == ["kennedy", "north-junior-high"], "its own name wins"
@@ -5107,7 +5137,7 @@ TESTS = [t_school_only_event_goes_to_its_followers, t_a_news_still_showing_is_as
          t_two_hosts_maybe_the_same, t_title_names_other_host, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_newsroom_marked_from_the_registry, t_area_news, t_game_story_teams, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
-         t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_place_is_not_its_title, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_post_link_known_after_its_week, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
+         t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_place_is_not_its_title, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_post_link_known_after_its_week, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_a_game_has_a_team_from_here, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
          t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one,
          t_long_titles_shortened_and_kept, t_news_titles_fit_their_two_lines, t_short_levels_kept_apart, t_one_host_listed_twice,
