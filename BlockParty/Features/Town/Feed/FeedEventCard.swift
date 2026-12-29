@@ -886,8 +886,12 @@ struct MenuPressStyle: ButtonStyle {
 
 /// The link draws nothing on press: a Town card holds still under a finger (BP app town-feed 86).
 struct FeedCardLinkStyle: ButtonStyle {
+    /// Ticks on touch-down, for a card that commits something.
+    var haptic = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .onChange(of: configuration.isPressed) { _, down in if haptic && down { Haptics.light() } }
     }
 }
 

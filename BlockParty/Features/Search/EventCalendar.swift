@@ -786,17 +786,19 @@ struct CalendarRow: View {
     @Environment(RealLifeActions.self) private var actions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var heartTappedAt = 0
+    /// The row's link is down: the shade runs under the heart too.
+    @State private var pressed = false
 
     var body: some View {
         HStack(spacing: 0) {
             NavigationLink(value: event.item) { label }
-            // A row with no photo keeps the row's shade (framed-card 04).
-            .buttonStyle(.press(event.photo != nil ? .picture(corner: 0) : .row))
+            .buttonStyle(PressReport(down: $pressed))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(event.item.title), \(time ?? event.startSpoken(now: now))")
             heart
                 .padding(.trailing, trail)
         }
+        .press(.row, down: pressed)
         // Seen here counts for its Insights (business-accounts 10): the Event calendar and a Place page's month.
         .countsSeen(event.item.id, .event)
     }

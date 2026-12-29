@@ -55,6 +55,9 @@ nonisolated enum Press: Equatable {
     case dim
     /// A list row darkens a touch under the finger.
     case row
+    /// The row's shade for a row inset from the screen's sides: round corners, a little past its words and picture,
+    /// so it never reads as a box drawn tight round them. `white` on a dark page, where the ink's shade can't show.
+    case softRow(white: Bool = false)
     /// The Picture press (GLOSSARY): the button keeps its size, its picture (`pictureGrows`) grows in its frame, and
     /// everything else on the screen dims, the dim cut to the button's `corner`.
     case picture(corner: CGFloat)
@@ -84,6 +87,9 @@ nonisolated enum Press: Equatable {
 
     static let dimmed: Double = 0.45
     static let rowShade: Double = 0.05
+    /// Guessed: the white that reads on a dark Event page as `rowShade` does on paper.
+    static let rowShadeWhite: Double = 0.10
+    static let rowReach = CGSize(width: 8, height: 6)
 }
 
 extension View {
@@ -114,6 +120,13 @@ private struct PressEffect: ViewModifier {
             content.opacity(down ? Press.dimmed : 1)
         case .row:
             content.background(Hue.ink.opacity(down ? Press.rowShade : 0))
+        case .softRow(let white):
+            content.background {
+                RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+                    .fill(white ? Color.white.opacity(down ? Press.rowShadeWhite : 0) : Hue.ink.opacity(down ? Press.rowShade : 0))
+                    .padding(.horizontal, -Press.rowReach.width)
+                    .padding(.vertical, -Press.rowReach.height)
+            }
         case .picture(let corner):
             content
                 .environment(\.picturePressed, down)
@@ -133,6 +146,16 @@ struct PressStyle: ButtonStyle {
         configuration.label
             .press(press, down: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, down in if haptic && down { Haptics.light() } }
+    }
+}
+
+/// Draws nothing itself: it says when the finger is down, for a card whose button is one part of it and whose press
+/// moves the whole (`press(_:down:)` on the card).
+struct PressReport: ButtonStyle {
+    @Binding var down: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.onChange(of: configuration.isPressed) { _, isPressed in down = isPressed }
     }
 }
 

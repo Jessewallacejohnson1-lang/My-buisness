@@ -144,6 +144,8 @@ struct SJMapView: View {
             .background { SwipeBack().frame(width: 0, height: 0) }
             .navigationDestination(for: FeedCardItem.self) {
                 EventPage(item: $0, goingChat: false).environment(\.viewOnMap, backToMap)
+                    // The map's own stack: no `ShellPage` dims for it.
+                    .picturePressDim()
             }
         }
         // Pulled by its top strip, the map follows the finger down and shrinks over Search, as the approved mock did:

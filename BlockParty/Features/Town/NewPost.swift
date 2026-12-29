@@ -1001,7 +1001,8 @@ struct PostingPostCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.press(.squish, haptic: notPosted))
+        // A Town card holds still under a finger (town-feed 86).
+        .buttonStyle(FeedCardLinkStyle(haptic: notPosted))
         .disabled(!notPosted)
         .accessibilityElement(children: .combine)
         .accessibilityHint(notPosted ? "Opens your post again with why" : "")

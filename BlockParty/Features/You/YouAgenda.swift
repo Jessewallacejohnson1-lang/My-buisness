@@ -528,13 +528,15 @@ private struct AgendaSuggestion: View {
     let open: (FeedCardItem) -> Void
     @Environment(RealLifeActions.self) private var actions
     @State private var attendWidth: CGFloat = 0
+    /// The card's own button is down: the card moves with Attend on it.
+    @State private var pressed = false
 
     var body: some View {
         Button { open(event.item) } label: {
             AgendaCard(event: event, now: now, withDay: false, friends: [], open: false,
                        tag: tomorrow ? "Tomorrow" : nil, room: attendWidth + AgendaMetric.textGap)
         }
-        .buttonStyle(.press(AgendaCard.press(event)))
+        .buttonStyle(PressReport(down: $pressed))
         .overlay(alignment: .trailing) {
             if let words = actions.rsvp(event.item) {
                 AttendPill(item: event.item, words: words, onInvite: { ShareCenter.shared.present(.event(event.item)) },
@@ -543,6 +545,7 @@ private struct AgendaSuggestion: View {
                     .padding(.trailing, AgendaMetric.textGap - AgendaMetric.photoInset)
             }
         }
+        .press(AgendaCard.press(event), down: pressed)
     }
 }
 

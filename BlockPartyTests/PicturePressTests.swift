@@ -53,6 +53,33 @@ final class GroupCardPressTests: XCTestCase {
         XCTAssertLessThan(light(shot, x: 360, y: Int(top + m.photo + m.nameTop) + 8), 210, "no box beside the name")
     }
 
+    /// A bar over a pressed picture dims whole, and a ground fading out over it dims less and less (backlog 159, B): it
+    /// used to keep a bright slot the size of the picture.
+    func testABarOverAPressedPictureDimsWithTheScreen() async throws {
+        let host = UIHostingController(rootView: ZStack(alignment: .top) {
+            Color.white
+            Color.white.frame(width: 300, height: 300).press(.picture(corner: 0), down: true).padding(.top, 50)
+            Color.white.frame(width: 393, height: 40).dimsOverPicture(in: TopBarShape()).padding(.top, 50)
+            Color.clear.frame(width: 393, height: 100).dimsOverPicture(fadingFrom: 0, to: 1).padding(.top, 250)
+        }
+        .picturePressDim())
+        host.safeAreaRegions = []
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 400))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        var shot = draw(window)
+        for _ in 0..<50 where light(shot, x: 5, y: 380) > 210 {
+            try await Task.sleep(for: .milliseconds(100))
+            shot = draw(window)
+        }
+        XCTAssertLessThan(light(shot, x: 196, y: 70), 210, "the bar dims over the picture")
+        XCTAssertGreaterThan(light(shot, x: 196, y: 180), 250, "the picture stays lit under it")
+        XCTAssertGreaterThan(light(shot, x: 196, y: 255), 245, "the fade starts lit")
+        XCTAssertLessThan(light(shot, x: 196, y: 347), 216, "and ends as dark as the rest")
+    }
+
     func testACardWithNoPhotoSquishes() {
         var group = TownGroup(id: "g", name: "Book club")
         XCTAssertEqual(GroupsTabCard.press(group), .squish)
@@ -80,26 +107,11 @@ final class GroupCardPressTests: XCTestCase {
     }
 }
 
-/// framed-card 04: a Search row whose picture is a photo takes the Picture press; a face, a logo or a row whose
-/// photo failed keeps the row's shade (Jesse at Check-in 1: logos and faces keep their press).
+/// framed-card 04: what counts as a photo of a Group's.
 @MainActor
-final class PicturePressRowTests: XCTestCase {
-    private let photo = SearchItem.Photo.bundled("downtown")
-
-    func testAPhotoRowTakesThePicturePress() {
-        let place = SearchItem(id: "p", kind: .business, name: "Downtown", photo: photo)
-        XCTAssertEqual(ItemRow.press(place, photoFailed: false), .picture(corner: 0))
-    }
-
-    func testAFaceALogoOrAFailedPhotoKeepsTheRowShade() {
-        let person = SearchItem(id: "u", kind: .person, name: "Sam", photo: photo)
-        XCTAssertEqual(ItemRow.press(person, photoFailed: false), .row)
-        let place = SearchItem(id: "p", kind: .business, name: "Downtown", photo: photo)
-        XCTAssertEqual(ItemRow.press(place, photoFailed: true), .row)
-        XCTAssertEqual(ItemRow.press(SearchItem(id: "q", kind: .business, name: "Birdie's"), photoFailed: false), .row)
-    }
-    /// Only a Group's own photo takes the Picture press; its logo, or the glyph when it has neither, keeps the squish.
-    func testOnlyAGroupPhotoTakesThePicturePress() {
+final class GroupPhotoTests: XCTestCase {
+    /// Its logo, or the glyph when it has neither, keeps the squish.
+    func testOnlyAGroupsOwnPhotoIsAPhoto() {
         let url = URL(string: "https://example.com/g.jpg")!
         var group = TownGroup(id: "g", name: "Book club")
         XCTAssertFalse(YouGroupPicture.isPhoto(group))

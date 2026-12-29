@@ -101,6 +101,7 @@ extension View {
         background(alignment: .top) {
             SearchGround(dark: dark)
                 .mask { SoftEdgeMask(scrolled: scrolled) }
+                .overlay { SoftEdgeDim(scrolled: scrolled) }
                 .padding(.bottom, -SearchMetric.softEdge)
                 .ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false)
@@ -118,6 +119,20 @@ private struct SoftEdgeMask: View {
         VStack(spacing: 0) {
             Color.black
             LinearGradient(colors: [.black.opacity(SearchMetric.softEdgeHaze), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: SearchMetric.softEdge)
+        }
+        .offset(y: scrolled.points - SearchMetric.softEdge)
+    }
+}
+
+/// The header's ground as the Picture press dims it over a pressed picture: whole, then fading with its soft edge.
+private struct SoftEdgeDim: View {
+    let scrolled: BarTravel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.dimsOverPicture(in: TopBarShape())
+            Color.clear.dimsOverPicture(fadingFrom: SearchMetric.softEdgeHaze, to: 0)
                 .frame(height: SearchMetric.softEdge)
         }
         .offset(y: scrolled.points - SearchMetric.softEdge)

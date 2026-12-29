@@ -268,6 +268,7 @@ struct BlockPartyTabBar: View {
         // Instagram's shrink while reading down, around the bar's own centre. A
         // finger on the bar (or its landing) holds it at full size. Under Reduce
         // Motion it still shrinks, without the spring.
+        .dimsOverPicture(in: Capsule(style: .continuous))
         .scaleEffect(compact && touch == nil && !landing ? TabBarMetric.compactScale : 1)
         .animation(reduceMotion ? nil : TabBarMetric.compaction, value: compact && touch == nil && !landing)
         .padding(.leading, TabBarMetric.margin)

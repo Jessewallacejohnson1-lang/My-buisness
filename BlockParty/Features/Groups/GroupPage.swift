@@ -1133,7 +1133,6 @@ struct GroupPage: View {
         Button { open(face) } label: {
             VStack(spacing: 0) {
                 Avatar(avatarUrl: face.avatar, size: Metric.face)
-                    .pictureGrows()
                     .clipShape(Circle())
                     .opacity(face.invited ? Metric.invited : 1)
                 Text(face.name)
@@ -1150,7 +1149,8 @@ struct GroupPage: View {
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
-        .buttonStyle(.press(.picture(corner: Metric.face / 2)))
+        // A face keeps its squish (framed-card 04).
+        .buttonStyle(.press(.squish))
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the profile")
     }

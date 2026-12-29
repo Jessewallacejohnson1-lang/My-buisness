@@ -641,6 +641,7 @@ struct HelloDropView: View {
         .foregroundStyle(words)
         .background { glass }
         .clipShape(shape)
+        .dimsWithPage(in: shape)
         .shadow(color: .black.opacity(0.12), radius: 14, y: 8)
         .padding(.horizontal, Self.side)
     }
