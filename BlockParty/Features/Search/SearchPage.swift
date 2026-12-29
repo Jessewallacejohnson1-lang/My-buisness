@@ -84,23 +84,20 @@ nonisolated enum SearchMetric {
     static let wallGapY: CGFloat = 6
     static let logoOnWall: CGFloat = 96
     /// A wall logo eases in at the wall's edges as it scrolls (BP app business-micro; Jesse picked Small, 92%,
-    /// from the mock): this much smaller and fainter until it starts to clear an edge, and itself once it is clear
-    /// of it. At the top that runs from its middle `edgeTopOut` above the bar's edge over `edgeTopReach`; at the
-    /// bottom from `edgeBottomOut` below the screen's foot, where the last of it has gone, over `edgeBottomReach`.
+    /// from the mock): this much smaller and fainter with its middle `edgeOut` past an edge, the header's foot or
+    /// the screen's, and itself `edgeReach` further in, where the whole logo is clear of the edge.
     static let edgeShrink: CGFloat = 0.08
     static let edgeFade: Double = 0.45
-    static let edgeTopOut: CGFloat = 20
-    static let edgeTopReach: CGFloat = 70
-    static let edgeBottomOut: CGFloat = 59
-    static let edgeBottomReach: CGFloat = 110
+    static let edgeOut: CGFloat = 20
+    static let edgeReach: CGFloat = 70
     /// A pressed wall logo's cast shadow keeps this share of its drop and spread: the logo sinks to the page.
     static let sunkShadow: CGFloat = 0.35
 
     /// How fully a wall logo is there, 0 to 1, with its middle at `mid` on a wall seen between `top` and
     /// `bottom`: on a half cosine, so it never jumps as the wall moves.
     static func edgeEase(mid: CGFloat, top: CGFloat, bottom: CGFloat) -> CGFloat {
-        let inside = min((mid - top + edgeTopOut) / edgeTopReach, (bottom + edgeBottomOut - mid) / edgeBottomReach)
-        return (1 - cos(.pi * min(max(inside, 0), 1))) / 2
+        let inside = min(mid - top, bottom - mid) + edgeOut
+        return (1 - cos(.pi * min(max(inside / edgeReach, 0), 1))) / 2
     }
     static let gridTop: CGFloat = 12
     static let gridGapY: CGFloat = 20
@@ -752,8 +749,9 @@ struct LogoWall: View {
     let items: [SearchItem]
     /// How far the page's header covers the scroll view's top: the wall's top edge.
     let head: CGFloat
-    /// The page's bottom safe area: the wall shows down to the screen's foot, past its scroll view's own bounds.
-    let foot: CGFloat
+    /// The page's bottom safe area, nil until it is read: the wall shows down to the screen's foot, past its scroll
+    /// view's own bounds.
+    let foot: CGFloat?
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SearchMetric.wallGapX), count: 3),
@@ -772,17 +770,19 @@ struct LogoWall: View {
 /// animations", business-micro). Still with Reduce Motion.
 private struct EdgeEase: ViewModifier {
     let head: CGFloat
-    let foot: CGFloat
+    let foot: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let still = reduceMotion
+        let still = reduceMotion, head = head, foot = foot
         content.visualEffect { effect, proxy in
             // The scroll view's bounds in this logo's own space, the safe area's: the page's header covers their
-            // top, and the wall shows on below them to the screen's foot.
-            let wall = proxy.bounds(of: .scrollView(axis: .vertical)) ?? .zero
-            let there = still || wall.isEmpty ? 1 : SearchMetric.edgeEase(
-                mid: proxy.size.height * SearchMetric.logoCenterY, top: wall.minY + head, bottom: wall.maxY + foot)
+            // top, and the wall shows on below them to the screen's foot. Whole until both are known, so no logo
+            // changes size on the page's first frame.
+            let there: CGFloat = if !still, let foot, let wall = proxy.bounds(of: .scrollView(axis: .vertical)) {
+                SearchMetric.edgeEase(mid: proxy.size.height * SearchMetric.logoCenterY,
+                                      top: wall.minY + head, bottom: wall.maxY + foot)
+            } else { 1 }
             return effect
                 .scaleEffect(1 - SearchMetric.edgeShrink * (1 - there),
                              anchor: UnitPoint(x: 0.5, y: SearchMetric.logoCenterY))
@@ -1296,7 +1296,6 @@ private struct NoPhoto: View {
 struct SearchShelfPage: View {
     let shelf: SearchShelf
     @State private var tilt = PhoneTilt()
-    @State private var foot: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -1311,21 +1310,16 @@ struct SearchShelfPage: View {
         }
         .following(tilt)
         .toolbar(.hidden, for: .navigationBar)
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { foot = $0 }
     }
 
-    @ViewBuilder private var list: some View {
-        switch shelf.kind {
-        case .business:
-            LogoWall(items: shelf.items, head: PageMetric.bar, foot: foot)
-        default:
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SearchMetric.cardGap), count: 2),
-                      spacing: SearchMetric.gridGapY) {
-                ForEach(shelf.items) { PhotoCard(item: $0, width: nil) }
-            }
-            .padding(.horizontal, SearchMetric.side)
-            .padding(.top, SearchMetric.gridTop)
+    /// A shelf is only ever a row of Events (`KindShelves`, "This week"); the logo wall is the Businesses tile's page.
+    private var list: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SearchMetric.cardGap), count: 2),
+                  spacing: SearchMetric.gridGapY) {
+            ForEach(shelf.items) { PhotoCard(item: $0, width: nil) }
         }
+        .padding(.horizontal, SearchMetric.side)
+        .padding(.top, SearchMetric.gridTop)
     }
 }
 

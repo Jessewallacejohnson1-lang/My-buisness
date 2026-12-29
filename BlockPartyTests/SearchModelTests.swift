@@ -1159,18 +1159,18 @@ final class SearchModelTests: XCTestCase {
         XCTAssertFalse(LogoReveal.waits(open: true, loaded: false, failed: true))
     }
 
-    /// A wall logo is whole once it is clear of the wall's edges, at rest under the bar too, and eases to
-    /// nothing past them without a jump (business-micro's mock: the bar's edge at 159, the wall's foot at 795,
-    /// a 96 pt logo).
+    /// A wall logo is whole once it is clear of the wall's edges (a 96 pt logo, 48 pt from its middle), at rest
+    /// under the header too, and eases to nothing 20 pt past either edge without a jump (business-micro's mock:
+    /// the header's foot at 159; the screen's foot at 874).
     func testWallLogoEasesAtTheEdges() {
-        let ease = { SearchMetric.edgeEase(mid: $0, top: 159, bottom: 795) }
+        let ease = { SearchMetric.edgeEase(mid: $0, top: 159, bottom: 874) }
         XCTAssertEqual(ease(500), 1)
         XCTAssertEqual(ease(228), 1)
         XCTAssertEqual(ease(159 + 50), 1)
-        XCTAssertEqual(ease(795 - 51), 1)
+        XCTAssertEqual(ease(874 - 50), 1)
         XCTAssertEqual(ease(139), 0)
-        XCTAssertEqual(ease(854), 0)
-        XCTAssertEqual(ease(799), 0.5, accuracy: 0.001)
+        XCTAssertEqual(ease(894), 0)
+        XCTAssertEqual(ease(874 - 15), 0.5, accuracy: 0.001)
         XCTAssertLessThan(ease(160), ease(180))
     }
 }

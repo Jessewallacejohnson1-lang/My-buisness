@@ -227,7 +227,7 @@ private struct SearchFieldPage: View {
     /// How far the page has scrolled under its header, up to the soft edge's height, as Search's.
     @State private var scrolled = BarTravel()
     /// The page's bottom safe area, for the logo wall's bottom edge.
-    @State private var foot: CGFloat = 0
+    @State private var foot: CGFloat?
     @Environment(SearchModel.self) private var model
     @Environment(Opener.self) private var opener
     @Environment(\.dismiss) private var dismiss
