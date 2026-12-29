@@ -52,7 +52,7 @@ final class EventCalendarPageTests: XCTestCase {
         guard all.firstMatch.waitForExistence(timeout: 20) else { return nil }
         let deadline = Date().addingTimeInterval(10)
         repeat {
-            if let shown = all.allElementsBoundByIndex.first(where: { $0.isHittable }) { return shown }
+            if let shown = all.onScreen(in: app) { return shown }
             Thread.sleep(forTimeInterval: 0.3)
         } while Date() < deadline
         return nil
