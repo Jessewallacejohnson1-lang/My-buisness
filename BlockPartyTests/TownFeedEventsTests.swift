@@ -818,6 +818,8 @@ final class TownFeedEventsTests: XCTestCase {
         let ran = size(SmallLine(tries: arena, runsOn: true).fitted, in: 200)
         XCTAssertEqual(ran.height, line * 2, accuracy: 1.5)
         XCTAssertLessThanOrEqual(ran.width, 200)
+        XCTAssertEqual(size(SmallLine(tries: ["Buffalo High School", "Buffalo High"], runsOn: true).fitted, in: 75).height,
+                       line * 3, accuracy: 2, "the whole name, a word a line, not its shorter try")
         XCTAssertEqual(size(SmallLine(tries: meet, runsOn: true).fitted, in: 215).height, line, accuracy: 0.5,
                        "one that fits stays on one line")
         XCTAssertEqual(size(SmallLine(tries: meet), in: 242).width, 242,

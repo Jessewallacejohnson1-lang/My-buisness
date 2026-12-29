@@ -345,7 +345,7 @@ struct TeamPage: View {
         } else {
             SmallEventCard(item: item, now: now, onShare: { ShareCenter.shared.present(.event(item)) },
                            school: SmallCardSchool(
-                               id: team.id, logo: logo,
+                               name: title, logo: logo,
                                label: SchoolEvents.label(title: item.title, activity: activity(card.activity)?.name),
                                title: SchoolEvents.title(item.title),
                                place: SchoolEvents.place(SmallEventCard.place(item), school: title)))

@@ -760,7 +760,7 @@ struct TeamSeasonPage: View {
                 ForEach(coming.compactMap(\.event)) { event in
                     let item = FeedCardItem(event)
                     SmallEventCard(item: item, onShare: { ShareCenter.shared.present(.event(item)) },
-                                   school: SmallCardSchool(id: route.team.id, logo: logo, label: nil,
+                                   school: SmallCardSchool(name: school, logo: logo, label: nil,
                                                            title: SchoolEvents.title(item.title),
                                                            place: SchoolEvents.place(SmallEventCard.place(item),
                                                                                      school: school)))
