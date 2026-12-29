@@ -21,7 +21,9 @@ struct YourBusinessRow: View {
     @Environment(\.pageGlass) private var glass
 
     private var item: SearchItem? { mine.flatMap { m in m.kind == "page" ? nil : search.items.first { $0.entryId == m.target } } }
-    private var name: String { item?.name ?? mine?.name ?? asked ?? "Your business" }
+    /// Empty until Search has read it.
+    private var known: String { item?.name ?? mine?.name ?? asked ?? "" }
+    private var name: String { known.isEmpty ? "Your business" : known }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -61,7 +63,7 @@ struct YourBusinessRow: View {
     private var label: some View {
         HStack(spacing: 12) {
             // Its Town card's mark, not Search's logo, which some Places lack (business-accounts 15); a request's letter.
-            HostMarkDisc(picture: mine?.face, name: name, size: Self.logo, ringColor: glass?.gap ?? Hue.paper)
+            HostMarkDisc(picture: mine?.face, name: known, size: Self.logo, ringColor: glass?.gap ?? Hue.paper)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name)
                     .font(.sansSemibold(16))

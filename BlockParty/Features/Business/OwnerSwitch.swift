@@ -20,7 +20,8 @@ struct OwnerSwitchSheet: View {
 
     private var mine: OwnerModel.Mine? { owner.linked }
     private var item: SearchItem? { mine.flatMap { m in m.kind == "page" ? nil : places.first { $0.entryId == m.target } } }
-    private var placeName: String { owner.postingAs(places: places)?.name ?? item?.name ?? mine?.name ?? "Your business" }
+    /// Empty until Search has read it.
+    private var placeName: String { owner.postingAs(places: places)?.name ?? item?.name ?? mine?.name ?? "" }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,7 +29,7 @@ struct OwnerSwitchSheet: View {
                 Avatar(avatarUrl: me.avatarUrl, size: Self.picture)
             } pick: { owner.asPlace = false }
             if mine != nil {
-                row(placeName, on: owner.asPlace) {
+                row(placeName.isEmpty ? "Your business" : placeName, on: owner.asPlace) {
                     HostMarkDisc(picture: owner.mark, name: placeName, size: Self.picture, ringColor: Hue.paper)
                 } pick: { owner.asPlace = true }
             }

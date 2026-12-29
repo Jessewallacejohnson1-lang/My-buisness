@@ -128,6 +128,7 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertEqual(InitialsCircle.letters("Run Beer Repeat 🍺"), "RR", "never an emoji")
         XCTAssertEqual(InitialsCircle.letters("Bake Sale -"), "BS")
         XCTAssertEqual(InitialsCircle.color(for: ""), .red, "a name with nothing in it still has one")
+        XCTAssertEqual(InitialsCircle(name: "", size: 32).top, Hue.fill, "a name not read yet is grey, not a wrong color")
         XCTAssertFalse(InitialsCircle.colors.contains(.yellow))
         XCTAssertEqual(InitialsCircle(name: "Sacred Heart Church", size: 32).letters, "SC")
         XCTAssertEqual(InitialsCircle(name: "Sacred Heart Church", size: 14).letters, "S", "two don't read that small")

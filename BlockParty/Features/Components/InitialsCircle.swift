@@ -33,8 +33,10 @@ extension InitialsCircle {
     /// Two letters don't read on a circle under this, the mark beside a small card's host: it shows the first alone.
     static let twoLetters: CGFloat = 20
 
-    /// A host's or Place's: the color is its name's own.
+    /// A host's or Place's: the color is its name's own. A name not read yet is plain grey, so no wrong letters or color
+    /// show first.
     init(name: String, size: CGFloat) {
+        guard !name.isEmpty else { self.init(letters: "", size: size, top: Hue.fill, foot: Hue.fill); return }
         let color = Self.color(for: name), letters = Self.letters(name)
         self.init(letters: size < Self.twoLetters ? String(letters.prefix(1)) : letters, size: size, top: color.hue,
                   foot: color.hue.mix(with: .black, by: Self.footBlack, in: .device))
