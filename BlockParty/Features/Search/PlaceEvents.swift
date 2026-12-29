@@ -508,7 +508,7 @@ struct PlaceEventList: View {
         .contentShape(Rectangle())
 
         return VStack(alignment: .leading, spacing: 0) {
-            opener(event.item, press: event.photo != nil ? .picture(corner: 0) : .row) { label }
+            opener(event.item, press: .softRow()) { label }
                 // Seen on a Place page counts for its Insights (business-accounts 10).
                 .countsSeen(event.item.id, .event)
                 .accessibilityElement(children: .ignore)
@@ -555,7 +555,7 @@ struct PlaceEventList: View {
     /// One of a repeat's more dates, "Nov 28 / Saturday" with a chevron, opening that date's Event page.
     private func date(of event: DailyEvent, now: Date) -> some View {
         let title = PlaceEvents.title(PlaceEvents.calendar.startOfDay(for: event.starts), now: now)
-        return opener(event.item, press: .row) {
+        return opener(event.item, press: .softRow()) {
             HStack(spacing: Size.lineGap) {
                 Text("\(Text(title.day).foregroundStyle(Hue.ink))\(Text(" / " + title.weekday).foregroundStyle(Hue.weekday))")
                     .font(.sans(15))

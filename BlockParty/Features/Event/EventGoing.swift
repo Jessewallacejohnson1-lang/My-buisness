@@ -406,12 +406,13 @@ private struct EventGoingCard: View {
                 .font(.glyph(GoingMetric.closeGlyph, weight: .semibold))
                 .foregroundStyle(ink)
                 .frame(width: GoingMetric.close, height: GoingMetric.close)
+                // Glass on the sheet's glass all but disappears, so Luma's disc and rim are drawn; in the label, so
+                // they sink with the X.
+                .background(ink.opacity(GoingMetric.closeFill), in: Circle())
+                .overlay { Circle().strokeBorder(ink.opacity(GoingMetric.closeRim), lineWidth: GoingMetric.closeRimWidth) }
                 .contentShape(Circle())
         }
         .buttonStyle(.press(.squish))
-        // Glass on the sheet's glass all but disappears, so Luma's disc and rim are drawn.
-        .background(ink.opacity(GoingMetric.closeFill), in: Circle())
-        .overlay { Circle().strokeBorder(ink.opacity(GoingMetric.closeRim), lineWidth: GoingMetric.closeRimWidth).allowsHitTesting(false) }
         .padding(GoingMetric.closeInset)
         .accessibilityLabel("Close")
         .accessibilitySortPriority(1)

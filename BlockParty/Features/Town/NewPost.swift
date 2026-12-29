@@ -1042,7 +1042,8 @@ struct PostingPostCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.press(.squish, haptic: notPosted))
+        // A Town card holds still under a finger (town-feed 86).
+        .buttonStyle(FeedCardLinkStyle(haptic: notPosted))
         .disabled(!notPosted)
         .accessibilityElement(children: .combine)
         .accessibilityHint(notPosted ? "Opens your post again with why" : "")
@@ -1096,6 +1097,8 @@ struct NewPostSheet: View {
     /// Where the words and the photos sit on the screen: the post falls from there (backlog 64).
     @State private var wordsFrame: CGRect?
     @State private var photoFrame: CGRect?
+    /// A finger rests on the photo.
+    @State private var photoHeld = false
 
     /// Who it goes up as: your Place while switched to it (business-accounts 09), an edited Place's post's own, else you.
     private var name: String { asPlace?.name ?? model.editing.flatMap { $0.host == nil ? nil : $0.poster.name } ?? me.displayName }
@@ -1600,11 +1603,12 @@ struct NewPostSheet: View {
             } else {
                 // How many you picked, where the trash isn't.
                 PostPhotos(urls: shown.map(\.file), aspect: model.aspect, page: $photoPage, counterAt: .bottomTrailing,
-                           label: shown.count > 1 ? "Your photos" : "Your photo")
+                           label: shown.count > 1 ? "Your photos" : "Your photo", held: photoHeld)
                     // A tap moves and zooms them (backlog 32): Adjust, on the one on show.
                     // Alongside the pager's and the page's scrolls, so it never waits on them (with the keyboard up a
                     // plain tap lost to them about half the time).
                     .contentShape(Rectangle())
+                    .gesture(TouchWatch { photoHeld = $0 })
                     .simultaneousGesture(TapGesture().onEnded { openAdjust(shown) })
                     .accessibilityAction(named: NewPostCopy.adjust) { openAdjust(shown) }
             }

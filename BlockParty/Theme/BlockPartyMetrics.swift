@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Canonical corner radius scale.
 enum Radius {
-    static let button: CGFloat = 12
+    nonisolated static let button: CGFloat = 12
     static let tile: CGFloat = 16
     static let card: CGFloat = 20
 

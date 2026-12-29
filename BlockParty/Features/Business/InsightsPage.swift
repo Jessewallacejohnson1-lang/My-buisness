@@ -263,6 +263,8 @@ private struct InsightsBody: View {
                 .animation(Motion.snappy, value: part)
         }
         .overlay(alignment: .bottom) { Hue.hairline.frame(height: 1) }
+        // Up over the title too, which sits above it.
+        .dimsOverPicture(in: TopBarShape())
     }
 
     /// The days pill and its dates, and on Content its chips.
