@@ -501,7 +501,8 @@ extension View {
         overlay(alignment: .top) {
             Color.clear
                 .frame(height: TownBarMetric.statusEdgeTail)
-                .background(StatusEdge().ignoresSafeArea(edges: .top))
+                .background(StatusEdge().dimsOverPicture(fadingFrom: opacity, to: 0, when: opacity > 0)
+                    .ignoresSafeArea(edges: .top))
                 .opacity(opacity)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)

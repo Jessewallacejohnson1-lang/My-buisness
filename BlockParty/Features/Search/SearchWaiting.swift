@@ -327,7 +327,8 @@ private struct GoingCard: View {
             .overlay { shape.strokeBorder(Hue.ink.opacity(Metric.edge), lineWidth: FriendsMetric.hairline) }
             .contentShape(shape)
         }
-        .buttonStyle(.press(.picture(corner: Radius.card)))
+        // Its place's logo, with no photo, squishes (framed-card 04).
+        .buttonStyle(.press(event.photo == nil ? .squish : .picture(corner: Radius.card)))
         // One height for its words, whatever room the page has: the tiles take the rest.
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
