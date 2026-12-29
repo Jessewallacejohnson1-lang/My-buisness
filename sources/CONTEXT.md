@@ -132,16 +132,6 @@ One source announcing an event or a piece of news. An event announced by the Cit
 place's page and two neighbours is one event with four mentions.
 _Avoid_: duplicate (that is two sightings of one place), copy
 
-**List page**:
-A host's calendar page that shows many events as rows, each with its start, its end and a
-link. The time-slot step follows an event's row there to its **own page**.
-_Avoid_: listing, calendar page
-
-**Own page**:
-The host's page about one event only, where its show times are written. It is not the app's
-Event page.
-_Avoid_: detail page
-
 **Cancellation**:
 An event or occurrence called off. It is shown, not deleted, so a neighbour who planned to
 go finds out.
