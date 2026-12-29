@@ -49,6 +49,11 @@ struct SettingsPage: View {
     @State private var showModeration = LaunchFlags.has(.profileModeration)
     @State private var confirmSignOut = false
     @State private var confirmDelete = false
+    /// Remove business (BP app business-accounts 33): its question, a call out, and a count of failures, each of which
+    /// shakes the row.
+    @State private var confirmRemove = false
+    @State private var removing = false
+    @State private var removeFailures = 0
     /// The Phone and Code steps, changing your number or adding one (onboarding 17).
     @State private var changing: PhoneForm?
 
@@ -98,10 +103,22 @@ struct SettingsPage: View {
                         if AuthStore.shared.hasAccount {
                             VStack(spacing: 2) {
                                 SettingsCard {
+                                    if let place {
+                                        SettingsRow(icon: SettingsIcon(symbol: "storefront.fill", tint: Hue.settingsGrey),
+                                                    title: Self.removeWords(place.kind), accessory: .none) { confirmRemove = true }
+                                            .turnBackShake(failures: removeFailures, shakes: !reduceMotion)
+                                        SettingsDivider()
+                                    }
                                     SettingsRow(icon: SettingsIcon(symbol: "rectangle.portrait.and.arrow.right", tint: Hue.settingsRed),
                                                 title: "Log out", accessory: .none) { confirmSignOut = true }
                                 }
                                 .opacity(model.deletingAccount ? 0.45 : 1)
+                                if removeFailures > 0, !removing {
+                                    Text(Self.removeFailedLine)
+                                        .font(.sans(13))
+                                        .foregroundStyle(Hue.inkSecondary)
+                                        .padding(.top, 8)
+                                }
                                 deleteAccountButton
                                 if model.deleteFailed {
                                     Text(ProfileModel.deleteFailedLine)
@@ -131,8 +148,8 @@ struct SettingsPage: View {
                 PageBar(title: "Settings", ground: Hue.settingsGround) { closeSettings() }
             }
         }
-        // While a delete runs nothing here takes a tap, so its answer can't go unseen.
-        .disabled(model.deletingAccount)
+        // While a delete or a remove runs nothing here takes a tap, so its answer can't go unseen.
+        .disabled(model.deletingAccount || removing)
         .onDisappear { model.deleteFailed = false }
         .background(Hue.settingsGround.ignoresSafeArea())
         // Edit profile, from Settings' top card: its own sheet, as the Profile's sits under this page.
@@ -167,6 +184,33 @@ struct SettingsPage: View {
             // Switched, the business's name tops this page: say its page isn't what goes (Jesse, 2026-12-28).
             Text(Self.deleteLine(place: place != nil))
         }
+        // Delete account's box, for its Cancel (Jesse's yes to the mock, 2026-12-28).
+        .alert("Remove \(place?.name ?? "")?", isPresented: $confirmRemove) {
+            Button(Self.removeWords(place?.kind), role: .destructive) { Task { await remove() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You won't run its page anymore. The page stays in BlockParty.")
+        }
+    }
+
+    /// Lets go of your Place and lands on your own Profile, still signed in. A failure keeps the Place and says so.
+    private func remove() async {
+        removing = true
+        defer { removing = false }
+        do {
+            try await owner.cancel()
+            closeSettings()
+        } catch {
+            removeFailures += 1
+            Haptics.error()
+            AccessibilityNotification.Announcement(Self.removeFailedLine).post()
+        }
+    }
+
+    static let removeFailedLine = "Couldn't remove it. Try again."
+
+    static func removeWords(_ kind: PostingAs.Kind?) -> String {
+        kind == .page ? "Remove organization" : "Remove business"
     }
 
     /// An account made with Apple asks Apple's own sheet once more at Delete, for a fresh code (BP app onboarding 59).

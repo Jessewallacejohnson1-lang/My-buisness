@@ -198,6 +198,42 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertFalse(owner.asPlace, "nor does it post as the last account's Place")
     }
 
+    /// business-accounts 33: Settings' Remove business lets go of the Place on the server, and only then are you yourself
+    /// again; a failure keeps the Place, and claiming it again later doesn't open switched to it.
+    func testRemoveBusinessLetsGoOnlyOnceTheServerSaysYes() async throws {
+        let server = FakeServer()
+        let claim = #"[{"target":"bad-habit-brewing","state":"linked","kind":"place"}]"#
+        server.answers["place_claims"] = .init(body: claim)
+        server.answers["rpc/place_mark"] = .init(body: "null")
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        await owner.refresh()
+        owner.asPlace = true
+        defer { UserDefaults.standard.removeObject(forKey: OwnerModel.asPlaceKey) }
+
+        server.answers["rpc/unlink_place"] = .init(status: 500, body: #"{"message":"down"}"#)
+        do {
+            try await owner.cancel()
+            XCTFail("the server said no")
+        } catch {}
+        XCTAssertTrue(owner.asPlace, "a failure keeps the Place, still switched to it")
+
+        server.answers["rpc/unlink_place"] = .init(body: "")
+        try await owner.cancel()
+        XCTAssertEqual(called(server).last, "unlink_place")
+        XCTAssertNil(owner.mine)
+        XCTAssertEqual(owner.youShows(places: [], placesLoaded: true), .profile)
+        XCTAssertNil(UserDefaults.standard.string(forKey: OwnerModel.asPlaceKey))
+
+        await owner.refresh()
+        XCTAssertEqual(owner.linked?.target, "bad-habit-brewing", "claimed again")
+        XCTAssertFalse(owner.asPlace, "yourself until you switch")
+    }
+
+    func testRemoveNamesABusinessOrAnOrganization() {
+        XCTAssertEqual(SettingsPage.removeWords(.place), "Remove business")
+        XCTAssertEqual(SettingsPage.removeWords(.page), "Remove organization")
+    }
+
     func testDeleteAccountSaysTheBusinesssPageStaysOnlyWhileSwitched() {
         XCTAssertEqual(SettingsPage.deleteLine(place: true),
                        "Your profile, posts, messages and photos will be erased. Your business's page stays. This can't be undone.")

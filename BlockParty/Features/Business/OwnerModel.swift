@@ -327,9 +327,11 @@ final class OwnerModel {
         read = false
     }
 
-    /// Cancel request on the waiting pill.
+    /// Cancel request on the waiting pill, or Settings' Remove business (BP app business-accounts 33): the page stays and
+    /// the next owner can claim it. You're yourself again, and claiming the same Place later doesn't open switched to it.
     func cancel() async throws {
         try await api.cancel()
+        switchedTo = nil
         mine = nil
     }
 
