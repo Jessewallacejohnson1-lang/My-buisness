@@ -185,6 +185,21 @@ test("Sartell's Nordic co-op takes Cathedral's meets (school-search 08; Apollo's
                    ['cathedral: Boys Nordic Skiing', 'sartell: Nordic Ski (boys)']);
 });
 
+test("a game between two other teams is not the school's, whoever's calendar lists it (school-feed 08)", async () => {
+  // Cathedral's Christmas tournament, as its Bound feed writes a game Cathedral isn't in.
+  assert.deepEqual(await activitiesFor({ sport: 'Boys Basketball', team_ids: ['princeton', 'grand-rapids'], activity_team: 'cathedral' }), []);
+  assert.deepEqual(await activitiesFor({ sport: 'Girls Hockey · JV', team_ids: ['river-lakes', 'simley'], activity_team: 'sartell' }),
+                   ['rocori: Hockey - Girls'], "River Lakes is ROCORI's co-op, not Sartell's");
+  // The school's own game, its co-op's, a meet and a tournament naming one side stay.
+  assert.deepEqual(await activitiesFor({ sport: 'Boys Basketball', team_ids: ['cathedral', 'princeton'], activity_team: 'cathedral' }),
+                   ['cathedral: Boys Basketball']);
+  assert.deepEqual(await activitiesFor({ sport: 'Gymnastics', team_ids: ['maple-lake', 'albany'], activity_team: 'rocori' }),
+                   ['rocori: Gymnastics - Girls'], "ROCORI's gymnasts compete as Albany");
+  assert.deepEqual(await activitiesFor({ activity_team: 'cathedral', activity_name: 'Basketball, Boys' }), ['cathedral: Boys Basketball']);
+  assert.deepEqual(await activitiesFor({ sport: 'Boys Basketball', team_ids: ['princeton'], activity_team: 'cathedral' }),
+                   ['cathedral: Boys Basketball']);
+});
+
 test('a sport the school lists no activity for, or a game it is not in, belongs to none', async () => {
   assert.deepEqual(await activitiesOf('rocori', 'Rugby', ['rocori', 'albany']), []);
   assert.deepEqual(await activitiesOf('apollo', 'Girls Soccer', ['tech', 'albany']), []);
