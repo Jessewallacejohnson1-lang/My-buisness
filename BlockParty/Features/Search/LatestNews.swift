@@ -26,9 +26,8 @@ nonisolated enum LatestNews {
     /// The words that keep a story to adults on the server (`private.adults_only`). This read can't tell who is under
     /// 18, so a story that says them shows on no Newsroom's page; the Town feed still shows it to adults.
     private static func adultsOnly(_ words: String) -> Bool {
-        let said = words.lowercased()
-        return said.contains(/(?<!\$)\b(18|21) ?\+/) || said.contains(/(?<!\$)\b(18|21) (and|&) (over|older|up)\b/)
-            || said.contains(/\bmust be (18|21)\b/)
+        let said = #"(?<!\$)\b(18|21) ?\+|(?<!\$)\b(18|21) (and|&) (over|older|up)\b|\bmust be (18|21)\b"#
+        return words.range(of: said, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     private struct Row: Decodable {
