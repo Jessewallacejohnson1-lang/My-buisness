@@ -292,6 +292,7 @@ struct MainTabsView: View {
         if SettingsPage.debugSettings() {
             session.opener.open(.profile)
             session.opener.push(SettingsRoute())
+            if LaunchFlags.has(.profileAppearance) { session.opener.push(AppearanceRoute()) }
         }
     }
 

@@ -195,9 +195,6 @@ enum Interests {
     /// How many things are picked, not how many interests they save.
     static func count(_ picked: [String]) -> Int { picks.filter { $0.isOn(in: picked) }.count }
 
-    /// Their names, for Edit Profile's summary: what the rows call them.
-    static func names(_ picked: [String]) -> [String] { picks.filter { $0.isOn(in: picked) }.map(\.label) }
-
     /// The picks with the college's added, for a follow of anything under it. Since Campus life shows them
     /// (onboarding 48), an unfollow leaves them: they're a pick you can see and take off.
     static func withCollege(_ picked: [String]) -> [String] {

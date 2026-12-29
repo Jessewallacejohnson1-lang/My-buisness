@@ -98,6 +98,10 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: PrivacyRoute.self) { _ in
                 PrivacyPage(model: session.profile).modifier(ShellPage(session: session))
             }
+            // Settings' Appearance (settings-appearance 01).
+            .navigationDestination(for: AppearanceRoute.self) { _ in
+                AppearancePage(model: session.profile).modifier(ShellPage(session: session))
+            }
             // The Town feed's "Going ›" (town-feed 87).
             .navigationDestination(for: GoingRoute.self) { _ in GoingPage(model: session.you).modifier(ShellPage(session: session)) }
             // The Town feed's "Today / Sunday ›" (town-feed 96).

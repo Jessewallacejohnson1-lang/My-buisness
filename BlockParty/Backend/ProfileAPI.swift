@@ -92,7 +92,7 @@ struct ProfileAPI {
     /// reinstall/new device can skip onboarding. Idempotent (PK = user_id).
     /// Each field travels only when given, so one never read is never cleared (break-it 02); ""
     /// clears a name or a bio. An anonymous account may not set a bio, so its Edit profile leaves
-    /// it out. A cover never travels (profile-left 01): the one stored stays as it is. `color`, Edit profile's (BP app
+    /// it out. A cover never travels (profile-left 01): the one stored stays as it is. `color`, Appearance's (BP app
     /// backlog 133): left out it stays, `.some(nil)` clears it.
     func upsert(displayName: String?, avatarUrl: String?,
                 interests: [String]?, onboarded: Bool,

@@ -1,7 +1,7 @@
 //
 //  GlassColorTests.swift
 //  BlockPartyTests — the glass in your color (BP app backlog 133): your color comes with your row and goes with your
-//  account, Edit profile sends it only when it changed, a neighbour's comes with `get_profile`, and white words read
+//  account, Appearance sends it alone and only when it changed, a neighbour's comes with `get_profile`, and white words read
 //  on every color's fall, Yellow's and Silver's included.
 //
 
@@ -57,25 +57,56 @@ final class GlassColorTests: XCTestCase {
         XCTAssertNil(profile.color)
     }
 
-    /// Edit profile sends the color only when it changed; taking it off sends null, so the server clears it.
-    func testEditProfileSendsTheColorOnlyWhenItChanged() async {
+    /// Appearance sends the color alone, and only when it changed; taking it off sends null, so the server clears it.
+    func testAppearanceSendsTheColorAlone() async {
         server.answers["town_profiles"] = row(color: "blue")
         let profile = model()
         await profile.read()
 
-        _ = await profile.save(name: "Avery", image: nil, interests: ["coffee", "music"], color: .some(.blue))
-        XCTAssertNil(saves.last?["color"], "the same color stays home")
+        await profile.setColor(.blue)
+        XCTAssertTrue(saves.isEmpty, "the same color stays home")
 
-        _ = await profile.save(name: "Avery", image: nil, interests: ["coffee", "music"], color: .some(.teal))
+        await profile.setColor(.teal)
         XCTAssertEqual(saves.last?["color"] as? String, "teal")
+        XCTAssertEqual(Set(saves.last?.keys.map { $0 } ?? []), ["user_id", "updated_at", "color"], "nothing else travels")
         XCTAssertEqual(profile.color, .teal)
 
-        _ = await profile.save(name: "Avery", image: nil, interests: ["coffee", "music"], color: .some(nil))
+        await profile.setColor(nil)
         XCTAssertTrue(saves.last?["color"] is NSNull, "\(saves.last ?? [:])")
         XCTAssertNil(profile.color)
+    }
 
-        _ = await profile.save(name: "Avery", image: nil, interests: ["coffee"])
-        XCTAssertNil(saves.last?["color"], "a save that never named it leaves it")
+    func testARefusedColorGoesBackAndShakes() async {
+        server.answers["town_profiles"] = row(color: "blue")
+        let profile = model()
+        await profile.read()
+
+        server.failure = URLError(.notConnectedToInternet)
+        await profile.setColor(.teal)
+
+        XCTAssertEqual(profile.color, .blue, "the last one is back")
+        XCTAssertEqual(profile.colorFailures, 1)
+    }
+
+    /// Settings' Interests save sends the Interests alone, and Edit profile's save sends neither them nor the color
+    /// (BP app settings-appearance 01), so neither page clears what the other holds.
+    func testInterestsAndEditProfileSaveOnlyTheirOwn() async {
+        server.answers["town_profiles"] = row(color: "blue")
+        let profile = model()
+        await profile.read()
+
+        let interests = await profile.save(interests: ["coffee", "music"])
+        XCTAssertNil(interests)
+        XCTAssertEqual(saves.last?["interests"] as? [String], ["coffee", "music"])
+        XCTAssertEqual(Set(saves.last?.keys.map { $0 } ?? []), ["user_id", "updated_at", "interests"], "nothing else travels")
+        XCTAssertEqual(profile.interestIds, ["coffee", "music"])
+        XCTAssertEqual(profile.displayName, "Avery")
+
+        _ = await profile.save(name: "Avery Lund", image: nil, bio: "")
+        XCTAssertEqual(saves.last?["display_name"] as? String, "Avery Lund")
+        XCTAssertNil(saves.last?["interests"])
+        XCTAssertNil(saves.last?["color"])
+        XCTAssertEqual(profile.color, .blue)
     }
 
     func testANeighboursColorComesWithTheirProfile() throws {

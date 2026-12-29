@@ -374,7 +374,7 @@ nonisolated enum LaunchFlags {
         case openPage = "-open-page"
         /// `-open-profile` pushes your Profile over Town (BP app five-tabs 03, you-tab 17), as `-open-tab you` does. Add
         /// `-profile-settings` (Settings), `-profile-bottom` (Settings scrolled to Log out), `-profile-edit`,
-        /// `-profile-edit-interests` or `-profile-moderation`. Under `-town-samples` its Calendar and Agenda show the
+        /// or `-profile-moderation`. Under `-town-samples` its Calendar and Agenda show the
         /// sample plans, your counts show 24 friends and 9 following, the share circle, Edit profile and the round map
         /// beside the picture (no "+ Add bio": the sample run has no account), and a sample neighbour's page shows a bio
         /// ("Dad of two. Coach at the rink in winter."), 12 friends, its sample mutual count, 6 following and the
@@ -424,15 +424,17 @@ nonisolated enum LaunchFlags {
         /// a run with no account or a samples run, so without one there is nothing to scroll to.
         case profileBottom = "-profile-bottom"
         /// `-profile-edit` (with `-open-tab you` or `-open-profile`) opens the Edit profile sheet over your Profile at
-        /// launch. `-profile-adjust` and `-profile-edit-interests` need it.
+        /// launch. `-profile-adjust` needs it.
         case profileEdit = "-profile-edit"
         /// `-profile-adjust photo` (with `-profile-edit`) opens Adjust over Edit profile on a bundled photo
         /// (`millstream-arts-festival.jpg`) as if just picked, since AXe can't reach Apple's picker (BP app backlog
         /// 32).
         case profileAdjust = "-profile-adjust"
-        /// `-profile-edit-interests` (with `-profile-edit`) opens Edit profile's interest picker at launch, so its
-        /// chrome outside onboarding can be screenshotted.
-        case profileEditInterests = "-profile-edit-interests"
+        /// `-profile-interests` (with `-profile-settings`) opens Settings' Interests sheet at launch, so its chrome
+        /// outside onboarding can be screenshotted.
+        case profileInterests = "-profile-interests"
+        /// `-profile-appearance` (with `-profile-settings`) opens Settings' Appearance page over it at launch.
+        case profileAppearance = "-profile-appearance"
         /// `-linkedin-row` (with `-town-samples`) counts the samples' account as a real one for your Profile's Add your
         /// LinkedIn, which the samples' two Business & networking Going offer (BP app onboarding-fixes 08).
         case linkedinRow = "-linkedin-row"
