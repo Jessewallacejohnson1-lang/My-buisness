@@ -1044,8 +1044,9 @@ struct NewPostSheet: View {
     /// again (BP app break-it 03).
     var again: HelloItem.Posted? = nil
     /// Opened by the Post button, New post closes the way it came: the shell runs the circle back into the button
-    /// (BP app backlog 45). Else it closes as a sheet does.
-    var close: (() -> Void)? = nil
+    /// (BP app backlog 45), or drops it at once when a swipe has already moved New post off (`slid`). Else it closes as
+    /// a sheet does.
+    var close: ((_ slid: Bool) -> Void)? = nil
 
     @State private var model = NewPostModel()
     /// The photo on show of several, which the trash takes out (town-feed 46).
@@ -1074,6 +1075,10 @@ struct NewPostSheet: View {
     private var eventOnly: Bool { group != nil || again != nil }
     @State private var picking = false
     @State private var path: [Step] = []
+    /// Swipes from the edge held back by something to lose: each asks "Discard?", as the X does.
+    @State private var tries = 0
+    /// The Poll as it was left by going back, for the next tap on its tile.
+    @State private var leftPoll: (poll: PollDraft, friends: Bool)?
     @FocusState private var focus: Field?
     /// Where the cursor is in the words: the `@` row reads what's typed before it (town-feed 60).
     @State private var selection: TextSelection?
@@ -1083,7 +1088,7 @@ struct NewPostSheet: View {
 
     /// Close New post: back into the Post button when it came from there, else as a sheet.
     private func leave() {
-        if let close { close() } else { dismiss() }
+        if let close { close(false) } else { dismiss() }
     }
 
     enum Step: Hashable { case place, event, eventPlace, poll }
@@ -1095,12 +1100,16 @@ struct NewPostSheet: View {
                 if eventOnly { eventPage } else { postPage }
             }
             .toolbar(.hidden, for: .navigationBar)
+            // New event and the Poll hide the bar, which turns the swipe back off (BP app backlog 157).
+            .background { SwipeBack(on: !model.busy).frame(width: 0, height: 0) }
             .navigationDestination(for: Step.self) { step in
                 switch step {
                 case .place: NewEventPlace(places: places, place: $model.draft.place)
                 case .event: eventPage.toolbar(.hidden, for: .navigationBar)
                 case .eventPlace: NewEventPlace(places: places, place: Bindable(model.eventModel).draft.place)
+                // Its own too: a post that comes back opens on the Poll, with the first page never shown.
                 case .poll: pollPage.toolbar(.hidden, for: .navigationBar)
+                    .background { SwipeBack(on: !model.busy).frame(width: 0, height: 0) }
                 }
             }
             // Apple's own picker numbering each pick in the order tapped, up to 10 (town-feed 46; Jesse at Check-in 1).
@@ -1109,10 +1118,18 @@ struct NewPostSheet: View {
             .fullScreenCover(isPresented: Binding { !adjusting.isEmpty } set: { if !$0 { adjusting = [] } }) { adjust }
         }
         .tint(Hue.ink)
+        // From the Post button only: as a sheet it swipes down.
+        .swipesAway(when: close != nil, on: path.isEmpty && !model.busy, ask: model.edited ? { tries += 1 } : nil) {
+            close?(true)
+        }
         .onChange(of: model.picks) { Task { await model.load() } }
         // Back on New post without the poll: a plain post, always Public (Jesse, 2026-12-20).
         .onChange(of: path) { _, now in
-            if !now.contains(.poll), model.draft.poll != nil { model.draft.poll = nil; model.draft.friendsOnly = false }
+            if !now.contains(.poll), let poll = model.draft.poll {
+                leftPoll = (poll, model.draft.friendsOnly)
+                model.draft.poll = nil
+                model.draft.friendsOnly = false
+            }
         }
         // A swipe down can't throw away what's typed or picked; the X asks first.
         .interactiveDismissDisabled(model.busy || model.edited)
@@ -1249,7 +1266,7 @@ struct NewPostSheet: View {
         EditSheetTop(title: model.editing == nil ? nil : PostEditCopy.title, changed: model.edited, ready: model.ready,
                      saving: model.busy, failures: model.failures,
                      label: model.editing == nil ? NewPostCopy.post : PostEditCopy.done,
-                     discard: model.editing == nil ? .post : .changes, leave: leave, save: post)
+                     discard: model.editing == nil ? .post : .changes, tries: tries, leave: leave, save: post)
         .padding(.horizontal, EditSheetMetric.side)
         .padding(.top, NewPostMetric.headerTop - (NewPostMetric.tap - NewPostMetric.round) / 2)
     }
@@ -1435,7 +1452,10 @@ struct NewPostSheet: View {
 
     private func openPoll() {
         focus = nil
-        if model.draft.poll == nil { model.draft.poll = PollDraft() }
+        if model.draft.poll == nil {
+            model.draft.poll = leftPoll?.poll ?? PollDraft()
+            model.draft.friendsOnly = asPlace == nil && (leftPoll?.friends ?? false)
+        }
         path.append(.poll)
     }
 
@@ -1452,7 +1472,7 @@ struct NewPostSheet: View {
                         .padding(.top, NewPostMetric.whoTop)
                     NewPollCard(question: $model.draft.words,
                                 poll: Binding { model.draft.poll ?? PollDraft() } set: { model.draft.poll = $0 },
-                                remove: { path.removeAll { $0 == .poll } })
+                                remove: { if !model.busy { path.removeAll { $0 == .poll } } })
                         .padding(.horizontal, NewPostMetric.side)
                         .padding(.top, NewPostMetric.pollTop)
                     if let problem = model.problem {
@@ -1528,7 +1548,7 @@ struct NewPostSheet: View {
     // MARK: New event
 
     private var eventPage: some View {
-        NewEventPage(model: model.eventModel, root: eventOnly, group: group, asPlace: asPlace,
+        NewEventPage(model: model.eventModel, root: eventOnly, tries: tries, group: group, asPlace: asPlace,
                      back: { if eventOnly { leave() } else { path.removeLast() } },
                      pickPlace: { path.append(.eventPlace) },
                      shared: { onShared($0); leave() })

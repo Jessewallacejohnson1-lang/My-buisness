@@ -148,7 +148,7 @@ nonisolated enum PostButtonMetric {
             grown = true
             white = true
             Self.instantly { presented = true }
-            withAnimation(.easeOut(duration: 0.15)) { shown = true }
+            withAnimation(.easeOut(duration: 0.15)) { shown = true } completion: { [self] in covered(mine) }
             return
         }
         withAnimation(PostButtonMetric.whiten) { white = true }
@@ -160,9 +160,16 @@ nonisolated enum PostButtonMetric {
             Task { @MainActor in
                 try? await Task.sleep(for: PostButtonMetric.pageIn - .milliseconds(190))
                 guard mine == turn else { return }
-                withAnimation(PostButtonMetric.fadeIn) { shown = true }
+                withAnimation(PostButtonMetric.fadeIn) { shown = true } completion: { [self] in covered(mine) }
             }
         }
+    }
+
+    /// New post covers the screen: its circle goes, so a swipe out shows the Town behind it, not the circle's white.
+    private func covered(_ mine: Int) {
+        guard mine == turn else { return }
+        drawn = false
+        blank = false
     }
 
     func close(reduceMotion: Bool) {
@@ -177,6 +184,9 @@ nonisolated enum PostButtonMetric {
             blank = false
             return
         }
+        // Back behind New post, still opaque, for the circle to shrink from.
+        drawn = true
+        blank = true
         withAnimation(PostButtonMetric.fadeOut) { shown = false } completion: { [self] in
             guard mine == turn else { return }
             Self.instantly { presented = false }

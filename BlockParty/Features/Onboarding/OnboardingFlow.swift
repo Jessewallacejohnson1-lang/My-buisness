@@ -954,6 +954,18 @@ struct OnboardingFlow: View {
     @State private var bursting = false
     /// Shut by every move between steps, for its slide (`go`).
     @State private var sliding = SlideLock()
+    @State private var swipe = StepSwipe()
+
+    /// A swipe from the left edge does what the chevron does, or the phone screen's X (BP app backlog 157). None where
+    /// back signs out (the first question, a new password), on the Welcome or the typed welcome, while the server is
+    /// asked or a step still slides, nor under the launch, whose layer this gesture's view reaches past.
+    private var swipeBack: (() -> Void)? {
+        guard LaunchStage.shared.finished, !store.finished, sliding.open() else { return nil }
+        if let phone = flow.phone { return { phone.close(); go({ flow.closePhone() })() } }
+        let still: [OnboardingScreen] = [.step(.welcome), .step(.greeting), .step(store.firstQuestion), .account(.newPassword)]
+        guard !form.busy, !form.signingIn, !flow.closing, !still.contains(screen) else { return nil }
+        return go { flow.back() }
+    }
     /// Bumped by the Photo step's Add photo; the circle asks library or camera (onboarding 71).
     @State private var askPhoto = 0
     /// Contacts' check, held here so back to Find your friends and on again spends no second one of
@@ -1078,10 +1090,12 @@ struct OnboardingFlow: View {
             }
             if let phone = flow.phone {
                 PhoneSignInScreen(form: phone, close: go { flow.closePhone() }, done: { await flow.loggedIn(on: here) })
+                    .followsSwipe(swipe)
                     .zIndex(2)
-                    .transition(.opacity)
+                    .transition(swipe.on ? .move(edge: .trailing) : .opacity)
             }
         }
+        .swipesBack(swipe) { swipeBack }
         // The whole screen's height, keyboard or not, for the iPhone SE's Birthday (onboarding 47).
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: {
             screenHeight = $0
@@ -1187,11 +1201,12 @@ struct OnboardingFlow: View {
 
             if screen != .step(.welcome) {
                 question
+                    .followsSwipe(swipe)
                     .id(screen)
                     .transition(questionTransition)
                     // A page on its way out drops to the back of a ZStack, behind the backdrop, and is gone at once;
-                    // a typed page keeps its place over it, so its fade shows.
-                    .zIndex(screen.typed ? 1 : 0)
+                    // a typed page keeps its place over it, so its fade shows, and a swiped one its slide.
+                    .zIndex(screen.typed || swipe.on ? 1 : 0)
             }
 
             // While a tap step types its question, a tap anywhere shows the page whole (onboarding 76); the typed pages
@@ -1233,8 +1248,8 @@ struct OnboardingFlow: View {
             // Over a typed page, which takes a tap anywhere.
             .zIndex(2)
 
-            if screen == .step(.follow) || screen == .step(.schools) { foot(night: true).transition(.opacity) }
-            if screen == .step(.contacts) { foot(night: false).transition(.opacity) }
+            if screen == .step(.follow) || screen == .step(.schools) { foot(night: true).transition(.opacity).zIndex(swipe.on ? 1 : 0) }
+            if screen == .step(.contacts) { foot(night: false).transition(.opacity).zIndex(swipe.on ? 1 : 0) }
 
             // The Photo step's Skip pill, top right (onboarding 57), level with the chevron: on without a photo, once
             // the question has typed (onboarding 76).
@@ -1289,6 +1304,8 @@ struct OnboardingFlow: View {
     /// the Reference's page change); the tap steps slide their question in 36 pt.
     private var questionTransition: AnyTransition {
         if reduceMotion { return .opacity }
+        // Under a finger: on out to the right. The one before comes in by its own transition, `on` being off by then.
+        if swipe.on { return .asymmetric(insertion: .identity, removal: .move(edge: .trailing)) }
         if screen.typed {
             return .asymmetric(insertion: .identity,
                                removal: .opacity.animation(.linear(duration: TypedScript.leave)))

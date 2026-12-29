@@ -354,6 +354,27 @@ struct BusinessSetup: View {
     /// When the loop after the last letter began; nil once the matches show.
     @State private var riding: Date?
     @FocusState private var naming: Bool
+    @State private var swipe = StepSwipe()
+    /// The step a swipe went back to, which comes in from the left.
+    @State private var swipedTo: ClaimFlow.Step?
+
+    /// The arrow's own step back, nil where the step's button closes the setup, or while the server is asked.
+    private var stepBack: (() -> Void)? {
+        guard !flow.busy else { return nil }
+        switch flow.step {
+        case .find where flow.kindAsked: return { naming = false; flow.backToKind() }
+        case .match: return { flow.back() }
+        case .confirm where flow.fromFind: return { flow.back() }
+        case .add: return { flow.addBack() }
+        default: return nil
+        }
+    }
+
+    private var slide: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(insertion: .move(edge: swipedTo == flow.step ? .leading : .trailing).combined(with: .opacity),
+                           removal: swipe.on ? .move(edge: .trailing) : .opacity)
+    }
 
     init(api: ClaimAPI, start: OwnerModel.Setup, seeRequest: @escaping () -> Void,
          done: @escaping (_ seePage: PlaceMatch?) -> Void) {
@@ -387,12 +408,21 @@ struct BusinessSetup: View {
                 }
             }
             // Each question is its own screen, so one Add question to the next slides too.
+            .followsSwipe(swipe)
             .id(flow.step)
-            .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
-                                                              removal: .opacity))
+            .transition(slide)
+            // A step on its way out drops behind the white, and is gone at once; swiped, it slides off over it.
+            .zIndex(swipe.on ? 1 : 0)
         }
         .animation(reduceMotion ? nil : Motion.outQuint(0.34), value: flow.step)
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: flow.line)
+        .swipesBack(swipe) {
+            guard let stepBack else { return nil }
+            return { stepBack(); swipedTo = flow.step }
+        }
+        .onChange(of: flow.step) { was, _ in if was == swipedTo { swipedTo = nil } }
+        // No step before this one: the whole setup slides away, as its X, Close or Done closes it.
+        .swipesAway(on: !flow.busy && stepBack == nil) { done(nil) }
     }
 
     // MARK: - Is it a business or an organization? (business-accounts 27, look A: Instagram's "What best describes you?")

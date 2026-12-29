@@ -343,7 +343,7 @@ struct MainTabsView: View {
         NavigationStack(path: $open.path) {
             shell
                 .toolbar(.hidden, for: .navigationBar)
-                .background { SwipeBack().frame(width: 0, height: 0) }
+                .background { SwipeBack(on: !profile.deletingAccount).frame(width: 0, height: 0) }
                 .modifier(ShellPages(session: session))
         }
         // The doors the cards and pages read, made once by the opener (codebase-health-3 06).
@@ -386,7 +386,8 @@ struct MainTabsView: View {
         }
         // The Post button's New post: presented with no slide of its own over its circle, fading in and out on it.
         .fullScreenCover(isPresented: Bindable(reveal).presented) {
-            newPost(again: again, close: { reveal.close(reduceMotion: reduceMotion) })
+            // Swiped, it has already gone: no shrink into the button.
+            newPost(again: again, close: { slid in reveal.close(reduceMotion: slid || reduceMotion) })
                 // Faded in under a sheet of its own paper, not by its own opacity: faded itself, its parts faded one by one
                 // and the grey Post pill went dark on the way (eyes pass, 2026-12-10).
                 .overlay { Hue.paper.opacity(reveal.shown ? 0 : 1).ignoresSafeArea().allowsHitTesting(false) }
@@ -549,7 +550,7 @@ struct MainTabsView: View {
     /// New post, every way the shell opens it (codebase-health-4 05): the sheet, the Post button's cover, or Edit post on
     /// your own post, whose save every list shows at once.
     private func newPost(editing: TownPost? = nil, again: HelloItem.Posted? = nil,
-                         close: (() -> Void)? = nil) -> NewPostSheet {
+                         close: ((_ slid: Bool) -> Void)? = nil) -> NewPostSheet {
         NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted,
                      editing: editing, onEdited: { townFeed.hides.saved($0) }, again: again, close: close)
     }
@@ -808,10 +809,15 @@ struct MainTabsView: View {
 /// photo away from the edge still pages or rubber-bands the carousel. Vertical scrolls, and
 /// every scroll at the root, never wait on it.
 struct SwipeBack: UIViewControllerRepresentable {
+    /// Off while something saves: the page's own back is off then too.
+    var on = true
+
     func makeUIViewController(context: Context) -> Controller { Controller() }
-    func updateUIViewController(_ controller: Controller, context: Context) {}
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.on = on }
 
     final class Controller: UIViewController, UIGestureRecognizerDelegate {
+        var on = true
+
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             navigationController?.interactivePopGestureRecognizer?.delegate = self
@@ -821,7 +827,7 @@ struct SwipeBack: UIViewControllerRepresentable {
         /// Both swipes begin only with a page to go back to. Off at the root is a guard
         /// against the known root-pop freeze; it did not reproduce on iOS 26.5.
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard let navigation = navigationController else { return false }
+            guard on, let navigation = navigationController else { return false }
             return navigation.viewControllers.count > 1 && navigation.transitionCoordinator == nil
         }
 
