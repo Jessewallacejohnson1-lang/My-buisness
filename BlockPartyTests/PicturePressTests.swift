@@ -36,9 +36,7 @@ final class GroupCardPressTests: XCTestCase {
         }
         .picturePressDim())
         host.safeAreaRegions = []
-        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
-        window.rootViewController = host
-        window.isHidden = false
+        let window = try show(host, size)
         defer { window.isHidden = true }
 
         // The dim waits `FeedMotion.dimAfter`, then comes in: poll until the page beside the card has gone grey.
@@ -47,7 +45,7 @@ final class GroupCardPressTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(100))
             shot = draw(window)
         }
-        XCTAssertLessThan(light(shot, x: 5, y: 5), 210, "the screen dims")
+        XCTAssertEqual(light(shot, x: 5, y: 5), 204, accuracy: 6, "the screen dims by a fifth")
         XCTAssertGreaterThan(light(shot, x: 196, y: Int(top) + 40), 250, "the photo stays lit")
         XCTAssertLessThan(light(shot, x: Int(m.side) + 1, y: Int(top) + 1), 210, "the photo's corner is round")
         XCTAssertLessThan(light(shot, x: 360, y: Int(top + m.photo + m.nameTop) + 8), 210, "no box beside the name")
@@ -64,9 +62,7 @@ final class GroupCardPressTests: XCTestCase {
         }
         .picturePressDim())
         host.safeAreaRegions = []
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 400))
-        window.rootViewController = host
-        window.isHidden = false
+        let window = try show(host, CGSize(width: 393, height: 400))
         defer { window.isHidden = true }
 
         var shot = draw(window)
@@ -85,6 +81,16 @@ final class GroupCardPressTests: XCTestCase {
         XCTAssertEqual(GroupsTabCard.press(group), .squish)
         group.imageUrl = URL(string: "https://example.com/g.jpg")!
         XCTAssertEqual(GroupsTabCard.press(group), .pictureInside)
+    }
+
+    /// A window with no scene draws nothing, and its black shot would pass for a dim.
+    private func show(_ host: UIViewController, _ size: CGSize) throws -> UIWindow {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = host
+        window.isHidden = false
+        return window
     }
 
     private func draw(_ window: UIWindow) -> CGImage? {
