@@ -58,6 +58,44 @@ extension BellRow {
     }
 }
 
+extension BellRow {
+    /// What the row says: who or what in semibold, what happened, and how long ago in `grey`. The bell's page and
+    /// Search's top (BP app backlog 148) word it alike.
+    func line(now: Date, town: [DailyEvent], grey: Color) -> Text {
+        func bold(_ words: String) -> Text { Text(words).font(.sansSemibold(15)) }
+        let ago = Text(DateHelpers.ago(at, now: now)).foregroundStyle(grey)
+        switch self {
+        case .change(let notice):
+            return Text("\(bold(notice.name)) \(notice.words(now: now)) \(ago)")
+        case .named(let named):
+            // "**Ana**", or "**Ana** and **2 others**".
+            let who = named.othersLabel.map { Text("\(bold(named.name)) and \(bold($0))") } ?? bold(named.name)
+            return Text("\(who) \(named.words) \(ago)")
+        case .item(let item):
+            let row = item.row(now: now, town: town)
+            return Text("\(item.lead.map { "\($0) " } ?? "")\(bold(row.name))\(item.lead == nil ? " " : "")\(row.words) \(ago)")
+        }
+    }
+}
+
+/// The round picture a bell row leads with, `side` across: a face, a logo, an Event's photo or a sign.
+struct BellFace: View {
+    let row: BellRow
+    let now: Date
+    let town: [DailyEvent]
+    var side = NoticeMetric.face
+
+    var body: some View {
+        switch row {
+        case .change(let notice): NoticeFace(url: notice.picture, side: side)
+        case .named(let named): Avatar(named.photo, size: side, outlined: true)
+        case .item(let item):
+            let row = item.row(now: now, town: town)
+            HelloItemFace(picture: row.picture, name: row.name, side: side)
+        }
+    }
+}
+
 /// The bell's page, as a route on the shell's stack.
 struct NotificationsRoute: Hashable {}
 
@@ -244,8 +282,8 @@ private struct NoticeRow: View {
     var body: some View {
         NavigationLink(value: NoticeEventRoute(item: FeedCardItem(notice.event))) {
             HStack(spacing: NoticeMetric.gap) {
-                NoticeFace(url: notice.picture)
-                Text("\(Text(notice.name).font(.sansSemibold(15))) \(notice.words(now: now)) \(Text(DateHelpers.ago(notice.changedAt, now: now)).foregroundStyle(look.subInk))")
+                NoticeFace(url: notice.picture, side: NoticeMetric.face)
+                BellRow.change(notice).line(now: now, town: [], grey: look.subInk)
                     .font(.sans(15))
                     .foregroundStyle(look.ink)
                     .multilineTextAlignment(.leading)
@@ -279,7 +317,7 @@ private struct NamedRow: View {
     private var row: some View {
         HStack(spacing: NoticeMetric.gap) {
             Avatar(named.photo, size: NoticeMetric.face, outlined: true)
-            Text("\(who) \(named.words) \(Text(DateHelpers.ago(named.when, now: now)).foregroundStyle(look.subInk))")
+            BellRow.named(named).line(now: now, town: [], grey: look.subInk)
                 .font(.sans(15))
                 .foregroundStyle(look.ink)
                 .multilineTextAlignment(.leading)
@@ -294,13 +332,6 @@ private struct NamedRow: View {
         .padding(.horizontal, FriendsMetric.side)
         .padding(.vertical, NoticeMetric.rowPad)
         .contentShape(Rectangle())
-    }
-
-    /// "**Ana**", or "**Ana** and **2 others**".
-    private var who: Text {
-        let name = Text(named.name).font(.sansSemibold(15))
-        guard let others = named.othersLabel else { return name }
-        return Text("\(name) and \(Text(others).font(.sansSemibold(15)))")
     }
 }
 
@@ -343,10 +374,10 @@ private struct HelloItemRow: View {
     @Environment(Opener.self) private var shell
 
     var body: some View {
-        let row = item.row(now: now, town: townFeed.events)
+        let row = BellRow.item(item)
         let words = HStack(spacing: NoticeMetric.gap) {
-            HelloItemFace(picture: row.picture, name: row.name)
-            Text("\(item.lead.map { "\($0) " } ?? "")\(Text(row.name).font(.sansSemibold(15)))\(item.lead == nil ? " " : "")\(row.words) \(Text(DateHelpers.ago(item.at, now: now)).foregroundStyle(look.subInk))")
+            BellFace(row: row, now: now, town: townFeed.events)
+            row.line(now: now, town: townFeed.events, grey: look.subInk)
                 .font(.sans(15))
                 .foregroundStyle(look.ink)
                 .multilineTextAlignment(.leading)
@@ -398,41 +429,45 @@ private struct HelloItemRow: View {
 private struct HelloItemFace: View {
     let picture: HelloItem.Picture
     let name: String
+    let side: CGFloat
+    /// White on the bell's glass, ink on Search's page.
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         switch picture {
         case .photo(let url):
-            Avatar(avatarUrl: url, size: NoticeMetric.face, outlined: true)
+            Avatar(avatarUrl: url, size: side, outlined: true)
         case .logo(let logo):
-            onDisc(LogoDisc(logo: logo, name: name, size: NoticeMetric.face, logoSide: NoticeMetric.logo))
+            onDisc(LogoDisc(logo: logo, name: name, size: side, logoSide: logoSide))
         case .team(let logo):
-            onDisc(LogoDisc(logo: logo, initial: String(name.prefix(1)), logoSide: NoticeMetric.logo,
-                            letter: .sansSemibold(17)))
+            onDisc(LogoDisc(logo: logo, initial: String(name.prefix(1)), logoSide: logoSide, letter: .sansSemibold(17)))
         case .place(let url):
-            NoticeFace(url: url)
+            NoticeFace(url: url, side: side)
         case .tick:
-            // The green tick, at the row's 44 pt.
+            // The green tick, at the row's size.
             HelloTick()
-                .scaleEffect(NoticeMetric.face / HelloTick.size)
-                .frame(width: NoticeMetric.face, height: NoticeMetric.face)
+                .scaleEffect(side / HelloTick.size)
+                .frame(width: side, height: side)
         // Your Event waiting for Review, or turned down there (BP app break-it 03): a grey sign on the blank grey disc.
         case .clock, .turnedDown:
             Circle()
-                .fill(Hue.glassInk.opacity(GlassMetric.tile))
+                .fill(glass.tile)
                 .overlay {
                     Image(systemName: picture == .clock ? "clock" : "xmark")
                         .font(.glyph(NoticeMetric.sign, weight: .semibold))
-                        .foregroundStyle(look.subInk)
+                        .foregroundStyle(glass.greyWords)
                 }
-                .frame(width: NoticeMetric.face, height: NoticeMetric.face)
+                .frame(width: side, height: side)
                 .accessibilityHidden(true)
         }
     }
 
+    private var logoSide: CGFloat { NoticeMetric.logo * side / NoticeMetric.face }
+
     private func onDisc(_ logo: LogoDisc) -> some View {
         logo
-            .frame(width: NoticeMetric.face, height: NoticeMetric.face)
-            .overlay(Circle().strokeBorder(look.ringColor, lineWidth: GlassMetric.rim))
+            .frame(width: side, height: side)
+            .overlay(Circle().strokeBorder(glass?.ringColor ?? Hue.hairline, lineWidth: GlassMetric.rim))
             .accessibilityHidden(true)
     }
 }
@@ -440,20 +475,22 @@ private struct HelloItemFace: View {
 /// The round picture: a school's logo or the Event's photo, a calendar when it has neither.
 private struct NoticeFace: View {
     let url: URL?
+    let side: CGFloat
+    @Environment(\.pageGlass) private var glass
 
     var body: some View {
         Circle()
-            .fill(Hue.glassInk.opacity(GlassMetric.tile))
+            .fill(glass.tile)
             .overlay {
                 PhotoOr(url, loadingFill: .clear) {
                     Image(systemName: "calendar")
-                        .font(.glyph(NoticeMetric.face * 0.42))
-                        .foregroundStyle(look.subInk)
+                        .font(.glyph(side * 0.42))
+                        .foregroundStyle(glass.greyWords)
                 }
             }
-            .frame(width: NoticeMetric.face, height: NoticeMetric.face)
+            .frame(width: side, height: side)
             .clipShape(Circle())
-            .overlay(Circle().strokeBorder(look.ringColor, lineWidth: GlassMetric.rim))
+            .overlay(Circle().strokeBorder(glass?.ringColor ?? Hue.hairline, lineWidth: GlassMetric.rim))
             .accessibilityHidden(true)
     }
 }

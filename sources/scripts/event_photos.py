@@ -264,7 +264,7 @@ def social_rows(now):
     tasks = {n: t for n, t in social.by_name("/actor-tasks").items() if re.match(r"bp-(busy|weekly)-", n)}
     rows = []
     for name, t in sorted(tasks.items()):
-        runs = social.api("GET", f"/actor-tasks/{t['id']}/runs?desc=true&limit=20")["data"]["items"]
+        runs = social.api("GET", f"/actor-tasks/{t['id']}/runs?desc=true&limit=40")["data"]["items"]
         for r in runs:
             done = r.get("finishedAt") and datetime.fromisoformat(r["finishedAt"].replace("Z", "+00:00"))
             if done and now - done < LOOKBACK and r.get("status") == "SUCCEEDED":

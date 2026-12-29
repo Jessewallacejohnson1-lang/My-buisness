@@ -5,8 +5,8 @@
 //  Facebook's post, picked at post-screen's Check-in 1 (Jesse: "A yes"; mock
 //  https://claude.ai/artifact/9M6EyMvnwRZk8d1AGL8vjD, BP app references/post-screen/checkin1.py, card A):
 //  their picture, the name line and when, then the words, then the photo edge to edge in its own shape
-//  (several swipe sideways as Instagram's do, town-feed 46), then the heart and send, with a light grey band
-//  before the next card. The ••• is Report for someone
+//  (several swipe sideways as Instagram's do, town-feed 46), then the heart and send, with the feed's
+//  own thin line before the next card (Jesse, 2026-12-28: no grey band). The ••• is Report for someone
 //  else's post; on your own it is Apple's menu with Edit and Delete (town-feed 44).
 //
 
@@ -62,7 +62,7 @@ struct FeedPostCard: View {
     @Namespace private var zoom
 
     /// Card A's measurements (checkin1.py `.fb`): 16 pt sides, a 40 pt picture 10 pt from the name, words
-    /// 16 on 22 with 10 above and 12 below, the row 14 pt in, an 8 pt band. A business's News with no photo takes them
+    /// 16 on 22 with 10 above and 12 below, the row 14 pt in. A business's News with no photo takes them
     /// too (`TownNewsCard`, post-card 03).
     enum Metric {
         static let side: CGFloat = 16
@@ -72,7 +72,6 @@ struct FeedPostCard: View {
         static let wordsBottom: CGFloat = 12
         /// The heart's ink lines up with the words above, 16 from the edge (post-card 01).
         static let rowSide: CGFloat = 16
-        static let band: CGFloat = 8
         /// Facebook's See more: past six lines.
         static let lines = 6
         /// On glass, the card with no photo is rounded, 12 pt inside at the top and bottom (the mock's `.list .classic`).
@@ -162,11 +161,8 @@ struct FeedPostCard: View {
                     .padding(.horizontal, Metric.rowSide)
             }
             if glass == nil {
-                Rectangle()
-                    .fill(Hue.fill)
-                    .frame(height: Metric.band)
-                    .padding(.top, sendable ? 0 : Metric.wordsBottom)
-                    .accessibilityHidden(true)
+                // The share's picture stands alone: its room, no line.
+                if sendable { FeedLine() } else { Color.clear.frame(height: Metric.wordsBottom) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -645,8 +641,20 @@ struct PostPhotos: View {
     }
 }
 
+/// The thin line under a post with no photo: a small card's own, from the words to the screen's edge. It took the place of
+/// Facebook's 8 pt grey band, which read as dark empty space between cards (Jesse, 2026-12-28).
+struct FeedLine: View {
+    var body: some View {
+        Rectangle()
+            .fill(Hue.hairline)
+            .frame(height: SmallCardMetric.divider)
+            .padding(.leading, FeedPostCard.Metric.side)
+            .accessibilityHidden(true)
+    }
+}
+
 /// A post with no photo on glass (BP app backlog 71, pick A): a rounded frosted card, as the page's Going and Groups
-/// cards, 12 pt inside at the top and bottom; on white, Facebook's edge-to-edge post with its band, as it is.
+/// cards, 12 pt inside at the top and bottom; on white, Facebook's edge-to-edge post, as it is.
 private struct GlassCard: ViewModifier {
     let glass: PageGlass?
     let pad: CGFloat

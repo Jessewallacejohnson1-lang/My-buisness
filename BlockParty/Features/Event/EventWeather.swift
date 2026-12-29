@@ -1,7 +1,7 @@
 //
 //  EventWeather.swift
-//  Block Party — the weather an Event page's Location shows (BP app inside-cards 38): Apple Weather's forecast for
-//  one hour at the Event's spot (`EventWhen.weatherHour`), as Luma shows it, with Apple's Weather mark and its legal
+//  Block Party — the weather an Event page's small map shows (BP app inside-cards 38 and 48): Apple Weather's forecast
+//  for one hour at the Event's spot (`EventWhen.weatherHour`), in the map's glass chip (`MapGlassChip`), with Apple's Weather mark and its legal
 //  page, which Apple asks every app that shows its weather to show. No mark, no weather. Search's map card shows the
 //  Town's weather now the same way (happening-now 12).
 //
@@ -17,16 +17,15 @@ struct EventWeather {
     let temperature: String
     /// What VoiceOver says: "Snow, 22 degrees Fahrenheit".
     let spoken: String
-    /// Apple's Weather mark: for a light ground (the map's), or the white one for a dark ground (the photo page's
-    /// chip, inside-cards 42).
+    /// Apple's Weather mark, for a light ground: it sits on the map.
     let mark: UIImage
     let legal: URL
 
     /// The hour's forecast and Apple's mark, or nil when either fails (logged: a page that quietly shows no weather
     /// would go unnoticed). `day`: the high of `hour`'s day instead, for an all-day Event on the photo page
-    /// (inside-cards 42), with Apple's mark for a dark ground.
-    static func load(at spot: CLLocationCoordinate2D, hour: Date, day: Bool = false, dark: Bool = false) async -> EventWeather? {
-        await read(at: spot, dark: dark) { service, place in
+    /// (inside-cards 42).
+    static func load(at spot: CLLocationCoordinate2D, hour: Date, day: Bool = false) async -> EventWeather? {
+        await read(at: spot) { service, place in
             if day {
                 guard let start = Town.gregorian.dateInterval(of: .day, for: hour)?.start,
                       let end = Town.gregorian.date(byAdding: .day, value: 1, to: start),
@@ -79,7 +78,7 @@ struct EventWeather {
     }
 
     /// One forecast (symbol, temperature, condition) at `spot`, with Apple's mark; nil when either fails, logged.
-    private static func read(at spot: CLLocationCoordinate2D, dark: Bool = false,
+    private static func read(at spot: CLLocationCoordinate2D,
                              _ forecast: (WeatherService, CLLocation) async throws -> (String, Measurement<UnitTemperature>, WeatherCondition)?)
         async -> EventWeather? {
         let service = WeatherService.shared
@@ -88,8 +87,7 @@ struct EventWeather {
             guard let (symbol, temperature, condition) = try await forecast(service, CLLocation(latitude: spot.latitude, longitude: spot.longitude))
             else { return nil }
             let attribution = try await credit
-            let (data, _) = try await URLSession.shared.data(from: dark ? attribution.combinedMarkDarkURL
-                                                                        : attribution.combinedMarkLightURL)
+            let (data, _) = try await URLSession.shared.data(from: attribution.combinedMarkLightURL)
             guard let mark = UIImage(data: data) else { Log.network("EventWeather: Apple's mark didn't read"); return nil }
             return EventWeather(symbol: symbol, temperature: degrees(temperature),
                                 spoken: "\(condition.description), \(temperature.formatted(.measurement(width: .wide, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0)))))",
@@ -102,17 +100,14 @@ struct EventWeather {
 
     #if DEBUG
     /// `-event-weather`'s hour: snow at 22°, under a drawn copy of Apple's mark.
-    @MainActor static func sample(dark: Bool = false) -> EventWeather {
-        func drawn(_ ink: Color) -> UIImage {
-            let mark = ImageRenderer(content: HStack(spacing: 1) {
-                Image(systemName: "applelogo").font(.glyph(30))
-                Text("Weather").appleFont(36, weight: .medium)
-            }.foregroundStyle(ink))
-            mark.scale = 3
-            return mark.uiImage ?? UIImage()
-        }
+    @MainActor static func sample() -> EventWeather {
+        let mark = ImageRenderer(content: HStack(spacing: 1) {
+            Image(systemName: "applelogo").font(.glyph(30))
+            Text("Weather").appleFont(36, weight: .medium)
+        }.foregroundStyle(.black))
+        mark.scale = 3
         return EventWeather(symbol: "cloud.snow", temperature: "22°", spoken: "Snow, 22 degrees Fahrenheit",
-                            mark: drawn(dark ? .white : .black), legal: URL(string: "https://weatherkit.apple.com/legal-attribution.html")!)
+                            mark: mark.uiImage ?? UIImage(), legal: URL(string: "https://weatherkit.apple.com/legal-attribution.html")!)
     }
     #endif
 
@@ -128,75 +123,42 @@ struct EventWeather {
 /// card): Apple asks every app that shows its weather to show both.
 struct WeatherCredit: View {
     let weather: EventWeather
-    /// In from the map's left: the Event page's 10.5; none after the map card's ⓘ.
-    var lead: CGFloat = EventLook.weatherMarkInset
+    /// At the top right of Search's map, before its ⓘ (BP app backlog 148); else at the foot of the Event page's map.
+    /// On top only the word opens Apple's page: a tap on the mark is the map's, so fewer fingers land there by accident.
+    var onTop = false
 
     var body: some View {
-        Button {
-            InAppBrowser.open(weather.legal)
-        } label: {
-            HStack(alignment: .bottom, spacing: EventLook.weatherLegalGap) {
-                Image(uiImage: weather.mark)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: EventLook.weatherMark)
-                Text("Legal")
-                    .appleFont(EventLook.weatherLegal, weight: .medium)
-                    .underline()
-                    .foregroundStyle(Hue.ink.onLightCanvas.opacity(0.55))
+        HStack(alignment: .lastTextBaseline, spacing: 0) {
+            if onTop { mark.allowsHitTesting(false) }
+            Button {
+                InAppBrowser.open(weather.legal)
+            } label: {
+                HStack(alignment: .bottom, spacing: 0) {
+                    if !onTop { mark }
+                    Text("Legal")
+                        .appleFont(EventLook.weatherLegal, weight: .medium)
+                        .underline()
+                        .foregroundStyle(Hue.ink.onLightCanvas.opacity(0.55))
+                        // The mark's foot on the word's, on top too, where the word's button is 44 pt tall.
+                        .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
+                }
+                .padding(.horizontal, onTop ? 0 : EventLook.weatherMarkInset)
+                .padding(.bottom, onTop ? 0 : EventLook.weatherMarkFoot)
+                .frame(minHeight: MeetupPillStyle.minTarget, alignment: onTop ? .leading : .bottomLeading)
+                .contentShape(Rectangle())
             }
-            .padding(.leading, lead)
-            .padding(.trailing, EventLook.weatherMarkInset)
-            .padding(.bottom, EventLook.weatherMarkFoot)
-            .frame(minHeight: MeetupPillStyle.minTarget, alignment: .bottomLeading)
-            .contentShape(Rectangle())
+            .buttonStyle(.press(.dim))
+            .accessibilityLabel("Apple Weather, Legal")
         }
-        .buttonStyle(.press(.dim))
-        .accessibilityLabel("Apple Weather, Legal")
         .transition(.opacity)
     }
-}
 
-/// The weather in Search's map card pill's words (happening-now 12): WeatherKit's symbol in its own colours, then the
-/// temperature. Its caller gives it `MeetupPillStyle` at the map card's size; the Event page's photo top too
-/// (inside-cards 42).
-struct WeatherPillWords: View {
-    let weather: EventWeather
-
-    var body: some View {
-        HStack(spacing: NowMapFrame.weatherGap) {
-            Image(systemName: weather.symbol)
-                .symbolRenderingMode(.multicolor)
-                .font(.glyph(NowMapFrame.weatherGlyph))
-            Text(weather.temperature).font(.displaySemi(NowMapFrame.pillWords))
-        }
-    }
-}
-
-/// Apple's mark for a dark ground and Legal in the photo credit's chip, beside the weather pill on a photo Event
-/// page (inside-cards 42); Legal opens Apple's legal page in the in-app browser.
-struct WeatherChip: View {
-    let weather: EventWeather
-    /// Apple's mark, 47 pt wide: its 231 x 42 file.
-    static let markWidth: CGFloat = 47
-    static let gap: CGFloat = 7
-
-    var body: some View {
-        Button {
-            InAppBrowser.open(weather.legal)
-        } label: {
-            HStack(spacing: Self.gap) {
-                Image(uiImage: weather.mark)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: Self.markWidth)
-                Text("Legal").underline()
-            }
-            .creditChip()
-            .frame(minHeight: MeetupPillStyle.minTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.press(.dim))
-        .accessibilityLabel("Apple Weather, Legal")
+    private var mark: some View {
+        Image(uiImage: weather.mark)
+            .resizable()
+            .scaledToFit()
+            .frame(height: EventLook.weatherMark)
+            .padding(.trailing, EventLook.weatherLegalGap)
+            .accessibilityHidden(true)
     }
 }

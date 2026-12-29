@@ -404,6 +404,12 @@ final class TownFeed {
     /// The events still on, in the database's order.
     var cards: [FeedCardItem] { shown.compactMap(\.card) }
 
+    /// A News the feed holds, hidden or not: a link someone sent opens it (share-sheet 04).
+    func news(_ id: String) -> TownNews? {
+        for case .news(let news) in (entries ?? []).map(\.item) where news.id.lowercased() == id { return news }
+        return nil
+    }
+
     /// The same, timed: the hello pill's and the bell's "added" counts read these (added-pill 07).
     var events: [DailyEvent] { cards.compactMap(YouCalendar.event(from:)) }
 
@@ -547,6 +553,16 @@ final class TownFeed {
     func reload(at now: Date = Date()) async {
         if entries == nil { failed = false }
         await readAgain(at: now, freshOrder: true)
+    }
+
+    /// Your post is up: the new order, asked again up to 3 times while it comes without the post (a weak signal). A quiet
+    /// read adds no card, so the post was in Town only after a pull.
+    func reload(for post: String) async {
+        await reload()
+        for _ in 0..<3 where self.post(post) == nil {
+            await waitToRetry(Self.retryWait)
+            await reload()
+        }
     }
 
     /// Pull to refresh: what you just saw goes up first, so the new order knows it, without holding

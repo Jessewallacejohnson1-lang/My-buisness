@@ -467,11 +467,7 @@ struct PlaceEventList: View {
             withAnimation(reduceMotion ? nil : Motion.bentoExpand) { opened.formSymmetricDifference([row.id]) }
         }
         let label = HStack(alignment: .top, spacing: Size.listPhotoGap) {
-            Hue.fill
-                .frame(width: Size.listPhoto, height: Size.listPhoto)
-                .overlay { if let url = event.photo { FeedCardURLPhoto(url: url, loadingFill: Hue.fill) } }
-                .pictureGrows()
-                .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+            EventSquare(event: event, size: Size.listPhoto, corner: Radius.button)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: Size.tagGap) {
                     Text(event.item.title)

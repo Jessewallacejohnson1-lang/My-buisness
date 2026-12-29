@@ -25,8 +25,6 @@ nonisolated enum NowMapFrame {
     /// The day's chip and the expand button, in from the corners, and their height (the Post button's 38, made smaller).
     static let inset: CGFloat = 12
     static let pill: CGFloat = 30
-    static let pillWords: CGFloat = 15
-    static let pillPad: CGFloat = 13
     static let growGlyph: CGFloat = 13
     /// The day's chip: Apple Maps' weather chip, 30 pt tall with 10 pt corners, SF Pro; the day and the weather 9 pt
     /// apart, 10 pt in from its sides.
@@ -34,8 +32,7 @@ nonisolated enum NowMapFrame {
     static let chipPad: CGFloat = 10
     static let chipGap: CGFloat = 9
     static let chipWords: CGFloat = 17
-    /// The weather pill's symbol and its gap to the temperature (the mock's 6 pt gap; the symbol at the words' size).
-    static let weatherGlyph: CGFloat = 15
+    /// The weather's symbol to its temperature.
     static let weatherGap: CGFloat = 6
     /// Under Search's field, as the mock measures (BP app backlog 130).
     static let top: CGFloat = 15
@@ -50,6 +47,41 @@ nonisolated enum NowMapFrame {
         }
         return CGPoint(x: size.width / 2 + x(spot.longitude) - x(center.longitude),
                        y: size.height / 2 + y(spot.latitude) - y(center.latitude))
+    }
+}
+
+/// The glass chip at a small map's top left: the day and the weather on Search's (happening-now 13), the weather alone on
+/// an Event page's (inside-cards 48). Apple Maps' weather chip.
+struct MapGlassChip: View {
+    var day: String?
+    let weather: EventWeather?
+
+    var body: some View {
+        GlassEffectContainer {
+            HStack(spacing: NowMapFrame.chipGap) {
+                if let day { Text(day) }
+                if let weather {
+                    HStack(spacing: NowMapFrame.weatherGap) {
+                        Image(systemName: weather.symbol)
+                            .symbolRenderingMode(.multicolor)
+                            .font(.glyph(NowMapFrame.chipWords))
+                        Text(weather.temperature)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            // Fixed, as map chrome (`.glyph`): the chip's 30 pt holds it at every text size, and a long press
+            // shows it larger. Ink for a light ground in dark mode too: the map stays light.
+            .font(.glyph(NowMapFrame.chipWords, weight: .semibold))
+            .foregroundStyle(Hue.ink.onLightCanvas)
+            .padding(.horizontal, NowMapFrame.chipPad)
+            .frame(height: NowMapFrame.pill)
+            .glassEffect(.regular, in: .rect(cornerRadius: NowMapFrame.chipCorner, style: .continuous))
+            .accessibilityShowsLargeContentViewer()
+        }
+        // The map is light in dark mode too, and on the Event page's dark one.
+        .environment(\.colorScheme, .light)
+        .padding(NowMapFrame.inset)
     }
 }
 
@@ -150,29 +182,7 @@ struct SearchNowMap: View {
             // The day's chip and the expand button in Apple Maps' clear glass, the map showing through; inside the
             // card's clip in their own container, as the map once drew its bubbles (happening-now 11). The card takes their tap.
             .overlay(alignment: .topLeading) {
-                GlassEffectContainer {
-                    HStack(spacing: NowMapFrame.chipGap) {
-                        Text(title)
-                        if let weather {
-                            HStack(spacing: NowMapFrame.weatherGap) {
-                                Image(systemName: weather.symbol)
-                                    .symbolRenderingMode(.multicolor)
-                                    .font(.glyph(NowMapFrame.chipWords))
-                                Text(weather.temperature)
-                            }
-                            .transition(.opacity)
-                        }
-                    }
-                    // Fixed, as map chrome (`.glyph`): the chip's 30 pt holds it at every text size, and a long press
-                    // shows it larger. Ink for a light ground in dark mode too: the map stays light.
-                    .font(.glyph(NowMapFrame.chipWords, weight: .semibold))
-                    .foregroundStyle(Hue.ink.onLightCanvas)
-                    .padding(.horizontal, NowMapFrame.chipPad)
-                    .frame(height: NowMapFrame.pill)
-                    .glassEffect(.regular, in: .rect(cornerRadius: NowMapFrame.chipCorner, style: .continuous))
-                    .accessibilityShowsLargeContentViewer()
-                }
-                .padding(NowMapFrame.inset)
+                MapGlassChip(day: title, weather: weather)
             }
             .overlay(alignment: .bottomTrailing) {
                 GlassEffectContainer {
@@ -192,13 +202,17 @@ struct SearchNowMap: View {
         .accessibilityLabel("\(title), \(bubbles.count == 1 ? "1 place" : "\(bubbles.count) places") on the map\(weather.map { ", \(title == "Tomorrow" ? "tomorrow's high, " : "")\($0.spoken)" } ?? "")")
         .accessibilityHint("Opens the map")
         .matchedTransitionSource(id: "map", in: zoomSpace)
-        // Mapbox's ⓘ, and Apple's Weather mark and Legal beside it whenever the weather shows; under
-        // the bubbles' taps, so a bubble in that corner still opens its Event.
-        .overlay(alignment: .bottomLeading) {
-            HStack(alignment: .bottom, spacing: 0) {
+        // Apple's Weather mark and Legal whenever the weather shows, then Mapbox's ⓘ, at the top right and level with the
+        // day's chip: at the foot, on the way to the tiles, a finger opened them by accident (Jesse, 2026-12-28, BP app
+        // backlog 148). Under the bubbles' taps, so a bubble in that corner still opens its Event.
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 0) {
+                if let weather { WeatherCredit(weather: weather, onTop: true) }
                 MapCredit()
-                if let weather { WeatherCredit(weather: weather, lead: 0) }
             }
+            .frame(height: MeetupPillStyle.minTarget)
+            .padding(.top, NowMapFrame.inset + (NowMapFrame.pill - MeetupPillStyle.minTarget) / 2)
+            .padding(.trailing, NowMapFrame.inset - (EventLook.smallMapCredit - EventLook.smallMapCreditGlyph) / 2)
         }
         // A bubble opens the map on its Event: Apple's 44 pt to the finger.
         .overlay {

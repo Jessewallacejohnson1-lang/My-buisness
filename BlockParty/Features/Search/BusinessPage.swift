@@ -801,7 +801,7 @@ private struct AboutPill: View {
 /// Back, Share and •••, the Profile's glass circles where the Profile has them (BP app place-pages 11, the
 /// place-pages 08 mock): white glass on the cover, solid white with a hairline on a page with no photo. They
 /// stay put while the page scrolls under them. Share opens the app's share sheet; ••• Apple's menu, whose one
-/// row mails us the wrong detail (as Report photo does).
+/// row mails us the wrong detail (as Report photo does). On your own page, switched to it, ☰ for Settings in its place.
 private struct TopButtons: View {
     let item: SearchItem
     let page: PageState
@@ -821,22 +821,27 @@ private struct TopButtons: View {
             TopButton(glyph: Image(systemName: "square.and.arrow.up"), label: "Share \(item.name)", ground: flat ? .white : .frost) {
                 ShareCenter.shared.present(.place(item))
             }
-            Menu {
-                Button("Report a wrong detail", systemImage: "exclamationmark.bubble") {
-                    openURL(PhotoReport.wrongDetail(place: item.name))
-                }
-                // Only while someone runs it (business-accounts 04): an email to Jesse, as the line above.
-                if page.taken {
-                    Button("Report the owner", systemImage: "person.crop.circle.badge.exclamationmark") {
-                        openURL(PhotoReport.wrongOwner(place: item.name))
+            // Your own page: ☰ for Settings, as your Profile's (business-accounts 31). Nobody reports their own.
+            if ownerYou {
+                SettingsButton(ground: flat ? .white : .frost)
+            } else {
+                Menu {
+                    Button("Report a wrong detail", systemImage: "exclamationmark.bubble") {
+                        openURL(PhotoReport.wrongDetail(place: item.name))
                     }
+                    // Only while someone runs it (business-accounts 04): an email to Jesse, as the line above.
+                    if page.taken {
+                        Button("Report the owner", systemImage: "person.crop.circle.badge.exclamationmark") {
+                            openURL(PhotoReport.wrongOwner(place: item.name))
+                        }
+                    }
+                } label: {
+                    TopCircle(glyph: Image(systemName: "ellipsis"), ground: flat ? .white : .frost)
                 }
-            } label: {
-                TopCircle(glyph: Image(systemName: "ellipsis"), ground: flat ? .white : .frost)
+                .menuStyle(.button)
+                .buttonStyle(.press(.squish))
+                .accessibilityLabel("More options, \(item.name)")
             }
-            .menuStyle(.button)
-            .buttonStyle(.press(.squish))
-            .accessibilityLabel("More options, \(item.name)")
         }
         .padding(.horizontal, PageMetric.backLead)
         .padding(.top, top)

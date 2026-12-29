@@ -83,6 +83,10 @@ extension FeedCardItem {
         let own = host?.face != nil || hostAvatar != nil
         return (own ? face?.url : nil, nil)
     }
+
+    /// The logo an `EventSquare` falls to: the small card's, else a game's first team's (a club team has no page to
+    /// bring one).
+    var squareLogo: URL? { smallSquare.logo ?? game?.teams.lazy.compactMap(\.logo).first }
 }
 
 /// The row's shape, its picture and words given.
@@ -120,20 +124,54 @@ struct SmallCardPicture: View {
     var flyer = false
     var logo: URL? = nil
     let name: String
+    var size = SmallCardMetric.picture
+    var corner = SmallCardMetric.corner
 
     var body: some View {
         PhotoOr(photo) { url, failed in
             FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.fill, centered: true, anchor: flyer ? .top : nil)
                 .settlesAtLaunch()
-                .modifier(SmallCardSquare())
+                .modifier(SmallCardSquare(size: size, corner: corner))
         } fallback: {
             if let logo {
-                SmallCardLogo(logo: logo, name: name)
+                SmallCardLogo(logo: logo, name: name, size: size, corner: corner)
             } else {
-                InitialsCircle(name: name, size: SmallCardMetric.picture)
+                InitialsCircle(name: name, size: size)
             }
         }
-        .frame(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
+        .frame(width: size, height: size)
+    }
+}
+
+/// An Event's square in a list off the Town feed (the Event calendar, a Place page, an Event page's More this week, You's
+/// Agenda): its photo as that row draws it; with none, or one that can't load, what its small card shows there: its
+/// host's logo, its place's, a game's first team's, else the initials circle. Never an empty grey square (Jesse,
+/// 2026-12-28, town-feed 106).
+struct EventSquare: View {
+    let event: DailyEvent
+    let size: CGFloat
+    let corner: CGFloat
+    var ground = Hue.fill
+    var loading = Hue.fill
+
+    var body: some View {
+        PhotoOr(event.photo) { url, failed in
+            ground
+                .frame(width: size, height: size)
+                .overlay { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: loading) }
+                .pictureGrows()
+                .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        } fallback: {
+            let square = event.item.smallSquare
+            let host = event.item.hostMark.name
+            SmallCardPicture(photo: event.photo == nil ? square.photo : nil,
+                             logo: event.item.squareLogo,
+                             name: host.isEmpty ? event.item.title : host, size: size, corner: corner)
+                .pictureGrows()
+                // A logo is drawn for white, and an Event page is always dark.
+                .environment(\.colorScheme, .light)
+        }
+        .frame(width: size, height: size)
     }
 }
 
@@ -142,20 +180,22 @@ struct SmallCardPicture: View {
 private struct SmallCardLogo: View {
     let logo: URL
     let name: String
+    let size: CGFloat
+    let corner: CGFloat
 
     @ObservedObject private var logos = POILogoCache.shared
 
     var body: some View {
         ZStack {
             if logos.failed.contains(logo) {
-                InitialsCircle(name: name, size: SmallCardMetric.picture)
+                InitialsCircle(name: name, size: size)
             } else {
                 Hue.surface
                     .overlay {
-                        LogoDisc(logo: logo, initial: "", logoSide: SmallCardMetric.picture * 0.75,
-                                 letter: .displaySemi(32), fits: true, disc: false)
+                        LogoDisc(logo: logo, initial: "", logoSide: size * 0.75,
+                                 letter: .displaySemi(size * 0.4), fits: true, disc: false)
                     }
-                    .modifier(SmallCardSquare())
+                    .modifier(SmallCardSquare(size: size, corner: corner))
             }
         }
         // Each time the card comes on, a logo that failed gets another try. On the stack, not the circle: there the
@@ -166,12 +206,15 @@ private struct SmallCardLogo: View {
 
 /// The small card's square: its side, corners and hairline.
 private struct SmallCardSquare: ViewModifier {
+    let size: CGFloat
+    let corner: CGFloat
+
     func body(content: Content) -> some View {
         content
-            .frame(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
-            .clipShape(RoundedRectangle(cornerRadius: SmallCardMetric.corner, style: .continuous))
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: SmallCardMetric.corner, style: .continuous)
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
                     .strokeBorder(Hue.hairline, lineWidth: 0.5)
             }
     }

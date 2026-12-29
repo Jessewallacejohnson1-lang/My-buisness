@@ -339,17 +339,23 @@ struct TownPageView: View {
     private typealias Event = EventPage.Metric
 
     /// Back; outside the scroll, so it stays put. Opened as your Profile, switched
-    /// to your Organizer page (business-accounts 14, you-tab 17): Messages at the right too, as on your Profile.
+    /// to your Organizer page (business-accounts 14, you-tab 17): Messages and ☰ at the right too, as on your Profile.
     private var top: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: ProfileMetric.glassBoxGap) {
             TopBack { dismiss() }
             Spacer(minLength: 0)
-            if ownerYou { MessagesPlane(circled: true, flat: false) }
+            if ownerYou {
+                MessagesPlane(circled: true, flat: false)
+                SettingsButton(ground: .frost)
+            }
         }
         .padding(.horizontal, PageMetric.backLead)
         .padding(.bottom, 4)
         .background { Hue.paper.ignoresSafeArea(edges: .top).opacity(pastPhoto ? 1 : 0) }
         .animation(Motion.smooth, value: pastPhoto)
+        // VoiceOver reads them first, as they sit (as a Place page's).
+        .accessibilityElement(children: .contain)
+        .accessibilitySortPriority(1)
     }
 }
 
@@ -820,7 +826,7 @@ struct TownBoardPage: View {
 
     private var header: some View {
         HStack(spacing: TownPageMetric.pictureGap) {
-            TownBoardTile(name: route.board.name)
+            InitialsCircle(name: route.board.name, size: TownPageMetric.tile)
             VStack(alignment: .leading, spacing: 2) {
                 Text(route.board.name)
                     .font(.display(28))

@@ -104,6 +104,9 @@ enum TownFixtures {
     /// The sample answer to `get_town_feed` (BP app codebase-health-3 24): its rows as the server sends them, soonest
     /// first, each Event leaving two hours after it starts, as one with no end time does. Built from `now` at each read.
     static func feedRows(now: Date = Date()) -> [[String: Any]] {
+        if LaunchFlags.has(.storeShots), LaunchFlags.has(.townPosts) {
+            return postRows(now: now) + newsRows(now: now).prefix(1) + eventRows(now: now)
+        }
         let games = LaunchFlags.has(.townGames) ? gameRows(now: now) : []
         var events = followedToday(games + eventRows(now: now), now: now)
         // `-town-posts`: two neighbours' posts among the events (town-feed 29), a photo one second.
@@ -155,6 +158,7 @@ enum TownFixtures {
 
     /// `postSamples`' rows, as `get_town_feed` sends a post.
     static func postRows(now: Date, posted: TimeInterval = 2 * 3600) -> [[String: Any]] {
+        if LaunchFlags.has(.storeShots) { return [storePost(now: now)] }
         // Marlene's night in four photos (town-feed 46): it swipes, with "1/4" and the dots.
         // Three comments, so the row shows a count beside the bubble (post-card 01).
         let more = ["farmers-market", "rocktoberfest", "millstream-arts-festival"].compactMap(bundled)
@@ -184,14 +188,58 @@ enum TownFixtures {
         ]
     }
 
+    /// `-store-shots <folder>`: a picture in that folder ("me", "post", a sample neighbour's first name), so no circle
+    /// stands empty and a friend's own photo goes in with no new build (BP app launch-ready 19).
+    static func storePicture(_ name: String) -> Any {
+        LaunchFlags.value(.storeShots).map { "\($0)/\(name.lowercased()).jpg" as Any } ?? NSNull()
+    }
+
+    /// `<folder>/rows.json`, when `-store-shots`' folder holds one: the samples' answer to a read, by its path
+    /// (`rpc/get_town_feed`), so a new App Store picture needs no build. `{folder}` in it is the folder, `{now-2h}` two
+    /// hours ago.
+    static func storeAnswer(_ path: String, now: Date) -> Any? {
+        guard let folder = LaunchFlags.value(.storeShots), let url = URL(string: folder + "/rows.json"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        let filled = text.replacing("{folder}", with: folder)
+            .replacing(/\{now([+-][0-9.]+)h\}/) { stamp(now.addingTimeInterval((Double($0.1) ?? 0) * 3600)) }
+        return (try? JSONSerialization.jsonObject(with: Data(filled.utf8)) as? [String: Any])?[path]
+    }
+
+    /// The App Store page's neighbour's post: hearts, yours among them, and `storeComments`.
+    private static func storePost(now: Date) -> [String: Any] {
+        ["id": "sample-post-1", "kind": "post", "created_at": stamp(now.addingTimeInterval(-2 * 3600)),
+         "leaves_at": stamp(now.addingTimeInterval(5 * 86_400)), "heart_count": 128, "hearted": true,
+         "title": "Best table in town. These two made friends with everybody.",
+         "image_url": storePicture("post"),
+         "poster": ["id": "sample:Marlene Ostendorf", "name": "Marlene Ostendorf", "photo": storePicture("Marlene"),
+                    "aspect": 0.8, "comments": storeComments.count] as [String: Any]]
+    }
+
+    private static let storeComments: [(String, String, Double)] = [
+        ("Sam Rivera", "The golden stole my fries and I'm not even mad", 95),
+        ("Ana Nguyen", "Tell them I said hi!", 82),
+        ("Dale Brunner", "We'll be there Saturday with ours", 61),
+        ("Kim Thao", "Okay now I want a dog", 44),
+        ("Joe Brandt", "Best patio in St. Joe", 27),
+        ("Mae Olson", "Can they come to the bike ride too?", 12),
+    ]
+
     /// The three comments Marlene's sample post counts, as `get_post_comments` sends them (BP app break-it 27): Sam's
     /// tags #JoeTownNights, so a tag's tap in a comment can be seen to open its page, and Ana's #LiveMusic, a tag no
     /// post's own words carry, whose page still shows Marlene's post (break-it 53). Under `-town-posts-yours` the post
     /// is yours, so each can be deleted, as the server lets you on your own post (break-it 42).
     static func commentRows(now: Date) -> [[String: Any]] {
-        [("Sam Rivera", "What a night. See you at the next one #JoeTownNights", 95.0),
-         ("Ana Nguyen", "The band was so good #LiveMusic", 60.0),
-         ("Dale Brunner", "Saved us a table by the window, thanks Marlene", 20.0)].enumerated().map { n, comment in
+        if LaunchFlags.has(.storeShots) {
+            return storeComments.enumerated().map { n, comment in
+                ["id": "sample-comment-\(n + 1)", "body": comment.1,
+                 "created_at": stamp(now.addingTimeInterval(-comment.2 * 60)),
+                 "author": ["id": "sample:\(comment.0)", "name": comment.0,
+                            "photo": storePicture(String(comment.0.prefix { $0 != " " }))] as [String: Any]]
+            }
+        }
+        return [("Sam Rivera", "What a night. See you at the next one #JoeTownNights", 95.0),
+                ("Ana Nguyen", "The band was so good #LiveMusic", 60.0),
+                ("Dale Brunner", "Saved us a table by the window, thanks Marlene", 20.0)].enumerated().map { n, comment in
             ["id": "sample-comment-\(n + 1)", "body": comment.1,
              "created_at": stamp(now.addingTimeInterval(-comment.2 * 60)),
              "author": ["id": "sample:\(comment.0)", "name": comment.0],
@@ -243,6 +291,7 @@ enum TownFixtures {
             if i == 0 {
                 row["image_url"] = logos + "news/news-866b1517a3.webp"
                 row["poster"] = ["aspect": 720.0 / 960.0, "comments": 3]  // its pill says 3 (BP app news 03)
+                if LaunchFlags.has(.storeShots) { row["heart_count"] = 86 }
             }
             // A Newsroom's News with its own photo keeps the News card (BP app post-card 02); JoeTown's is a post.
             // The City's has no photo: a Newsroom's keeps the small card; the rest with none are posts (post-card 03).

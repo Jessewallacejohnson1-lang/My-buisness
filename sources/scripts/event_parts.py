@@ -367,11 +367,11 @@ def saved_posts(tasks, by_url, now):
     import social
     out, read = [], set()
     for name, t in tasks.items():
-        m = re.fullmatch(r"bp-(?:busy|weekly-\w+)-(facebook|instagram)", name)
+        m = re.fullmatch(r"bp-(?:busy(?:-\w+)?|weekly-\w+)-(facebook|instagram)", name)
         ran = (t.get("stats") or {}).get("lastRunStartedAt")
         if not m or ran and datetime.fromisoformat(ran.replace("Z", "+00:00")) < now - READ_WITHIN:
             continue
-        for r in social.api("GET", f"/actor-tasks/{t['id']}/runs?desc=true&limit=3")["data"]["items"]:
+        for r in social.api("GET", f"/actor-tasks/{t['id']}/runs?desc=true&limit=9")["data"]["items"]:
             if r["status"] != "SUCCEEDED" or datetime.fromisoformat(r["startedAt"].replace("Z", "+00:00")) < now - READ_WITHIN:
                 continue
             these = {u for u in social.run_pages(r["id"]) if u in by_url}

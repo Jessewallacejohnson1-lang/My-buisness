@@ -49,7 +49,7 @@ extension EnvironmentValues {
 /// The posts, each the Town feed's card; one taken out folds into the feed's Undo line, then away.
 struct PostRows: View {
     let posts: [TownPost]
-    var spacing: CGFloat = 0
+    var spacing = TownFeedMetric.cardGap
     /// A post alone on its page opens its comments as it lands (`PostPage`).
     var opensComments = false
     @Environment(TownFeed.self) private var feed: TownFeed?

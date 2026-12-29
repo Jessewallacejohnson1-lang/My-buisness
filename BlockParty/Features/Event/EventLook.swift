@@ -84,23 +84,17 @@ enum EventLook {
     /// The two big buttons: 73 pt with full round ends, 14 apart, 20 under the lines, a 22 pt glyph over the word.
     static let button: CGFloat = 73
     static let buttonGap: CGFloat = 14
-    /// The photo page's weather row (inside-cards 42, the mock's A): 6 under the date and place, the pill 8 from
-    /// Apple's chip.
-    static let weatherRowTop: CGFloat = 6
-    static let weatherRowGap: CGFloat = 8
     static let buttonsTop: CGFloat = 20
     static let buttonGlyph: CGFloat = 22
     static let buttonWord: CGFloat = 16
     static let buttonGlyphGap: CGFloat = 4
     /// The small map under Map (inside-cards 19), off the mock's CSS: 150 pt tall, 14 under the buttons, 20 pt corners,
-    /// a white hairline at 14% inside; the Event's photo 46 pt in a 2.5 pt white ring at its middle; a 30 pt white
+    /// a white hairline at 14% inside; the Event's map card (`MapPhotoCard`) at its middle; a 30 pt white
     /// expand button 10 pt in from the top right with a 15 pt glyph. Opening, the page scrolls so it ends 12 pt
     /// above the bar. It grows and shrinks on a spring with no bounce, the mock's 0.36 s.
     static let smallMap: CGFloat = 150
     static let smallMapTop: CGFloat = 14
     static let smallMapCorner: CGFloat = 20
-    static let smallMapPin: CGFloat = 46
-    static let smallMapRing: CGFloat = 2.5
     /// With no picture, Apple Maps' balloon pin (inside-cards 41, the mock's pin A): 32 by 42 pt, its point 1 pt above
     /// its foot on the Event's spot, a 1.5 pt white edge and a 9 pt white dot. It drops 14 pt from 90% as the still
     /// shows, over 0.4 s with a small bounce (the mock's `cubic-bezier(.3,1.35,.5,1)`).
@@ -284,11 +278,6 @@ enum EventLook {
     /// sides as the date card's rows; the map flush to the card's sides and foot.
     static let lumaCardTop: CGFloat = 27.5
     static let lumaCardMap: CGFloat = 16.7
-    /// The weather (inside-cards 38), Luma's: its icon about 23 x 17 at the place's right, the temperature in the
-    /// address's look at its right, in a 40 pt column kept from the first frame so nothing wraps when it comes in.
-    static let lumaWeather: CGFloat = 17
-    static let lumaWeatherColumn: CGFloat = 40
-    static let lumaWeatherGap: CGFloat = 12
     /// Apple's Weather mark on the map's bottom left, where Luma's map has Apple's "Maps Legal": 47 wide as Apple
     /// Invites' mark (Apple's image is 5.45 to 1 with no margin, so 8.6 tall), 10.5 in and 9 up, "Legal" 10 pt 9 to
     /// its right, in one 44 pt tall button.
@@ -842,14 +831,20 @@ struct EventSectionHead: View {
 }
 
 /// The small map under Map (inside-cards 19; Jesse, 2026-11-06: "when you click the map it opens up right below and if
-/// you click you can see it on the map"): a still of Block Party's map over the Event's spot, the Event's photo in a
-/// white ring at its middle (the mock's bubble) and a white expand button in its corner. A tap opens the full map.
+/// you click you can see it on the map"): a still of Block Party's map over the Event's spot, the Event's card at
+/// its middle as every map draws it (`MapPhotoCard`), the weather for its hour in Search's glass chip at the top left
+/// with Apple's mark at the foot (Jesse, 2026-12-27, inside-cards 48: the page's one spot for weather), and a white
+/// expand button in its corner. A tap opens the full map.
 struct EventSmallMap: View {
     let item: FeedCardItem
     /// The still, once made (`SmallMapShot`); the map's ground until then.
     let shot: UIImage?
     /// The still came back, made or not, so the no-picture pin lands even with none.
     var tried = false
+    /// The hour's weather; nil until it reads, or when WeatherKit or Apple's mark fails: no chip and no mark. The photo
+    /// page hands none until its map is open: glass draws past a closed map's clip (swift-traps), and goes dark over one
+    /// still opening.
+    var weather: EventWeather?
     /// Luma's map on the no-photo page: 160 pt, its corners Location's card's.
     var corner: CGFloat = EventLook.smallMapCorner
     var height: CGFloat = EventLook.smallMap
@@ -873,6 +868,9 @@ struct EventSmallMap: View {
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .pictureGrows()
+            .overlay(alignment: .topLeading) {
+                if let weather { MapGlassChip(weather: weather).transition(.opacity) }
+            }
             .clipShape(shape)
             .overlay { if rim { shape.strokeBorder(.white.opacity(EventLook.hairline), lineWidth: 0.5) } }
             .overlay(alignment: .topTrailing) {
@@ -888,28 +886,22 @@ struct EventSmallMap: View {
         }
         .buttonStyle(.press(.picture(corner: corner)))
         .animation(Motion.smooth, value: shot != nil)
-        .accessibilityLabel("See it on the map")
+        .accessibilityLabel("See it on the map\(weather.map { ", \($0.spoken)" } ?? "")")
         .overlay(alignment: .bottomTrailing) { MapCredit() }
+        .overlay(alignment: .bottomLeading) {
+            if let weather { WeatherCredit(weather: weather) }
+        }
+        .task(id: TodayBubble.picture(of: item)?.url) {
+            if let logo = TodayBubble.picture(of: item), logo.isLogo { POILogoCache.shared.prefetch([logo.url]) }
+        }
     }
 
-    /// The Event's photo, else its place's, else its logo, as its bubble on the map; with none, the red map pin.
+    /// The Event's map card, its photo, else its place's, else its logo; with none, the red map pin.
     @ViewBuilder private var pin: some View {
-        let source = item.photos().first
-        if source?.url == nil, source?.logo == nil {
+        if TodayBubble.picture(of: item) == nil {
             MapPinDrop(shown: shot != nil || tried)
         } else {
-            ZStack {
-                if let url = source?.url {
-                    FeedCardURLPhoto(url: url, loadingFill: Hue.fill)
-                } else if let logo = source?.logo {
-                    FeedCardPlaceLogo(logo: logo)
-                }
-            }
-            .frame(width: EventLook.smallMapPin, height: EventLook.smallMapPin)
-            .clipShape(Circle())
-            .background { Circle().fill(.white).padding(-EventLook.smallMapRing) }
-            .shadow(color: .black.opacity(0.3), radius: 7, x: 0, y: 6)
-            .accessibilityHidden(true)
+            MapPhotoCard(event: item, shrunk: true).accessibilityHidden(true)
         }
     }
 }
@@ -1157,11 +1149,8 @@ struct EventMoreThisWeek: View {
                 let spoken = time.still ? time.spoken : "\(EventWhen.date(event.starts, now: now, long: true)), \(time.spoken)"
                 NavigationLink(value: event.item) {
                     HStack(alignment: .top, spacing: Size.listPhotoGap) {
-                        Color.white.opacity(0.12)
-                            .frame(width: Size.listPhoto, height: Size.listPhoto)
-                            .overlay { if let url = event.photo { FeedCardURLPhoto(url: url) } }
-                            .pictureGrows()
-                            .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                        EventSquare(event: event, size: Size.listPhoto, corner: Radius.button,
+                                    ground: .white.opacity(0.12), loading: Hue.ink)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(event.item.title)
                                 .font(.sansSemibold(17))

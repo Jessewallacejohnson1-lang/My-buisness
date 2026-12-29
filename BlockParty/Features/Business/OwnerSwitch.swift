@@ -108,7 +108,10 @@ struct OwnerYou<Profile: View>: View {
         Group {
             switch shows {
             case .profile: profile
-            case .loading: PlacePageSkeleton()
+            case .loading:
+                PlacePageSkeleton()
+                    .overlay(alignment: .top) { LoadingTop() }
+                    .toolbar(.hidden, for: .navigationBar)
             case .place(let item): BusinessPage(item: item)
             case .page(let id, let name): TownPageView(shown: .page(id: id, name: name))
             }
@@ -117,6 +120,21 @@ struct OwnerYou<Profile: View>: View {
         // Switching swaps the page under the sheet as it goes, as Instagram's switch accounts does (picked).
         .animation(Motion.smooth, value: shows.key)
         .sheet(isPresented: $bound.switching) { OwnerSwitchSheet(me: me, places: search.items) }
+    }
+}
+
+/// Back and ☰ where the page has them, while it loads: with no signal Search's places never come, and Settings and Log
+/// out must still open (business-accounts 31).
+private struct LoadingTop: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        HStack(spacing: 0) {
+            TopBack { dismiss() }
+            Spacer(minLength: 0)
+            SettingsButton()
+        }
+        .padding(.horizontal, PageMetric.backLead)
     }
 }
 

@@ -349,7 +349,7 @@ nonisolated enum LaunchFlags {
         /// game's or a found one's) those places after its first, as a neighbour's Event at several places shows them,
         /// without reading them from the server (town-feed 54).
         case eventMorePlaces = "-event-more-places"
-        /// `-event-weather` gives the Location of any Event page that would show weather, and Search's map card
+        /// `-event-weather` gives the small map of any Event page that would show weather, and Search's map card
         /// (happening-now 12), a sample hour (snow, 22°) and a
         /// drawn Apple Weather mark without asking WeatherKit, which a simulator build without the app's signature can't
         /// reach (BP app inside-cards 38): for frames of the look only, never for the number.
@@ -491,6 +491,11 @@ nonisolated enum LaunchFlags {
         /// `-search-words <text>` (with `-open-tab search`) opens Search with those words typed, on their results,
         /// since nothing types on BP Build.
         case searchWords = "-search-words"
+        /// `-search-waiting none|request|requests|notice|friend|friends|suggested` (with `-open-tab search` and samples:
+        /// `-daily-samples -notice-samples` have them all) shows that one thing under Search's field in place of the
+        /// first in line; several with commas between take turns, 3 s each, so the tiles are seen making room (BP app
+        /// backlog 148). `friend` is an Event one friend is going to, `friends` one several are.
+        case searchWaiting = "-search-waiting"
         /// `-send-feed-actions` lets a simulator send its Town feed views, opens and taps (and which News went by) to
         /// the live tables after all (BP app feed-learns 02); without it a simulator sends none, so it stays out of the
         /// weekly numbers. Use it only with a throwaway proof account signed in.
@@ -756,6 +761,13 @@ nonisolated enum LaunchFlags {
         /// `-you-empty` (with `-town-samples`) answers You's Going and Liked reads with nothing, so each tab shows its
         /// empty line and its Find button (BP app you-tab 16).
         case youEmpty = "-you-empty"
+        /// `-store-shots <folder url>` (with `-town-samples`) sets the App Store screenshots (BP app launch-ready 19): your
+        /// picture and each neighbour's from that folder (`me.jpg`, `marlene.jpg`), and Going opens on tomorrow's trivia
+        /// night. With `-town-posts`, Town opens on a neighbour's post with hearts and comments (`post.jpg`), then
+        /// JoeTown's. With `-open-friends`, JoeTown's new merch is alone in Community, its words one line: its date clears
+        /// the tab bar and no second post peeks from behind it. A `rows.json` in the folder answers the
+        /// reads it names instead (`TownFixtures.storeAnswer`).
+        case storeShots = "-store-shots"
         /// `-whole-flyer <url>` dresses samples in that flyer, shown whole, for a flyer no Event in the Town feed shows
         /// today; add `#<width over height>` to the URL as one number (such as `#0.8`) for its shape, square without
         /// one. With `-daily-samples`, every Event of the day sample and the Event page it opens wear it (event-photos

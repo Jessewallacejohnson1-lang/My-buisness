@@ -1,0 +1,5 @@
+-- The St. Cloud Crush logo gets back its white burst and rocks, which 20261228054307's file had cut away (BP app
+-- logo-cutouts 14; Jesse's yes 2026-12-28, two agents' checks). The files are in Storage; to undo, swap the two addresses.
+update public.teams set logo_url = 'https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/st-cloud/logo-5cf44f090a.webp' where id = 'st-cloud' and logo_url = 'https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/st-cloud/logo-98cc73118f.webp';
+update public.teams set logo_url = 'https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/st-cloud-rocori/logo-5cf44f090a.webp' where id = 'st-cloud-rocori' and logo_url = 'https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/st-cloud-rocori/logo-98cc73118f.webp';
+update public.teams set logo_url = 'https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/st-cloud-srr/logo-5cf44f090a.webp' where id = 'st-cloud-srr' and logo_url = 'https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/st-cloud-srr/logo-98cc73118f.webp';

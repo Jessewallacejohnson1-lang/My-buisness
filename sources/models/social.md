@@ -1,11 +1,11 @@
 # The social watch
 
 Places' public Facebook and Instagram posts become Events and News in the Town feed (registry
-ADR-020, amended 2026-10-22, 2026-11-11 and 2026-11-15). Apify reads the pages on its own schedule (the busy list once
-a day at 7pm Chicago; every other page once a week, a seventh of them each day at 3pm, each day a mix of kinds; and
-JoeTown's Instagram stories once a day, with the 7pm run) and saves what it finds; two routines follow
-this file in the cloud half an hour or more later, each in a fresh copy of this repository, and
-read what Apify saved: `busy` at 7:30pm, `weekly` every day at 3:45pm. The
+ADR-020, amended 2026-10-22, 2026-11-11, 2026-11-15 and 2026-12-28). Apify reads on its own schedule (every page's posts at
+8am, noon, 4pm and 8pm Chicago; at 3pm the day's Facebook Events tabs and searches, and a try at pages set aside; and
+JoeTown's Instagram stories once a day, with the 8pm run) and saves what it finds; two routines follow
+this file in the cloud 15 minutes or more later, each in a fresh copy of this repository, and
+read what Apify saved: `busy` at 8:15am, 12:15pm, 4:15pm and 8:15pm, `weekly` every day at 3:45pm. The
 routine's prompt names which. On Monday and Saturday Apify also reads again every upcoming Event linked to a Facebook
 event (BP app watch-every-place 24): each is laid out as its host's listing and judged like any other page, and the
 writer moves or updates the Event it is (its new date, time, place, About or cover); one its host cancelled skips the
@@ -38,8 +38,8 @@ carry on with the rest.
    time: no loop and no background start (Oct 29's weekly check spent 49 minutes that way). It starts nothing paid. Done when it prints its
    `[social] busy: …` or `[social] weekly: …` line. A `[social] FAILED Apify refuses every run` line instead: stop
    as in Ready, and run no other step. No batches and no "cancelled by their hosts" line means
-   nothing new was posted: run `social.py done` (Mark it read), answer with the `[social]` lines and stop. With
-   cancelled events and no batches, run `morning.py save` alone (it marks their Events cancelled), then `done`.
+   nothing new was posted: go to Live News, then Mark it read, and answer with the `[social]` and `[live news]` lines. With
+   cancelled events and no batches, run `morning.py save` alone (it marks their Events cancelled), then those two.
 
 **Read and judge, then Save.** Follow `sources/models/morning.md`'s **Read and judge** and
    **Save**: the cheap model flags each batch (`flag.md`), you judge the flags (`judge.md`),
@@ -99,7 +99,8 @@ carry on with the rest.
      a season's first or last day) are never an `hours` item: the app's hours are a week. Neither are an
      event's times.
    - Drop only: a post with nothing to know or do (a quote, a joke, nostalgia, a thank-you,
-     behind-the-scenes, a plain photo); something already over; a teaser that doesn't say what;
+     behind-the-scenes, a plain photo); something already over; a look back at old news ("Top Moments of 2026", a year in
+     review, a throwback), however new its post (Jesse, 2026-12-28, BP app news 06); a teaser that doesn't say what;
      a place's daily "here's what we've got" list; anything in another town that isn't an event
      and has no tie to St. Joseph (a job at another location); and anything at a business's location in another town,
      events included (Jesse, 2026-10-24: Neighbors' Albertville bar is out of the area); and any post about a private person's health or troubles
@@ -130,25 +131,36 @@ carry on with the rest.
 
 **Feed judge.** Two judges read what this check put in the feed beside its own posts, and the Events this morning's
    `[check]` lines named (BP app watch-every-place 52). Run `python3 sources/scripts/feed_judge.py prepare`; `nothing to
-   judge` skips to Mark it read. For each `.runs/morning/feed-judge/batch-N.json`, start two helpers on your own model, at
+   judge` skips to Live News. For each `.runs/morning/feed-judge/batch-N.json`, start two helpers on your own model, at
    most 10 at once, each on its own and with the same words: "Read `sources/models/feed-judge.md` and follow it for
    `.runs/morning/feed-judge/batch-N.json`. Answer with the JSON lines only." The first's lines go to
    `.runs/morning/feed-judge/a.jsonl`, the second's to `b.jsonl` there. What both say is done (Jesse, 2026-11-25); never
-   answer for them. Then run `python3 sources/scripts/feed_judge.py keep`. A failure here is a line: go on to Mark it read.
+   answer for them. Then run `python3 sources/scripts/feed_judge.py keep`. A failure here is a line: go on to Live News.
+
+**Live News.** On the `busy` check only (`weekly` goes on to News squares; the next `busy` one is half an hour later). Every
+   News in the app is read again for two things only: what is over, and what is told twice
+   (Jesse, 2026-12-28, BP app news 06). Run `python3 sources/scripts/live_news.py prepare`; `nothing to go over` skips to Mark
+   it read. Start two helpers on your own model, each on its own and with the same words: "Read
+   `sources/models/live-news.md` and follow it for `.runs/morning/live-news/batch.txt`. Answer with the JSON lines only."
+   The first's lines go to `.runs/morning/live-news/a.jsonl`, the second's to `b.jsonl` there; never answer for them. What
+   both say comes out. Then run `python3 sources/scripts/live_news.py keep`. A failure here is a line: go on to News squares.
+
+**News squares.** Every check ends its News with the picture a texted link shows (BP app share-sheet 04). Run
+   `python3 sources/scripts/share_cards.py news`; its line's last number is the News still without one, 0 on a good check.
+   A failure here is a line: go on.
 
 **Mark it read.** Only after `morning.py save` has printed its summary, run
    `python3 sources/scripts/social.py done`. It marks this check's Apify runs read, so the next
    one starts after them; runs a check stopped before this line on (a usage limit, a failure)
    are read by the next. Run it once, at the end, and never before the write.
 
-**Answer** with the summary as `save` printed it, keep's `[photos]` line, the `[importance]` News lines, the `[feed judge]` lines, `done`'s lines (the pictures line is what
+**Answer** with the summary as `save` printed it, keep's `[photos]` line, the `[importance]` News lines, the `[feed judge]` lines, the `[live news]` lines, the `[share cards]` line, `done`'s lines (the pictures line is what
    reading pictures added to the cost), every `[social] FAILED`, `[social] Events tab lists events` and `[social] Hosts a found Event` line
    from Prepare, any `[helpers]` line (Wait in the turn), then one line per flag you dropped that a neighbour might have wanted, and why. After Prepare's
    `[social] stories:` line, say what each `stories-` page became: the Event or News title it gave (or the one it
    repeats), else left out and why (BP app watch-every-place 25). A
-   page Apify says is not available, or returns nothing for, three reads in a row sets itself aside
-   and is named once in the summary, as is a weekly page with no new post four reads in a row (read
-   once a month from then on); fixing its address or hiding it in
+   page Apify says is not available, or returns nothing for, three days in a row sets itself aside
+   and is named once in the summary; fixing its address or hiding it in
    `sources/social/st-joseph-mn.json` is the registry job's, with Jesse's yes.
    A `Hosts a found Event` line is a proposed page (watch-every-place 34): it joins the page list when two separate
    agent checks agree it is the own page of a place in or serving the town (the registry job's, after this check).
@@ -164,5 +176,6 @@ carry on with the rest.
   picture is shown, uploaded or kept past this check. `.runs/` goes with the copy.
 - Apify's own schedules start every paid run, each task with its own spending cap; the routine
   starts none. A run that failed or is still going is a line in the answer.
-- The database is written only by `morning.py save`, `event_photos.py keep`, `importance.py news-keep` and `feed_judge.py keep`. SQL by hand stays unused.
+- The database is written only by `morning.py save`, `event_photos.py keep`, `importance.py news-keep`, `feed_judge.py keep`,
+  `live_news.py keep` and `share_cards.py news`. SQL by hand stays unused.
 - Nothing is committed or pushed; `.runs/` is scratch.

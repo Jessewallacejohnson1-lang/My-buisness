@@ -121,7 +121,10 @@ final class PostButtonTests: XCTestCase {
         answerFirst?.resume()
         await first.value
         XCTAssertEqual(button.checks, 1, "the first one's check")
-        XCTAssertEqual(inbox.items.compactMap { if case .post(let post) = $0.what { post.id } else { nil } }, ["p1"])
+        XCTAssertEqual(inbox.items.filter { !$0.waitingPost }.compactMap { if case .post(let post) = $0.what { post.id } else { nil } },
+                       ["p1"])
+        XCTAssertEqual(inbox.items.filter(\.waitingPost).map(\.id), ["post:p2"],
+                       "the second one kept, unsaid, while Review decides (BP app break-it 55)")
         XCTAssertEqual(outbox.sent?.id, "p2")
         XCTAssertEqual(outbox.sent?.state, .waiting, "the card says the second one's answer")
     }

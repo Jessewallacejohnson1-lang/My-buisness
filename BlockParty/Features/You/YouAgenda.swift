@@ -358,13 +358,15 @@ private struct AgendaCard: View {
         let started = event.isNow(now)
         let card = RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
         return HStack(alignment: .top, spacing: AgendaMetric.textGap) {
-            glass.tile
-                .frame(width: AgendaMetric.photo, height: AgendaMetric.photo)
-                .overlay {
-                    PhotoOr(event.photo) { if let group = event.group { YouGroupPicture(group: group) } }
-                }
-                .pictureGrows()
-                .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+            if let group = event.group {
+                glass.tile
+                    .frame(width: AgendaMetric.photo, height: AgendaMetric.photo)
+                    .overlay { PhotoOr(event.photo) { YouGroupPicture(group: group) } }
+                    .pictureGrows()
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+            } else {
+                EventSquare(event: event, size: AgendaMetric.photo, corner: Radius.button, ground: glass.tile, loading: Hue.ink)
+            }
             // Opening only adds below: the time and the title's first line stay put.
             VStack(alignment: .leading, spacing: 0) {
                 // The Town card's "Happening now" pill while it's on (BP app happening-now 08).

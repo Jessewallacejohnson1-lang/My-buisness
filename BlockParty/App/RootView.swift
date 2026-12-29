@@ -288,8 +288,8 @@ struct MainTabsView: View {
             if let tab = Tab(rawValue: left.tab) { _tabs = State(initialValue: TabSelection(tab)) }
         }
         // DEBUG `-profile-settings`: your Profile and Settings over it on the stack from the first frame, as a page put
-        // back is (`ProfileView` holds Settings' page).
-        if ProfileView.debugSettings() {
+        // back is.
+        if SettingsPage.debugSettings() {
             session.opener.open(.profile)
             session.opener.push(SettingsRoute())
         }
@@ -454,7 +454,9 @@ struct MainTabsView: View {
             // "Your post didn't go up", its pill or its bell row: New post again with why while it still waits (backlog
             // 64); once the phone no longer holds it, New post as it opens fresh, so the tap is never dead
             // (codebase-health-5 15).
-            opener.newPost = { [self] in PostOutbox.shared.reopen(); create() }
+            opener.newPost = { [self] in PostOutbox.shared.again = nil; PostOutbox.shared.reopen(); create() }
+            // Your post turned down in Review: New post with its words and photos (break-it 55).
+            opener.postAgain = { [self] in PostOutbox.shared.again = $0; create() }
             // Your Event turned down in Review: New post with Event on, from the Post button's circle (break-it 03).
             opener.newEvent = { [self] in openPost(again: $0) }
             // A turned-down request's "send a new one" (business-accounts 21).
@@ -572,7 +574,7 @@ struct MainTabsView: View {
                                     town: { townFeed.events }, name: { YouPage.firstName(Interests.displayName()) })
         PostOutbox.shared.check(sent, button: reveal, lines: lines, ask: { await api.checkNewPost(sent.id) }) {
             async let photo: Void = PostOutbox.photoReady(sent)
-            await townFeed.reload()
+            await townFeed.reload(for: sent.id)
             await photo
         }
     }

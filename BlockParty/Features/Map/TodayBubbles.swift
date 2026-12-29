@@ -279,7 +279,6 @@ struct TodayEventBubble: View {
     var titled = true
     let onTap: () -> Void
 
-    @ObservedObject private var images = POILogoCache.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var shown = false
@@ -287,10 +286,7 @@ struct TodayEventBubble: View {
     @State private var pressed = false
 
     /// Drawn at Luma's 40 pt and scaled as a whole, so a pinch never redraws the photos.
-    private static let card: CGFloat = 40
-    /// Luma's white edge and corners (SPEC.md): 2 pt, 6.5 pt outside, 4.5 inside.
-    private static let edge: CGFloat = 2
-    private static let corner: CGFloat = 6.5
+    private static let card = MapPhotoCard.side
 
     var body: some View {
         let count = min(3, bubble.events.count)
@@ -311,7 +307,7 @@ struct TodayEventBubble: View {
             ZStack {
                 ZStack {
                     ForEach(Array(lays.enumerated().reversed()), id: \.offset) { i, lay in
-                        card(bubble.events[i])
+                        MapPhotoCard(event: bubble.events[i])
                             .rotationEffect(.degrees(lay.degrees))
                             .offset(x: lay.dx * Self.card, y: lay.dy * Self.card)
                     }
@@ -361,45 +357,6 @@ struct TodayEventBubble: View {
     }
 
     // MARK: Parts
-
-    /// One card: the photo in a 2 pt white edge, with Luma's soft shadow.
-    private func card(_ event: FeedCardItem) -> some View {
-        let inner = Self.card - 2 * Self.edge
-        return picture(of: event, side: inner)
-            .frame(width: inner, height: inner)
-            .clipShape(RoundedRectangle(cornerRadius: Self.corner - Self.edge, style: .continuous))
-            .padding(Self.edge)
-            .background { RoundedRectangle(cornerRadius: Self.corner, style: .continuous).fill(MapBubbleInk.paper) }
-            .compositingGroup()
-            .shadow(color: MapBubbleInk.ink.opacity(0.16), radius: 2, x: 0, y: 1)
-    }
-
-    @ViewBuilder
-    private func picture(of event: FeedCardItem, side: CGFloat) -> some View {
-        let picture = TodayBubble.picture(of: event)
-        let image = picture.flatMap { images.image(for: $0.url) }
-        if let image, picture?.isLogo == false {
-            Image(uiImage: image)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
-                .frame(width: side, height: side)
-        } else {
-            // A logo, or no picture at all, sits on white.
-            ZStack {
-                MapBubbleInk.paper
-                if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .padding(3)
-                } else {
-                    Image(systemName: (event.category ?? .other).glyph)
-                        .font(.sans(15).weight(.semibold))
-                        .foregroundStyle(MapBubbleInk.ink)
-                }
-            }
-        }
-    }
 
     /// The title under the cards, Luma's: two lines at most, bold, ink over a white halo, Apple's green dot first
     /// while it's on (Jesse: "keep green dot"); another day's day under it, then "+2 more" for a stack, in grey.
@@ -457,6 +414,64 @@ struct TodayEventBubble: View {
         case .live: return "\(bubble.event.title), happening now\(more)\(friends)"
         case .upcoming(let left): return "\(bubble.event.title), starts in \(TodayBubbleRules.spokenCountdown(left))\(more)\(friends)"
         default: return bubble.event.title + more + friends
+        }
+    }
+}
+
+/// An Event on any of the app's maps, the big one, Search's and an Event page's small one: Luma's card, its picture square
+/// in a white edge with a soft shadow (map cards, BP app backlog 104; inside-cards 48). Every map draws this one, so they
+/// can't differ; `EventMapGuardTests` holds the Event page to it. Whoever shows it prefetches its picture, a `shrunk` photo
+/// aside.
+struct MapPhotoCard: View {
+    let event: FeedCardItem
+    /// Its photo comes from the page's own loader, decoded at the card's size and let go in turn: for an Event page, where
+    /// the cache's full-size copies would pile up, one for each page opened.
+    var shrunk = false
+
+    @ObservedObject private var images = POILogoCache.shared
+
+    static let side: CGFloat = 40
+    /// Luma's white edge and corners (SPEC.md): 2 pt, 6.5 pt outside, 4.5 inside.
+    private static let edge: CGFloat = 2
+    private static let corner: CGFloat = 6.5
+
+    var body: some View {
+        let inner = Self.side - 2 * Self.edge
+        picture(side: inner)
+            .frame(width: inner, height: inner)
+            .clipShape(RoundedRectangle(cornerRadius: Self.corner - Self.edge, style: .continuous))
+            .padding(Self.edge)
+            .background { RoundedRectangle(cornerRadius: Self.corner, style: .continuous).fill(MapBubbleInk.paper) }
+            .compositingGroup()
+            .shadow(color: MapBubbleInk.ink.opacity(0.16), radius: 2, x: 0, y: 1)
+    }
+
+    @ViewBuilder
+    private func picture(side: CGFloat) -> some View {
+        let picture = TodayBubble.picture(of: event)
+        let image = shrunk && picture?.isLogo == false ? nil : picture.flatMap { images.image(for: $0.url) }
+        if shrunk, let picture, !picture.isLogo {
+            FeedCardURLPhoto(url: picture.url, loadingFill: Hue.fill, centered: true)
+        } else if let image, picture?.isLogo == false {
+            Image(uiImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: side, height: side)
+        } else {
+            // A logo, or no picture at all, sits on white.
+            ZStack {
+                MapBubbleInk.paper
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .padding(3)
+                } else {
+                    Image(systemName: (event.category ?? .other).glyph)
+                        .font(.sans(15).weight(.semibold))
+                        .foregroundStyle(MapBubbleInk.ink)
+                }
+            }
         }
     }
 }

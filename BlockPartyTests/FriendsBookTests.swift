@@ -798,6 +798,54 @@ final class FriendsBookSuggestionTests: XCTestCase {
         XCTAssertEqual(b.suggested.map(\.displayName), ["Kim", "Hal", "Ana", "Joe"])
     }
 
+    /// Search's row reads them too (BP app backlog 148); only the Friends tab's visit takes the dots away.
+    func testSearchsReadLeavesTheDotsForTheFriendsTab() async {
+        let keep = phone()
+        var people = [Self.person("Kim")]
+        let b = newBook({ people }, keep: keep)
+        await b.refreshSuggestions()
+        people = [Self.person("Kim"), Self.person("Ana")]
+        await b.refreshSuggestions(marks: false)
+        await b.refreshSuggestions(marks: false)
+        XCTAssertEqual(b.suggested.filter { b.isNew($0) }.map(\.displayName), ["Ana"])
+        await b.refreshSuggestions()
+        XCTAssertEqual(b.suggested.filter { b.isNew($0) }.map(\.displayName), ["Ana"], "the Friends tab still says who is new")
+        await b.refreshSuggestions()
+        XCTAssertFalse(b.suggested.contains { b.isNew($0) })
+    }
+
+    /// Search's read still on its way: the Friends tab's goes ahead, and Search's, landing after, changes nothing.
+    func testTheFriendsTabNeverWaitsOnSearchsRead() async {
+        let gate = AsyncStream<Void>.makeStream()
+        var reads = 0
+        let b = FriendsBook(read: { [] }, readDot: { false }, markSeen: {}, write: { action, _ in FriendsBook.answer(to: action) },
+                            readSuggestions: {
+                                reads += 1
+                                guard reads == 1 else { return [Self.person("Ana")] }
+                                for await _ in gate.stream { break }
+                                return [Self.person("Kim")]
+                            }, hasAccount: { true }, keep: phone(), account: { "me" })
+        let search = Task { await b.refreshSuggestions(marks: false) }
+        while reads == 0 { await Task.yield() }
+        await b.refreshSuggestions()
+        XCTAssertEqual(b.suggested.map(\.displayName), ["Ana"])
+        gate.continuation.yield()
+        await search.value
+        XCTAssertEqual(b.suggested.map(\.displayName), ["Ana"], "the older read lands on nothing")
+    }
+
+    /// Leaving a tab calls its read off: that is no failed page.
+    func testAReadCalledOffIsNotAFailedOne() async {
+        let b = FriendsBook(read: { try await Task.sleep(for: .seconds(60)); return [] }, readDot: { false }, markSeen: {},
+                            write: { action, _ in FriendsBook.answer(to: action) }, readSuggestions: { [] },
+                            hasAccount: { true }, keep: phone(), account: { "me" })
+        let read = Task { await b.refresh() }
+        await Task.yield()
+        read.cancel()
+        await read.value
+        XCTAssertFalse(b.failed)
+    }
+
     func testThePhoneRemembersAcrossLaunchesPerAccount() async {
         let keep = phone()
         var people = [Self.person("Kim")]

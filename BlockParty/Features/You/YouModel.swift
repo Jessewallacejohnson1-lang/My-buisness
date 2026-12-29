@@ -370,8 +370,12 @@ enum YouCalendar {
         let photo = { (name: String?) in name.flatMap { Bundle.main.url(forResource: $0, withExtension: "jpg")?.absoluteString } }
         // `-town-live`: today's game, Going, first (codebase-health-2 08).
         let live = [TownFixtures.liveGameCard(now: now)].compactMap { $0 } + TownFixtures.agendaGameCards(now: now)
+        // `-store-shots`: the trivia night is tomorrow and comes first; the book club, which has no photo, and the coffee
+        // stay out, and Rocktoberfest is at 7 PM, as its night photo shows.
+        let store = LaunchFlags.has(.storeShots)
         return live + rows.enumerated().compactMap { index, row in
-            guard let date = day(row.0 == 0 && freeToday ? 2 : row.0) else { return nil }
+            guard !store || index == 1 || row.0 > 0 else { return nil }
+            guard let date = day(store && index == 1 ? 1 : row.0 == 0 && freeToday ? 2 : row.0) else { return nil }
             // `-town-soon`: the coffee starts 20 minutes from launch, so the Agenda and the Event calendar count
             // down, "In 20 min" (BP app happening-now 07).
             let soon = index == 2 && LaunchFlags.has(.townSoon) ? now.addingTimeInterval(20 * 60) : nil
@@ -380,7 +384,7 @@ enum YouCalendar {
             let friends: [(String, String?)] = index == 2 ? [("Sam", "centennial-park"), ("Marlene", "memorial-park")]
                 : index == 3 ? [("Dale", nil)] : []
             return ["id": "you-sample-\(index)", "title": row.2, "event_date": soon.map(Town.day) ?? Town.day(date),
-                    "start_time": soon.map { TownFixtures.townClock("h:mm a", $0) } ?? row.1, "location": row.4,
+                    "start_time": soon.map { TownFixtures.townClock("h:mm a", $0) } ?? (store && index == 4 ? "7 PM" : row.1), "location": row.4,
                     "going_count": 3, "created_at": "", "live_kind": true, "image_url": photo(row.3) ?? NSNull(), "going": true,
                     "category": row.5.rawValue, "cancelled": index == 4 && cancelledSample,
                     "friends_going": friends.map { ["name": $0.0, "photo": photo($0.1) ?? NSNull()] as [String: Any] }] as [String: Any]
