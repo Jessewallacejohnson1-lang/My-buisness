@@ -19,10 +19,9 @@ final class AtNamesUITests: XCTestCase {
         let words = app.descendants(matching: .any)["new-post-words"]
         XCTAssertTrue(words.waitForExistence(timeout: 10), "no New post")
         words.tap()
-        // The name a key at a time, as a thumb types it: typed in one burst, faster than the field's redraws, the
-        // cursor slipped back a letter in about 3 of 120 runs ("@dla", BP app backlog 20).
-        words.typeText("Pint night with @")
-        "dal".forEach { words.typeText(String($0)) }
+        // A key at a time, as a thumb types: in one burst, faster than the field's redraws, the cursor slipped back
+        // a letter ("@dla") or letters were lost ("Pi @Dale Brunner", BP app backlog 20).
+        "Pint night with @dal".forEach { words.typeText(String($0)) }
         let dale = app.buttons["Dale Brunner"]
         XCTAssertTrue(dale.waitForExistence(timeout: 5), "typing @dal showed no row")
         dale.tap()
@@ -30,8 +29,7 @@ final class AtNamesUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Dale Brunner"].waitForExistence(timeout: 1), "the row stays after a pick")
 
         // The cursor sits after the name: what's typed next follows it.
-        words.typeText("and ")
-        words.typeText("@")
+        "and @".forEach { words.typeText(String($0)) }
         XCTAssertTrue(app.buttons["Dale Brunner"].waitForExistence(timeout: 5), "an @ alone offers everyone")
         "zzz".forEach { words.typeText(String($0)) }
         XCTAssertFalse(app.buttons["Dale Brunner"].waitForExistence(timeout: 1), "no match: the row goes")
