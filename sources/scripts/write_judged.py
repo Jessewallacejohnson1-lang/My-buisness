@@ -153,8 +153,9 @@ THE RULES
   One show (same_show, BP app loopholes 21): two runs over days that overlap, at one place, one name inside the other,
     neither a game, are one Event whoever lists it and whatever day its id carries. A read joined that way is only a
     Mention: the listed Event keeps its first day, words and status, so a show's copy taken out stays out.
-  A show's nights (its_nights, BP app watch-every-place 80): once a run of days with no time has its nights, each with a
-    time, they stand in its place. The first takes the run's row, and the bare days read again are only a Mention.
+  A show's nights (its_nights, BP app watch-every-place 80): once every day of a run with no time has its night with a
+    time, the bare days read again are only the first night's Mention. The first night takes the run's row, as any copy with
+    a time does. The same host, place and audience, and never a neighbour's own post.
   A wrong time (WRONG_TIMES, BP app backlog 39): a start its own source sends wrong, listed in the town file's wrong_times
     with the page that says the right one, is swapped as it is read, so every re-read and every merge has the right time.
     Another start or day than the one listed is the source's news, and lands.
@@ -427,17 +428,19 @@ def same_show(a, b):
 
 
 def its_nights(show, groups):
-    """A show's nights, when `show` is a run of days with no time (BP app watch-every-place 80): the groups under the very
-    same name at its place or by its host, each with a time, on its days. They stand in the run's place once they are two
-    or more and on at least half its days: the Prep's theatre page says "March 4-7" all season, and each night has its own
-    time on its calendar. Two evenings in a gallery show open for weeks leave it a show."""
+    """A show's nights, when `show`, as it is read, is a run of days with no time (BP app watch-every-place 80): found Events under the
+    very same name, by the same host at the same place for the same people, one with a time on every day of the run. The run
+    read again is then the first one's Mention: the Prep's theatre page says "March 4-7" all season, and each night has its
+    own time on its calendar. With one day short, or anything else apart, they are two things (a "Book Fair" at Kennedy and one at
+    Colts Academy; a gallery show and its two evenings)."""
     if show["at"] or show["game"] or show["last"] <= show["day"]:
         return []
-    nights = [g for g in groups for f in [g["facts"]] if f["at"] and not f["game"] and show["day"] <= f["day"] <= show["last"]
-              and f["title"] == show["title"] and (g["items"] or g["old"] and g["old"]["status"] == "approved" and not g["old"].get("cancelled_at"))
-              and (bool(show["entry"]) and f["entry"] == show["entry"] or f["poster"] == show["poster"] or same_place(f["place"], show["place"]))]
-    days = {g["facts"]["day"] for g in nights}
-    return sorted(nights, key=lambda g: g["facts"]["day"]) if len(days) >= 2 and 2 * len(days) > (show["last"] - show["day"]).days else []
+    nights = [g for g in groups for f in [g["facts"]] if f["at"] and not f["game"] and show["day"] <= f["day"] < show["last"]
+              and f["title"] == show["title"] and f["poster"] == show["poster"] and same_place(f["place"], show["place"])
+              and f["followers"] == show["followers"]
+              and (g["old"]["status"] == "approved" and not g["old"].get("cancelled_at") and g["old"].get("found", True) if g["old"] else g["items"])]
+    whole = len({g["facts"]["day"] for g in nights}) == (show["last"] - show["day"]).days  # `last` of a read is the midnight after
+    return sorted(nights, key=lambda g: g["facts"]["day"]) if whole else []
 
 
 def two_hosts(a, b):
@@ -2206,15 +2209,6 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             m = mention(it, key[1])
             g["mentions"] = [x for x in g["mentions"]
                              if (x["source_name"], x.get("source_url")) != (m["source_name"], m["source_url"])] + [m]
-    for g in groups:
-        # A listed run whose nights came without its first one: the earliest takes its row, so no run stays beside them.
-        if g["old"] and g["old"]["status"] == "approved" and not any(ev["facts"]["at"] for _, ev in g["items"]):
-            nights = its_nights(g["facts"], [o for o in groups if not o["old"]])
-            if nights:
-                for _, ev in g["items"]:
-                    ev["show"] = True
-                g["items"], g["mentions"] = g["items"] + nights[0]["items"], g["mentions"] + nights[0]["mentions"]
-                nights[0]["items"] = []
     for post, titles in also.values():
         post["blurb"] = " ".join(x for x in (post["blurb"], f"Also: {'; '.join(titles)}.") if x)
     out["news"] = list(news.values())
@@ -2798,15 +2792,25 @@ def t_a_shows_nights_replace_its_run():
                 key = g["old"]["source_uid"] if g["old"] else g["row"]["source_uid"]
                 got[key] = {**got.get(key, {}), **((g["change"] if g["old"] else g["row"]) or {})}
         assert not any(r["all_day"] and r["start_time"] for r in got.values()), "a night still says all day"
-        return sorted((str(r["event_date"])[8:10], r["start_time"], bool(r["end_at"])) for r in got.values())
+        return sorted(((str(r["event_date"])[8:10], r["start_time"], bool(r["end_at"])) for r in got.values()), key=str)
     nights = [(d, "7 PM", False) for d in ("22", "23", "24", "25")]
     for order in ([run_, *map(show, range(22, 26))], [*map(show, range(22, 26)), run_], [*map(show, range(22, 26))]):
         assert after(order, [whole]) == nights, after(order, [whole])
         assert after(order, []) == nights, after(order, [])
     assert after([run_], [row(d) for d in range(22, 26)]) == nights, "the bare days, read again after the nights, put the run back"
-    assert after([run_], [row(d) for d in range(23, 26)]) == nights[1:], "a run over its last three nights"
-    for order in ([*map(show, range(23, 26))], [run_, *map(show, range(23, 26))], [*map(show, range(23, 26)), run_]):
-        assert after(order, [whole]) == nights[1:], ("the first night is not on the page: no run beside the others", after(order, [whole]))
+    # The review's cases (2026-12-29): nights on some of its days, at another place, for other people, or in a neighbour's own
+    # post are not this run's. Each reads as it did before this rule, and a run no night begins with stays.
+    for what, kw in (("some days", {}), ("place", {"location": "Colts Academy, St. Joseph"}), ("host", {"source_name": "Kennedy Community School"}),
+                     ("audience", {"followers_only": True}), ("neighbour", {"found": False})):
+        cases = (([run_], [row(d, **kw) for d in (22, 23, 24, 25)[:4 if kw else 3]]), ([show(23), show(24)], [{**whole, **kw}]),
+                 ([*map(show, (23, 24, 25))], [{**whole, **kw}]))
+        got = [after(*c) for c in cases]
+        rule, globals()["its_nights"] = its_nights, lambda *a: []
+        try:
+            assert got == [after(*c) for c in cases], (what, got)
+        finally:
+            globals()["its_nights"] = rule
+        assert ("22", None, True) in got[1] and ("22", None, True) in got[2], (what, got)
     # A show open for weeks with two evenings of its name, and one reception, stay beside it.
     long = item(title="Every Brilliant Thing", start="2026-10-22", end="2026-12-15", source_url="https://sjprep.net/theatre/", **{**at, "all_day": True})
     weeks = row(22, all_day=True, start_time=None, end_at="2026-12-16T00:00:00-06:00", source_uid="page:2026-10-22:x")

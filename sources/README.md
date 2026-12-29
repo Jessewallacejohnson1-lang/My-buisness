@@ -177,7 +177,7 @@ independent — a `listed` entry can be `proposed`, `active`, `paused` or `retir
 
 | Value | What it is | Publishes | How it is promoted | Cadence |
 | --- | --- | --- | --- | --- |
-| `watched` | A real URL whose content changes — events, hours, announcements | yes | by Jesse, one approval page per batch (ADR-022); or by the Hunt, two agents agreeing (ADR-024) | every run |
+| `watched` | A real URL whose content changes — events, hours, announcements | yes | by Jesse, one approval page per batch (ADR-022); or by the Hunt while its nights are on, two agents agreeing (ADR-024) | every run |
 | `listed` | The place exists: name, location, category. Nothing to fetch | no | **batch, by category** | re-verified quarterly |
 | `submitted` | No web presence; the owner tells Block Party directly | yes | per entry, by Jesse | when something arrives |
 
@@ -188,8 +188,9 @@ a wrong pin on a map — visible, and cheap to fix.
 An entry moving from `listed` to `watched` crosses the publishing line, so Jesse sees each
 one before it moves: `find_calendars.py --pick` chooses up to three pages per place, Jesse
 unticks what he doesn't trust on one approval page, and `find_calendars.py --promote` applies
-his ticks (ADR-022). Discovery never re-tiers on its own. One exception (Jesse, 2026-12-29, "yes to spec"): the Hunt adds the
-page behind an Event the app lacked when two agents agree, at most 2 a night, never Facebook or Instagram (ADR-024).
+his ticks (ADR-022). Discovery never re-tiers on its own. One exception (Jesse, 2026-12-29: "yes to spec"), while he has
+the Hunt's nights turned on: the Hunt adds the page behind an Event the app lacked. When two agents agree, at most 2 a night and
+never Facebook or Instagram are that spec's conditions, the agent's default (ADR-024).
 
 ---
 
