@@ -202,13 +202,17 @@ struct SearchNowMap: View {
         .accessibilityLabel("\(title), \(bubbles.count == 1 ? "1 place" : "\(bubbles.count) places") on the map\(weather.map { ", \(title == "Tomorrow" ? "tomorrow's high, " : "")\($0.spoken)" } ?? "")")
         .accessibilityHint("Opens the map")
         .matchedTransitionSource(id: "map", in: zoomSpace)
-        // Mapbox's ⓘ, and Apple's Weather mark and Legal beside it whenever the weather shows; under
-        // the bubbles' taps, so a bubble in that corner still opens its Event.
-        .overlay(alignment: .bottomLeading) {
-            HStack(alignment: .bottom, spacing: 0) {
+        // Apple's Weather mark and Legal whenever the weather shows, then Mapbox's ⓘ, at the top right and level with the
+        // day's chip: at the foot, on the way to the tiles, a finger opened them by accident (Jesse, 2026-12-28, BP app
+        // backlog 148). Under the bubbles' taps, so a bubble in that corner still opens its Event.
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 0) {
+                if let weather { WeatherCredit(weather: weather, onTop: true) }
                 MapCredit()
-                if let weather { WeatherCredit(weather: weather, lead: 0) }
             }
+            .frame(height: MeetupPillStyle.minTarget)
+            .padding(.top, NowMapFrame.inset + (NowMapFrame.pill - MeetupPillStyle.minTarget) / 2)
+            .padding(.trailing, NowMapFrame.inset - (EventLook.smallMapCredit - EventLook.smallMapCreditGlyph) / 2)
         }
         // A bubble opens the map on its Event: Apple's 44 pt to the finger.
         .overlay {
