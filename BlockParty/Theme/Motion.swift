@@ -56,8 +56,9 @@ nonisolated enum Press: Equatable {
     /// A list row darkens a touch under the finger.
     case row
     /// The row's shade for a row inset from the screen's sides: round corners, a little past its words and picture,
-    /// so it never reads as a box drawn tight round them. `white` on a dark page, where the ink's shade can't show.
-    case softRow(white: Bool = false)
+    /// so it never reads as a box drawn tight round them. `white` on a dark page, where the ink's shade can't show; no
+    /// `reach` where the row holds its own side room.
+    case softRow(white: Bool = false, corner: CGFloat = Radius.button, reach: CGSize = Press.rowReach)
     /// The Picture press (GLOSSARY): the button keeps its size, its picture (`pictureGrows`) grows in its frame, and
     /// everything else on the screen dims, the dim cut to the button's `corner`.
     case picture(corner: CGFloat)
@@ -103,6 +104,8 @@ private struct PressEffect: ViewModifier {
     let press: Press
     let down: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// On a page on glass the ink's shade is lost in the dark: white there.
+    @Environment(\.pageGlass) private var glass
 
     func body(content: Content) -> some View {
         switch press {
@@ -119,13 +122,13 @@ private struct PressEffect: ViewModifier {
         case .dim:
             content.opacity(down ? Press.dimmed : 1)
         case .row:
-            content.background(Hue.ink.opacity(down ? Press.rowShade : 0))
-        case .softRow(let white):
+            content.background(rowShade(white: false))
+        case .softRow(let white, let corner, let reach):
             content.background {
-                RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
-                    .fill(white ? Color.white.opacity(down ? Press.rowShadeWhite : 0) : Hue.ink.opacity(down ? Press.rowShade : 0))
-                    .padding(.horizontal, -Press.rowReach.width)
-                    .padding(.vertical, -Press.rowReach.height)
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(rowShade(white: white))
+                    .padding(.horizontal, -reach.width)
+                    .padding(.vertical, -reach.height)
             }
         case .picture(let corner):
             content
@@ -134,6 +137,10 @@ private struct PressEffect: ViewModifier {
         case .pictureInside:
             content.environment(\.picturePressed, down)
         }
+    }
+
+    private func rowShade(white: Bool) -> Color {
+        white || glass != nil ? .white.opacity(down ? Press.rowShadeWhite : 0) : Hue.ink.opacity(down ? Press.rowShade : 0)
     }
 }
 

@@ -400,7 +400,7 @@ struct GroupPage: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(.squish))
             .accessibilityLabel(group.name)
             .accessibilityHint("Shows the details")
             // Clear of the circles on either side.

@@ -513,7 +513,7 @@ struct EventCalendarView: View {
                         .frame(width: SearchMetric.clearSide, height: CalendarMetric.tool)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press(.dim))
                 .accessibilityLabel("Clear")
             }
         }

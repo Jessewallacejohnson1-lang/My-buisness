@@ -534,7 +534,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
             ForEach(face.groups) { group in
                 Button { openGroup(group) } label: { groupRow(group) }
                     // A logo or the glyph keeps its squish (framed-card 04).
-                    .buttonStyle(.press(YouGroupPicture.isPhoto(group, placePhoto: true) ? .softRow(white: glass != nil) : .squish))
+                    .buttonStyle(.press(YouGroupPicture.isPhoto(group, placePhoto: true) ? .softRow() : .squish))
                     .padding(.top, Sizes.rowTop)
             }
             if let startGroup {

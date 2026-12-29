@@ -495,7 +495,7 @@ struct SJMapView: View {
                     .frame(height: 44)
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(.squish))
             .accessibilityHint(FeedStateCopy.retryAction)
         } else if townFeed.entries != nil, focus.selectedID == nil, model.today.dayIsOver(now: TodayBubbleClock.now()) {
             pillText(model.today.events.isEmpty ? "Nothing today" : "Nothing else today")

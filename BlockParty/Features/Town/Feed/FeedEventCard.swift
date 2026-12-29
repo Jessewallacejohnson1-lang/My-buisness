@@ -813,7 +813,7 @@ struct TownCardHeart: View {
                 glass(hearted: hearted)
             }
         }
-        .buttonStyle(MenuPressStyle())
+        .buttonStyle(HeartPress(pill: pill))
         .turnBackShake(failures: failures, shakes: !reduceMotion && tappedAt != failures)
         .accessibilityLabel("Like, \(heart.count) likes")
         .accessibilityValue(hearted ? "Liked" : "Not liked")
@@ -881,6 +881,19 @@ struct MenuPressStyle: ButtonStyle {
             .background(Hue.ink.opacity(configuration.isPressed ? 0.06 : 0), in: Circle())
             .scaleEffect(configuration.isPressed && !reduceMotion ? Press.deepest : 1)
             .animation(Press.animation(down: configuration.isPressed, reduceMotion: reduceMotion), value: configuration.isPressed)
+    }
+}
+
+/// The heart's press: the •••'s disc round the round one; in a pill the whole pill sinks, as the buttons beside it.
+private struct HeartPress: ButtonStyle {
+    let pill: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if pill {
+            configuration.label.press(.squish, down: configuration.isPressed)
+        } else {
+            MenuPressStyle().makeBody(configuration: configuration)
+        }
     }
 }
 

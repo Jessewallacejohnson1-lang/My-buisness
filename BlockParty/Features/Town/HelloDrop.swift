@@ -459,6 +459,8 @@ struct HelloDropView: View {
     @State private var hello = ""
     @State private var said: HelloDrop.Message?
     @State private var dragY: CGFloat = 0
+    /// A finger rests on the pill's line; it lets go once the finger drags it away.
+    @GestureState private var down = false
     /// A count's line, tapped: the pill is open down into its Events (hello-drop 10).
     @State private var expanded = false
     @State private var run: Task<Void, Never>?
@@ -618,6 +620,9 @@ struct HelloDropView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { tapped() }
                 .gesture(drag)
+                .simultaneousGesture(DragGesture(minimumDistance: 0).updating($down) { value, down, _ in
+                    down = abs(value.translation.height) < 4 && abs(value.translation.width) < 10
+                })
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(step == .message ? .isButton : [])
                 .accessibilityValue(rows == nil ? "" : expanded ? "Open" : "Closed")
@@ -643,6 +648,8 @@ struct HelloDropView: View {
         .clipShape(shape)
         .dimsWithPage(in: shape)
         .shadow(color: .black.opacity(0.12), radius: 14, y: 8)
+        // The closed pill sinks under a finger when it opens something; Send, on it, has its own press.
+        .press(.squish, down: down && step == .message && !expanded && !offering)
         .padding(.horizontal, Self.side)
     }
 
@@ -796,7 +803,9 @@ struct HelloDropView: View {
                     } label: {
                         HelloListRow(row: row)
                     }
-                    .buttonStyle(.press(.row))
+                    // Round inside the pill's own corners, on its light glass, or white on a dark team's tint.
+                    .buttonStyle(.press(.softRow(white: words == .white, corner: Radius.helloList - Self.listInset, reach: .zero)))
+                    .environment(\.colorScheme, .light)
                     .accessibilityLabel("\(row.item.title), \(row.line)")
                 }
             }

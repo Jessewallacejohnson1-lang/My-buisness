@@ -70,7 +70,7 @@ struct SearchField: View {
                         .frame(width: SearchMetric.clearSide, height: SearchMetric.clearSide)
                         .contentShape(Rectangle().inset(by: (SearchMetric.clearSide - PageMetric.tapMin) / 2))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press(.dim))
                 .accessibilityLabel("Clear")
             }
         }

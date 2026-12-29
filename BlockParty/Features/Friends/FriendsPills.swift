@@ -873,7 +873,7 @@ struct RequestsLine<Route: Hashable>: View {
             .padding(.bottom, m.requestBottom)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.press(.row))
+        .buttonStyle(.press(.softRow(reach: .zero)))
     }
 }
 
