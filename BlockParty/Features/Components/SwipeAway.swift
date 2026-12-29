@@ -248,7 +248,13 @@ private struct SwipesBack: ViewModifier {
         case .changed:
             swipe.move(pan.out)
         case .ended:
-            if pan.leaves(view), let back = back() { back() } else { stay() }
+            if pan.leaves(view), let back = back() {
+                // The keyboard goes with the step, as its arrow or X sends it.
+                view.typing?.resignFirstResponder()
+                back()
+            } else {
+                stay()
+            }
             swipe.on = false
         case .cancelled:
             stay()

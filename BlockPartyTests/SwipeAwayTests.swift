@@ -1,6 +1,7 @@
 //
 //  SwipeAwayTests.swift
-//  Block Party — when a swipe from the left edge leaves a screen, and that every screen has one (BP app backlog 157).
+//  Block Party — when a swipe from the left edge leaves a screen, and that no stack or cover is added without a way out by a swipe (BP app backlog
+//  157). Photos whole and Apple's camera have a drag down or Cancel, not the edge swipe.
 //
 
 import XCTest
@@ -44,7 +45,7 @@ final class SwipeAwayTests: XCTestCase {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("BlockParty")
         let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
-        var stacks: [String] = [], covers: Set<String> = []
+        var stacks: [String] = [], covers: Set<String> = [], away: [String] = [], back: [String] = []
         for case let file as URL in files where file.pathExtension == "swift" {
             let code = try String(contentsOf: file, encoding: .utf8).components(separatedBy: .newlines)
                 .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
@@ -52,9 +53,14 @@ final class SwipeAwayTests: XCTestCase {
             if code.contains("NavigationStack {") || code.contains("NavigationStack("),
                !code.contains("SwipeBack("), !Self.stacksWithAppleBar.contains(name) { stacks.append(name) }
             if code.contains("fullScreenCover(") { covers.insert(name) }
+            if code.contains(".swipesAway") { away.append(name) }
+            if code.contains(".swipesBack(") { back.append(name) }
         }
         XCTAssertEqual(stacks, [], "add SwipeBack to the stack's first page, or say here why Apple's swipe works")
         XCTAssertEqual(covers.subtracting(Self.covers.keys).sorted(), [], "a cover with no swipe out: see swipesAway")
         XCTAssertEqual(Set(Self.covers.keys).subtracting(covers).sorted(), [], "no cover there any more")
+        XCTAssertEqual(away.sorted(), ["BusinessSetup.swift", "NewPost.swift", "PhotoAdjust.swift", "SJMapView.swift",
+                                       "SettingsPage.swift", "YourCode.swift"], "a cover lost or gained its swipe")
+        XCTAssertEqual(back.sorted(), ["BusinessSetup.swift", "OnboardingFlow.swift"], "a flow lost or gained its swipe")
     }
 }

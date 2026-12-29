@@ -107,7 +107,9 @@ final class SwipeOutTests: XCTestCase {
         sleep(1)
         swipe()
         gone(photo, "the swipe didn't close Adjust")
-        XCTAssertTrue(app.staticTexts["Edit profile"].exists, "it closed Edit profile too")
+        // The sheet's own X: the Profile under it has the words "Edit profile" too, and Back, not Close.
+        sleep(1)
+        XCTAssertTrue(app.buttons["Close"].firstMatch.exists, "it closed Edit profile too")
     }
 
     func testBusinessSetupGoesBackAStepThenCloses() {
@@ -151,12 +153,49 @@ final class SwipeOutTests: XCTestCase {
         gone(title, "the swipe didn't leave Settings")
     }
 
+    /// A simulator has no scanner: the page says so, under the same X.
+    func testTheCodeScannerSlidesOffOntoYourCode() {
+        launch("-skip-onboarding", "-town-samples", "-open-profile")
+        let share = app.buttons["Share profile"].firstMatch
+        see(share, "no Share profile")
+        share.tap()
+        let scan = app.buttons["Scan a code"].firstMatch
+        see(scan, "Your code didn't open")
+        sleep(1)
+        scan.tap()
+        let close = app.buttons["Close"].firstMatch
+        see(close, "the scanner didn't open")
+        sleep(1)
+        swipe()
+        gone(close, "the swipe didn't close the scanner")
+        sleep(1)
+        see(scan, "it closed Your code too")
+    }
+
+    func testAnEventFromTheReviewQueueSwipesBack() {
+        launch("-skip-onboarding", "-town-samples", "-open-profile", "-profile-moderation", "-review-queue-preview")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Free iPhone giveaway'")).firstMatch
+        see(row, "no sample Event in the queue")
+        row.tap()
+        let back = app.buttons["Back"].firstMatch
+        see(back, "its page didn't open")
+        sleep(1)
+        swipe()
+        see(app.staticTexts["Review queue"].firstMatch, "the swipe didn't go back to the queue")
+    }
+
     // MARK: Sign-up
 
+    /// A typed question: one element that is not a static text (`TypedWords`).
+    private func typed(_ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", words)).firstMatch
+    }
+
     func testASignUpQuestionGoesBackAndTheFirstStays() {
-        launch("-onboarding", "-onboarding.step", "color", "-onboarding.finished", "NO")
-        let color = app.staticTexts["Pick a color."].firstMatch
-        let name = app.staticTexts["What should we call you?"].firstMatch
+        launch("-onboarding", "-onboarding.step", "color", "-onboarding.finished", "NO",
+               "-onboarding.name", "")
+        let color = typed("Pick a color.")
+        let name = typed("What should we call you?")
         see(color, "not on the color")
         sleep(2)
         swipe()

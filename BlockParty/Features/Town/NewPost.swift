@@ -1079,6 +1079,8 @@ struct NewPostSheet: View {
     @State private var tries = 0
     /// The Poll as it was left by going back, for the next tap on its tile.
     @State private var leftPoll: (poll: PollDraft, friends: Bool)?
+    /// Something to lose, a poll left by going back included.
+    private var edited: Bool { model.edited || leftPoll?.poll.kept.isEmpty == false }
     @FocusState private var focus: Field?
     /// Where the cursor is in the words: the `@` row reads what's typed before it (town-feed 60).
     @State private var selection: TextSelection?
@@ -1119,7 +1121,7 @@ struct NewPostSheet: View {
         }
         .tint(Hue.ink)
         // From the Post button only: as a sheet it swipes down.
-        .swipesAway(when: close != nil, on: path.isEmpty && !model.busy, ask: model.edited ? { tries += 1 } : nil) {
+        .swipesAway(when: close != nil, on: path.isEmpty && !model.busy, ask: edited ? { tries += 1 } : nil) {
             close?(true)
         }
         .onChange(of: model.picks) { Task { await model.load() } }
@@ -1132,7 +1134,7 @@ struct NewPostSheet: View {
             }
         }
         // A swipe down can't throw away what's typed or picked; the X asks first.
-        .interactiveDismissDisabled(model.busy || model.edited)
+        .interactiveDismissDisabled(model.busy || edited)
         .task { if !me.loaded { await me.read() } }
         .onChange(of: asPlace, initial: true) { _, now in model.asPlace = now }
         .sheet(isPresented: $switching) { OwnerSwitchSheet(me: me) }
@@ -1263,7 +1265,7 @@ struct NewPostSheet: View {
     /// The edit sheets' X and yellow check (codebase-health-5 10), the check grey until there's something to post;
     /// editing, "Edit post" between them. Mid-save the X does nothing: closing would leave a post going up it said was gone.
     private var header: some View {
-        EditSheetTop(title: model.editing == nil ? nil : PostEditCopy.title, changed: model.edited, ready: model.ready,
+        EditSheetTop(title: model.editing == nil ? nil : PostEditCopy.title, changed: edited, ready: model.ready,
                      saving: model.busy, failures: model.failures,
                      label: model.editing == nil ? NewPostCopy.post : PostEditCopy.done,
                      discard: model.editing == nil ? .post : .changes, tries: tries, leave: leave, save: post)
@@ -1455,6 +1457,7 @@ struct NewPostSheet: View {
         if model.draft.poll == nil {
             model.draft.poll = leftPoll?.poll ?? PollDraft()
             model.draft.friendsOnly = asPlace == nil && (leftPoll?.friends ?? false)
+            leftPoll = nil
         }
         path.append(.poll)
     }
@@ -1472,7 +1475,14 @@ struct NewPostSheet: View {
                         .padding(.top, NewPostMetric.whoTop)
                     NewPollCard(question: $model.draft.words,
                                 poll: Binding { model.draft.poll ?? PollDraft() } set: { model.draft.poll = $0 },
-                                remove: { if !model.busy { path.removeAll { $0 == .poll } } })
+                                // Taken out, not left: the next one starts empty.
+                                remove: {
+                                    guard !model.busy else { return }
+                                    leftPoll = nil
+                                    model.draft.poll = nil
+                                    model.draft.friendsOnly = false
+                                    path.removeAll { $0 == .poll }
+                                })
                         .padding(.horizontal, NewPostMetric.side)
                         .padding(.top, NewPostMetric.pollTop)
                     if let problem = model.problem {

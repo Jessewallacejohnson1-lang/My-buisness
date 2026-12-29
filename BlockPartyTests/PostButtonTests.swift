@@ -164,4 +164,19 @@ final class PostButtonTests: XCTestCase {
         XCTAssertTrue(outbox.reopen())
         XCTAssertEqual(outbox.back?.reason, "Keep it kind.")
     }
+
+    /// The X puts the circle back before New post fades, to shrink from; a swipe has already moved it off, so all goes
+    /// at once (BP app backlog 157).
+    func testTheXBringsTheCircleBackAndASwipeDropsItAll() {
+        for swiped in [false, true] {
+            let reveal = PostReveal()
+            reveal.presented = true
+            reveal.shown = true
+            reveal.grown = true
+            reveal.close(reduceMotion: swiped)
+            XCTAssertEqual(reveal.drawn, !swiped)
+            XCTAssertEqual(reveal.blank, !swiped)
+            if swiped { XCTAssertFalse(reveal.presented) }
+        }
+    }
 }
