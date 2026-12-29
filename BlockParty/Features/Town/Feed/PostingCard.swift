@@ -130,7 +130,7 @@ struct PostingCard: View {
     }
 
     private var avatar: some View {
-        Avatar(posting.authorAvatar, size: Metric.avatarSide, blank: .initial(posting.authorName))
+        Avatar(posting.authorAvatar, size: Metric.avatarSide, blank: .initials(posting.authorName))
     }
 
     /// Only here while you are not following. Following is the end of this button's

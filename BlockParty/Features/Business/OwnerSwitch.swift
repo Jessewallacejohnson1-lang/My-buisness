@@ -29,7 +29,7 @@ struct OwnerSwitchSheet: View {
             } pick: { owner.asPlace = false }
             if owner.yours != nil {
                 row(placeName, on: owner.asPlace) {
-                    HostMarkDisc(picture: owner.mark, name: placeName, size: Self.picture, ringColor: Hue.paper)
+                    HostMarkDisc(picture: owner.mark, name: owner.yours?.name ?? "", size: Self.picture, ringColor: Hue.paper)
                 } pick: { owner.asPlace = true }
             }
         }

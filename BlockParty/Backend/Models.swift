@@ -713,7 +713,12 @@ nonisolated struct FeedFriend: Hashable, Sendable {
 /// (`public.places`, BP app docs/plans/follows ticket 02), a local team, or one of its activities
 /// (`team_activities`, BP app school-activities 02), or the City's or the Town's own page and one of
 /// the City's boards (`town_pages`, `city_boards`, follows 04).
-nonisolated enum FollowTargetType: String, Codable, Sendable { case club, profile, place, team, activity, page, board }
+nonisolated enum FollowTargetType: String, Codable, Sendable {
+    case club, profile, place, team, activity, page, board
+
+    /// A school's or one of its teams': with no logo it keeps its letter, as on a game's card.
+    var isTeam: Bool { self == .team || self == .activity }
+}
 
 struct FollowTarget: Hashable, Codable {
     let type: FollowTargetType

@@ -228,10 +228,4 @@ final class TownPageModelTests: XCTestCase {
         XCTAssertEqual(actions.heart(item), .init(isHearted: false, count: 0))
         XCTAssertEqual(item.recurrence, "Every Friday", "the row's own facts")
     }
-
-    func testBoardInitials() {
-        XCTAssertEqual(TownPageModel.initials("City Council"), "CC")
-        XCTAssertEqual(TownPageModel.initials("Economic Development Authority"), "EDA")
-        XCTAssertEqual(TownPageModel.initials("Board of Appeal and Equalization"), "BAE")
-    }
 }

@@ -386,7 +386,7 @@ struct EditPlaceSheet: View {
             } else if let mark = item.logo {
                 SeatedLogo(logo: mark, disc: Metric.logo)
             } else {
-                LetterDisc(initial: item.initial, side: Metric.logo)
+                InitialsCircle(name: item.name, size: Metric.logo)
             }
         }
         .frame(width: Metric.logo, height: Metric.logo)
