@@ -156,8 +156,8 @@ final class SwipeOutTests: XCTestCase {
     /// A simulator has no scanner: the page says so, under the same X.
     func testTheCodeScannerSlidesOffOntoYourCode() {
         launch("-skip-onboarding", "-town-samples", "-open-profile")
-        let share = app.buttons["Share profile"].firstMatch
-        see(share, "no Share profile")
+        let share = app.buttons["Share your profile"].firstMatch
+        see(share, "no Share your profile")
         share.tap()
         let scan = app.buttons["Scan a code"].firstMatch
         see(scan, "Your code didn't open")
