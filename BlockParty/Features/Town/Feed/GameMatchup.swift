@@ -1361,7 +1361,7 @@ struct LogoDisc: View {
     /// A game's logo lifted off what's under it, the picture alone (game-card 26): a letter stays flat.
     var lift: Lift? = nil
     /// A host's or Place's name and how wide its picture is: with no logo, or one that can't load, its initials circle
-    /// in place of the letter (Jesse, 2026-12-28); while the logo loads, nothing, so no color flashes before it.
+    /// in place of the letter (Jesse, 2026-12-28); while the logo loads, plain grey, so no color flashes before it.
     var host: Host? = nil
 
     struct Host {
@@ -1431,9 +1431,9 @@ struct LogoDisc: View {
                         .transition(.opacity)
                 }
             } else if let host {
-                if logo.map(logos.failed.contains) ?? true {
-                    InitialsCircle(name: host.name, size: host.size).transition(.opacity)
-                }
+                // Plain grey while the logo loads: never the letters first, nor a blank white disc on a slow network.
+                InitialsCircle(name: logo.map(logos.failed.contains) ?? true ? host.name : "", size: host.size)
+                    .transition(.opacity)
             } else {
                 Text(initial)
                     .font(letter)

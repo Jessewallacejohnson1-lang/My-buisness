@@ -102,10 +102,10 @@ enum HelloDrop {
         var tint: UInt32? = nil
         var confetti: [UInt32]? = nil
         /// Whose picture it is: with none, or one that can't load, this name's initials circle (Jesse, 2026-12-28). nil:
-        /// a team's, or no picture at all.
+        /// a final's, or no picture at all.
         var name: String? = nil
-        /// `name` is you, so the circle is your Profile's round button's.
-        var yours = false
+        /// `name` is a team or a school you follow: its letter in place of the circle, as a final's.
+        var team = false
         /// Your post, up: after `HelloDropView.holdHello` the same pill turns into "Send it to friends?" with Send, which
         /// opens the post's share sheet (BP app backlog 72).
         var send: HelloItem.Post.Share? = nil
@@ -761,9 +761,7 @@ struct HelloDropView: View {
                 if said.photo, let logo = said.logo {
                     Avatar(logo, size: Self.picture,
                            blank: said.isPerson ? .figure : said.name.map { .initials($0) } ?? .initial("", font: 12))
-                } else if said.yours, said.logo == nil, let name = said.name {
-                    InitialsCircle(yours: name, size: Self.picture)
-                } else if let name = said.name {
+                } else if let name = said.name, !said.team {
                     LogoDisc(logo: said.logo, name: name, size: Self.picture, logoSide: Self.logoSide)
                 } else {
                     // A team's letter while its logo can't be drawn: never an empty disc.

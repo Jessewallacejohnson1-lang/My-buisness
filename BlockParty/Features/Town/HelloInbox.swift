@@ -111,8 +111,6 @@ struct HelloItem: Codable, Hashable, Identifiable {
         var share: Share? = nil
         /// Who posted: with no picture, their initials circle, as other pills. nil in one saved before.
         var name: String? = nil
-        /// Posted as your Place, not as you. nil in one saved before.
-        var asPlace: Bool? = nil
         /// Left waiting for Review by the instant check (BP app break-it 55): kept with no pill and no row, and asked
         /// about (`HelloInbox.freshen`). nil in one saved before.
         var waiting: Bool? = nil
@@ -172,6 +170,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
             /// The Group putting one of them on, by its id.
             case group(id: String)
         }
+
+        /// Of a team or a school, whose picture with no logo stays its letter, as a game's.
+        var isTeam: Bool { if case .school? = page { true } else { false } }
     }
 
     /// A final as the pill says it.
@@ -319,7 +320,8 @@ struct HelloItem: Codable, Hashable, Identifiable {
             HelloDrop.opens(added.shown(in: town), now: now).map { count, target in
                 HelloDrop.Message(text: "\(added.name) added \(count == 1 ? "an event" : "\(count) events")",
                                   target: target, logo: added.picture,
-                                  photo: added.picture != nil && added.pictureIsPhoto, name: added.name)
+                                  photo: added.picture != nil && added.pictureIsPhoto,
+                                  name: added.name, team: added.isTeam)
             }
         case .posted(let posted):
             HelloDrop.Message(text: posted.live ? NewEventCopy.live : posted.waiting ? NewEventCopy.waiting : NewEventCopy.notLive,
@@ -329,7 +331,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
         case .post(let post):
             HelloDrop.Message(text: post.up ? post.line ?? NewPostCopy.posted : NewPostCopy.notPosted,
                               target: post.up ? .post(post.id) : post.again, logo: post.picture, photo: post.photo,
-                              name: post.name, yours: post.asPlace == false, send: post.up ? post.share : nil)
+                              name: post.name, send: post.up ? post.share : nil)
         case .claim(let claim):
             claim.linked
                 ? HelloDrop.Message(text: "\(claim.place) is yours", target: claim.entry.map { .place($0) } ?? .town,
@@ -412,7 +414,8 @@ struct HelloItem: Codable, Hashable, Identifiable {
                           : final.text) + ".", .team(final.logo))
         case .added(let added):
             (added.name, added.words(town: town, now: now),
-             added.picture != nil && added.pictureIsPhoto ? .place(added.picture) : .logo(added.picture))
+             added.picture != nil && added.pictureIsPhoto ? .place(added.picture)
+                : added.isTeam ? .team(added.picture) : .logo(added.picture))
         // Waiting a clock, turned down an x, live the tick, as the mock (BP app break-it 03).
         case .posted(let posted):
             posted.waiting
@@ -906,6 +909,5 @@ extension HelloItem.Post {
             photo = true
         }
         name = sent.name
-        asPlace = sent.asPlace
     }
 }

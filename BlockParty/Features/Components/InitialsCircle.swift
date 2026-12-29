@@ -42,11 +42,6 @@ extension InitialsCircle {
                   foot: color.hue.mix(with: .black, by: Self.footBlack, in: .device))
     }
 
-    /// Yours, in your Profile's round button's colors.
-    init(yours name: String, size: CGFloat) {
-        self.init(letters: Self.letters(name), size: size, top: Hue.initialsTop, foot: Hue.initialsBottom)
-    }
-
     /// The name's initials, a word with no letter or number in it (an emoji, a dash) passed over.
     nonisolated static func letters(_ name: String) -> String {
         let words = name.split(whereSeparator: \.isWhitespace).filter { $0.contains { $0.isLetter || $0.isNumber } }

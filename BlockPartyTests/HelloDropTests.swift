@@ -463,6 +463,9 @@ final class HelloDropTests: XCTestCase {
         inbox.look(at: [old, away], now: town("2026-10-21 09:00"))
         guard case .added(let found) = inbox.next?.what else { return XCTFail("found") }
         XCTAssertEqual(found.page, school, "ROCORI's page, from your side of the game")
+        let item = HelloItem(what: .added(found), at: town("2026-10-21 09:00"))
+        XCTAssertEqual(item.message(town: feed([away]), now: town("2026-10-21 09:00"))?.team, true, "a team keeps its letter")
+        XCTAssertEqual(item.row(town: []).picture, .team(found.picture))
         inbox.look(at: [old, concert], now: town("2026-10-21 11:00"))
         guard case .added(let both) = inbox.next?.what else { return XCTFail("one item") }
         XCTAssertEqual(both.count, 2)
@@ -475,6 +478,7 @@ final class HelloDropTests: XCTestCase {
         atTheHouse.groupID = "g-knit"
         XCTAssertNil(HelloItem.Added.found([atTheHouse], now: town("2026-10-21 09:00")).first?.page,
                      "a Group's Event at the Place you follow: not the Place's page")
+        XCTAssertEqual(HelloItem.Added.found([knit], now: town("2026-10-21 09:00")).first?.isTeam, false, "a Group wears its circle")
     }
 
     /// The pill's memory saved before this change (no ids) still loads, and its item acts as its one Event.
