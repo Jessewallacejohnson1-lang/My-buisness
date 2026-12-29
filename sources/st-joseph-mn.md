@@ -651,7 +651,8 @@ which verification skips).
 One source covers them all: the Minnesota State High School League's own schedule data,
 varsity only. `reader: mshsl` reads the school's page for its sports and their seasons, then
 each sport in season, and keeps games at venues within 20 miles (`NEARBY` in
-scripts/read_events.py). robots.txt (www.mshsl.org) allows `/group/` and `/api/` and asks no
+scripts/read_events.py) that one of these schools, a co-op of theirs (`coops`) or another team we read
+plays in (Jesse, 2026-12-29, BP app watch-every-place 77). robots.txt (www.mshsl.org) allows `/group/` and `/api/` and asks no
 Crawl-delay; measured 2026-10-14 and re-checked by every run. About 100 requests a morning in
 the fall. JV and younger teams' schedules are on Bound and Arbiter Live, which both refuse
 bots. King's Academy (Waite Park, 4.8 miles) is left out: its own games aren't in the league's
@@ -676,6 +677,7 @@ sources:
     reader: mshsl
     league_id: 542
     team: St. John's Prep
+    coops: [River Lakes]
 at: [45.57972, -94.38854]
 venue_at:
   "john's prep": [45.57972, -94.38854]
@@ -712,6 +714,7 @@ sources:
     reader: mshsl
     league_id: 635
     team: St. Cloud Apollo
+    coops: [St. Cloud]
 at: [45.57013, -94.21069]
 venue_at:
   "apollo high school": [45.57013, -94.21069]
@@ -740,6 +743,7 @@ sources:
     reader: mshsl
     league_id: 537
     team: St. Cloud Tech
+    coops: [St. Cloud]
   - url: https://tech.isd742.org/calendar
     kind: website
     method: fetch
@@ -829,6 +833,7 @@ sources:
     reader: mshsl
     league_id: 535
     team: St. Cloud Cathedral
+    coops: [St. Cloud]
 at: [45.56343, -94.1626]
 venue_at:
   "cathedral high school": [45.56343, -94.1626]
@@ -892,6 +897,7 @@ sources:
     reader: mshsl
     league_id: 491
     team: ROCORI
+    coops: [River Lakes]
 venue_at:
   "Richmond Elementary": [45.45716, -94.51752]
   "John Clark Elementary": [45.46954, -94.34333]
@@ -923,6 +929,7 @@ sources:
     reader: mshsl
     league_id: 506
     team: Sauk Rapids-Rice
+    coops: [SRR, Sauk Rapids]
 at: [45.60967, -94.12642]
 venue_at:
   "sauk rapids-rice high school": [45.60967, -94.12642]
@@ -945,6 +952,7 @@ sources:
     reader: mshsl
     league_id: 8
     team: Albany
+    coops: [River Lakes]
 at: [45.63152, -94.56017]
 venue_at:
   "albany high school": [45.63152, -94.56017]
@@ -1026,6 +1034,7 @@ sources:
     reader: mshsl
     league_id: 152
     team: Eden Valley-Watkins
+    coops: [River Lakes, EVW]
 at: [45.3251, -94.54466]
 venue_at:
   "eden valley-watkins high school": [45.3251, -94.54466]
