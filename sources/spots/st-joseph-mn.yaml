@@ -30,3 +30,11 @@
 "CSB Campus, Collegeville": [45.56281, -94.31817]  # the College of Saint Benedict's registry spot (the campus is in St. Joseph)
 "The Mall, CSB": [45.56281, -94.31817]  # the CSB Mall, the lawn at the heart of campus: CSB's registry spot
 "The Schu, Fireplace Lounge, Learning Commons, Collegeville": [45.58129, -94.39178]  # Alcuin Library's Learning Commons: SJU's own venue spot
+
+# Lines that opened the wrong place in Apple Maps (BP app no-one-place 03). Two separate checks agreed on each place;
+# the point is Overture's or the Census geocoder's, never the checks' own.
+"Guild Hall, Collegeville": [45.5804, -94.395]  # St. John's Prep's basketball home (its venues page): the Guild Hall above
+"Government Center Field": [45.5611, -94.31434]  # the City's sign-up catalog: City Hall, Ball Field, 75 Callaway St E; the Census's point for it, 152 m from OpenStreetMap's building
+"Park Center Activities Entrance North Gym (Auxiliary)": [45.08966, -93.34341]  # Park Center Senior High, 7300 Brooklyn Blvd, Brooklyn Park: Overture's "Park Center Activities Entrance", inside OpenStreetMap's school grounds, 268 m from the Census's point
+"Park Center Activities Entrance South Gym (Main)": [45.08966, -93.34341]  # the same door
+"Diocese event": null  # names the organiser, not a place

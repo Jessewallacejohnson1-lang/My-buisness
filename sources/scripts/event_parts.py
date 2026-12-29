@@ -5,8 +5,9 @@ docs/plans/happening-now, ticket 03; event-schedule 01). Every Event, a festival
 exhibit, gets its pages read each morning; while a part is on, the app shows its Event as live (happening-now 04).
 
 `prepare` takes every approved Event (games aside) still running or starting within LOOKAHEAD days and reads each one's
-pages through the registry's polite fetch, each page once and never through Firecrawl (a paid read): its own page, the
-pages that mentioned it, and its host's watched pages. A Facebook or Instagram page is never fetched (Apify is paid): in
+pages through the registry's polite fetch, each page once and never through Firecrawl (a paid read): its own page (when
+its link is a calendar's list page, also the page its row there links to: own_page), the pages that mentioned it, and
+its host's watched pages. A Facebook or Instagram page is never fetched (Apify is paid): in
 its place come the host's own words the social read saved with its mention (event_mentions.host_words: a Facebook
 event's When line and About, a post's text; the When line, its own times, is left out). A long page keeps only the passages naming the Event. The free check: only an Event
 whose passages state a clock time besides its own start and end goes on, at most MAX a morning, the soonest first, to
@@ -52,6 +53,7 @@ performances are each a part, its listed start too. The post a kept part or fix 
 """
 
 import argparse
+import html
 import json
 import re
 import sys
@@ -262,12 +264,14 @@ def own_words(words):
 
 def more_times(event, pages):
     """The free check, no model and no paid read: whether the Event's passages state a clock time besides its own start
-    and end. "4 – 8 PM" alone is the Event itself; "Santa arrives 4:30 PM" is a part to look for. Its own page (or the
-    host's words saved for it) counts whole; another page only near a line naming the Event, so a shop's hours or the
+    and end. "4 – 8 PM" alone is the Event itself; "Santa arrives 4:30 PM" is a part to look for. Its own page (the
+    one its row on a list page links to as well, or the host's words saved for it) counts whole; another page only near
+    a line naming the Event, so a shop's hours or the
     next Event on a host's calendar don't send it to the helpers (Jesse, 2026-11-15: 35 passes a morning became 21)."""
     said = set()
     for p in pages or []:
-        said |= times_in(p["text"] if p.get("url") == event.get("source_url") else naming(p["text"], event["title"]))
+        mine = p.get("own") or p.get("url") == event.get("source_url")
+        said |= times_in(p["text"] if mine else naming(p["text"], event["title"]))
     return bool(said - {event["starts"].time(), event["ends"].time()})
 
 
@@ -293,6 +297,43 @@ def polite(url):
     return run.read_page(url, "website", scrape=no_firecrawl)[1]
 
 
+def raw_page(url):
+    """A page as its site sent it, links and all, through the same polite fetch (robots.txt, one request at a time)."""
+    return run.fetch(url)[1]
+
+
+def plain(url):
+    """A page's address without http(s), www and a last "/": one page however its link was saved. What follows "?" stays:
+    stjosephmn.gov/Calendar.aspx?EID=2283 and ?EID=2103 are two Events' own pages."""
+    return re.sub(r"^https?://(www\.)?", "", (url or "").lower()).rstrip("/")
+
+
+LINK = re.compile(r"""(?is)<a\b[^>]*?\bhref\s*=\s*["']([^"'#]+)[^>]*>(.*?)</a>""")
+
+
+def own_page(raw, url, title):
+    """The Event's own page when its link `url` is a calendar's list page: the one link there whose words are the
+    Event's title, to another page of that site. ccsprek12.org/events' row for SJCS Christmas Program gave "1:00 PM
+    8:00 PM"; "Two Programs: 1:00 PM and 6:00 PM" was on /events/sjcs-christmas-program (BP app event-schedule 04, parts
+    from detail pages). Two rows of one title to two pages, or no such row: None, never a guess."""
+    want = words(title)
+    to = {urllib.parse.urljoin(url, html.unescape(href).strip()) for href, text in LINK.findall(raw or "")
+          if want and words(run.to_text(text)) == want}
+    to = {u for u in to if site(u) == site(url) and plain(u) != plain(url)}
+    return to.pop() if len(to) == 1 else None
+
+
+def is_its_page(text, event):
+    """Whether the page a row linked to is this Event's: it names the Event and one of its days, in its year when the
+    page's dates name years (a footer's "© 2024" or a phone number is no date). A list page keeps old rows too (milkandhoneyciders.com/events: "Yule Burn" of January 2025 beside
+    2027's), and last year's page gives last year's times."""
+    first, last = event["starts"].date(), (event["ends"] - timedelta(microseconds=1)).date()
+    days = {((first + timedelta(i)).month, (first + timedelta(i)).day) for i in range(max(0, (last - first).days) + 1)}
+    years = {y for line in text.splitlines() if DATE.search(line) for y in re.findall(r"\b20\d\d\b", line)}
+    return bool(naming(text, event["title"]).strip() and days & days_in(text)
+                and (not years or {str(first.year), str(last.year)} & years))
+
+
 def mentions_of(db, ids):
     """The Events' mentions: each link, and the host's words a social read saved with it. Before the words' column is
     live (event-schedule 01's migration waits for Jesse's yes), the links alone."""
@@ -310,16 +351,32 @@ def site(url):
     return urllib.parse.urlsplit(url or "").netloc.lower().removeprefix("www.")
 
 
-def pages_of(db, events, read=polite, minutes=FETCH_MINUTES, posts=()):
+def pages_of(db, events, read=polite, minutes=FETCH_MINUTES, posts=(), raw=raw_page):
     """(each Event's pages to read as [{url, text}], how many pages time left unfetched): its own, those that mentioned
     it, its host's watched ones. Each page is fetched once however many Events it serves, the soonest Events' first, for
     `minutes` at most; a Facebook or Instagram page never is, its saved words stand in. `posts`: the shows' hosts' newest
-    posts (host_posts), each a page of its host's Events."""
+    posts (host_posts), each a page of its host's Events. An Event whose link is a list page (a page its place has
+    watched, or another Event here links to as well) also gets its own page, the one its row links to (own_page): the
+    list page's links are read through `raw`, once, and the page they give must name the Event and its day (is_its_page)."""
     stop, late = monotonic() + minutes * 60, set()
+
+    def once(u, kept, get):
+        """`u` through `get`, once however many Events it serves: "" when it can't be read (one line; the Event's
+        other pages are still read) or the minutes are up."""
+        if u not in kept and monotonic() > stop:
+            late.add(u)
+        elif u not in kept:
+            try:
+                kept[u] = get(u)
+            except Exception as ex:
+                kept[u] = ""
+                print(f"[parts] {u}: {' '.join(str(ex).split())[:120]}")
+        return kept.get(u, "")
     mentioned = mentions_of(db, [e["id"] for e in events])
     hosts = ",".join(sorted({e["place_entry_id"] for e in events if e.get("place_entry_id")})) or "none"
     hosted = db.rest("GET", f"sources?select=entry_id,url&entry_id=in.({hosts})&status=eq.active&method=eq.fetch") or []
-    fetched, out = {}, {}
+    fetched, linked, out = {}, {}, {}
+    links = [plain(e.get("source_url")) for e in events]
     for e in events:
         mine = [m for m in mentioned if m["event_id"] == e["id"]]
         placed = [h["url"] for h in hosted if h["entry_id"] == e.get("place_entry_id")]
@@ -335,18 +392,15 @@ def pages_of(db, events, read=polite, minutes=FETCH_MINUTES, posts=()):
             if SOCIAL.search(u):
                 text = own_words(next((m["host_words"] for m in mine if m["source_url"] == u and m.get("host_words")), ""))
             else:
-                if u not in fetched and monotonic() > stop:
-                    late.add(u)
-                elif u not in fetched:
-                    try:
-                        fetched[u] = read(u)
-                    except Exception as ex:  # a page that can't be read is one line, the Event's others are still read
-                        fetched[u] = ""
-                        print(f"[parts] {u}: {' '.join(str(ex).split())[:120]}")
-                text = fetched.get(u, "")
+                text = once(u, fetched, read)
             text = passages(text, e["title"]) if text else ""
             if text.strip():
                 got.append({"url": u, "text": text, "elsewhere": away and u not in ours})
+            if u == own and text and not SOCIAL.search(u) and (plain(u) in map(plain, placed) or links.count(plain(u)) > 1):
+                row = own_page(once(u, linked, raw), u, e["title"])
+                text = once(row, fetched, read) if row and plain(row) not in map(plain, filter(None, urls)) else ""
+                if is_its_page(text, e):
+                    got.append({"url": row, "text": passages(text, e["title"]), "elsewhere": False, "own": True})
         out[e["id"]] = got
     return out, len(late)
 
@@ -422,7 +476,8 @@ def host_posts(events, now=None, fresh=False):
     return out, cost, len(read), len(unread)
 
 
-def prepare(folder, db, today, read=polite, cap=None, minutes=FETCH_MINUTES, posts=None, sunday=None, shows=False):
+def prepare(folder, db, today, read=polite, cap=None, minutes=FETCH_MINUTES, posts=None, sunday=None, shows=False,
+            raw=raw_page):
     """Lays out the helpers' batch and found.json (the Events sent, by key, the step's line for the report, and on
     Sundays last week's lines to follow up). `posts` (host_posts, or a fake) reads the hosts' newest posts: for this
     morning's new Events, and on Sundays (`sunday`, else today's weekday) for every Event in the next SWEEP_DAYS. The
@@ -453,11 +508,11 @@ def prepare(folder, db, today, read=polite, cap=None, minutes=FETCH_MINUTES, pos
         got, cost, saved, paid = posts(checked) if posts and checked else ([], 0.0, 0, 0)
         if got:  # the posts' minutes come out of the fetches'
             minutes = max(1, minutes - (monotonic() - began) / 60)
-        pages, late = pages_of(db, listed, read, minutes, got) if listed else ({}, 0)
+        pages, late = pages_of(db, listed, read, minutes, got, raw) if listed else ({}, 0)
     except DbError as e:
         print(f"[parts] skipped: {' '.join(str(e).split())[:150]}")
         return []
-    own = lambda e: [p for p in pages.get(e["id"]) or [] if p["url"] != e.get("source_url")]
+    own = lambda e: [p for p in pages.get(e["id"]) or [] if p["url"] != e.get("source_url") and not p.get("own")]
     first = [e for e in listed if e["id"] in followed or e["id"] in new and own(e)][:NEW_MAX]
     passed = [e for e in listed if e not in first and more_times(e, pages.get(e["id"]))]
     events = first + passed[:cap]
@@ -1513,6 +1568,82 @@ def selftest():
                       read=lambda u: "Monthly Meeting 12/22/26, 7:00PM",
                       posts=[{"entry_id": "saint-johns-prep", "url": "https://www.facebook.com/Prep/posts/9", "text": "x"}])
     ok(not any(p["elsewhere"] for p in got["rg"]), f"a place with no fetched pages: its own posts still count: {got}")
+
+    # event-schedule 04 (parts from detail pages): SJCS Christmas Program's link was its school's calendar, a list page
+    # whose row gives its start and end only; "Two Programs: 1:00 PM and 6:00 PM" is on the Event's own page, the row's
+    # link. The step follows that link, and the helpers get the page.
+    listing = "https://ccsprek12.org/events"
+    row = lambda slug, title, at: (f'<article><h1 class="eventlist-title"><a href="/events/{slug}" class="eventlist-title-link">'
+                                   f'{title}</a></h1>\n<li>Wednesday, December 16, 2026</li>\n<li>{at}</li>\n<li>8:00 PM</li>\n'
+                                   f'<li>Google Calendar</li>\n<li>ICS</li>\n<a href="/events/{slug}">View Event &rarr;</a></article>\n')
+    calendar = ('<html><body><a href="/events">Events</a>\n' + "<p>Faculty &amp; Staff</p>\n" * 400  # long, as the real one
+                + row("sjcs-christmas-program", "SJCS Christmas Program", "1:00 PM")
+                + row("seas-christmas-concert", "SEAS Christmas Concert", "12:15 PM")
+                + row("open-house-week", "Open House Week", "8:30 AM") + row("open-house-week-2", "Open House Week", "8:30 AM")
+                + '<a href="https://tickets.example/gala">Cathedral Winter Gala</a></body></html>')
+    ok(own_page(calendar, listing, "SJCS Christmas Program") == listing + "/sjcs-christmas-program"
+       and own_page(calendar, listing, "Open House Week") is None and own_page(calendar, listing, "Cathedral Winter Gala") is None
+       and own_page(calendar, listing, "Events") is None and own_page(calendar, listing, "Spring Play") is None,
+       "a list page's row gives the Event's own page: the one link of its title on that site; two rows of one title, a "
+       "link to another site, the page itself or no row give none")
+    sjcs = {"id": "s1", "title": "SJCS Christmas Program", "what": "Program", "event_date": "2026-12-16", "start_time": "1 PM",
+            "end_at": "2026-12-17 02:00:00+00", "all_day": False, "location": "St. Joseph Catholic School",
+            "place_entry_id": "st-joseph-catholic-school", "source_url": listing}
+    seas = dict(sjcs, id="s2", title="SEAS Christmas Concert", start_time="12:15 PM", place_entry_id="seas")
+    choir = dict(sjcs, id="s3", title="Choir Concert", start_time="7 PM", end_at=None, place_entry_id="church",
+                 source_url="https://church.example/concert")
+    texts = {listing: run.to_text(calendar),
+             listing + "/sjcs-christmas-program": "Back to All Events\nSJCS Christmas Program\nWednesday, December 16, 2026\n"
+                                                  "1:00 PM\n8:00 PM\nGoogle Calendar\nICS\nTwo Programs: 1:00 PM and 6:00 PM",
+             listing + "/seas-christmas-concert": "SEAS Christmas Concert\nMonday, December 16, 2024\n12:15 PM\n8:00 PM\n"
+                                                  "Two Concerts: 12:15 PM and 6:15 PM",
+             "https://church.example/concert": "Choir Concert, Dec. 16 at 7 PM"}
+    school = {"event_parts": [], "club_events?select=id,title": [sjcs, seas, choir], "club_events?select=id,event_date": [],
+              "event_mentions": [], "sources": [{"entry_id": "st-joseph-catholic-school", "url": listing}]}
+    read_, raws = [], []
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "morning"
+        r = Run(folder, date(2026, 12, 14), FakeDb(answers=school))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            got = prepare(folder / "parts", r.db, date(2026, 12, 14), lambda u: read_.append(u) or texts[u],
+                          raw=lambda u: raws.append(u) or calendar)
+        batch = [json.loads(l) for l in (folder / "parts" / "batch.txt").read_text().splitlines()]
+        ok([e["id"] for e in got] == ["s1"] and [p["url"] for p in batch[0]["pages"]] == [listing, listing + "/sjcs-christmas-program"]
+           and "Two Programs: 1:00 PM and 6:00 PM" in batch[0]["pages"][1]["text"],
+           f"an Event whose link is a list page goes to the helpers with its own page, the row's link: {got} {batch}")
+        ok(raws == [listing] and len(read_) == len(set(read_)) == 4,
+           f"the list page's links are read once for the Events that share it, each own page once, and a link that is no "
+           f"list page is not read for its links: {raws} {read_}")
+        ok("1 with a time besides" in out.getvalue(),
+           f"a row's page for another year's Event of that title is left out, its times with it: {out.getvalue()}")
+        day = dict(sjcs, starts=datetime(2026, 12, 16, 13), ends=datetime(2026, 12, 16, 20))
+        ok(is_its_page("SJCS Christmas Program\nDecember 16\n1:00 PM and 6:00 PM\n© Copyright 2024\n320-258-2011", day)
+           and not is_its_page("SJCS Christmas Program\nDecember 16, 2025\n1:00 PM\n© 2026", day),
+           "the year is read where the page gives a date: a footer's year or a phone number is none")
+        ok(own_page(calendar, "https://www.ccsprek12.org/events/", "SJCS Christmas Program")
+           == "https://www.ccsprek12.org/events/sjcs-christmas-program" and plain("https://www.ccsprek12.org/events/") == plain(listing)
+           and plain("https://x.gov/Calendar.aspx?EID=1") != plain("https://x.gov/Calendar.aspx?EID=2"),
+           "a list page saved with www or a last / is the same page; two Events' pages that differ after ? are two")
+        ok(is_its_page(texts[listing + "/sjcs-christmas-program"], day) and not is_its_page("Donate Now\nOffice Hours: 8am-4pm", day)
+           and not is_its_page("SJCS Christmas Program\nThursday, December 17\n1:00 PM and 6:00 PM", day)
+           and is_its_page("SJCS Christmas Program, Dec. 16: 1:00 PM and 6:00 PM", day),
+           "a row's page is the Event's when it names the Event and its day; one that names neither, or another day, is not")
+        show = lambda title, start: {"event": "p1", "title": title, "day": "2026-12-16", "start": start, "end": "",
+                                     "page": listing + "/sjcs-christmas-program", "quote": "Two Programs: 1:00 PM and 6:00 PM"}
+        for name in READINGS:
+            (folder / name).write_text("\n".join(json.dumps(x) for x in (show("Afternoon program", "1 PM"),
+                                                                         show("Evening program", "6 PM"), DONE)) + "\n")
+        r.db.calls.clear()
+        keep(r)
+        w = r.db.writes("event_parts")
+        ok(w and [(p["title"], p["starts_at"][11:16], p["source_url"]) for p in w[0][2]]
+           == [("Afternoon program", "13:00", listing + "/sjcs-christmas-program"),
+               ("Evening program", "18:00", listing + "/sjcs-christmas-program")],
+           f"both shows on the Event's own page become its parts, the page their source: {w}")
+    late = pages_of(FakeDb(answers=school), [dict(sjcs, starts=datetime(2026, 12, 16, 13), ends=datetime(2026, 12, 16, 20))],
+                    read=lambda u: texts[u], minutes=0, raw=lambda u: calendar)
+    ok(late == ({"s1": []}, 1), f"past its minutes the step follows no row's link either: {late}")
 
     failed = [why for good_, why in checks if not good_]
     for why in failed:
