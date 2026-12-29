@@ -20,8 +20,8 @@ final class PollTitleTapUITests: XCTestCase {
         let choice = app.descendants(matching: .any)["new-poll-choice-1"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "no Poll page")
         let height = title.frame.height
-        // Over the words, on them, and under them, at the same letter.
-        for (letter, y) in [("X", -6), ("Y", height / 2), ("Z", height + 6)] {
+        // 10 and 4 pt over the words, on them, and 4 and 10 pt under them, at the same letter (the ticket's range).
+        for (letter, y) in [("V", -10), ("W", -4), ("X", height / 2), ("Y", height + 4), ("Z", height + 10)] {
             choice.tap()
             title.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 75, dy: y)).tap()
             app.typeText(letter)
