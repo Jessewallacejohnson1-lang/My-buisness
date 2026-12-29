@@ -63,9 +63,10 @@ async function asAdmin(sql, params = []) {
   try { return (await db.query(sql, params)).rows; } finally { await db.exec('reset role; reset request.jwt.claims'); }
 }
 
-test("the list's 21 Organizers are in, each named as its Events' host", async () => {
+test("the list's 21 Organizers are in, and each since, all named as their Events' host", async () => {
   const { rows } = await db.query(`select name, source_name from public.town_pages where town = $1 and organizer`, [TOWN]);
-  assert.equal(rows.length, 21);
+  assert.ok(rows.length >= 21, `${rows.length} Organizers`);   // the Town data loop adds a host's page at night
+  assert.deepEqual(rows.filter((r) => !r.source_name), []);
   assert.equal(rows.find((r) => r.source_name === 'TVF MN').name, 'Traditional Values Foundation');
 });
 

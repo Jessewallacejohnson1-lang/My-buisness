@@ -10032,6 +10032,25 @@ sources:
 ```
 Notes: Added 2026-11-20 for BP app watch-every-place 34: the social search kept finding its Facebook events (Holiday Hooplah sale, Fly-Out Tour Meet & Greet, Mystery Daycation tours) with no entry to read them from. A tour company with a gift shop (What Not's Shoppe) at its office, 124 1st Ave SE, the building Little Saints Academy uses too. Two separate checks agreed: its own website gives the office address, phone (320) 345-1581 and Facebook page jeannebstoursandshoppe, and that page's own Facebook events name the same office. Its Facebook page and Events tab are read weekly (`sources/social/st-joseph-mn.json`); the website (`/upcomingtours`, `/meet-greet-schedule`) stays `listed` until Jesse says to watch it.
 
+## Dented K Quarter Horse Ranch
+```yaml
+id: dented-k-quarter-horse-ranch
+status: active
+tier: listed
+place_type: "Business"
+category: horse_ranch
+address: "33202 County Road 3, Avon, MN 56310"
+at: [45.603825, -94.332542]
+aka: ["Dented K Ranch", "Dented K"]
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/dentedkranch
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Place, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed. Website dentedkquarterhorseranch.com left out 2026-12-28: it answers with a restored Wayback Machine copy whose inner pages show that tool's adverts; its Facebook page still names it. Same address and family as dented-k-auto-body.
+
 # Organizers: put on Events here with no spot of their own (BP app business-accounts 08)
 
 <!-- Jesse, 2026-12-06: "yes to all three" (each Organizer gets a registry entry and an app page, a `town_pages` row).
@@ -10571,3 +10590,75 @@ sources:
     trust: squishy
 ```
 Notes: Weekly paper (Tuesdays) for Cold Spring, Richmond and Rockville, ROCORI schools included: about 6 stories a week, legal notices and classifieds among them (answered 200 with 10 items on 2026-12-22). Approved by Jesse on 2026-12-22, scored 6 (BP app area-news 01); read since area-news 02 (2026-12-22). 2026-12-25 (BP app area-news 06; Jesse: "make an account for that news station", "yes toall 8"): a Place in the app, so its News card shows its logo and its name opens its page. Its office. Two separate readers read the address and phone on its own site.
+
+## Red Dirt Road
+```yaml
+id: red-dirt-road
+status: active
+tier: listed
+place_type: "Business"
+category: band
+added_by: agent:claude
+sources:
+  - url: https://www.reddirtroadband.com/
+    kind: website
+    method: fetch
+    trust: official
+  - url: https://www.facebook.com/RedDirtRoadBandMN
+    kind: facebook
+    method: search_snippet
+    trust: official
+  - url: https://www.instagram.com/reddirtroadband/
+    kind: instagram
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed.
+
+## Frank Jaymes & The Saints
+```yaml
+id: frank-jaymes-and-the-saints
+status: active
+tier: listed
+place_type: "Business"
+category: band
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/people/Frank-Jaymes-The-Saints/61594979337984/
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed.
+
+## The BLT Band
+```yaml
+id: the-blt-band
+status: active
+tier: listed
+place_type: "Business"
+category: band
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/bltbandmn
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed.
+
+## Yellow Brick Knits
+```yaml
+id: yellow-brick-knits
+status: active
+tier: listed
+place_type: "Business"
+category: knitting-classes
+added_by: agent:claude
+sources:
+  - url: https://www.facebook.com/people/Yellow-Brick-Knits/61580946884776/
+    kind: facebook
+    method: search_snippet
+    trust: official
+```
+Notes: Organizer, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed.

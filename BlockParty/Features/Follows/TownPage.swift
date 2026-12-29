@@ -459,7 +459,7 @@ private struct PageHead: View {
                 if let page {
                     Group {
                         // Your own Organizer page: Post in place of Follow, as a Place's (07's screen 6).
-                        if let mine = owner.linked, mine.kind == "page", mine.target == page.id {
+                        if owner.runs(page: page.id) != nil {
                             Button { owner.post() } label: {
                                 SideCapsule { Image(systemName: "plus"); Text("Post") }
                             }
@@ -484,7 +484,7 @@ private struct PageHead: View {
                 .padding(.top, SearchMetric.bizKindTop)
 
             // Your own Organizer page: its Insights (business-accounts 11).
-            if let page, let mine = owner.linked, mine.kind == "page", mine.target == page.id {
+            if let page, let mine = owner.runs(page: page.id) {
                 InsightsStrip(mine: mine).padding(.top, 16)
             }
 
