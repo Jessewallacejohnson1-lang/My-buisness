@@ -25,11 +25,28 @@ const logoFiles = `insert into storage.objects (bucket_id, name)
 const db = await realDatabase();
 await db.exec(logoFiles);
 
+// Every check, key and trigger whose name starts `promised_`, dropped (inside the story's transaction, undone after).
+const takeAway = String.raw`do $$ declare r record; begin
+  for r in select conrelid::regclass as t, conname from pg_constraint where conname like 'promised\_%' and conrelid <> 0 loop
+    execute format('alter table %s drop constraint %I', r.t, r.conname);
+  end loop;
+  for r in select c.oid::regclass as i from pg_class c join pg_index x on x.indexrelid = c.oid
+           where c.relname like 'promised\_%' and x.indisunique loop
+    execute format('drop index %s', r.i);
+  end loop;
+  for r in select tgrelid::regclass as t, tgname from pg_trigger where tgname like 'promised\_%' and not tgisinternal loop
+    execute format('drop trigger %I on %s', r.tgname, r.t);
+  end loop;
+end $$;`;
+
 // What a Promise's check lists, after `before` (SQL) is put in; all of it undone after. { n, ids } as the nightly
-// check reads it, and with `by` the count for each first word of an id (a page's school).
-async function listed(promise, before = '', { on = db, by = false } = {}) {
+// check reads it, and with `by` the count for each first word of an id (a page's school). `first`: SQL that stands for
+// a migration, run before the `promised_` checks are taken away.
+async function listed(promise, before = '', { on = db, by = false, first = '' } = {}) {
   await on.exec('begin');
   try {
+    await on.exec(first);
+    if (before) await on.exec(takeAway);
     await on.exec(before);
     await on.exec('set local role supabase_read_only_user; set local transaction_read_only = on');
     if (by) {
@@ -46,6 +63,28 @@ async function listed(promise, before = '', { on = db, by = false } = {}) {
 test('there are Promises, and each file is whole: a Department, a sentence, where it came from, one check, a bad example, no Town', () => {
   assert.ok(PROMISES.length >= 1);
   assert.deepEqual(PROMISES.filter((p) => p.problems.length).map((p) => `${p.key}: ${p.problems.join('; ')}`), []);
+});
+
+// Fix 1 of the Department loop makes a Promise's bad rows impossible: the database refuses them. Its bad example shows
+// the app without that check, and only Jesse changes a Promise's file, so a check, key or trigger named `promised_…` is
+// taken away before a bad example goes in.
+test('a check, a key and a trigger named promised_… are taken away before a bad example goes in', async () => {
+  const whole = PROMISES.find((p) => p.key === 'schools-and-teams|page-whole');
+  const refuses = `alter table public.teams add constraint promised_page_whole_colours check (local is not true or colors is not null) not valid;
+    create unique index promised_one_no on public.teams (local) where short_name like 'No %';
+    create function public.refuse_no_logo() returns trigger language plpgsql as $$ begin raise exception 'a local team needs its logo'; end $$;
+    create trigger promised_page_whole_logo before insert on public.teams for each row when (new.local and new.logo_url is null) execute function public.refuse_no_logo();`;
+  await db.exec('begin');
+  await assert.rejects(db.exec(refuses + whole.bad), /promised_page_whole_colours|needs its logo/, 'the database refuses the bad example');
+  await db.exec('rollback');
+  for (const one of refuses.split(/;\n\s*(?=create unique|create function)/)) {  // each alone refuses it: the check, the key, the trigger
+    await db.exec('begin');
+    await assert.rejects(db.exec(one + ';' + whole.bad), /promised_|needs its logo/, one);
+    await db.exec('rollback');
+  }
+  assert.equal((await listed(whole, whole.bad, { first: refuses })).n, whole.bad_rows);
+  const kept = 'alter table public.teams add constraint page_whole_colours check (local is not true or colors is not null) not valid;';
+  await assert.rejects(listed(whole, whole.bad, { first: kept }), /page_whole_colours/, 'a check by any other name stays');
 });
 
 for (const promise of PROMISES) {

@@ -23,13 +23,14 @@ Exits:
      run can't tell, so test app code first
   5  app code (*.swift, *.xcassets, *.pbxproj) changed both in what main brought and in this branch:
      merged, not pushed, so it can be tested merged
-  6  a check failed
+  6  a check failed, or the push changes a Promise main holds with no dated words of Jesse's in its commit
   7  GitHub couldn't be read, or the push landed nothing
   8  main moved during each of three tries (the first, and two more)
 """
 import fcntl
 import hashlib
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -184,6 +185,29 @@ def check(sha):
     passed(*filter(None, todo.values()), sha)
 
 
+# Jesse's own words with their day ("…" beside `Jesse, 2026-12-29`), or the Department loop's line: what lets a
+# commit change a Promise that main holds.
+SAID = re.compile(r'["“][^"”]{3,}["”]')
+DATED = re.compile(r"\bJesse, 20\d\d-\d\d-\d\d\b")
+LOOP = re.compile(r"(?m)^Department-loop: row \d+$")
+
+
+def promises(main, sha):
+    """Only Jesse loosens or removes a Promise (BP app learning-loops 30): a push that changes or deletes a file main
+    holds under supabase/promises needs, in a commit of its own that touches the file, his dated words, or the
+    Department loop's line (its landing, BP app loop_night.py, lets it change only its own Promise on trial). A new
+    Promise is a new file and is anyone's to add. Here and not in ci_checks.sh: that runs on a copy with no history,
+    and GitHub's run comes after the push, when main already holds the change."""
+    out = git("diff", "--name-only", "--no-renames", "--diff-filter=MD", "-z", main, sha, "--", "supabase/promises")
+    for path in filter(None, out.stdout.split("\0")):
+        said = git("log", "--format=%B", f"{main}..{sha}", "--", path).stdout
+        if not LOOP.search(said) and not (DATED.search(said) and SAID.search(said)):
+            raise Stop(6, f"{path} is a Promise main holds, and only Jesse loosens or removes one, so {sha[:7]} was "
+                          f"not pushed.",
+                       'Put his words and their day in the commit that changes it ("…" Jesse, <YYYY-MM-DD>), or take '
+                       "the change out; then run this again.")
+
+
 def github_main():
     for _ in range(2):  # a second try: another chat's fetch in a sibling worktree can hold the ref
         out = git(*SSH, "fetch", "-q", "origin", "main")
@@ -258,6 +282,7 @@ def land(branch):
             move_local_main(main, branch)
             say(f"{sha[:7]} is already on main, so there was nothing to push.")
             return
+        promises(main, sha)
         check(sha)
         out = push(sha)
         now = github_main()

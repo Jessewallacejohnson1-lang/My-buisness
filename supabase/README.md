@@ -34,7 +34,9 @@ waitlist website.
   be true, the read that lists what breaks it, and a bad example. `sources/scripts/promise_check.py` reads them
   against the live database each night (its top says how a file is written); `tests/promises.test.mjs` puts each bad
   example in and the check must list it. A Promise's sentence, check and bad example are loosened or removed only by
-  Jesse.
+  Jesse: `scripts/push_main.py` refuses a push that changes or deletes a Promise main holds unless its commit quotes
+  his dated words. A check, key or trigger that makes a Promise's bad rows impossible is named `promised_…`: the test
+  takes those away before a bad example goes in, so the Promise's file stays as it is.
 
 ## Changing the schema
 

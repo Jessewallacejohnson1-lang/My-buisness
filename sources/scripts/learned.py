@@ -2,8 +2,8 @@
 """
 learned.py: the morning report's Learned block (BP app learning-loops 03). Each Learning loop's line from the ledger
 (private.learned, private.learned_runs; learning-loops 02): Misses in, fixed by itself, waiting for Jesse's yes,
-Repeats, then the Departments lines (each night's Promises: kept, broken, not checked; learning-loops 32), each new
-page a loop made for a host, what waits for his yes, what was undone, and the loops' share of the week's Claude use.
+Repeats, then the Departments lines (each night's Promises: kept, broken, not checked; learning-loops 32), a Department
+the Department loop opened (learning-loops 33), each new page a loop made for a host, what waits for his yes, what was undone, and the loops' share of the week's Claude use.
 
   python3 sources/scripts/learned.py --selftest
 
@@ -16,8 +16,8 @@ from zoneinfo import ZoneInfo
 
 LOCAL = ZoneInfo("America/Chicago")
 CAP = 25  # all loops together, % of the week's Claude limit (learning-loops map, Q4)
-LOOPS = {"town_data": "Town data", "agents": "Agents", "app_health": "App health", "feedback": "Neighbour feedback",
-         "search": "Search", "departments": "Department loop"}  # the nightly job's order (learning-loops 04)
+LOOPS = {"town_data": "Town data", "departments": "Department loop", "agents": "Agents", "app_health": "App health",
+         "feedback": "Neighbour feedback", "search": "Search"}  # the nightly job's order (learning-loops 04, 33)
 
 
 def at(stamp):
@@ -67,6 +67,11 @@ def block(got, since, now=None):
                      f"{repeats} {'Repeat' if repeats == 1 else 'Repeats'}")
     if "promises" in got:  # a database from before the answers were kept has no such key, and no line
         lines += departments(got["promises"] or [])
+    # A Department the Department loop opened (BP app learning-loops 33): its row's key is `opened|<department>`, its
+    # quote the Department and how many Promises ("Business pages: 6 Promises").
+    lines += [f"- Opened {m.get('quote') or m['key'].split('|', 1)[1]}" for m in misses
+              if m["loop"] == "departments" and m["status"] == "fixed" and m["key"].startswith("opened|")
+              and at(m["updated_at"]) > since]
     # A host's page (BP app watch-every-place 73): its key is `profile|page|<host>`, its note the parts it went live without.
     lines += [f"- New page: {m['key'].split('|', 2)[2]}" + (f" ({m['note']})" if m.get("note") else "") for m in misses
               if m["status"] == "fixed" and str(m.get("fix") or "").startswith("page ") and at(m["updated_at"]) > since]
@@ -235,6 +240,24 @@ def selftest():
         "- Not checked: Schools and teams: A school page shows only its own games. (the read took over 10 s)"],
         f"eval 4: a check made to time out reads not checked on the line, never kept "
         f"({block({**night, 'promises': as_kept}, since, now)[2:4]})")
+    # The Department loop's own lines (BP app learning-loops 33): after the Town data loop's, as the Nightly job runs
+    # it; a Department it opened, by its row (key `opened|<department>`, its quote the Department and how many).
+    opened = {"learned": [miss("fixed", loop="departments", key="opened|business-pages", quote="Business pages: 6 Promises"),
+                          {**miss("fixed", loop="departments", key="opened|schools-and-teams", quote="Schools and teams: 6 Promises"),
+                           "updated_at": "2026-12-05T08:20:00+00:00"},
+                          miss("waiting", loop="departments", key="opened|groups", quote="Groups: not opened",
+                               note="its screens need a signed-in test account (the map, Not yet specified)"),
+                          miss("fixed", loop="departments", key="schools-and-teams|own-games", quote="50 break it, night 1")],
+              "runs": [run("agents", misses=0, fixed=0), run("departments", misses=1, fixed=2), run("town_data", misses=0, fixed=0)],
+              "loops": ["agents", "departments", "town_data"], "promises": kept}
+    check(block(opened, since, now)[1:] == [
+        "- Town data: 0 in, 0 fixed, 0 waiting, 0 Repeats", "- Department loop: 1 in, 2 fixed, 1 waiting, 0 Repeats",
+        "- Agents: 0 in, 0 fixed, 0 waiting, 0 Repeats", "- Departments: 6 of 6 Promises kept, 0 broken, 0 not checked",
+        "- Opened Business pages: 6 Promises",
+        "- Waiting for your yes: Department loop: Groups: not opened (its screens need a signed-in test account (the map, "
+        "Not yet specified))"],
+        f"the Department loop's line comes after Town data's; a Department opened since the last report is said once, "
+        f"after the Departments lines; one that waits says why ({block(opened, since, now)[1:]})")
     from morning_run import FakeDb
     db = FakeDb(answers={"morning_reports": [{"saved_at": since}], "rpc/learned_since": night})
     lines = report_lines(db, date(2026, 12, 12), now)

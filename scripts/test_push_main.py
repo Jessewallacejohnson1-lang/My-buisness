@@ -403,6 +403,33 @@ class PushMainTests(unittest.TestCase):
         out = self.stopped(a, 2, str(passed), checks=1, DURING=f"chmod 444 {passed}")
         self.assertNotIn("Traceback", out)
 
+    def test_a_change_to_a_promise_that_exists_needs_jesses_dated_words(self):
+        promise = "supabase/promises/schools-and-teams/own-games.sql"
+        self.cloud({promise: "-- Promise: A school page shows only its own games.\n"})
+        # A new Promise is anyone's to add; one that main holds is Jesse's to loosen or remove.
+        new = self.worktree("new", {"supabase/promises/schools-and-teams/logo-file.sql": "-- Promise: new\n"})
+        self.assertEqual(self.push(new)[0], 0)
+        edit = self.worktree("edit", {promise: "-- Promise: A school page shows mostly its own games.\n"})
+        out = self.stopped(edit, 6, promise, "Jesse, <YYYY-MM-DD>", checks=1)  # the one check run: the new Promise's
+        self.assertNotIn("Traceback", out)
+        gone = self.worktree("gone", {"gone.txt": "g"})
+        self.git(gone, "rm", "-q", promise)
+        self.git(gone, "commit", "-q", "-m", "chore: drop a Promise (Jesse, 2026-12-29)")  # a date and no words of his
+        self.stopped(gone, 6, promise, checks=1)
+        self.git(edit, "commit", "-q", "--amend", "-m",
+                 'fix: the school page Promise\n\nJesse, 2026-12-29: "mostly is fine for co-ops"')
+        self.assertEqual((self.push(edit)[0], self.main()), (0, self.head(edit)))
+
+    def test_the_department_loops_own_commit_may_change_a_promise(self):
+        # Whether the Promise is the loop's own and still on trial is its landing's check (BP app loop_night.py).
+        promise = "supabase/promises/schools-and-teams/own-games.sql"
+        self.cloud({promise: "-- Promise: a\n"})
+        self.git(self.repo, "fetch", "-q", "origin")
+        a = self.worktree("a", {"a.txt": "a"})
+        (a / promise).write_text("-- Promise: b\n")
+        self.git(a, "commit", "-q", "-m", "fix: a Promise on trial said too much\n\nDepartment-loop: row 12", "--", promise)
+        self.assertEqual((self.push(a)[0], self.main()), (0, self.head(a)))
+
     def test_works_from_a_branch_whose_folder_is_not_the_top(self):
         a = self.worktree("a", {"a.txt": "a"})
         run = subprocess.run([sys.executable, "push_main.py"], cwd=a / "scripts", env=self.env, capture_output=True)
