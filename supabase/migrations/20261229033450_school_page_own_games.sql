@@ -10,6 +10,10 @@
 --    `activity_team`. Copied from 20261221201823_school_feed_pages.sql, the newest that makes it; only `teams` changed.
 -- 2. Co-ops the old rule hid the lack of: ROCORI's gymnasts compete as Albany (the row's own note: "co-op, host
 --    Albany"), and every row whose note says St. Cloud Crush plays as `st-cloud`. Without them their games would leave.
+-- 3. Kennedy (preschool to grade 8) listed 19 of Apollo's teams, which take 7th and 8th graders, so 50 of its 64 coming
+--    Events were high school. They show only under Apollo (Jesse, 2026-12-07 and 2026-12-28), and no school may list
+--    another school's team again: `fielded_by` stays empty. Their season dates go with them (kept in BP app
+--    docs/plans/school-feed/assets/08-kennedy-rows-removed.json); nobody starred one.
 
 insert into public.teams (id, name, short_name) values ('albany', 'Albany', 'Albany'), ('st-cloud', 'St. Cloud', 'St. Cloud')
 on conflict (id) do nothing;
@@ -52,3 +56,8 @@ AS $function$
         offset 0) x,
        (select private.sport_base(a.name) as ab, private.sport_gender(a.name) as ag offset 0) y
 $function$;
+
+delete from public.team_activities where fielded_by is not null;
+alter table public.team_activities add constraint team_activities_own_teams_only check (fielded_by is null);
+comment on column public.team_activities.fielded_by is
+  'Always empty: a school lists only teams it plays in, and a team shared by schools is `coop` (school-feed 08).';
