@@ -120,9 +120,9 @@ final class EventCalendarModel {
         }
     }
 
-    /// A Newsroom's latest News, unless read under a minute ago.
-    func loadNews(_ from: NewsFrom, now: Date = .now) async {
-        if let last = newsReadAt[from], now.timeIntervalSince(last) < Self.fresh { return }
+    /// A Newsroom's latest News, unless read under a minute ago; `again` (a pull to refresh) reads it anyway.
+    func loadNews(_ from: NewsFrom, again: Bool = false, now: Date = .now) async {
+        if !again, let last = newsReadAt[from], now.timeIntervalSince(last) < Self.fresh { return }
         guard let news = try? await api.getLatestNews(from, now: now) else { return }
         newsReadAt[from] = now
         if latestNews[from] != news { latestNews[from] = news }

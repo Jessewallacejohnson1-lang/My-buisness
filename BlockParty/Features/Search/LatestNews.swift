@@ -23,6 +23,14 @@ nonisolated enum LatestNews {
     /// The rows before "See all".
     static let shown = 5
 
+    /// The words that keep a story to adults on the server (`private.adults_only`). This read can't tell who is under
+    /// 18, so a story that says them shows on no Newsroom's page; the Town feed still shows it to adults.
+    private static func adultsOnly(_ words: String) -> Bool {
+        let said = words.lowercased()
+        return said.contains(/(?<!\$)\b(18|21) ?\+/) || said.contains(/(?<!\$)\b(18|21) (and|&) (over|older|up)\b/)
+            || said.contains(/\bmust be (18|21)\b/)
+    }
+
     private struct Row: Decodable {
         struct Photo: Decodable { let url: String; let width: Double?; let height: Double?; let whole: Bool? }
         let id: String
@@ -64,6 +72,7 @@ nonisolated enum LatestNews {
             ?? starts.flatMap { $0 > calendar.startOfDay(for: published) ? $0 : nil }
         if let last, last < calendar.startOfDay(for: now) { return nil }
         let words = row.blurb?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if adultsOnly("\(row.title) \(words)") { return nil }
         let photos = row.placePhotos ?? []
         let first = photos.first
         let aspect = first.flatMap { photo in

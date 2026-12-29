@@ -77,7 +77,7 @@ struct TownNewsCard: View {
         .onAppear {
             actions.cardOpened(news.id)
             // Its post's words, read with the other cards on screen, so a tap finds them (town-feed 65).
-            words.want(news.id)
+            if !opensPost { words.want(news.id) }
         }
         .onDisappear { actions.cardClosed(news.id) }
         .sheet(item: $link) { link in SafariView(url: link.url).ignoresSafeArea() }

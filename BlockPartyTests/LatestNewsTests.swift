@@ -56,6 +56,14 @@ final class LatestNewsTests: XCTestCase {
         XCTAssertEqual(try stories(row("none", "No link", link: nil), row("blank", "Blank link", link: "")), [])
     }
 
+    /// The page can't tell who is under 18, so a story kept to adults shows to nobody there.
+    func testAnAdultsStoryStaysOut() throws {
+        let news = try stories(row("plus", "Wine night, 21+"), row("over", "Bingo for 18 and over"),
+                               row("must", "Must be 21 to enter"), row("dollars", "A $21+ gift for the shelter"),
+                               row("route", "Highway 21 closes"))
+        XCTAssertEqual(Set(news.map(\.id)), ["dollars", "route"])
+    }
+
     func testItsPhotoAndTown() throws {
         let news = try stories(row("a", "New roundabout", town: "Sartell",
                                    photos: #"[{"url":"https://x.co/1.jpg","width":1200,"height":800,"whole":false}]"#))
@@ -86,9 +94,11 @@ final class LatestNewsTests: XCTestCase {
 
         await model.loadNews(.place("newsleaders"), now: now.addingTimeInterval(30))
         XCTAssertEqual(server.requests.count, 1, "read under a minute ago")
+        await model.loadNews(.place("newsleaders"), again: true, now: now.addingTimeInterval(30))
+        XCTAssertEqual(server.requests.count, 2, "a pull to refresh reads it anyway")
         server.failure = URLError(.notConnectedToInternet)
         await model.loadNews(.place("newsleaders"), now: now.addingTimeInterval(90))
-        XCTAssertGreaterThan(server.requests.count, 1)
+        XCTAssertGreaterThan(server.requests.count, 2)
         XCTAssertEqual(model.latestNews[.place("newsleaders")]?.map(\.id), ["a"], "a failed read keeps the last")
 
         server.failure = nil
