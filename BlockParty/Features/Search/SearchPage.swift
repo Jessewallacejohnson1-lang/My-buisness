@@ -657,7 +657,8 @@ struct ShelfSkeleton: View {
             }
         }
         .padding(.horizontal, SearchMetric.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Cut to the page's width: with no `minWidth` the tiles widen the whole page while it loads.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
         .shimmering()
         .accessibilityLabel("Loading")

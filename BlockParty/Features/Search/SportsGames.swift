@@ -123,7 +123,8 @@ struct SportsGames: View {
         }
         .padding(.horizontal, SearchMetric.side)
         .padding(.vertical, 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Cut to the page's width: with no `minWidth` the four chips made the whole page 568 pt wide until the read landed.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
         .shimmering()
         .padding(.top, SearchMetric.gamesRowTop)

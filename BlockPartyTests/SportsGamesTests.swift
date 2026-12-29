@@ -5,6 +5,7 @@
 //  behind the pill heads those on now, then each level, those over at the foot of theirs.
 //
 
+import SwiftUI
 import XCTest
 @testable import BlockParty
 
@@ -32,6 +33,20 @@ final class SportsGamesTests: XCTestCase {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Town.timeZone
         return calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 19, minute: 30))!
+    }
+
+    /// While a row on Search loads, its shapes run past the screen's edge but never widen the page: Sports opened 568 pt
+    /// wide, its Back arrow off the screen, and jumped into place once the games landed (Jesse, 2026-12-29).
+    @MainActor
+    func testARowStillLoadingIsNoWiderThanTheScreen() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "SportsGamesTests"))
+        let model = SearchModel(supabase: Supabase(auth: FakeTokenProvider(), send: FakeServer().send), defaults: defaults)
+        XCTAssertNil(model.games)
+        func width(_ view: some View) -> CGFloat {
+            UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 402, height: 2000)).width
+        }
+        XCTAssertEqual(width(SportsGames().environment(model)), 402)
+        for kind in [SearchItem.Kind.event, .business] { XCTAssertEqual(width(ShelfSkeleton(kind: kind)), 402, "\(kind)") }
     }
 
     @MainActor
