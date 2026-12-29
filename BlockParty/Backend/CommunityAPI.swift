@@ -1466,6 +1466,26 @@ struct CommunityAPI {
         return Set(rows.map(\.id))
     }
 
+    /// A Newsroom's News of the last 30 days, newest first, for its page (BP app area-news 11): a Place's by its registry
+    /// entry, the City's by the name its News carry. The public key reads both tables: published News, live photos.
+    func getLatestNews(_ from: NewsFrom, now: Date = .now) async throws -> [TownNews] {
+        let whose = switch from {
+        case .place(let entry): ("place_entry_id", "eq.\(entry)")
+        case .source(let name): ("source_name", "eq.\(name)")
+        }
+        let since = now.addingTimeInterval(-Double(LatestNews.days) * 86_400)
+        let data = try await db.rest("board_items", [
+            ("select", "id,title,blurb,source_name,source_url,town,created_at,posted_at,published_at,starts_at,ends_on,"
+                + "place_photos(url,width,height,whole)"),
+            whose, ("newsroom", "is.true"), ("status", "eq.published"),
+            ("published_at", "gt.\(DateHelpers.timestampString(since))"),
+            // One held back to go up later (a closing) isn't out yet.
+            ("published_at", "lte.\(DateHelpers.timestampString(now))"),
+            ("place_photos.kind", "eq.news"), ("place_photos.status", "eq.live"), ("place_photos.order", "position.asc,id.asc"),
+        ], anon: true)
+        return try LatestNews.stories(from: data, now: now)
+    }
+
     /// The reader's order for the Event calendar's next 14 Town days (BP app feed-learns 24): each public Event's care
     /// points from the Town feed's recipe and whether it fits them, by id (`get_calendar_order`). Signed out, the
     /// public key's: importance and in town only.
