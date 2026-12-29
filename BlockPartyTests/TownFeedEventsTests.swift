@@ -815,11 +815,16 @@ final class TownFeedEventsTests: XCTestCase {
         // A small card's place runs on, whole, over two lines: its pin never stands alone (school-feed 07).
         let line = size(Text("Arena").lineLimit(1), in: 246).height
         let arena = ["Scheels Athletic Complex Bernicks Arena, Sartell", "Scheels Athletic Complex Bernicks Arena"]
+        func whole(_ name: String, in room: CGFloat) -> CGSize {
+            size(Text(name).fixedSize(horizontal: false, vertical: true), in: room)
+        }
         let ran = size(SmallLine(tries: arena, runsOn: true).fitted, in: 200)
-        XCTAssertEqual(ran.height, line * 2, accuracy: 1.5)
+        XCTAssertEqual(ran, whole(arena[0], in: 200))
+        XCTAssertGreaterThan(ran.height, line * 1.9, "two lines")
         XCTAssertLessThanOrEqual(ran.width, 200)
-        XCTAssertEqual(size(SmallLine(tries: ["Buffalo High School", "Buffalo High"], runsOn: true).fitted, in: 75).height,
-                       line * 3, accuracy: 2, "the whole name, a word a line, not its shorter try")
+        let high = ["Buffalo High School", "Buffalo High"]
+        XCTAssertEqual(size(SmallLine(tries: high, runsOn: true).fitted, in: 55), whole(high[0], in: 55))
+        XCTAssertNotEqual(whole(high[0], in: 55), whole(high[1], in: 55), "the whole name, not its shorter try")
         XCTAssertEqual(size(SmallLine(tries: meet, runsOn: true).fitted, in: 215).height, line, accuracy: 0.5,
                        "one that fits stays on one line")
         XCTAssertEqual(size(SmallLine(tries: meet), in: 242).width, 242,
