@@ -50,9 +50,8 @@ test("a school's own calendar names its activity's games, whatever team plays th
   await db.exec('reset role');
   assert.deepEqual(rows, [{ team_id: 'apollo', name: 'Boys Swim & Dive' },
                           { team_id: 'cathedral', name: 'Boys Swim & Dive' },
-                          { team_id: 'kennedy', name: 'Boys Swimming 7-12' },
                           { team_id: 'rocori', name: 'Swimming & Diving - Boys' },
-                          { team_id: 'tech', name: 'Boys Swim & Dive' }], 'the St. Cloud-ROCORI co-op is all five (school-search 08)');
+                          { team_id: 'tech', name: 'Boys Swim & Dive' }], 'the St. Cloud-ROCORI co-op is all four (school-search 08)');
 });
 
 test("a game's words for a sport meet the school's: Dance Team is Dance, Rugby is SJU Rugby", async () => {
@@ -66,9 +65,11 @@ test("a game naming no gender is the school's own row for that sport", async () 
   assert.deepEqual(await activitiesOf('apollo', 'Volleyball', ['apollo', 'albany']), ['Volleyball (girls)']);
 });
 
-test("Kennedy's grade 7-12 rows take Apollo's games, and only the right ones", async () => {
-  assert.deepEqual(await activitiesOf('kennedy', 'Girls Swim', ['apollo', 'albany']), ['Girls Swimming 7-12']);
-  assert.deepEqual(await activitiesOf('kennedy', 'Volleyball', ['apollo', 'albany']), []);
+test("Kennedy lists none of Apollo's teams, and no school may list another's (school-feed 08)", async () => {
+  assert.deepEqual(await activitiesOf('kennedy', 'Girls Swim', ['apollo', 'albany']), []);
+  assert.deepEqual(await activitiesOf('kennedy', 'Wrestling', ['st-cloud', 'albany']), []);
+  await assert.rejects(db.exec(`insert into public.team_activities (team_id, name, kind, fielded_by, sort)
+    values ('kennedy', 'Wrestling 7-12', 'sport', 'apollo', 99)`), /team_activities_own_teams_only/);
   assert.deepEqual(await activitiesOf('kennedy', 'Volleyball', ['kennedy', 'albany']), ['Volleyball 6-8 (girls)']);
 });
 
@@ -86,10 +87,10 @@ async function activitiesFor(fields) {
 
 test("Bound's Nordic Ski Racing is the schools' Nordic Skiing, by gender, Apollo's for its co-op (school-search 02, 08)", async () => {
   assert.deepEqual(await activitiesFor({ activity_team: 'apollo', activity_name: 'Nordic Ski Racing, Boys' }),
-                   ['apollo: Boys Nordic Skiing', 'kennedy: Boys/Girls Nordic Skiing', 'rocori: Nordic Ski Racing - Boys',
+                   ['apollo: Boys Nordic Skiing', 'rocori: Nordic Ski Racing - Boys',
                     'tech: Boys Nordic Skiing']);
   assert.deepEqual(await activitiesFor({ activity_team: 'apollo', activity_name: 'Girls Nordic Ski' }),
-                   ['apollo: Girls Nordic Skiing', 'kennedy: Boys/Girls Nordic Skiing', 'rocori: Nordic Ski Racing - Girls',
+                   ['apollo: Girls Nordic Skiing', 'rocori: Nordic Ski Racing - Girls',
                     'tech: Girls Nordic Skiing']);
   assert.deepEqual(await activitiesFor({ activity_team: 'sauk-rapids-rice', activity_name: 'Nordic Ski Racing, Boys' }),
                    ['sauk-rapids-rice: Nordic Skiing (boys)']);
@@ -121,9 +122,9 @@ test("Tech's own calendar and the music department's page land on their ensemble
                    ["saint-johns: Men's Chorus"]);
 });
 
-test("Kennedy's Adapted Floor Hockey takes St. Cloud's games from Apollo's feed, as Apollo's own does (school-search 02, 07)", async () => {
+test("each member school's Adapted Floor Hockey takes St. Cloud's games from Apollo's feed (school-search 02, 07)", async () => {
   assert.deepEqual(await activitiesFor({ sport: 'Adapted Floor Hockey', team_ids: ['maple-grove', 'st-cloud'], activity_team: 'apollo' }),
-                   ['apollo: Adapted Hockey (Adapted Floor Hockey)', 'kennedy: Boys/Girls Adapted Floor Hockey',
+                   ['apollo: Adapted Hockey (Adapted Floor Hockey)',
                     'sartell: Adapted Floor Hockey', 'sauk-rapids-rice: Adapted Sports: Floor Hockey', 'tech: Adapted Hockey'],
                    'St. Cloud Area Crush is Apollo, Tech, Sartell and Sauk Rapids-Rice (school-search 08)');
 });
@@ -171,18 +172,33 @@ test("a co-op's game lands on every member school's activity, and the school's o
                    ['sartell: Hockey - Girls', 'sauk-rapids-rice: Hockey - Girls']);
   assert.deepEqual(await activitiesFor({ sport: 'Boys Hockey', team_ids: ['river-lakes', 'windom'] }), ['rocori: Hockey - Boys']);
   // A tournament Apollo's feed lists under Apollo alone stays Apollo's, as before.
-  assert.deepEqual(await activitiesFor({ sport: 'Wrestling', team_ids: ['apollo'] }), ['apollo: Wrestling', 'kennedy: Wrestling 7-12']);
+  assert.deepEqual(await activitiesFor({ sport: 'Wrestling', team_ids: ['apollo'] }), ['apollo: Wrestling']);
   // An ungendered co-op meet is each member's Wrestling, never its Girls Wrestling.
   assert.deepEqual(await activitiesFor({ sport: 'Wrestling', team_ids: ['st-cloud', 'alexandria'] }),
-                   ['apollo: Wrestling', 'cathedral: Wrestling', 'kennedy: Wrestling 7-12', 'tech: Wrestling']);
+                   ['apollo: Wrestling', 'cathedral: Wrestling', 'tech: Wrestling']);
   assert.deepEqual(await activitiesFor({ sport: 'Girls Wrestling', team_ids: ['st-cloud', 'alexandria'] }),
                    ['apollo: Wrestling', 'apollo: Girls Wrestling', 'cathedral: Wrestling', 'cathedral: Girls Wrestling',
-                    'kennedy: Wrestling 7-12', 'tech: Wrestling'], 'girls wrestle on the same co-op');
+                    'tech: Wrestling'], 'girls wrestle on the same co-op');
 });
 
 test("Sartell's Nordic co-op takes Cathedral's meets (school-search 08; Apollo's for Tech and ROCORI above)", async () => {
   assert.deepEqual(await activitiesFor({ activity_team: 'cathedral', activity_name: 'Nordic Ski Racing, Boys' }),
                    ['cathedral: Boys Nordic Skiing', 'sartell: Nordic Ski (boys)']);
+});
+
+test("a game between two other teams is not the school's, whoever's calendar lists it (school-feed 08)", async () => {
+  // Cathedral's Christmas tournament, as its Bound feed writes a game Cathedral isn't in.
+  assert.deepEqual(await activitiesFor({ sport: 'Boys Basketball', team_ids: ['princeton', 'grand-rapids'], activity_team: 'cathedral' }), []);
+  assert.deepEqual(await activitiesFor({ sport: 'Girls Hockey · JV', team_ids: ['river-lakes', 'simley'], activity_team: 'sartell' }),
+                   ['rocori: Hockey - Girls'], "River Lakes is ROCORI's co-op, not Sartell's");
+  // The school's own game, its co-op's, a meet and a tournament naming one side stay.
+  assert.deepEqual(await activitiesFor({ sport: 'Boys Basketball', team_ids: ['cathedral', 'princeton'], activity_team: 'cathedral' }),
+                   ['cathedral: Boys Basketball']);
+  assert.deepEqual(await activitiesFor({ sport: 'Gymnastics', team_ids: ['maple-lake', 'albany'], activity_team: 'rocori' }),
+                   ['rocori: Gymnastics - Girls'], "ROCORI's gymnasts compete as Albany");
+  assert.deepEqual(await activitiesFor({ activity_team: 'cathedral', activity_name: 'Basketball, Boys' }), ['cathedral: Boys Basketball']);
+  assert.deepEqual(await activitiesFor({ sport: 'Boys Basketball', team_ids: ['princeton'], activity_team: 'cathedral' }),
+                   ['cathedral: Boys Basketball']);
 });
 
 test('a sport the school lists no activity for, or a game it is not in, belongs to none', async () => {
@@ -195,7 +211,7 @@ test('anyone can read the approved list, nobody can change it, and Kennedy has a
   await db.exec('set role anon');
   const { rows } = await db.query(`select team_id, count(*)::int n from public.team_activities group by 1 order by 1`);
   assert.deepEqual(Object.fromEntries(rows.map((r) => [r.team_id, r.n])), {
-    apollo: 67, 'apollo-cathedral': 1, cathedral: 50, kennedy: 43, rocori: 49, 'saint-benedict': 46,
+    apollo: 67, 'apollo-cathedral': 1, cathedral: 50, kennedy: 24, rocori: 49, 'saint-benedict': 46,
     'saint-johns': 43, sartell: 76, 'sauk-rapids-rice': 49, tech: 65,
     // North and South Junior High (onboarding 63), from their own pages.
     'north-junior-high': 31, 'south-junior-high': 29,
