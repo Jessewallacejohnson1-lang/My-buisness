@@ -155,7 +155,7 @@ final class BusinessClaimTests: XCTestCase {
         owner.asPlace = true
         defer { owner.asPlace = false }
         XCTAssertEqual(owner.youShows, .loading, "Search still reading")
-        search.show([])
+        search.show([POI]())
         XCTAssertEqual(owner.youShows, .profile, "Search has no page for it")
         search.show([poi("bad-habit-brewing", "Bad Habit Brewing")])
         let place = try XCTUnwrap(search.items.first { $0.entryId == "bad-habit-brewing" })
@@ -188,7 +188,7 @@ final class BusinessClaimTests: XCTestCase {
         owner.asPlace = true
         defer { UserDefaults.standard.removeObject(forKey: OwnerModel.asPlaceKey) }
         XCTAssertEqual(owner.pageAs?.name, "Bad Habit Brewing")
-        search.show([])
+        search.show([POI]())
         XCTAssertNil(owner.pageAs, "Search has no page for it: You is your Profile")
 
         owner.accountChanged()
