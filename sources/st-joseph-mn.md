@@ -1236,10 +1236,10 @@ venue_at:
   "benedicta arts center": [45.55921, -94.32159]
   "colman theater": [45.55921, -94.32159]
   "escher auditorium": [45.55921, -94.32159]
-  "gorecki gallery": [45.55921, -94.32159]
+  "gorecki gallery": [45.55919, -94.32142]
 ```
 Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.55921, -94.32159. Watched since 2026-11-15: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 6 and 6 of 10, both above 5 (Jesse's rule, 2026-11-15: "rank them 1-10 and every above 5 gets added"): Fine Arts Programming's own show list caught one 5-night play the campus portal missed; most other shows reach the portal, so about one new item a month, free.
-2026-12-29 (BP app no-one-place 03): `venue_at` names the Gorecki Gallery, so a line that ends with the wrong town ("Gorecki Gallery, CSB, Collegeville", from the colleges' shared visual arts page) still lands here: two separate checks agreed the gallery is inside this building, at Saint Ben's in St. Joseph.
+2026-12-29 (BP app no-one-place 03): `venue_at` names the Gorecki Gallery, so a line that ends with the wrong town ("Gorecki Gallery, CSB, Collegeville", from the colleges' shared visual arts page) still lands here: two separate checks agreed the gallery is inside this building, at Saint Ben's in St. Joseph. Its point is Overture's pin for the building, inside OpenStreetMap's outline.
 
 ## Bo-Diddley's
 ```yaml

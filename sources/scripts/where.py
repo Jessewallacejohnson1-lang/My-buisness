@@ -423,7 +423,7 @@ def selftest():
     # Lines that opened the wrong place in Apple Maps, as they are stored, each with its poster (BP app no-one-place 03).
     for line, poster, want in (
             ("Rogers and Target Gallery, Collegeville", "sju", [45.58085, -94.3968]),
-            ("Gorecki Gallery, CSB, Collegeville", "sju", [45.55921, -94.32159]),  # at Saint Ben's, whatever town the line says
+            ("Gorecki Gallery, CSB, Collegeville", "sju", [45.55919, -94.32142]),  # at Saint Ben's, whatever town the line says
             ("Pellegrene Auditorium, Collegeville", "minnesota-prescribed-fire-council", [45.5806, -94.39063]),
             ("Guild Hall, Collegeville", "st-johns-prep", [45.5804, -94.395]),
             ("Government Center Field", "city-of-st-joseph", [45.5611, -94.31434]),
