@@ -137,7 +137,7 @@ struct FeedCommentSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(Text(comment.author.name).font(.sansSemibold(13)).foregroundStyle(Hue.ink)) \(Text(age(comment)).foregroundStyle(Hue.inkSecondary))")
                     .font(.sans(13))
-                Text(PostWords.attributed(comment.body, names: comment.atNames))
+                Text(PostWords.attributed(comment.body, names: comment.atNames, tags: !comment.posting))
                     .font(.sans(15))
                     .lineSpacing(2)
                     .foregroundStyle(Hue.ink)
@@ -182,7 +182,7 @@ struct FeedCommentSheet: View {
         .accessibilityActions {
             if !comment.posting { menu(comment) }
             // Each link, for VoiceOver: the row reads as one, so a double tap can't reach them (as a post's words).
-            ForEach(PostWords.targets(comment.body, names: comment.atNames), id: \.self) { target in
+            ForEach(PostWords.targets(comment.body, names: comment.atNames, tags: !comment.posting), id: \.self) { target in
                 Button(PostWords.label(target)) { open(target) }
             }
         }

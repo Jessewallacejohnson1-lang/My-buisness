@@ -662,6 +662,11 @@ nonisolated enum LaunchFlags {
         /// Brewing's real id), and its Comments show the box though the sample run has no account, so the box's
         /// words for a Place's post can be shot: "Add a comment for Bad Habit Brewing" (BP app break-it 26).
         case townPostsPlace = "-town-posts-place"
+        /// `-comment-posting` (with `-town-samples`) ends every post's and News's sample comments with one of yours
+        /// still with the check, "Posting…" and faded, tagging #JoeTownNights, so its plain tag can be shot (BP app
+        /// break-it 61). It never answers. The sample News "New Joetown merch" has three comments too, Kim's tagging
+        /// #JoetownMerch, which no post carries.
+        case commentPosting = "-comment-posting"
         /// `-town-neighbor-event` (with `-town-samples`) has the first sample Event posted by a neighbour as themself, Marlene
         /// Ostendorf, as `private.card_host` sends one, so Report's thanks after it shows Block (BP app break-it 60).
         case townNeighborEvent = "-town-neighbor-event"
