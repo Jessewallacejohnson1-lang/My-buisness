@@ -43,10 +43,13 @@ struct TagPage: View {
             FriendsTitleBar(title: "#" + tag, titleUnder: true).accessibilitySortPriority(1)
         }
         // A read that failed with nothing to show: Couldn't load, in the middle. Nothing while it reads (no spinner on
-        // content), and an empty answer stays blank under the title.
+        // content). An answer with nothing (a tag in a News's comment, its last post gone): the empty note, with no
+        // pill, since there is nothing to try again (BP app break-it 61; Jesse, 2026-12-28, "yes").
         .overlay {
-            if posts.failed && shown.isEmpty {
-                PageNote.failed { await posts.load() }
+            switch posts.show(feed) {
+            case .failed: PageNote.failed { await posts.load() }
+            case .empty: PageNote(title: "No posts yet", line: "Posts with this tag show here.")
+            case .loading, .shown: EmptyView()
             }
         }
         .toolbar(.hidden, for: .navigationBar)

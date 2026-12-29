@@ -49,6 +49,10 @@ test("each reader's kept school games and seen Events are the same as before", a
   for (const who of [FAN, SCHOOLS, NEW])
     await db.query(`insert into public.town_profiles (user_id, interests, birthday) values ($1, '{watch_sports}', '1985-03-02')`, [who]);
 
+  // The schools whose activities play as a co-op, which the migrations name but don't make. Not local here, so none is
+  // every game's opponent below.
+  await db.exec(`insert into public.teams (id, name, short_name, local)
+                 select distinct team_id, team_id, team_id, false from public.team_activities on conflict (id) do nothing`);
   // A game for each of 90 real activities (every one a co-op or another school fields, then the rest by name): its team
   // (the co-op's, the fielder's or its own) against another local school, high school or middle school, by its sport;
   // every third middle school one named only by its activity, as a school's calendar writes them.
@@ -70,14 +74,14 @@ test("each reader's kept school games and seen Events are the same as before", a
   }
 
   // FAN stars 25 activities, co-ops and fielded ones among them; SCHOOLS follows three whole schools whose activities
-  // play under another team's name.
+  // play under another team's name, those with the fewest: Tech, Apollo and Cathedral share nearly every game here.
   await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
                   select $1, 'activity', id from public.team_activities where id = any($2)`,
                  [FAN, acts.filter((_, i) => i % 3 === 0).slice(0, 25).map((a) => a.id)]);
   await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
                   select $1, 'team', uuid from public.teams where id in (
                     select team_id from public.team_activities where fielded_by is not null or coop is not null
-                    group by team_id order by count(*) desc limit 3)`, [SCHOOLS]);
+                    group by team_id order by count(*), team_id limit 3)`, [SCHOOLS]);
 
   const none = await both(NEW);
   for (const [who, label] of [[FAN, 'a fan of 25 activities'], [SCHOOLS, 'a follower of three schools'],
