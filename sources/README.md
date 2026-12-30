@@ -317,7 +317,9 @@ rewrite a rule's line when Jesse changes it.
   (Jesse, of a scoop of the week's flavour marked weak: "an image of what the news is directly about just like how protrait of
   person works. we need to have the ai use its reasoning"): the person, the product, the dish a post announces run like a
   portrait; examples guide it, not a list to match. Down only for what a neighbour would call wrong at a glance. BP app
-  event-photos 30, `sources/models/photo-judge.md`. For an Event people watch, a fresh look at the photo alone comes first
+  event-photos 30, `sources/models/photo-judge.md`. The same judge sees each photo the app matched to an
+  upcoming Event (a scene, or its place's cover) on that Event, games between two teams aside: two judges saying down
+  keep it off that Event only (`public.event_photo_fit`, BP app event-photos 38). For an Event people watch, a fresh look at the photo alone comes first
   (Jesse, 2026-11-23, of a play's cast reading to schoolchildren: "this photo is wrong"): its people off doing something
   else come down, even in costume. The same host's other play stays up (Jesse, 2026-11-23, "yes" to leaving that rule out).
   BP app event-photos 32, `sources/models/photo-look.md`.
@@ -376,8 +378,9 @@ rewrite a rule's line when Jesse changes it.
 - 2026-12-29 — **A game goes in only when a school or club we cover plays in it** (Jesse, of Spring Lake Park vs Duluth East at
   Sartell: "those teams aren't even like in the area"; BP app watch-every-place 77). Covered: every team the registry
   reads, its co-ops (`coops`), and a team with a page in the app (`teams.local`). The writer leaves the rest out
-  (`write_judged.event_of`) and the morning report counts and names them. A game's host is a school that plays in it or
-  whose gym it is, and its link a page of a team that plays or the game's own. **Supersedes** "whichever schools play" of
+  (`write_judged.event_of`) and the morning report counts and names them. A game's host is a school that
+  plays in it, never one that only lends its gym (Jesse, of ROCORI vs St. Croix Prep under St. John's Prep's logo: "make sure
+  its a perminate fix"; watch-every-place 83), and its link a page of a team that plays or the game's own. **Supersedes** "whichever schools play" of
   2026-10-14. A meet keeps its own rule.
 - 2026-12-25 — **A tournament's own page wins over the schools' calendars for its games' starts and places** (Jesse: "yes to
   both"; BP app watch-every-place 68; Apollo vs Champlin Park, 8 PM at St. Cloud State on every school's page, 5:30 PM at

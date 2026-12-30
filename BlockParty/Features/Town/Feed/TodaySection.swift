@@ -2,7 +2,8 @@
 //  TodaySection.swift
 //  Block Party — "Today / Sunday ›" on the Town feed, under the Going section (BP app town-feed 96; Jesse, 2026-12-20,
 //  copying Luma's Home): "Near Joetown" under it, then up to 5 of today's Events that bring this reader something,
-//  soonest first, as small cards that say the time alone. The line opens the Today page: every Event that starts today.
+//  soonest first, as small cards that say the time alone, a game as the small game card. The line
+//  opens the Today page: every Event that starts today.
 //  With none today that brings the reader anything, no section.
 //
 
@@ -36,11 +37,28 @@ struct TodaySection: View {
             .accessibilityLabel("Today, \(Self.weekday(now)), near \(Town.townPage), see all")
             .accessibilityAddTraits(.isHeader)
             ForEach(events) { item in
-                SmallEventCard(item: item, now: cardNow, onShare: { ShareCenter.shared.present(.event(item)) }, timeOnly: true)
+                TodayRow(item: item, now: cardNow)
                     .onScrollVisibilityChange(threshold: 0.5) { onCardOnScreen?(item.id, $0) }
             }
         }
     }
+}
+
+/// One Event under Today, its time alone: a game with both teams' logos and names, never its host's logo (Jesse,
+/// 2026-12-29: ROCORI vs St. Croix Prep showed St. John's Prep; BP app watch-every-place 83), any other the small card.
+private struct TodayRow: View {
+    let item: FeedCardItem
+    let now: Date
+
+    var body: some View {
+        if let game = item.game {
+            SmallGameCard(item: item, game: game, onShare: share, timeOnly: true)
+        } else {
+            SmallEventCard(item: item, now: now, onShare: share, timeOnly: true)
+        }
+    }
+
+    private func share() { ShareCenter.shared.present(.event(item)) }
 }
 
 /// "Today / Sunday ›" over "Near Joetown", as Luma sets its day line: Going ›'s type, Apple's SF Semibold 18, the
@@ -144,8 +162,7 @@ struct TodayPage: View {
                             .padding(.top, 72)
                     }
                     ForEach(events ?? []) { event in
-                        SmallEventCard(item: event.item, now: context.date,
-                                       onShare: { ShareCenter.shared.present(.event(event.item)) }, timeOnly: true)
+                        TodayRow(item: event.item, now: context.date)
                     }
                 }
                 .padding(.bottom, 96)
