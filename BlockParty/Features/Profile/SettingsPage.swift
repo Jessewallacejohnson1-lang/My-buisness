@@ -44,6 +44,8 @@ struct SettingsPage: View {
     @State private var revealed = false
     /// Edit profile, from the top card (BP app backlog 92).
     @State private var editingFromSettings = false
+    /// Your Interests, from their row (BP app settings-appearance 01).
+    @State private var showInterests = LaunchFlags.has(.profileInterests)
     @State private var showAbout = false
     @State private var showModeration = LaunchFlags.has(.profileModeration)
     @State private var confirmSignOut = false
@@ -158,6 +160,7 @@ struct SettingsPage: View {
         .background(Hue.settingsGround.ignoresSafeArea())
         // Edit profile, from Settings' top card: its own sheet, as the Profile's sits under this page.
         .sheet(isPresented: $editingFromSettings) { EditProfileView(model: model) }
+        .sheet(isPresented: $showInterests) { InterestsSheet(model: model) }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showAbout) {
             AboutBlockPartySheet()
@@ -277,7 +280,7 @@ struct SettingsPage: View {
         }
     }
 
-    /// Notifications, your Calendar's switch and Privacy.
+    /// Notifications, Appearance, Interests, your Calendar's switch and Privacy.
     private var preferences: some View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsTitle("Preferences")
@@ -290,6 +293,21 @@ struct SettingsPage: View {
                 } else {
                     SettingsRow(icon: bell, title: "Notifications",
                                 action: { Task { if await Push.notAsked() { await Push.ask() } else { openSystemSettings() } } })
+                }
+                // Yours, not your Place's: both leave while you're switched to it (settings-appearance 01).
+                if place == nil {
+                    SettingsDivider()
+                    NavigationLink(value: AppearanceRoute()) {
+                        SettingsLabel(icon: SettingsIcon(symbol: "paintpalette.fill", tint: Hue.settingsPink), title: "Appearance") {
+                            SettingsAccessory.chevron.view
+                        }
+                    }
+                    .buttonStyle(.press(.row))
+                    SettingsDivider()
+                    let count = Interests.count(model.interestIds)
+                    SettingsRow(icon: SettingsIcon(symbol: "star.fill", tint: Hue.settingsIndigo), title: "Interests",
+                                value: count == 0 ? nil : "\(count)", action: { showInterests = true })
+                        .accessibilityValue(count == 0 ? "" : "\(count) chosen")
                 }
                 SettingsDivider()
                 // Your Going in your iPhone Calendar (ticket 05): Apple's switch, on while iOS is asked; a refusal
