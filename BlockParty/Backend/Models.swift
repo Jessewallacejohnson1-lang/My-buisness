@@ -645,6 +645,9 @@ nonisolated struct TownPoll: Hashable, Sendable, Decodable {
     private enum Keys: String, CodingKey { case choices, endsAt, mine, votes }
 
     func ended(_ now: Date) -> Bool { now >= endsAt }
+    /// A tap votes: you haven't, and it still runs. Who posted it sees the counts from the start and votes too (backlog
+    /// 158). One that ended with its counts hidden still takes the tap: the database answers with the final results.
+    func takesVote(_ now: Date) -> Bool { mine == nil && (votes == nil || !ended(now)) }
     var total: Int { votes?.reduce(0, +) ?? 0 }
 
     /// Each choice's share, whole percents; 0 for all with no votes yet.
