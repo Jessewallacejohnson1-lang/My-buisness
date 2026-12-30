@@ -56,7 +56,7 @@ struct LinkedInCard: View {
                 .font(.apple(26, weight: .medium))
                 .foregroundStyle(Hue.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text("Neighbors into networking can see your profile.")
+            Text("Neighbors see it on your Profile.")
                 .font(.apple(16))
                 .foregroundStyle(Hue.inkSecondary)
                 .multilineTextAlignment(.center)

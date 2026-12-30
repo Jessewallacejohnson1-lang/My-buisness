@@ -75,13 +75,15 @@ enum SampleAnswers {
         case "rpc/get_profile": [profile(user, you: you)]
         case "rpc/get_person_posts": personPosts(user, you: you, now: now)
         // Your own row, only to carry a birthday, so the invite's words can be seen for each age (friends 27), or a
-        // color, so your glass wears it (backlog 133).
+        // color, so your glass wears it (backlog 133), or your name, bio and links (you-tab 19).
         case "town_profiles" where LaunchFlags.has(.storeShots):
             [["user_id": you ?? "", "interests": [] as [Any], "avatar_url": TownFixtures.storePicture("me")]]
-        case "town_profiles" where LaunchFlags.value(.birthday) != nil || LaunchFlags.value(.glassColor) != nil:
+        case "town_profiles" where LaunchFlags.value(.birthday) != nil || LaunchFlags.value(.glassColor) != nil
+            || LaunchFlags.value(.profileLinks) != nil:
             [["user_id": you ?? "", "interests": [] as [Any],
               "birthday": LaunchFlags.value(.birthday).map { $0 as Any } ?? NSNull(),
-              "color": LaunchFlags.value(.glassColor).map { $0 as Any } ?? NSNull()]]
+              "color": LaunchFlags.value(.glassColor).map { $0 as Any } ?? NSNull()]
+                .merging(linked(LaunchFlags.value(.profileLinks))) { $1 }]
         // Your Going to Business & networking Events, two of them, so Add your LinkedIn is offered (onboarding-fixes 08).
         case "event_rsvps" where query.contains("club_events"): [["event_id": "you-sample-6"], ["event_id": "you-sample-7"]]
         case "rpc/town_page": TownPageModel.sampleRow(args["p_slug"] as? String == "city" ? .city : .town, now: now)
@@ -229,8 +231,22 @@ enum SampleAnswers {
             as? [[String: Any]] ?? []).prefix(2).compactMap { $0["id"] }
         return ["bio": "Dad of two. Coach at the rink in winter.", "friends": 12, "group_ids": groups,
                 "both_going": neighbor?.relation == .friends ? ["you-sample-6", "you-sample-7"] : [],
-                "following": 6, "followers": 4, "linkedin_url": "https://www.linkedin.com/in/sample-neighbor/",
+                "following": 6, "followers": 4, "instagram_url": "https://www.instagram.com/sample.neighbor/",
+                "facebook_url": "https://www.facebook.com/sample.neighbor/",
+                "linkedin_url": "https://www.linkedin.com/in/sample-neighbor/",
                 "color": LaunchFlags.value(.glassColor) == nil ? NSNull() as Any : "pink"]
+    }
+
+    /// `-profile-links`: a name and a bio, and no link, Instagram's alone or all three.
+    private static func linked(_ which: String?) -> [String: Any] {
+        guard let which else { return [:] }
+        var row: [String: Any] = ["display_name": "Avery Lund", "bio": "I made this!"]
+        if which != "none" { row["instagram_url"] = "https://www.instagram.com/averylund/" }
+        if which == "all" {
+            row["facebook_url"] = "https://www.facebook.com/avery.lund/"
+            row["linkedin_url"] = "https://www.linkedin.com/in/avery-lund/"
+        }
+        return row
     }
 
     /// A Profile's posts (backlog 71), under `-town-posts`: the two sample posts as that person's own, yours as Jesse's

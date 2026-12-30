@@ -339,8 +339,8 @@ nonisolated enum Hue {
     static let linkedInClose = Color(hex: 0x78787F, alpha: 0.22)
     /// The paste box on the glass: white at 80% (mock v3 `.cbox`).
     static let linkedInBox   = Color(hex: 0xFFFFFF, alpha: 0.8)
-    /// The profile's LinkedIn pill (mock v3 `.lpill`).
-    static let linkedInPill  = Color(hex: 0xEFEFED)
+    /// A Profile's link pill (mock v3 `.lpill`).
+    static let linkPill      = Color(hex: 0xEFEFED)
 
     // MARK: Onboarding in Luma's look (BP app onboarding 34, mock v8 `--canvas` and friends)
 

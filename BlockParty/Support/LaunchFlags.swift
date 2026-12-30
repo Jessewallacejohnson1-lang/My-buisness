@@ -435,6 +435,9 @@ nonisolated enum LaunchFlags {
         case profileInterests = "-profile-interests"
         /// `-profile-appearance` (with `-profile-settings`) opens Settings' Appearance page over it at launch.
         case profileAppearance = "-profile-appearance"
+        /// `-profile-links none|one|all` (with `-town-samples`) counts the samples' account as a real one, with a name, a bio
+        /// and no link, Instagram's or all three, so Edit profile and your Profile show them (BP app you-tab 19).
+        case profileLinks = "-profile-links"
         /// `-linkedin-row` (with `-town-samples`) counts the samples' account as a real one for your Profile's Add your
         /// LinkedIn, which the samples' two Business & networking Going offer (BP app onboarding-fixes 08).
         case linkedinRow = "-linkedin-row"
