@@ -88,6 +88,23 @@ final class AtNamesTests: XCTestCase {
                        "each target once, for VoiceOver's actions")
     }
 
+    /// A web address in a place's post opens (BP app post-card 13), with or without "https://"; the full stop after it,
+    /// an email, a phone number and a time stay plain words.
+    func testAWebAddressInANewsIsALink() {
+        func links(_ words: String) -> [String] {
+            let text = PostWords.web(words)
+            XCTAssertEqual(String(text.characters), words, "the words themselves never change")
+            return text.runs.filter { $0.link != nil }.map { String(text[$0.range].characters) }
+        }
+        XCTAssertEqual(links("In Indianapolis. 🎉\n\nLearn more: https://www.csbsju.edu/news/professor-student-team/"),
+                       ["https://www.csbsju.edu/news/professor-student-team/"])
+        XCTAssertEqual(links("Visit finkens.com/deals. Or www.toysfortots.org"), ["finkens.com/deals", "www.toysfortots.org"])
+        XCTAssertEqual(links("Email info@badhabitbeer.com or call 320-557-0170 by 5 p.m. #GoBennies"), [])
+        let bare = PostWords.web("Visit finkens.com/deals.").runs.compactMap(\.link).first
+        XCTAssertEqual(bare?.host(), "finkens.com")
+        XCTAssertTrue(["http", "https"].contains(bare?.scheme), "it opens as a website")
+    }
+
     /// A tag's own page reads tags up to 100 long (town-feed 63, `get_tag_posts`): a longer one is plain words.
     func testATagLongerThanItsPageReadsIsNoLink() {
         let long = String(repeating: "a", count: 101)
