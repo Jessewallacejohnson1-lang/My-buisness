@@ -88,7 +88,7 @@ final class ProfileSiteTests: XCTestCase {
                        [.instagram: "https://www.instagram.com/avery/", .facebook: "https://www.facebook.com/avery.l/"])
 
         let linkedin = URL(string: "https://www.linkedin.com/in/avery/")!
-        let problem = await profile.save(name: "Avery", links: [.instagram: profile.links[.instagram], .facebook: .some(nil), .linkedin: linkedin])
+        let problem = await profile.save(name: "Avery", links: [.instagram: profile.links[.instagram], .facebook: nil, .linkedin: linkedin])
 
         XCTAssertNil(problem)
         XCTAssertEqual(Set(saves.last?.keys.map { $0 } ?? []), ["user_id", "updated_at", "facebook_url", "linkedin_url"],
