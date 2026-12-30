@@ -65,7 +65,6 @@ struct MapEventCard: View {
             Color.clear
                 .aspectRatio(Self.photoAspect, contentMode: .fit)
                 .overlay { photos }
-                .overlay(alignment: .topTrailing) { buttons }
                 .overlay(alignment: .bottom) { dots }
                 .clipped()
             lines
@@ -73,6 +72,9 @@ struct MapEventCard: View {
         .background(Hue.surface)
         .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .shadow(color: .black.opacity(0.16), radius: 16, x: 0, y: 6)
+        // Outside the clips and the card's shadow, on the photo's top right still (it tops the card), so a like's
+        // floating hearts rise over the map (BP app backlog 150).
+        .overlay(alignment: .topTrailing) { buttons }
         .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         // Squishes the moment a finger lands, and follows a drag down to close.
         .press(.squish, down: pressed == true)

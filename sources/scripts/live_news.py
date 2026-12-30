@@ -29,7 +29,7 @@ import write_judged
 from feed_judge import LIVE, in_list
 from two_checks import agree, record_rest
 
-NEWS = "id,title,blurb,category,source_name,newsroom,post_words,posted_at,ends_on,starts_at,created_at,published_at"
+NEWS = "id,title,blurb,category,source_name,newsroom,post_words,posted_at,ends_on,starts_at,created_at,published_at,importance,team_ids"
 WORDS = 220   # of a post's own words shown on a News's line
 AHEAD = 45    # days of Events a News may be told as
 MOST = 12     # taken out at one read

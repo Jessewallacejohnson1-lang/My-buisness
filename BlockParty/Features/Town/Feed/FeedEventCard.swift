@@ -83,8 +83,6 @@ struct FeedEventCard: View {
             NavigationLink(value: item) {
                 VStack(alignment: .leading, spacing: 0) {
                     face
-                        // Its page grows out of this picture and shrinks back into it (card-opens-luma 03).
-                        .cardZoomSource(zoomKey, corner: Radius.card)
                         // Two fingers lift the photo where it sits; its words and buttons step aside (BP app photo-zoom).
                         .pinchToZoom(corner: Radius.card, slot: Hue.paper, lifted: $faceLifted)
                 }
@@ -122,6 +120,9 @@ struct FeedEventCard: View {
                         .stepsAside(faceLifted)
                 }
             }
+            // Its page grows out of this card and shrinks back into it (card-opens-luma 03), the heart and host's mark
+            // with it: on the picture alone they hung over the gap until it landed (BP app backlog 160).
+            .cardZoomSource(zoomKey, corner: Radius.card)
             // Held: Apple's menu, the card lifted in its share card's look (framed-card 02).
             .modifier(TownCardHold(id: item.id, hostName: item.hostName, why: item.why, share: onShare,
                                    story: { SharePayload.event(item).story }, report: item.why == nil ? nil : $menuPresented, event: item))

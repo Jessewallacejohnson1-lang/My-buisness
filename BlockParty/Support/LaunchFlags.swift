@@ -435,6 +435,9 @@ nonisolated enum LaunchFlags {
         case profileInterests = "-profile-interests"
         /// `-profile-appearance` (with `-profile-settings`) opens Settings' Appearance page over it at launch.
         case profileAppearance = "-profile-appearance"
+        /// `-profile-links none|one|all` (with `-town-samples`) counts the samples' account as a real one, with a name, a bio
+        /// and no link, Instagram's or all three, so Edit profile and your Profile show them (BP app you-tab 19).
+        case profileLinks = "-profile-links"
         /// `-linkedin-row` (with `-town-samples`) counts the samples' account as a real one for your Profile's Add your
         /// LinkedIn, which the samples' two Business & networking Going offer (BP app onboarding-fixes 08).
         case linkedinRow = "-linkedin-row"
@@ -600,7 +603,8 @@ nonisolated enum LaunchFlags {
         /// that shares your interests), the City of St. Joseph's, White Peony Boutique's, Neighbors Route 75's and
         /// Stearns County's, the places' logos read from the network (JoeTown and Stearns County have none, so they
         /// show their first letter). You've hearted The Wandering Cow's (inside-cards 22): its heart is red, and You's
-        /// Liked lists it after the sample Events under `-town-samples` with or without this flag.
+        /// Liked lists it after the sample Events under `-town-samples` with or without this flag. Past "You're all
+        /// caught up", Bo-Diddley's ad comes after 7 Events in each round (town-feed 108).
         case townNews = "-town-news"
         /// `-town-news-flyer` (with `-town-samples`) puts WELL & Company's Black Friday News ("Black Friday Glow
         /// Offers") first, as the photo step saved it (town-feed 77): its post's own graphic on the card, so the card

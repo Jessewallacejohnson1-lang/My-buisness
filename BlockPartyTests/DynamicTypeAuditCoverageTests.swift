@@ -42,7 +42,6 @@ final class DynamicTypeAuditCoverageTests: XCTestCase {
         // `.audited` the day the page is finished; the surface is parked in
         // `DynamicTypeAuditTests.notDevelopedYet`, ready to move one line.
 
-        "EditProfileView.swift:$connectingLinkedIn": .notYetAudited(reason: "Connect LinkedIn (BP app friends 10): a logo, a title, a line and two buttons in a sheet sized to its content, so larger text grows it. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "ProfileView.swift:$addingLinkedIn": .notYetAudited(reason: "Connect LinkedIn (BP app friends 10, from Add your LinkedIn, onboarding-fixes 08): a logo, a title, a line and two buttons in a sheet sized to its content, so larger text grows it. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "BusinessPage.swift:$editing": .notYetAudited(reason: "Edit page (business-accounts 17): Apple's grouped form in a sheet that scrolls, so larger text wraps and scrolls; its Days and times sheet has a fixed height. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "InsightsPage.swift:$showingAbout": .notYetAudited(reason: "About Insights (business-accounts 11): a list of what each number counts in a sheet that scrolls, so larger text wraps and scrolls. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),

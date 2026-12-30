@@ -4135,6 +4135,105 @@ test('the mix: games never decide whether a round goes again; 10 other Events en
   await db.exec('reset role');
 });
 
+// The ads past the line (town-feed 108): a business's level 1 News with no last day.
+async function laterAds(at = MIX_AT, news = true) {
+  const { rows } = await db.query(
+    `select id, title from public.get_town_feed(($1::timestamp at time zone 'America/Chicago'), $2, true) where kind = 'news'
+     order by title`, [at, news]);
+  return rows;
+}
+async function ad(title, host, more = {}) {
+  await news(title, '2026-10-07 09:00', { source_name: host, ...more });
+  await db.query('update public.board_items set importance = $2 where title = $1', [title, more.importance ?? 1]);
+}
+// A round of the mix with the ads among its Events.
+async function mixWithAds(round, shown, draw = 0) {
+  const { rows } = await db.query(
+    `select m.kind, m.id, coalesce(e.source_name, b.source_name) as host
+     from public.get_town_more(p_round => $1, p_shown => $2::uuid[],
+                               p_now => ('${MIX_AT}'::timestamp at time zone 'America/Chicago') + $3 * interval '1 second')
+          with ordinality m(kind, id, n)
+     left join public.club_events e on e.id = m.id
+     left join public.board_items b on b.id = m.id
+     order by m.n`, [round, shown, draw]);
+  return rows;
+}
+
+test('the later read brings the ads to an app that asks: level 1 News of a business you do not follow, with no last day, seen or not (town-feed 108)', async () => {
+  await reset();
+  await ad('Skip the line', "Bo's");
+  await ad('Book the taproom', 'Taproom');
+  await ad('Best tea', PEONY, { place_entry_id: 'white-peony' });
+  await ad('Muted ad', 'Loud bar');
+  await ad('Hidden ad', 'Quilt guild');
+  await ad('Dated deal', 'Fair board', { ends_on: '2026-10-20' });
+  await ad('Today only', 'Fair board', { starts_at: '2026-10-08 00:00' });
+  await ad('Road closed', 'City', { category: 'road' });
+  await ad('New menu', 'Library cafe', { importance: 2 });
+  await ad('Taken down', 'Baker', { status: 'archived' });
+  await followPlace(ME);
+  await db.query(`insert into public.feed_mutes (user_id, host, name) values ($1, 'Loud bar', 'Loud bar')`, [ME]);
+  await db.query(`insert into public.news_hides (user_id, item_id) select $1, id from public.board_items where title = 'Hidden ad'`, [ME]);
+  await db.query(`insert into public.news_views (user_id, item_id) select $1, id from public.board_items where title = 'Skip the line'`, [ME]);
+  await signIn(ME);
+  assert.deepEqual((await laterAds()).map((r) => r.title), ['Book the taproom', 'Skip the line']);
+  const above = await newsTitles(MIX_AT);
+  assert.ok(above.includes('Best tea'), 'a follower has it above the line');
+  assert.ok(!above.includes('Book the taproom') && !above.includes('Skip the line'), 'nobody else does');
+  assert.deepEqual(await laterAds(MIX_AT, false), [], 'an app from before them gets none');
+  await db.exec('reset role; reset request.jwt.claim.sub; set role anon');
+  assert.deepEqual((await laterAds()).map((r) => r.title),
+                   ['Best tea', 'Book the taproom', 'Hidden ad', 'Muted ad', 'Skip the line'], 'signed out: every one');
+  await db.exec('reset role');
+});
+
+test('the mix spreads the ads: each once a round, at most 1 card in 15 over the rounds, never by its own host, gone once hidden, muted or taken down (town-feed 108)', async () => {
+  await reset();
+  for (let n = 0; n < 60; n += 1) await add(`Night ${n}`, october(9 + (n % 20)), { start_time: '7 PM', source_name: n < 6 ? "Bo's" : `Host ${n}` });
+  const titles4 = ['Skip the line', 'Book the taproom', 'Two weeks of yoga', 'Best tea'];
+  for (const [i, t] of titles4.entries()) await ad(t, ["Bo's", 'Taproom', 'Studio', 'Tea room'][i]);
+  await db.exec('set role anon');
+  const events = await holds();
+  assert.equal(events.length, 60);
+  const ads = (await laterAds()).map((r) => r.id);
+  assert.equal(ads.length, 4);
+  const plain = await mixWithAds(0, events);
+  assert.ok(plain.every((r) => r.kind === 'again'), 'an app from before the ads sends none and gets none');
+  const orders = new Set();
+  let waited = 0;
+  for (let draw = 0; draw < 25; draw += 1) {
+    const rounds = [await mixWithAds(0, [...events, ...ads], draw), await mixWithAds(1, [...events, ...ads], draw)];
+    for (const round of rounds) {
+      const shown = round.filter((r) => r.kind === 'news').map((r) => r.id);
+      assert.equal(new Set(shown).size, shown.length, 'each once');
+      assert.deepEqual(round.filter((r) => r.kind === 'again').length, 60, 'the Events all stay');
+      assert.ok(shown.length >= 3, "only Bo's ad may wait a round, for its own Event beside it");
+      waited += 4 - shown.length;
+      orders.add(shown.join());
+    }
+    const both = rounds.flat();
+    const at = both.flatMap((r, i) => (r.kind === 'news' ? [i] : []));
+    at.slice(1).forEach((spot, i) => assert.ok(spot - at[i] >= 15, `draw ${draw}: an ad at ${at[i]} and at ${spot}`));
+    assert.ok([7, 21].includes(at[0]), 'the first after 7 Events, or 14 on when that one waits');
+    both.forEach((r, i) => assert.ok(r.kind !== 'news' || (both[i - 1].host !== r.host && both[i + 1]?.host !== r.host),
+                                     `draw ${draw}: ${r.host} beside itself`));
+  }
+  assert.ok(orders.size > 3, 'a new order each round');
+  assert.ok(waited > 0, "Bo's waited at least once in 50 rounds");
+  // Fewer than 14 Events: no ad, or it would be more than 1 card in 15.
+  assert.ok((await mixWithAds(0, [...events.slice(0, 13), ...ads])).every((r) => r.kind === 'again'));
+  assert.equal((await mixWithAds(0, [...events.slice(20, 34), ...ads])).filter((r) => r.kind === 'news').length, 1);
+  await db.exec('reset role');
+  await people(db, ME);
+  await db.query(`insert into public.feed_mutes (user_id, host, name) values ($1, 'Taproom', 'Taproom')`, [ME]);
+  await db.query(`insert into public.news_hides (user_id, item_id) select $1, id from public.board_items where title = 'Skip the line'`, [ME]);
+  await db.query(`update public.board_items set status = 'archived' where title = 'Best tea'`);
+  await signIn(ME);
+  const { rows: [{ id: yoga }] } = await db.query(`select id from public.board_items where title = 'Two weeks of yoga'`);
+  assert.deepEqual((await mixWithAds(0, [...events, ...ads])).filter((r) => r.kind === 'news').map((r) => r.id), [yoga]);
+  await db.exec('reset role');
+});
+
 test('the mix answers an app from before it: its old arguments and no p_last get its own list again, and no Places (town-feed 92)', async () => {
   await reset();
   await noPlaces();
