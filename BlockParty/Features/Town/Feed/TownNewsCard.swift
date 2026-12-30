@@ -195,7 +195,7 @@ struct TownNewsCard: View {
         // A tap, not a button, as `SmallEventCard`'s: a sideways drag across the row must not open it.
         .onTapGesture(perform: open)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([news.place, news.headline, news.facts].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityLabel(["News from \(news.place)", news.headline, news.facts].compactMap { $0 }.joined(separator: ". "))
         .accessibilityHint(opensPage ? "Opens the story" : "Opens the post")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open() }
