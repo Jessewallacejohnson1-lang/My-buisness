@@ -207,13 +207,32 @@ for (const [order, steps] of [['the pairs worked out first, then the rows refres
 test('a migration that remakes the check or one of its helpers also works every pair out again', () => {
   const since = '20261230172700_activity_events_kept.sql';
   const late = readdirSync(migrations).filter((f) => f.endsWith('.sql') && f > since);
-  const stale = late.filter((f) => {
-    const sql = readFileSync(join(migrations, f), 'utf8').toLowerCase();
-    return /function\s+(public\.activity_has_event|private\.(sport_base|sport_gender|activity_may_have|slash_bases))\s*\(/.test(sql)
-      && !/select\s+private\.activity_events_keep\(\s*\)/.test(sql);
-  });
+  const stale = late.filter((f) => leavesThePairsBehind(readFileSync(join(migrations, f), 'utf8')));
   assert.deepEqual(stale, [], 'these change what belongs to an activity and leave the kept pairs as they were: ' +
     'end each with `select private.activity_events_keep();`');
+});
+
+// A migration's text makes the check or one of its four helpers again and never works the pairs out.
+function leavesThePairsBehind(migration) {
+  const sql = migration.toLowerCase();
+  // The name with or without its schema, quoted or not, spaces round the dot or none.
+  return /function\s+(?:"?\w+"?\s*\.\s*)?"?(?:activity_has_event|sport_base|sport_gender|activity_may_have|slash_bases)"?\s*\(/.test(sql)
+    && !/select\s+private\.activity_events_keep\(\s*\)/.test(sql);
+}
+
+test('that guard sees the check and its helpers however a migration writes their names', () => {
+  const remade = (name) => `create or replace function ${name}(p text) returns text language sql as $$ select p $$;`;
+  for (const name of ['public.activity_has_event', 'activity_has_event', '"public"."activity_has_event"', 'public."activity_has_event"',
+                      'PUBLIC . ACTIVITY_HAS_EVENT', 'private.sport_base', 'sport_base', '"private"."sport_base"',
+                      'private.sport_gender', 'sport_gender', 'private."sport_gender"', 'private.activity_may_have',
+                      'activity_may_have', '"activity_may_have"', 'private.slash_bases', 'slash_bases', '"private".slash_bases']) {
+    assert.ok(leavesThePairsBehind(remade(name)), `${name}, remade with no keep, is let by`);
+    assert.ok(!leavesThePairsBehind(`${remade(name)}\nselect private.activity_events_keep();`), `${name}, remade with the keep`);
+  }
+  // Another function whose name only starts or ends the same is not one of the five.
+  for (const name of ['private.sport_base_of_place', 'public.my_activity_has_event', 'private.activity_events_keep']) {
+    assert.ok(!leavesThePairsBehind(remade(name)), `${name} is not the check or a helper`);
+  }
 });
 
 // The cause cannot come back unseen (BP app fast-reads 08). Three tickets each made one read ask the check of fewer
@@ -221,11 +240,12 @@ test('a migration that remakes the check or one of its helpers also works every 
 // in the Town: a Team page's season read 2.2 s on 2026-12-30. So everything in the database that names the check is
 // listed here, by its whole definition: a function (its header and body, quoted or not), a view, a row rule. Only the
 // kept pairs' own fill may ask it, and only the upkeep may ask the fill. The nightly Promise asks both from its file
-// (promises/schools-and-teams/kept-pairs.sql), which is not in the database.
-const naming = async (name) => (await db.query(
+// (promises/schools-and-teams/kept-pairs.sql), which is not in the database. `self` is the one function left off the
+// list, by its whole signature: another of its name with other arguments is listed like any read.
+const naming = async (name, self) => (await db.query(
   `select 'function ' || n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as what
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace join pg_language l on l.oid = p.prolang
-   where p.prokind in ('f', 'p') and l.lanname not in ('internal', 'c') and p.proname <> $1
+   where p.prokind in ('f', 'p') and l.lanname not in ('internal', 'c') and p.oid <> $2::regprocedure
      and pg_get_functiondef(p.oid) ilike '%' || $1 || '%'
    union all
    select 'view ' || schemaname || '.' || viewname from pg_views where definition ilike '%' || $1 || '%'
@@ -234,21 +254,27 @@ const naming = async (name) => (await db.query(
    union all
    select 'row rule ' || policyname || ' on ' || schemaname || '.' || tablename from pg_policies
    where coalesce(qual, '') || ' ' || coalesce(with_check, '') ilike '%' || $1 || '%'
-   order by 1`, [name])).rows.map((r) => r.what);
+   order by 1`, [name, self])).rows.map((r) => r.what);
+const THE_CHECK = 'public.activity_has_event(public.team_activities, public.club_events)';
+const THE_FILL = 'private.activity_events_checked(uuid[], uuid[])';
 const READ_THE_KEPT_PAIRS = 'A read never asks which Events are an activity\'s one Event at a time: that was the 2.2 s ' +
   'Team page (BP app fast-reads). Read the kept pairs instead: private.activity_events from a function that runs as ' +
   'its owner, or private.activity_events_of(<activities>) from one that runs as its caller. See supabase/README.md, ' +
   '"Which Events are an activity\'s". Only the kept pairs\' fill and upkeep may be listed here.';
 
 test('no read asks the slow check: only the kept pairs\' own fill and upkeep do', async () => {
-  assert.deepEqual(await naming('activity_has_event'),
+  assert.deepEqual(await naming('activity_has_event', THE_CHECK),
     ['function private.activity_events_checked(p_activities uuid[], p_events uuid[])'], READ_THE_KEPT_PAIRS);
-  assert.deepEqual(await naming('activity_events_checked'),
+  assert.deepEqual(await naming('activity_events_checked', THE_FILL),
     ['function private.activity_events_keep(p_activities uuid[], p_events uuid[])'], READ_THE_KEPT_PAIRS);
   // And the list does see a read that asks it, whatever it is made of: made here and taken back.
   await db.exec('begin');
   try {
     await db.exec(`
+      -- One named as the check is, with other arguments: only the check itself is left off the list.
+      create function public.activity_has_event(p_activity uuid) returns setof uuid language sql stable as $$
+        select e.id from public.team_activities a, public.club_events e
+        where a.id = p_activity and public.activity_has_event(a, e) $$;
       create function public.throwaway_read(p_activity uuid) returns setof uuid language plpgsql stable as $$
       begin
         return query select e.id from public.team_activities a, public.club_events e
@@ -259,8 +285,9 @@ test('no read asks the slow check: only the kept pairs\' own fill and upkeep do'
         where public.activity_has_event(a, e);
       create policy throwaway_rule on public.club_events for select
         using (exists (select 1 from public.team_activities a where public.activity_has_event(a, club_events)));`);
-    assert.deepEqual(await naming('activity_has_event'),
+    assert.deepEqual(await naming('activity_has_event', THE_CHECK),
       ['function private.activity_events_checked(p_activities uuid[], p_events uuid[])',
+       'function public.activity_has_event(p_activity uuid)',
        'function public.throwaway_read(p_activity uuid)', 'row rule throwaway_rule on public.club_events',
        'view public.throwaway_view']);
   } finally {
