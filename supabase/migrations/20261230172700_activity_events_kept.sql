@@ -102,6 +102,48 @@ create trigger activity_events_of_new_event after insert on public.club_events
 for each row when (coalesce(new.sport, new.activity_name) is not null)
 execute function private.activity_events_of_event();
 
+-- Only a real change to one of the five fields the check reads: a score, a photo or a time runs nothing, and neither
+-- does a write that sets a field to what it was.
+create trigger activity_events_of_changed_event
+after update of sport, activity_name, team_ids, activity_team, meet_teams on public.club_events
+for each row when ((old.sport, old.activity_name, old.team_ids, old.activity_team, old.meet_teams)
+                   is distinct from (new.sport, new.activity_name, new.team_ids, new.activity_team, new.meet_teams))
+execute function private.activity_events_of_event();
+
+-- Once a statement: the teams its rows name, before and after (the school, the team that fields it, its co-op), then
+-- every activity of those teams again, the changed rows' sisters included. An update that changed nothing the check
+-- reads (a club's meeting times, a note) names no team and runs nothing.
+create function private.activity_events_of_activities() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  teams text[];
+begin
+  if tg_op = 'UPDATE' then
+    select array_agg(distinct x.team) into teams
+    from was w join changed c on c.id = w.id,
+         lateral unnest(array[w.team_id, w.fielded_by, w.coop, c.team_id, c.fielded_by, c.coop]) x(team)
+    where (w.team_id, w.name, w.fielded_by, w.coop, w.sort) is distinct from (c.team_id, c.name, c.fielded_by, c.coop, c.sort)
+      and x.team is not null;
+  else
+    select array_agg(distinct x.team) into teams
+    from changed c, lateral unnest(array[c.team_id, c.fielded_by, c.coop]) x(team)
+    where x.team is not null;
+  end if;
+  if teams is not null then
+    perform private.activity_events_keep(
+      array(select a.id from public.team_activities a where a.team_id = any(teams) or a.fielded_by = any(teams)), null);
+  end if;
+  return null;
+end $$;
+revoke execute on function private.activity_events_of_activities() from public;
+
+create trigger activity_events_of_new_activities after insert on public.team_activities
+referencing new table as changed for each statement execute function private.activity_events_of_activities();
+create trigger activity_events_of_changed_activities after update on public.team_activities
+referencing old table as was new table as changed for each statement execute function private.activity_events_of_activities();
+create trigger activity_events_of_deleted_activities after delete on public.team_activities
+referencing old table as changed for each statement execute function private.activity_events_of_activities();
+
 -- team_season reads the kept pairs. Copied from 20261220054748_team_season_meet_schedule.sql, the newest that makes
 -- it; only the two lines of `ev` that found the activity's Events changed.
 
