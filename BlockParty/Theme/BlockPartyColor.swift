@@ -149,13 +149,11 @@ nonisolated enum Hue {
     /// this control (Jesse, 2026-09-19). Same value in both appearances: it is a
     /// small filled glyph, not text, so it does not need the dark ramp's lift.
     ///
-    /// This is the one red in the app, but for the like's lines below. It is state, not chrome:
-    /// never a border, never a background, never an error colour.
+    /// This is the one red in the app, the small hearts a like sends up included (`HeartFloat`). It is
+    /// state, not chrome: never a border, never a background, never an error colour.
     static let heart         = Color(hex: 0xFF3040)
-    /// The lines a heart sends out as it's liked (`HeartPump`): long ones red, short ones pink, by
-    /// turns, the two colours measured from the lines in Jesse's clip (BP app references/heart-pump).
-    /// Only ever those lines.
-    static let heartBurst     = Color(hex: 0xFE002E)
+    /// The pink of onboarding's colour pick (`OnboardingColor.pink`), measured from the short lines a
+    /// liked heart once sent out (BP app references/heart-pump).
     static let heartBurstPink = Color(hex: 0xF62482)
     /// The dot on the Friends tab's paper plane for an unread message, the mock's red (BP app five-tabs 05).
     static let unread        = heart
@@ -435,6 +433,7 @@ nonisolated enum Hue {
     static let settingsPurple  = Color(uiColor: .systemPurple)
     static let settingsIndigo  = Color(uiColor: .systemIndigo)
     static let settingsTeal    = Color(uiColor: .systemTeal)
+    static let settingsPink    = Color(uiColor: .systemPink)
     /// About BlockParty.'s square: the logo's black in both appearances, so its white symbol always shows.
     static let settingsInk     = Color(hex: 0x111111)
     static let settingsGlyph   = Color(hex: 0xFFFFFF)

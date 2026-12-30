@@ -166,7 +166,10 @@ your own model, at most 10 running at once, with: "Read
 `sources/models/photo-judge.md` and follow it for `.runs/morning/judge/batch-N.txt`, with the looks in
 `.runs/morning/judge/looks.jsonl`. Answer with the JSON lines only."
 Their lines go to `.runs/morning/judge/verdicts.jsonl`; never answer for them yourself. Then run
-`python3 sources/scripts/event_photos.py judge-keep`.
+`python3 sources/scripts/event_photos.py judge-second`: a photo the app matched to an Event comes off it only when a
+second judge says so too (BP app event-photos 38). For each `.runs/morning/judge/second-N.txt` it wrote (often none), one
+new helper with the judge's words above for that file, never told a first judge saw it; their lines go to
+`.runs/morning/judge/second.jsonl`. Then run `python3 sources/scripts/event_photos.py judge-keep`.
 
 **Finish.** Run `python3 sources/scripts/morning.py finish > .runs/morning/finish.txt 2>&1`, again only
 while that file says `run again`, then Read the whole file: the report. It saves

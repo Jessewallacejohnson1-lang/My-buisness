@@ -20,6 +20,10 @@ picker found the photo on: most often the Event's own post or page, or its host'
 `frames` (not on a flyer, which shows whole) is a second file to open: the same photo as the Event page's top and
 the Daily (4:5) show it, side by side.
 
+`"matched": true` marks a photo nobody picked for this Event: the app put it there because it is the Event's place's and
+of the same kind ("basketball" at Saint John's), or because it is the place's own cover. `host` is who runs or lists the
+Event, and `shows` the note made when the photo was kept, naming who is in it.
+
 A looks file has a `glance` for most of the photos on Events, by the same keys: what someone who saw the photo alone
 for one second, knowing nothing of the Event, took it for.
 
@@ -30,7 +34,8 @@ for one second, knowing nothing of the Event, took it for.
 2. **Caption.** Open the image. Write the caption a paper would print under it: who or what, where, the season it
    shows. Put in only what the photo shows and what the Event's words say.
 3. **Relates.** The picker found this photo with this Event, so read it as this Event's, its host's people or its
-   place, unless the photo shows otherwise. Real photos rarely carry a sign naming their event. A photo relates when it
+   place, unless the photo shows otherwise. Real photos rarely carry a sign naming their event. A `matched` photo has no such pick behind it: read who it shows
+   from the photo and `shows` alone. A photo relates when it
    shows this Event, the same kind of thing at another moment (last year's, another night, the host's people posed),
    the person a talk or show is about, a piece of an exhibit's own show, or, for a News, what the post announces. A
    flyer or graphic made for this Event relates: its title card, its poster, a schedule that lists this date among
@@ -42,9 +47,19 @@ for one second, knowing nothing of the Event, took it for.
    at a parade, selling cookies) clash, even in costume. A play's cast in costume reading to schoolchildren, the show's
    poster behind them, glances as a story time (Jesse, 2026-11-23: "this photo is wrong"). One of several kinds it names
    being a performance is a match only when that is what the photo shows, not where its people might go next. One
-   performance never clashes with another (a jazz band on an orchestra concert). Any other Event (a meeting, a class, a
+   concert never clashes with another (a jazz band on an orchestra concert); musicians on a dance meet, or dancers on a
+   concert, are for step 5. Any other Event (a meeting, a class, a
    sale, a club, a library day) never clashes: its host's people at another of its things stay.
-5. **The story itself.** Reason it out the way a photo editor would: set the caption beside the story and ask
+5. **Who.** Say who takes part in this Event and who the photo shows: their level (youth, high school, college, adult or
+   pro), their team or group, and what they do. Read the jerseys, the signs and walls, `shows`, and the Event's title
+   and About. They **clash** when the photo plainly shows people of another level, another team or another kind of group
+   than the ones taking part: a college game on a high school tournament (Jesse, 2026-12-29, of a Johnnies game on one: "is the photo
+   correct"), the same word meaning two things. A place that lends its gym or rink does not
+   make its own team part of the Event. No clash: a school's team at a meet it hosts or travels to, another squad of
+   that team (its varsity on a JV meet), a middle school's Event with its own district's high schoolers at the same thing
+   (Jesse, 2026-12-29), a team that plays in the tournament at another of its games, or a place's own
+   people at another of the things it runs. When you can't tell who they are, it is no clash.
+6. **The story itself.** Reason it out the way a photo editor would: set the caption beside the story and ask
    whether the photo shows exactly what the Event or post is about, clear at card size. A portrait of the person a
    talk or an honour is about is the story itself; so is the new flavour in its cup for a flavour of the week, the
    product a shop's post announces, the team holding the plaque it won, a piece of an exhibit's show, the people
@@ -52,17 +67,17 @@ for one second, knowing nothing of the Event, took it for.
    directly about just like how protrait of person works"). A photo beside the story shows something near it
    instead: the shop for its sale, the building for its class, an empty room, people too small or turned away to
    make out, a scene out of season (December to February is winter, Christmas from November 1 to January 6).
-6. **Frame.** Open `frames`. The app fills each frame, cutting a tall photo's top and bottom or a wide one's sides,
+7. **Frame.** Open `frames`. The app fills each frame, cutting a tall photo's top and bottom or a wide one's sides,
    and the story should still read in both: not the speaker's head cut off, not the people cut out leaving a wall. A
    photo too small to fill the Event page's top shows there whole over a blur of itself, as a flyer does. A wide one
    still spans the page and is fine. A tall one sits as a narrow column with blur down both sides: a photograph sitting
    like that is at best `weak` (Jesse, 2026-12-14, of a tall pizza close-up shown so: "bad crop on
    Event page"; the bakery's own schedule poster read better).
-7. **Verdict.**
+8. **Verdict.**
    - `run`: it shows the story itself, clear enough to make out at card size and in both frames. A flyer or title card made for this
      Event runs too.
    - `weak`: it stays, and a better one is worth finding: it relates, but shows something beside the story.
-   - `down`: a neighbour would call it wrong, for one of these: its glance clashes, or it shows a different kind of
+   - `down`: a neighbour would call it wrong, for one of these: its glance clashes, its who clashes, or it shows a different kind of
      event than the title says (a football game on a choir concert); it is another place's photo, with none of this Event's
      people or person; a flyer whose words name another show, performer, group or place, or dates that leave this one
      out, though it is the same host's (a "Band Concert" graphic on an Orchestra Concert); an ad, a watermark or

@@ -1826,7 +1826,13 @@ struct NewEventPlace: View {
             ForEach(matches) { item in
                 Button { choose(item.name) } label: {
                     placeRow(name: item.name, sub: item.sub) {
-                        if let logo = item.logo { CastLogo(logo: logo, side: NewEventMetric.placeMark) } else { tile(glyph: item.glyph) }
+                        if let logo = item.logo {
+                            CastLogo(logo: logo, side: NewEventMetric.placeMark)
+                        } else if item.opens {
+                            InitialsCircle(name: item.name, size: NewEventMetric.placeMark)
+                        } else {
+                            tile(glyph: item.glyph)
+                        }
                     }
                 }
                 .listRowInsets(NewEventMetric.placeInsets)

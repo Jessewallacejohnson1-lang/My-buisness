@@ -207,8 +207,7 @@ struct AgendaToast: View {
 
     private func toast(_ group: TownGroup) -> some View {
         HStack(spacing: Metric.logoInset) {
-            Hue.fill
-                .overlay { YouGroupPicture(group: group, logoSide: Metric.logo * 0.75, glyph: 15) }
+            YouGroupPicture(group: group, side: Metric.logo, logoSide: Metric.logo * 0.75)
                 .frame(width: Metric.logo, height: Metric.logo)
                 .clipShape(RoundedRectangle(cornerRadius: Metric.logoCorner, style: .continuous))
                 .accessibilityHidden(true)
