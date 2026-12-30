@@ -98,6 +98,10 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: PrivacyRoute.self) { _ in
                 PrivacyPage(model: session.profile).modifier(ShellPage(session: session))
             }
+            // Settings' Appearance (settings-appearance 01).
+            .navigationDestination(for: AppearanceRoute.self) { _ in
+                AppearancePage(model: session.profile).modifier(ShellPage(session: session))
+            }
             // The Town feed's "Going ›" (town-feed 87).
             .navigationDestination(for: GoingRoute.self) { _ in GoingPage(model: session.you).modifier(ShellPage(session: session)) }
             // The Town feed's "Today / Sunday ›" (town-feed 96).
@@ -151,7 +155,7 @@ struct ShellPage: ViewModifier {
             .environment(session.calendar)
             // A pushed page's preferences stop at its stack, so the shell's dim never sees its pictures: each page
             // dims for its own (the Picture press, framed-card 04; the Event page's host and map showed no dim).
-            .picturePressDim()
+            .picturePressDim(overToasts: true)
             // A page on the stack from the first frame (`LeftOff`) comes up with no root page ever shown to turn the
             // swipe back on (BP app backlog 157).
             .background { SwipeBack(on: !session.profile.deletingAccount).frame(width: 0, height: 0) }

@@ -261,6 +261,7 @@ struct PostButton: View {
         .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .accessibilityLabel("New post")
         .accessibilityHint("Share with the town")
+        .dimsOverPicture(when: shown)
         .scaleEffect(shown ? (compact ? TabBarMetric.compactScale : 1) : 0.01)
         .opacity(shown ? 1 : 0)
         .animation(reduceMotion ? nil : TabBarMetric.compaction, value: compact)

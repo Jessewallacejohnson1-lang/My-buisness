@@ -55,8 +55,6 @@ enum YouMetric {
     /// A group's logo in its circle: Search's row logo (`SearchMetric.avatarLogo`), which
     /// leaves its 44pt square the margin a 62pt circle's own 44pt square leaves.
     static let groupLogo: CGFloat = SearchMetric.avatarLogo
-    /// Search's group icon, grown with the circle from its 17pt in a 44pt square.
-    static let groupGlyph: CGFloat = 24
     /// A Group get-together's logo inside its day's 48.3 pt circle, the mock's 38 pt (Jesse approved
     /// it, https://claude.ai/artifact/VdKZpF5NX8n4hdLVpKAY6J), faded under the ink number. The fade is picked.
     static let dayLogo: CGFloat = 38
@@ -423,23 +421,23 @@ struct YouPage: View {
     }
 }
 
-/// A group's picture: its logo on its backdrop as Search draws it, else Search's group icon on
-/// the grey. Never its photos in a circle: a saved photo carries its credit wherever it shows (MEMORY.md,
-/// 2026-10-16) and a circle this size has no room for one (Jesse, ticket 09 Check-in 1). `placePhoto`: the
-/// square Groups-to-join rows show its first photo (the Place it meets at, when it has none of its own), its credit
-/// on the Group page (Jesse, 2026-12-09, BP app first-look 04: "Yes, photo in the square rows").
+/// A group's picture, the same on every screen (Jesse, 2026-12-29, BP app town-feed 107): its logo on its backdrop,
+/// else the photo its starter picked, else its first photo (the Place it meets at, when it has none of its own; the
+/// credit is on the Group page), else its name's initials on a circle, which stands in the square's place as on
+/// Town's small cards: so a square frame around it has no fill of its own. A Group not read yet is a plain grey circle.
 struct YouGroupPicture: View {
     let group: TownGroup?
-    var placePhoto = false
-
-    /// Whether it draws the Group's photo, not its logo or the glyph: only a photo takes the Picture press
-    /// (framed-card 04).
-    static func isPhoto(_ group: TownGroup?, placePhoto: Bool = false) -> Bool {
-        group?.logo.flatMap({ FeedCardImageSource($0).logo }) == nil
-            && (group?.imageUrl != nil || placePhoto && group?.photos.isEmpty == false)
-    }
+    /// The initials circle's size: the frame's own, or smaller on a wide card.
+    let side: CGFloat
     var logoSide = YouMetric.groupLogo
-    var glyph = YouMetric.groupGlyph
+
+    /// Whether it draws the Group's photo, not its logo or its initials: only a photo takes the Picture press
+    /// (framed-card 04).
+    static func isPhoto(_ group: TownGroup?) -> Bool {
+        group?.logo.flatMap({ FeedCardImageSource($0).logo }) == nil && photo(group) != nil
+    }
+
+    private static func photo(_ group: TownGroup?) -> URL? { group?.imageUrl ?? group?.photos.first?.url }
 
     var body: some View {
         if let logo = group?.logo.flatMap({ FeedCardImageSource($0).logo }) {
@@ -449,13 +447,7 @@ struct YouGroupPicture: View {
                 CastLogo(logo: logo, side: logoSide)
             }
         } else {
-            // A Group a neighbour started: the photo they picked, theirs to show (start-a-group 02); else its meeting
-            // Place's. One that can't load: the glyph, never a blank square.
-            PhotoOr(group?.imageUrl ?? (placePhoto ? group?.photos.first?.url : nil), loadingFill: Hue.fill) {
-                Image(systemName: "person.3")
-                    .font(.glyph(glyph))
-                    .foregroundStyle(Hue.inkSecondary)
-            }
+            PhotoOr(Self.photo(group), loadingFill: Hue.fill) { InitialsCircle(name: group?.name ?? "", size: side) }
         }
     }
 }
@@ -509,7 +501,7 @@ struct YouDay: View {
                         .overlay { Color.black.opacity(YouMetric.photoShade) }
                 } else if let group {
                     // Faded under an ink number: the logo's own letters fought a white one (review).
-                    YouGroupPicture(group: group, logoSide: YouMetric.dayLogo)
+                    YouGroupPicture(group: group, side: side, logoSide: YouMetric.dayLogo)
                         .opacity(YouMetric.dayLogoOpacity)
                 } else if disc {
                     // White on the Event calendar's grey fade, as an empty day, its number in ink (the run's review).

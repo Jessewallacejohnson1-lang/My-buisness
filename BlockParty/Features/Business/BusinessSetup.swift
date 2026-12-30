@@ -466,7 +466,7 @@ struct BusinessSetup: View {
             .overlay(alignment: .bottom) { Hue.hairline.frame(height: 1) }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.press(.row))
+        .buttonStyle(.press(.softRow(reach: CGSize(width: 8, height: 0))))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
@@ -565,7 +565,7 @@ struct BusinessSetup: View {
                         .frame(width: 30, height: 30)
                         .contentShape(Rectangle().inset(by: (30 - PageMetric.tapMin) / 2))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press(.dim))
                 .accessibilityLabel("Clear")
             }
         }
@@ -586,7 +586,7 @@ struct BusinessSetup: View {
                 Button { Haptics.selection(); flow.pick(place) } label: {
                     MatchRow(place: place, item: item(place), typed: flow.query, height: 62, circled: true)
                 }
-                .buttonStyle(.press(.row))
+                .buttonStyle(.press(.softRow(reach: CGSize(width: 8, height: 0))))
                 .modifier(Rise(index: index))
             }
             // Nothing found: "Not here?" and the big button, in place of "No matches" (business-accounts 05,
@@ -614,7 +614,7 @@ struct BusinessSetup: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.press(.row))
+                .buttonStyle(.press(.softRow(reach: CGSize(width: 8, height: 0))))
                 .padding(.top, 8)
                 .accessibilityLabel("Not here? Add it")
                 .modifier(Rise(index: found.count))

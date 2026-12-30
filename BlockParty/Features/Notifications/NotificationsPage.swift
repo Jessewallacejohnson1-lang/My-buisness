@@ -372,6 +372,8 @@ private struct HelloItemRow: View {
     let now: Date
     @Environment(TownFeed.self) private var townFeed
     @Environment(Opener.self) private var shell
+    /// The words are down beside Add friend: the whole row shades.
+    @State private var pressed = false
 
     var body: some View {
         let row = BellRow.item(item)
@@ -398,14 +400,21 @@ private struct HelloItemRow: View {
         // A neighbour who joined: the Contacts page's button, at its own width beside the words.
         if case .joined(let person) = item.what {
             HStack(spacing: 0) {
-                tapped(words
+                let words = words
                     .padding(.leading, FriendsMetric.side)
                     .padding(.trailing, NoticeMetric.gap)
-                    .padding(.vertical, NoticeMetric.rowPad), opens: open)
+                    .padding(.vertical, NoticeMetric.rowPad)
+                if let open {
+                    Button(action: open) { words.contentShape(Rectangle()) }
+                        .buttonStyle(PressReport(down: $pressed))
+                } else {
+                    words.accessibilityElement(children: .combine)
+                }
                 RelationButtons(person: person)
                     .fixedSize()
                     .padding(.trailing, FriendsMetric.side)
             }
+            .press(.row, down: pressed)
         } else {
             tapped(words
                 .padding(.horizontal, FriendsMetric.side)

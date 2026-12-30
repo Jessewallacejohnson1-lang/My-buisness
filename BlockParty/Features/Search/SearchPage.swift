@@ -256,7 +256,8 @@ struct SearchPage: View {
         .environment(model)
         .following(tilt)
         .navigationDestination(for: SearchShelf.self) { shelf in
-            SearchShelfPage(shelf: shelf).environment(model)
+            // Its own dim: a pushed page's pictures don't reach the shell's (`ShellPage`).
+            SearchShelfPage(shelf: shelf).environment(model).picturePressDim(overToasts: true)
         }
         .navigationDestination(for: SportShelf.self) { sport in
             SportPage(sport: sport).environment(model)
@@ -657,7 +658,8 @@ struct ShelfSkeleton: View {
             }
         }
         .padding(.horizontal, SearchMetric.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Cut to the page's width: with no `minWidth` the tiles widen the whole page while it loads.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
         .shimmering()
         .accessibilityLabel("Loading")
@@ -838,12 +840,13 @@ struct PhotoCard: View {
 
     var body: some View {
         // A logo in place of a photo keeps its squish (framed-card 04).
-        OpenButton(item: item, press: item.photo != nil ? .picture(corner: Radius.photoCard) : .squish, tap: tap) {
+        OpenButton(item: item, press: item.photo != nil ? .pictureInside : .squish, tap: tap) {
             VStack(alignment: .leading, spacing: 0) {
                 SearchPhoto(item: item)
                     .frame(maxWidth: .infinity)
                     .frame(height: SearchMetric.cardPhoto)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.photoCard, style: .continuous))
+                    .pictureSpot(corner: Radius.photoCard)
                 Text(item.name)
                     .font(.sansSemibold(15))
                     .foregroundStyle(Hue.ink)
@@ -971,7 +974,7 @@ struct ItemRow: View {
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            OpenButton(item: item, press: press, tap: tap) {
+            OpenButton(item: item, press: .row, tap: tap) {
                 HStack(spacing: SearchMetric.rowGap) {
                     // The star's room: it lies over the row, so a tap on it never opens the page.
                     if star != nil { Color.clear.frame(width: SearchMetric.star) }
@@ -1028,13 +1031,6 @@ struct ItemRow: View {
         scheme == .dark ? Hue.ink : ActivityStar.onPaper(item.team?.colors ?? []).map { Color(hex: $0) } ?? Hue.ink
     }
 
-    private var press: Press { Self.press(item, photoFailed: photoFailed) }
-
-    /// A row with a photo takes the Picture press; a face, a logo or a glyph keeps the row's shade (framed-card 04).
-    static func press(_ item: SearchItem, photoFailed: Bool) -> Press {
-        item.kind != .person && item.logo == nil && item.rowPhoto != nil && !photoFailed ? .picture(corner: 0) : .row
-    }
-
     /// The item as its row draws it: with `SearchItem.rowPhoto`.
     private var shown: SearchItem {
         var shown = item
@@ -1060,8 +1056,8 @@ struct ItemRow: View {
         } else if item.rowPhoto != nil, !photoFailed {
             SearchPhoto(item: shown, credit: false, onFailure: { photoFailed = true })
                 .clipShape(RoundedRectangle(cornerRadius: Radius.searchField, style: .continuous))
-        } else if item.opens {
-            // Its page's picture (Jesse, 2026-12-28).
+        } else if item.opens || item.kind == .club {
+            // Its page's picture (Jesse, 2026-12-28; a Group's, 2026-12-29).
             InitialsCircle(name: item.name, size: SearchMetric.avatar)
         } else {
             Image(systemName: item.glyph)
@@ -1280,7 +1276,7 @@ private struct NoPhoto: View {
         ZStack {
             if let logo = item.logo {
                 CastLogo(logo: logo, side: SearchMetric.logoOnTile)
-            } else if item.opens {
+            } else if item.opens || item.kind == .club {
                 InitialsCircle(name: item.name, size: SearchMetric.logoOnTile)
             } else {
                 Image(systemName: item.glyph)

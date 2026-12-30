@@ -164,8 +164,8 @@ struct StarredProgramCard: View {
                 NavigationLink(value: program.team) { card }
             }
         }
-        // A photo that opens something takes the Picture press (taste.md 2026-12-02).
-        .buttonStyle(.press(.picture(corner: 0)))
+        // A photo that opens something takes the Picture press (taste.md 2026-12-02), the photo alone lit; a logo squishes.
+        .buttonStyle(.press(program.photo == nil ? .squish : .pictureInside))
         .padding(.horizontal, GroupsTabCardMetric.side)
     }
 

@@ -207,8 +207,7 @@ struct AgendaToast: View {
 
     private func toast(_ group: TownGroup) -> some View {
         HStack(spacing: Metric.logoInset) {
-            Hue.fill
-                .overlay { YouGroupPicture(group: group, logoSide: Metric.logo * 0.75, glyph: 15) }
+            YouGroupPicture(group: group, side: Metric.logo, logoSide: Metric.logo * 0.75)
                 .frame(width: Metric.logo, height: Metric.logo)
                 .clipShape(RoundedRectangle(cornerRadius: Metric.logoCorner, style: .continuous))
                 .accessibilityHidden(true)
@@ -235,6 +234,7 @@ struct AgendaToast: View {
         .background(contrast == .increased ? Hue.toastStrong : Hue.toast,
                     in: RoundedRectangle(cornerRadius: Metric.corner, style: .continuous))
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: Metric.corner, style: .continuous))
+        .dimsWithPage(in: RoundedRectangle(cornerRadius: Metric.corner, style: .continuous))
         .offset(y: max(0, drag))
         .gesture(DragGesture(minimumDistance: 4)
             .onChanged { drag = $0.translation.height }

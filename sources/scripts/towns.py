@@ -46,6 +46,13 @@ def lacking(root):
     return [(t, [k for k in REQUIRED if k not in v]) for t, v in have.items() if any(k not in v for k in REQUIRED)]
 
 
+def hunt_ok(parts):
+    """Whether a town's `hunt` list is one the BP app's hunt.py can work: two parts a night reach 14 in a week."""
+    return isinstance(parts, list) and 0 < len(parts) <= 14 and len({p.get("part") for p in parts}) == len(parts) and all(
+        p.get("part") and isinstance(p.get("covers"), str) and isinstance(p.get("search"), list)
+        and all(isinstance(w, str) for w in p["search"]) and p["search"] for p in parts)
+
+
 def missing(root):
     """Towns the registry (sources/*.md) names that have no sources/towns/<town>.yaml."""
     entries, _ = registry.load(root)
@@ -89,6 +96,9 @@ def selftest():
         (short == [("waite-park-mn", ["zips", "display", "photo_slug"])] and whole == [] and lacking(root) == []
          and sj.get("display") == "St. Joseph" and sj.get("photo_slug") == "st-joseph",
          "a town file missing a required key is named, and passes once it has them all"),
+        (all(hunt_ok(t["hunt"]) for t in TOWNS.values() if "hunt" in t) and hunt_ok(sj.get("hunt"))
+         and not hunt_ok([{"part": "Races", "covers": "runs", "search": "5K"}]) and not hunt_ok(sj["hunt"] + sj["hunt"]),
+         "a town's `hunt` list has 1 to 14 parts, each with its own name, what it covers and its searches"),
     ]
     failed = [why for ok, why in checks if not ok]
     for why in failed:

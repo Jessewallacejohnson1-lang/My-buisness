@@ -5,7 +5,6 @@
 //  the one Next pill, the grey field box. The Big art look (onboarding 43, mock v2) is arriving a step
 //  at a time: its dashes track every step, and Profile, Birthday and Find your friends wear its colour, large drawing,
 //  centred question and white boxes. `OnboardingFlow` owns where they sit; the steps draw none of them.
-//  Edit Profile's interests take the same Next pill.
 //
 
 import SwiftUI

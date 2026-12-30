@@ -140,7 +140,6 @@ struct TownNewsCard: View {
                     Hue.fill
                         .frame(width: LatestNewsMetric.photo, height: LatestNewsMetric.photo)
                         .overlay { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.fill) }
-                        .pictureGrows()
                         .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
                 } fallback: {
                     EmptyView()
@@ -149,7 +148,7 @@ struct TownNewsCard: View {
             .padding(.vertical, LatestNewsMetric.rowPad)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.press(news.photo != nil ? .picture(corner: 0) : .row))
+        .buttonStyle(.press(.softRow()))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([news.headline, news.facts, news.town, news.published?.formatted(.relative(presentation: .named))]
             .compactMap { $0 }.joined(separator: ". "))
@@ -603,23 +602,25 @@ struct StripWords: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if hides {
-                    Button(action: unfold) {
-                        HStack(spacing: 0) {
-                            // The words under it fade out over 26 pt, then white under "… more" itself.
-                            LinearGradient(colors: [Hue.surface.opacity(0), Hue.surface], startPoint: .leading,
-                                           endPoint: .trailing)
-                                .frame(width: PostCardMetric.moreFade)
-                                .opacity(glass == nil ? 1 : 0)
+                    HStack(spacing: 0) {
+                        // The words under it fade out over 26 pt, then white under "… more" itself: both outside the
+                        // button, whose press fades its own words alone, never what hides the words under them.
+                        LinearGradient(colors: [Hue.surface.opacity(0), Hue.surface], startPoint: .leading,
+                                       endPoint: .trailing)
+                            .frame(width: PostCardMetric.moreFade)
+                            .opacity(glass == nil ? 1 : 0)
+                            .allowsHitTesting(false)
+                        Button(action: unfold) {
                             more
                                 .foregroundStyle(glass?.subInk ?? Hue.inkSecondary)
                                 .padding(.leading, PostCardMetric.moreGap)
-                                .background(glass == nil ? Hue.surface : .clear)
+                                .contentShape(Rectangle())
                         }
-                        .fixedSize()
-                        .contentShape(Rectangle())
+                        .buttonStyle(.press(.dim))
+                        .accessibilityLabel("More")
+                        .background(glass == nil ? Hue.surface : .clear)
                     }
-                    .buttonStyle(.press(.dim))
-                    .accessibilityLabel("More")
+                    .fixedSize()
                 }
             }
             .accessibilityAction(named: "Less") {

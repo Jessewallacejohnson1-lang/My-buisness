@@ -144,6 +144,8 @@ struct SJMapView: View {
             .background { SwipeBack().frame(width: 0, height: 0) }
             .navigationDestination(for: FeedCardItem.self) {
                 EventPage(item: $0, goingChat: false).environment(\.viewOnMap, backToMap)
+                    // The map's own stack: no `ShellPage` dims for it.
+                    .picturePressDim()
             }
         }
         // Off the edge, over the page it came from; with an Event page on its stack, that page's own swipe goes back.
@@ -497,7 +499,7 @@ struct SJMapView: View {
                     .frame(height: 44)
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(.squish))
             .accessibilityHint(FeedStateCopy.retryAction)
         } else if townFeed.entries != nil, focus.selectedID == nil, model.today.dayIsOver(now: TodayBubbleClock.now()) {
             pillText(model.today.events.isEmpty ? "Nothing today" : "Nothing else today")

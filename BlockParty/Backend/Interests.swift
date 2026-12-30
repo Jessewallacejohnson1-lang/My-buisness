@@ -117,7 +117,7 @@ enum Interests {
         migrate(tags.map { legacy[$0]?.first ?? $0 })
     }
 
-    /// Edit Profile's 13 rows (BP app onboarding 48, Jesse 2026-11-19; Business & networking, friends 10): Schools and the Interests step's 12 circles, in its
+    /// Settings' Interests, 13 rows (BP app onboarding 48, Jesse 2026-11-19; Business & networking, friends 10): Schools and the Interests step's 12 circles, in its
     /// order, each a row that picks at once or opens to the smaller picks. Schools opens to the kinds of school.
     static let rows = [
         InterestRow("schools", "🏫", "Schools", .schools),
@@ -194,9 +194,6 @@ enum Interests {
 
     /// How many things are picked, not how many interests they save.
     static func count(_ picked: [String]) -> Int { picks.filter { $0.isOn(in: picked) }.count }
-
-    /// Their names, for Edit Profile's summary: what the rows call them.
-    static func names(_ picked: [String]) -> [String] { picks.filter { $0.isOn(in: picked) }.map(\.label) }
 
     /// The picks with the college's added, for a follow of anything under it. Since Campus life shows them
     /// (onboarding 48), an unfollow leaves them: they're a pick you can see and take off.

@@ -847,6 +847,8 @@ struct EventSmallMap: View {
     var weather: EventWeather?
     /// Luma's map on the no-photo page: 160 pt, its corners Location's card's.
     var corner: CGFloat = EventLook.smallMapCorner
+    /// Its corners where a card round it cuts them: the Picture press leaves the map lit in that shape.
+    var cut: RectangleCornerRadii?
     var height: CGFloat = EventLook.smallMap
     /// Its own hairline edge; off inside Location's card, whose rim goes round the map too.
     var rim = true
@@ -883,8 +885,9 @@ struct EventSmallMap: View {
                     .padding(EventLook.smallMapGrowInset)
             }
             .contentShape(shape)
+            .pictureSpot(corners: cut ?? .all(corner))
         }
-        .buttonStyle(.press(.picture(corner: corner)))
+        .buttonStyle(.press(.pictureInside))
         .animation(Motion.smooth, value: shot != nil)
         .accessibilityLabel("See it on the map\(weather.map { ", \($0.spoken)" } ?? "")")
         .overlay(alignment: .bottomTrailing) { MapCredit() }
@@ -1166,7 +1169,7 @@ struct EventMoreThisWeek: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.press(event.photo != nil ? .picture(corner: 0) : .row))
+                .buttonStyle(.press(.softRow(white: true)))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(event.item.title), \(spoken)")
                 .accessibilityAddTraits(.isButton)
@@ -1329,6 +1332,7 @@ struct EventBarMover<Bar: View>: View {
                         .opacity(up ? 0 : 1)
                         .allowsHitTesting(false)
                 }
+                .dimsOverPicture(in: Capsule(), when: !up)
                 .padding(.leading, up ? EventLook.barTopLeading : Metric.inset)
                 .padding(.trailing, up ? EventLook.barTopTrailing : Metric.inset)
                 .offset(y: up ? scrolled.backMiddle - middle : 0)
@@ -1340,7 +1344,7 @@ struct EventBarMover<Bar: View>: View {
         .frame(height: up ? height : nil)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { middle = $0 }
         .padding(.bottom, Metric.barBottom)
-        .background { EventBarFade(foot: foot).opacity(up ? 0 : 1) }
+        .background { EventBarFade(foot: foot, shown: !up).opacity(up ? 0 : 1) }
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : EventLook.barGlide, value: up)
     }
 }
@@ -1360,6 +1364,14 @@ struct EventBarUpFade<Ground: View>: View {
                                        .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
                     .frame(height: EventLook.barTopFade)
             }
+            .overlay(alignment: .top) {
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: EventLook.barTopFade * EventLook.barTopFadeSolid)
+                        .dimsOverPicture(in: TopBarShape(), when: scrolled.barUp)
+                    Color.clear.frame(height: EventLook.barTopFade * (1 - EventLook.barTopFadeSolid))
+                        .dimsOverPicture(fadingFrom: 1, to: 0, when: scrolled.barUp)
+                }
+            }
             .ignoresSafeArea()
             .opacity(scrolled.barUp ? 1 : 0)
             .animation(reduceMotion ? nil : Motion.smooth, value: scrolled.barUp)
@@ -1371,9 +1383,11 @@ struct EventBarUpFade<Ground: View>: View {
 /// Under the bar the page fades to its foot, so words never run hard into the bar's edge or the home bar.
 struct EventBarFade: View {
     let foot: Color
+    var shown = true
 
     var body: some View {
         LinearGradient(colors: [foot.opacity(0), foot], startPoint: .top, endPoint: .bottom)
+            .dimsOverPicture(fadingFrom: 0, to: 1, when: shown)
             .padding(.top, -EventPage.Metric.fadeAboveBar)
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)

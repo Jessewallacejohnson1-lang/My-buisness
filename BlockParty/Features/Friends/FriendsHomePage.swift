@@ -296,6 +296,7 @@ struct FriendsHomePage: View {
             }
         }
         .background(Hue.paper.ignoresSafeArea(edges: .top))
+        .dimsOverPicture(in: TopBarShape())
         .offset(y: -gone)
     }
 

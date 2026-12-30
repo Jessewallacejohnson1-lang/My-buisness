@@ -38,6 +38,8 @@ struct SmallGameCard: View {
     let item: FeedCardItem
     let game: Game
     var onShare: (() -> Void)? = nil
+    /// Under "Today / Sunday ›" and on the Today page: the when without its day, as the small card's there.
+    var timeOnly = false
 
     @Environment(RealLifeActions.self) private var actions
     /// Opens its Event page on the shell's stack.
@@ -119,7 +121,7 @@ struct SmallGameCard: View {
 
     /// "Girls Basketball · Tomorrow · 7:15 PM"; "● Now · Boys Hockey"; "● Live  Q3 · 4:12"; "Final · Basketball".
     private func status(at date: Date) -> some View {
-        let line = Self.line(game, item, at: date)
+        let line = Self.line(game, item, at: date, timeOnly: timeOnly)
         return HStack(spacing: SmallGameMetric.dotGap) {
             if let dot = line.dot {
                 Circle().fill(dot).frame(width: SmallGameMetric.dot, height: SmallGameMetric.dot)
@@ -138,7 +140,7 @@ struct SmallGameCard: View {
     }
 
     /// The second line, its dot, and the words to fall back on where it doesn't fit (before the game, the when alone).
-    static func line(_ game: Game, _ item: FeedCardItem, at date: Date) -> (dot: Color?, text: String, short: String?) {
+    static func line(_ game: Game, _ item: FeedCardItem, at date: Date, timeOnly: Bool = false) -> (dot: Color?, text: String, short: String?) {
         // On penalties it says who won, as the split card's chip does, so a level score with one side faded reads right.
         if let shootout = game.shootout { return (nil, "\(shootout.wins) on penalties", nil) }
         if game.final != nil { return (nil, "Final · \(game.sport)", nil) }
@@ -147,13 +149,13 @@ struct SmallGameCard: View {
             return (Hue.live, clock.isEmpty ? "Live" : "Live\u{2002}\(clock)", nil)
         }
         if item.isNow(at: date) { return (Hue.now, "Now · \(game.sport)", nil) }
-        let when = item.whenLine(at: date)?.text
+        let when = item.whenLine(at: date).map { timeOnly ? TodaySection.timeAlone($0) : $0 }?.text
         return (nil, [game.sport, when].compactMap { $0 }.joined(separator: " · "), when)
     }
 
     /// The teams and score as the split card says them, then what the row's second line says, then where.
     private func spoken(at date: Date) -> String {
-        [game.spoken, Self.line(game, item, at: date).text, SmallEventCard.place(item).first].compactMap { $0 }
+        [game.spoken, Self.line(game, item, at: date, timeOnly: timeOnly).text, SmallEventCard.place(item).first].compactMap { $0 }
             .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }

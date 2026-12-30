@@ -253,7 +253,7 @@ struct ChatPage: View {
                 // The held message's own row steps aside while its copy is up, so a cut copy's faded foot shows the wash.
                 .environment(\.chatHeldID, held?.message.id)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { foot(thread) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { foot(thread).dimsOverPicture(in: Rectangle()) }
         .blur(radius: held == nil || reduceMotion ? 0 : ChatMetric.holdBlur)
         .overlay {
             if let held {
@@ -383,6 +383,7 @@ struct ChatPage: View {
         .frame(height: ChatMetric.chatBar, alignment: .top)
         .background(Hue.surface)
         .overlay(alignment: .bottom) { Rectangle().fill(Hue.chatLine).frame(height: ChatMetric.line) }
+        .dimsOverPicture(in: TopBarShape())
     }
 
     private func who(opens: Bool) -> some View {
@@ -391,7 +392,7 @@ struct ChatPage: View {
             if let card = goingCard {
                 ChatEventFace(card: card, size: ChatMetric.barSquare)
             } else if clubID != nil {
-                ChatGroupFace(group: townGroup, size: ChatMetric.barSquare)
+                ChatGroupFace(group: townGroup, name: current?.name ?? groupName, size: ChatMetric.barSquare)
             } else if isGroup, others.count > 1 {
                 ChatDuoFace(first: others[0], second: others[1], size: ChatMetric.barSquare)
             } else {
@@ -1124,7 +1125,9 @@ private struct ChatBubble: View {
     /// The double tap, the hold and what VoiceOver offers in their place, on whatever the message draws.
     private func touches(_ view: some View) -> some View {
         view
-            .scaleEffect(pressed ? ChatLook.squish(frame.rect.width) : 1)
+            // Toward the side it hangs from, so a short one never slides off its edge.
+            .scaleEffect(pressed && !ownPress ? ChatLook.squish(frame.rect.width) : 1,
+                         anchor: message.host ? .center : mine ? .trailing : .leading)
             .animation(pressed ? .easeOut(duration: 0.08) : Motion.snappy, value: pressed)
             // Outside the squish, so the hold's copy has the bubble's own size.
             .trackFrame(frame)
@@ -1138,6 +1141,17 @@ private struct ChatBubble: View {
                 if replies, let reply { Button("Reply") { reply(message) } }
                 Button("More") { openHold() }
             }
+    }
+
+    /// It holds a button with a press of its own (a photo, an Event, a post, the writer's face on a host's update), so it
+    /// doesn't sink as well. One that's gone has none.
+    private var ownPress: Bool {
+        switch message.content {
+        case .text: message.host
+        case .photo: true
+        case .event(let card): card != nil
+        case .post(let post): post != nil
+        }
     }
 
     /// A reaction can go on it: it's on the server, and this isn't a request you haven't accepted.
@@ -1379,6 +1393,7 @@ private struct ChatReactionPill: View {
         .frame(height: ChatMetric.reactionHeight)
         .background(Hue.chatFill, in: Capsule())
         .overlay(Capsule().stroke(Hue.surface, lineWidth: ChatMetric.reactionRing))
+        .dimsOverPicture(in: Capsule())
         .animation(ChatMotion.reaction, value: reactions)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Reactions: \(pill.emoji.joined(separator: " "))\(pill.count.map { ", \($0) people" } ?? "")")
@@ -1637,9 +1652,8 @@ private struct ChatPhoto: View {
     }
 
     var body: some View {
-        Button { open = true } label: { picture.frame(width: size.width, height: size.height).clipped() }
+        Button { open = true } label: { picture.frame(width: size.width, height: size.height).clipShape(shape) }
             .buttonStyle(.press(.squish))
-            .clipShape(shape)
             .matchedTransitionSource(id: "photo", in: zoom)
             // Apple's zoom: it grows from the bubble, and a drag down takes it back there.
             .fullScreenCover(isPresented: $open) {
@@ -1706,6 +1720,7 @@ private struct ChatPhotoView: View {
 /// the Event page, where Attend is (BP app event-card 07).
 private struct ChatEventCard: View {
     let card: FeedCardItem
+    @State private var pressed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1740,7 +1755,7 @@ private struct ChatEventCard: View {
                 }
                 .padding(.bottom, ChatMetric.eventInsetY)
             }
-            .buttonStyle(.press(.dim))
+            .buttonStyle(PressReport(down: $pressed))
             // Called off, its red Canceled stays, as on a Town card (event-card 07).
             if card.cancelled {
                 AttendPill(item: card, words: RSVPWords(top: nil, second: nil, canLeave: false, pill: .canceled),
@@ -1755,6 +1770,7 @@ private struct ChatEventCard: View {
         .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).stroke(Hue.hairline))
         .modifier(CardShadow())
+        .press(.squish, down: pressed)
     }
 
     private var line: String { card.whenAndWhere }

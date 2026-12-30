@@ -95,7 +95,10 @@ struct SearchNowMap: View {
     @Namespace private var zoomSpace
     @State private var width: CGFloat = 0
     @State private var shot: UIImage? = SearchNowMap.lastShot?.image
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var open = false
+    /// The bubble under a finger: it sinks alone, the map still.
+    @State private var held: TodayBubble.ID?
     /// The Town's weather beside the day in its chip (happening-now 12, 13): now, or tomorrow's high on "Tomorrow".
     /// Nil until it reads, or when WeatherKit or Apple's mark fails: no pill and no mark.
     @State private var weather: EventWeather? = SearchNowMap.lastWeather?.weather
@@ -174,6 +177,8 @@ struct SearchNowMap: View {
                     ZStack {
                         ForEach(bubbles, id: \.bubble.id) { b in
                             TodayEventBubble(bubble: b.bubble, zoom: beads, still: true) {}
+                                .scaleEffect(held == b.bubble.id && !reduceMotion ? Press.deepest : 1)
+                                .animation(Press.animation(down: held == b.bubble.id, reduceMotion: reduceMotion), value: held)
                                 .position(b.point)
                         }
                     }
@@ -218,12 +223,11 @@ struct SearchNowMap: View {
         .overlay {
             ZStack {
                 ForEach(bubbles, id: \.bubble.id) { b in
-                    Circle()
-                        .fill(.clear)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                        .onTapGesture { show(b.bubble) }
-                        .position(b.point)
+                    Button { show(b.bubble) } label: {
+                        Circle().fill(.clear).frame(width: 44, height: 44).contentShape(Circle())
+                    }
+                    .buttonStyle(PressReport(down: Binding { held == b.bubble.id } set: { held = $0 ? b.bubble.id : nil }))
+                    .position(b.point)
                         .accessibilityHidden(true)
                 }
             }

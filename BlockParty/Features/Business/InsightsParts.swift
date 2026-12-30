@@ -154,8 +154,7 @@ struct InsightsContent: View {
             LazyVStack(spacing: 0) {
                 ForEach(rows) { item in
                     NavigationLink(value: InsightsItemRoute(item: item)) { row(item) }
-                        // A row keeps its size and only its picture grows (taste.md 2026-12-02).
-                        .buttonStyle(.press(item.image != nil ? .picture(corner: 0) : .row))
+                        .buttonStyle(.press(.softRow()))
                 }
             }
             .padding(.top, 6)
