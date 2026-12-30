@@ -2,7 +2,8 @@
 
 **Status:** Accepted; the per-entry promotion to `watched` is amended by
 [ADR-022](ADR-022-every-place-with-a-website-is-watched.md): every place with a readable
-website is watched, approved by Jesse in one batch.
+website is watched, approved by Jesse in one batch, and by
+[ADR-024](ADR-024-the-hunt-may-watch-a-page.md): the Hunt may watch a page two agents agree on.
 **Date:** 2026-09-23
 **Depends on:** [ADR-010](ADR-010-completeness-is-the-goal.md)
 

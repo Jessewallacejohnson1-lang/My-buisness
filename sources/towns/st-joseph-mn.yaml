@@ -407,6 +407,66 @@ tournaments:
       St. Cloud Apollo High School: [St. Cloud Apollo High School, Apollo High School]
       Sauk Rapids-Rice: [Sauk Rapids-Rice High School]
     teams: {Sartell-St. Stephen: Sartell, St. Cloud Crush: St. Cloud, STMA: St. Michael-Albertville, Peqout Lakes: Pequot Lakes}
+# What the Hunt searches for Events the app lacks, a part or two each night, those hunted longest ago (BP app hunt skill, its
+# hunt.py; watch-every-place 81). `part`: its name, which the Hunt remembers it by, so a new name is hunted afresh. `covers`: the
+# places, or the kind of thing, in it. `search`: the words, each a search the night's agent adds the months to. The state is in
+# every search: there are other St. Josephs. At most 14 parts, so that two a night reach each one every week.
+hunt:
+  - part: Tournaments
+    covers: youth and adult tournaments held in St. Joseph or on the two campuses, whoever runs them (a single game is none)
+    search: [youth basketball tournament St. Joseph Minnesota, tournament College of Saint Benedict St. Joseph MN Claire Lynch Hall,
+      tournament Saint John's University Collegeville Minnesota Sexton Arena, volleyball tournament St. Joseph MN 56374,
+      wrestling OR hockey OR soccer tournament Collegeville Minnesota, pickleball OR cornhole OR softball tournament St. Joseph Minnesota]
+  - part: College of Saint Benedict
+    covers: what is open to neighbours at Saint Ben's - Benedicta Arts Center, Escher Auditorium, Gorecki Center, Clemens Field House, Claire Lynch Hall
+    search: [College of Saint Benedict public event St. Joseph Minnesota, Benedicta Arts Center Escher Auditorium performance,
+      Saint Ben's lecture open to the public St. Joseph MN, CSB summer OR sports camp for kids St. Joseph Minnesota,
+      Gorecki Center St. Joseph MN conference OR expo OR fundraiser, CSB+SJU Literary Arts Institute OR McCarthy Center event]
+  - part: Saint John's University
+    covers: what is open to neighbours at SJU - Outdoor U and the Arboretum, Sexton Commons, Stephen B. Humphrey Theatre, Clemens Stadium, McNeely Spectrum
+    search: [Saint John's University Collegeville Minnesota public event, Stephen B. Humphrey Theatre Collegeville performance,
+      Collegeville Minnesota lecture OR symposium open to the public, SJU Johnnie youth camp Collegeville Minnesota,
+      Saint John's Outdoor University class OR festival, Collegeville Institute OR School of Theology event]
+  - part: Schools
+    covers: Kennedy Community School, St. Joseph Catholic School, Saint John's Prep, and what a school opens to everyone
+    search: [Kennedy Community School St. Joseph Minnesota event, St. Joseph Catholic School Minnesota fundraiser OR festival OR open house,
+      Saint John's Prep Collegeville play OR concert OR open house, community education class St. Joseph Minnesota]
+  - part: Churches and monasteries
+    covers: Church of Saint Joseph, River of Life, Resurrection Lutheran, Saint Benedict's Monastery, Saint John's Abbey
+    search: [Church of Saint Joseph Minnesota festival OR dinner OR concert, Saint Benedict's Monastery St. Joseph Minnesota retreat OR event,
+      Saint John's Abbey Collegeville retreat OR concert OR event, River of Life OR Resurrection Lutheran Church St. Joseph Minnesota event]
+  - part: Bars, restaurants and halls
+    covers: Bad Habit Brewing, Sal's, The Middy, La Playette, Krewe, The House, Milk & Honey Ciders, the American Legion, the Lions
+    search: [live music St. Joseph Minnesota bar OR brewery, Bad Habit Brewing St. Joseph MN event, Milk & Honey Ciders St. Joseph MN event,
+      American Legion OR Lions Club St. Joseph Minnesota event, trivia OR bingo OR comedy St. Joseph Minnesota]
+  - part: Parks, trails and farms
+    covers: Millstream Park, Memorial Park, the Lake Wobegon Trail, Kraemer Lake-Wildwood, Collegeville Orchards, the farms and gardens
+    search: [Lake Wobegon Trail event St. Joseph Minnesota, Millstream Park OR Memorial Park St. Joseph Minnesota event,
+      Wildwood County Park St. Joseph Minnesota event, farm OR orchard OR garden event St. Joseph Minnesota]
+  - part: Camps and leagues
+    covers: camps, clinics and leagues a child or grown-up here can join (none for coaches, no tryouts)
+    search: [youth camp St. Joseph Minnesota registration, youth sports league St. Joseph Minnesota sign up,
+      summer camp Collegeville Minnesota, adult league St. Joseph Minnesota]
+  - part: Races and rides
+    covers: runs, walks, bike rides, ski races and triathlons that start, end or pass here
+    search: [5K St. Joseph Minnesota, trail run OR ski race Collegeville Minnesota, bike ride Lake Wobegon Trail St. Joseph Minnesota,
+      half marathon OR triathlon St. Joseph Minnesota]
+  - part: Talks and readings
+    covers: authors, speakers, panels, book clubs, history nights
+    search: [author reading St. Joseph Minnesota, speaker OR lecture St. Joseph Minnesota, book club OR history talk St. Joseph Minnesota,
+      author OR speaker Collegeville Minnesota]
+  - part: Plays and concerts
+    covers: theatre, choirs, bands, dance and film
+    search: [play OR musical St. Joseph Minnesota, concert St. Joseph Minnesota, choir OR orchestra concert Collegeville Minnesota,
+      dance OR film screening St. Joseph Minnesota]
+  - part: Fairs and markets
+    covers: festivals, craft fairs, farmers markets, parades, expos
+    search: [craft fair OR art fair St. Joseph Minnesota, festival OR parade St. Joseph Minnesota,
+      farmers market OR holiday market St. Joseph Minnesota, expo OR show St. Joseph Minnesota 56374]
+  - part: Fundraisers
+    covers: benefits, fish fries, galas, blood drives, raffles with a night to go to
+    search: [benefit OR fundraiser St. Joseph Minnesota, fish fry OR pancake breakfast St. Joseph Minnesota,
+      gala OR golf outing St. Joseph Minnesota, blood drive St. Joseph Minnesota]
 # Times a source sends wrong every morning, and the right ones (BP app backlog 39; write_judged.py's WRONG_TIMES). `id` is
 # the source's own id for the Event, `sent` the exact wrong start it sends: only that start is swapped, so a real move still
 # lands. Chicago's clock throughout; `end` left out is no end. `why` is the page that says so, or whose word it is. A

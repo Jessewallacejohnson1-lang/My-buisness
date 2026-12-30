@@ -1,6 +1,7 @@
 # ADR-010 — Completeness is the goal, and discovery proposes at scale
 
-**Status:** Accepted
+**Status:** Accepted; "agents still may not set `active`" is narrowed by
+[ADR-024](ADR-024-the-hunt-may-watch-a-page.md) for the Hunt's pages.
 **Date:** 2026-09-23
 **Supersedes:** the "deliberate human work" consequence of
 [ADR-001](ADR-001-daily-routine-and-trust-tiers.md), and the blanket "only Jesse sets
