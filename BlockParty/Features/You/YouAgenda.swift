@@ -359,9 +359,9 @@ private struct AgendaCard: View {
         let card = RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
         return HStack(alignment: .top, spacing: AgendaMetric.textGap) {
             if let group = event.group {
-                glass.tile
+                Color.clear
                     .frame(width: AgendaMetric.photo, height: AgendaMetric.photo)
-                    .overlay { PhotoOr(event.photo) { YouGroupPicture(group: group) } }
+                    .overlay { PhotoOr(event.photo) { YouGroupPicture(group: group, side: AgendaMetric.photo) } }
                     .pictureGrows()
                     .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
             } else {

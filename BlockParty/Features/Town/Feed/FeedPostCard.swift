@@ -197,13 +197,17 @@ struct FeedPostCard: View {
                 // On their own page it opens nothing: the tap goes to the photo.
                 .overlay(alignment: .topTrailing) { posterPill.allowsHitTesting(posterRow?.targetId != postsOf) }
                 .overlay(alignment: .topLeading) { photoMenu }
+                // The photos alone take the card's top corners: the Strip stays unclipped, so a like's floating
+                // hearts can rise past the card's edge (BP app backlog 150).
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.postCard, topTrailingRadius: Radius.postCard,
+                                                  style: .continuous))
                 .matchedTransitionSource(id: "photos", in: zoom)
                 .onChange(of: photoPage) { _, page in if (page ?? 0) > 0 { taps?.tapped(post.id, .photo) } }
             strip
                 .modifier(HoldOpensMenu(on: !mine) { menuPresented = true })
         }
-        .background(glass == nil ? Hue.surface : Hue.glassInk.opacity(GlassMetric.card))
-        .clipShape(RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
+        .background(glass == nil ? Hue.surface : Hue.glassInk.opacity(GlassMetric.card),
+                    in: RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous)
                 .strokeBorder(glass == nil ? Hue.ink.opacity(PostCardMetric.hairline) : Hue.glassInk.opacity(GlassMetric.cardRim),

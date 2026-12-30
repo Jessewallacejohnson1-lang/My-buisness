@@ -1,9 +1,8 @@
 //
 //  HeartPumpTests.swift
-//  Block Party — a like pumps the heart and bursts its lines as the approved mock does (BP app
-//  references/heart-pump, Jesse's yes on 2026-12-01: the "Slight" take with the clip's lines).
-//  Every expected number is the mock's (`mock.src.html`, TAKES.slight and RAYS), so a drift in
-//  the port fails here before anyone has to see it.
+//  Block Party — a like pumps the heart as the approved mock does (BP app references/heart-pump,
+//  Jesse's yes on 2026-12-01: the "Slight" take). Every expected number is the mock's
+//  (`mock.src.html`, TAKES.slight), so a drift in the port fails here before anyone has to see it.
 //
 
 import XCTest
@@ -32,32 +31,5 @@ final class HeartPumpTests: XCTestCase {
         XCTAssertEqual(HeartPump.fill(at: 69.9), 0)
         XCTAssertEqual(HeartPump.fill(at: 70), 1)
         XCTAssertEqual(HeartPump.fill(at: HeartPump.end), 1)
-    }
-
-    /// No line until the heart passes full size at 133 ms; then they shoot out, thin to dots and
-    /// are gone by 533, before the clock stops at 540.
-    func testTheLinesBurstAndDieAway() {
-        for kind in [HeartPump.RayKind.long, .short] {
-            XCTAssertEqual(HeartPump.ray(kind, at: 132).opacity, 0)
-            XCTAssertEqual(HeartPump.ray(kind, at: 133).opacity, 1)
-            XCTAssertEqual(HeartPump.ray(kind, at: 450).opacity, 1)
-            XCTAssertEqual(HeartPump.ray(kind, at: 533).opacity, 0)
-        }
-        XCTAssertLessThan(533, HeartPump.end)
-        XCTAssertEqual(HeartPump.ray(.long, at: 133), HeartPump.Ray(inner: 9, outer: 17, width: 2.1, opacity: 1))
-        XCTAssertEqual(HeartPump.ray(.short, at: 133), HeartPump.Ray(inner: 11, outer: 15, width: 1.6, opacity: 1))
-        XCTAssertEqual(HeartPump.ray(.long, at: 283).inner, 14.5, accuracy: 0.0001)
-        XCTAssertEqual(HeartPump.ray(.long, at: 283).outer, 22, accuracy: 0.0001)
-        XCTAssertEqual(HeartPump.ray(.short, at: 433).outer, 20.5, accuracy: 0.0001)
-        // The first stretch eases out: past halfway out by half its time.
-        let half = HeartPump.ray(.long, at: 208)
-        XCTAssertGreaterThan(half.outer, (17 + 22) / 2)
-        // Every line keeps its inner end inside its outer end, so it never turns inside out.
-        for ms in stride(from: 133.0, through: 533, by: 1) {
-            for kind in [HeartPump.RayKind.long, .short] {
-                let ray = HeartPump.ray(kind, at: ms)
-                XCTAssertLessThanOrEqual(ray.inner, ray.outer, "\(kind) at \(ms) ms")
-            }
-        }
     }
 }

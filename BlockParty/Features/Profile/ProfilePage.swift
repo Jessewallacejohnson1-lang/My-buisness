@@ -475,7 +475,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         case .going: Image(systemName: "calendar").font(.glyph(ProfileMetric.tabGlyph))
         // Apple's speech bubble with lines, the mock's.
         case .posts: Image(systemName: "text.bubble").font(.glyph(ProfileMetric.tabGlyph))
-        // Search's group icon, as a Group with no logo shows.
+        // Search's group icon.
         case .groups: Image(systemName: "person.3").font(.glyph(ProfileMetric.tabGlyph))
         // The app's own heart, as the Liked row had it.
         case .liked: FeedActionGlyphView(glyph: .heart, size: ProfileMetric.tabGlyph)
@@ -533,8 +533,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         card(top: top) {
             ForEach(face.groups) { group in
                 Button { openGroup(group) } label: { groupRow(group) }
-                    // A logo or the glyph keeps its squish (framed-card 04).
-                    .buttonStyle(.press(YouGroupPicture.isPhoto(group, placePhoto: true) ? .softRow() : .squish))
+                    // A logo or its initials keep their squish (framed-card 04).
+                    .buttonStyle(.press(YouGroupPicture.isPhoto(group) ? .softRow() : .squish))
                     .padding(.top, Sizes.rowTop)
             }
             if let startGroup {
@@ -737,12 +737,11 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The group's logo on its backdrop, else its starter's photo, else where it meets, else Search's group icon, in the
+    /// The group's logo on its backdrop, else its starter's photo, else where it meets, else its initials, in the
     /// date tile's square; its count from 3 members, as on Friends (first-look 04, 11).
     private func groupRow(_ group: TownGroup) -> some View {
         HStack(spacing: Sizes.rowGap) {
-            tileFill
-                .overlay { YouGroupPicture(group: group, placePhoto: true) }
+            YouGroupPicture(group: group, side: Sizes.tile)
                 .frame(width: Sizes.tile, height: Sizes.tile)
                 .clipShape(RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
                 // Asks to join waiting on a Group you run (start-a-group 03): the quiet yellow dot.

@@ -15,6 +15,15 @@ import SwiftUI
 nonisolated struct NewsCaption: Hashable, Sendable {
     let text: String
     let placeID: String?
+    /// The words with their web addresses as links (BP app post-card 13), found once as they're read: finding them takes
+    /// about 0.6 ms, too long for each time a card draws.
+    let linked: AttributedString
+
+    init(text: String, placeID: String?) {
+        self.text = text
+        self.placeID = placeID
+        linked = PostWords.web(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
 }
 
 /// The News words the app has read (town-feed 65). A card asks as it comes on screen, and every card asking within
@@ -118,6 +127,7 @@ struct NewsPage: View {
     /// Its open and taps go up with the Town feed's views (feed-learns 02).
     @Environment(\.feedViews) private var taps
     @Environment(\.hostOpener) private var opener
+    @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The picture on show, when its post has several.
     @State private var photoPage: Int?
@@ -138,6 +148,13 @@ struct NewsPage: View {
                         .font(.sans(16))
                         .lineSpacing(3)
                         .foregroundStyle(Hue.ink)
+                        .tint(Hue.link)
+                        // A web address in them (post-card 13): the shell opens it, as any website.
+                        .environment(\.openURL, OpenURLAction { url in
+                            tapped(.link)
+                            openURL(url)
+                            return .handled
+                        })
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Metric.side)
@@ -198,8 +215,8 @@ struct NewsPage: View {
     }
 
     /// The post's own words; while they aren't read, the card's own, so the page is never empty.
-    private var words: String {
-        store.words[news.id]?.text ?? [news.headline, news.facts].compactMap { $0 }.joined(separator: "\n")
+    private var words: AttributedString {
+        store.words[news.id]?.linked ?? AttributedString([news.headline, news.facts].compactMap { $0 }.joined(separator: "\n"))
     }
 
     /// Its place's logo (else its first letter), its name, and when · where it was posted. Opens the place's page

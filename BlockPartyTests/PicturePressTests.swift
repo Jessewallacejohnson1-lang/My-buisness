@@ -116,12 +116,18 @@ final class GroupCardPressTests: XCTestCase {
 /// framed-card 04: what counts as a photo of a Group's.
 @MainActor
 final class GroupPhotoTests: XCTestCase {
-    /// Its logo, or the glyph when it has neither, keeps the squish.
-    func testOnlyAGroupsOwnPhotoIsAPhoto() {
+    /// Its photo, its own or its meeting Place's, is a photo; its logo, or its initials when it has neither, keeps the
+    /// squish.
+    func testOnlyAGroupsPhotoIsAPhoto() {
         let url = URL(string: "https://example.com/g.jpg")!
         var group = TownGroup(id: "g", name: "Book club")
         XCTAssertFalse(YouGroupPicture.isPhoto(group))
         XCTAssertFalse(YouGroupPicture.isPhoto(nil))
+        XCTAssertFalse(YouGroupPicture.draws(group), "initials: no wash, no dark fade")
+        group.photos = [PlacePicture(url: url, kind: .photo)]
+        XCTAssertTrue(YouGroupPicture.isPhoto(group), "the same photo on every screen, Messages too")
+        XCTAssertTrue(YouGroupPicture.draws(group))
+        group.photos = []
         group.imageUrl = url
         XCTAssertTrue(YouGroupPicture.isPhoto(group))
         group.logo = PlacePicture(url: url, kind: .logo, hue: 7)
