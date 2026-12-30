@@ -153,6 +153,9 @@ THE RULES
   One show (same_show, BP app loopholes 21): two runs over days that overlap, at one place, one name inside the other,
     neither a game, are one Event whoever lists it and whatever day its id carries. A read joined that way is only a
     Mention: the listed Event keeps its first day, words and status, so a show's copy taken out stays out.
+  A show's nights (its_nights, BP app watch-every-place 80): once every day of a run with no time has its night with a
+    time, the bare days read again are only the first night's Mention. The first night takes the run's row, as any copy with
+    a time does. The same host, place and audience, and never a neighbour's own post.
   A wrong time (WRONG_TIMES, BP app backlog 39): a start its own source sends wrong, listed in the town file's wrong_times
     with the page that says the right one, is swapped as it is read, so every re-read and every merge has the right time.
     Another start or day than the one listed is the source's news, and lands.
@@ -422,6 +425,22 @@ def same_show(a, b):
     return a["last"] > a["day"] and b["last"] > b["day"] and a["day"] <= b["last"] and b["day"] <= a["last"] \
         and not (a["game"] or b["game"]) and same_title(a["title"], b["title"]) \
         and (bool(a["entry"]) and a["entry"] == b["entry"] or same_place(a["place"], b["place"]))
+
+
+def its_nights(show, groups):
+    """A show's nights, when `show`, as it is read, is a run of days with no time (BP app watch-every-place 80): found Events under the
+    very same name, by the same host at the same place for the same people, one with a time on every day of the run. The run
+    read again is then the first one's Mention: the Prep's theatre page says "March 4-7" all season, and each night has its
+    own time on its calendar. With one day short, or anything else apart, they are two things (a "Book Fair" at Kennedy and one at
+    Colts Academy; a gallery show and its two evenings)."""
+    if show["at"] or show["game"] or show["last"] <= show["day"]:
+        return []
+    nights = [g for g in groups for f in [g["facts"]] if f["at"] and not f["game"] and show["day"] <= f["day"] < show["last"]
+              and f["title"] == show["title"] and f["poster"] == show["poster"] and same_place(f["place"], show["place"])
+              and f["followers"] == show["followers"]
+              and (g["old"]["status"] == "approved" and not g["old"].get("cancelled_at") and g["old"].get("found", True) if g["old"] else g["items"])]
+    whole = len({g["facts"]["day"] for g in nights}) == (show["last"] - show["day"]).days  # `last` of a read is the midnight after
+    return sorted(nights, key=lambda g: g["facts"]["day"]) if whole else []
 
 
 def two_hosts(a, b):
@@ -2152,7 +2171,8 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             twin = g and g["old"] and g["old"]["status"] == "rejected" and next(
                 (o for o in groups if o is not g and o["old"] and o["old"]["status"] == "approved" and not o["old"].get("cancelled_at")
                  and joins(o, ev["facts"]) and not own_ids_differ(o, *key, ev["facts"])), None)
-            g = twin or g
+            nights = [] if run else its_nights(ev["facts"], groups)  # the run read again after its nights: a Mention of the first
+            g = nights[0] if nights else twin or g
             if g is None and not run:
                 # What the word rules leave: a model says whether it is one of the Events that day it may be (a
                 # co-host's Facebook event, a department's page, a band's own listing; watch-every-place 42). Never
@@ -2190,7 +2210,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             by_uid[key] = g
             # A listed show read under another id (its page dates it the day it is read): a Mention only, so the Event
             # keeps its first day, its words and its status, and a copy taken out stays out (loopholes 21).
-            ev["show"] = bool(twin) or g["old"] is not None and g["old"].get("source_uid") != key[1] and same_show(g["facts"], ev["facts"])
+            ev["show"] = bool(twin or nights) or g["old"] is not None and g["old"].get("source_uid") != key[1] and same_show(g["facts"], ev["facts"])
             g["items"].append((i, ev))
             m = mention(it, key[1])
             g["mentions"] = [x for x in g["mentions"]
@@ -2757,6 +2777,52 @@ def t_show_under_a_new_name_is_one():
     r = run([reception], [live])
     assert outcome(r, 0) == "published", "one night named for the show is its own Event"
     assert outcome(run([dict(read, end="2027-03-01", title="Winter Art Exhibition")], [live]), 0) == "published"
+
+
+def t_a_shows_nights_replace_its_run():
+    """watch-every-place 80: the Prep's theatre page gave "March 4-7" with no times, one run; its nights come with theirs in
+    January, and the season page keeps the bare days, so both are read again and again."""
+    at = {"place": "Weber Center", "town": "Collegeville", "area": "announced", "source_name": "St. John's Prep", "source_uid": None}
+    show = lambda day, **kw: item(title="Every Brilliant Thing", start=f"2026-10-{day}T19:00:00-05:00", end=None,  # noqa: E731
+                                  source_url="https://sjprep.net/events", **at, **kw)
+    run_ = item(title="Every Brilliant Thing", start="2026-10-22", end="2026-10-25", source_url="https://sjprep.net/theatre/", **{**at, "all_day": True})
+    row = lambda day, **kw: listed(**{"title": "Every Brilliant Thing", "event_date": f"2026-10-{day}", "start_time": "7 PM", "end_at": None,  # noqa: E731
+                                      "location": "Weber Center, Collegeville", "source_name": "St. John's Prep", "id": f"e{day}",
+                                      "source_uid": f"page:2026-10-{day}T1900:x", "source_url": "https://sjprep.net/events", **kw})
+    whole = row(22, all_day=True, start_time=None, end_at="2026-10-26T00:00:00-05:00", source_uid="page:2026-10-22:x")
+
+    def after(items, rows):  # every Event the app then shows: (day, time, whether it is a run)
+        got = {r["source_uid"]: {**r} for r in rows}
+        for g in run(items, rows)["events"]:
+            if g["row"]:
+                key = g["old"]["source_uid"] if g["old"] else g["row"]["source_uid"]
+                got[key] = {**got.get(key, {}), **((g["change"] if g["old"] else g["row"]) or {})}
+        assert not any(r["all_day"] and r["start_time"] for r in got.values()), "a night still says all day"
+        return sorted(((str(r["event_date"])[8:10], r["start_time"], bool(r["end_at"])) for r in got.values()), key=str)
+    nights = [(d, "7 PM", False) for d in ("22", "23", "24", "25")]
+    for order in ([run_, *map(show, range(22, 26))], [*map(show, range(22, 26)), run_], [*map(show, range(22, 26))]):
+        assert after(order, [whole]) == nights, after(order, [whole])
+        assert after(order, []) == nights, after(order, [])
+    assert after([run_], [row(d) for d in range(22, 26)]) == nights, "the bare days, read again after the nights, put the run back"
+    # The review's cases (2026-12-29): nights on some of its days, at another place, for other people, or in a neighbour's own
+    # post are not this run's. Each reads as it did before this rule, and a run no night begins with stays.
+    for what, kw in (("some days", {}), ("place", {"location": "Colts Academy, St. Joseph"}), ("host", {"source_name": "Kennedy Community School"}),
+                     ("audience", {"followers_only": True}), ("neighbour", {"found": False})):
+        cases = (([run_], [row(d, **kw) for d in (22, 23, 24, 25)[:4 if kw else 3]]), ([show(23), show(24)], [{**whole, **kw}]),
+                 ([*map(show, (23, 24, 25))], [{**whole, **kw}]))
+        got = [after(*c) for c in cases]
+        rule, globals()["its_nights"] = its_nights, lambda *a: []
+        try:
+            assert got == [after(*c) for c in cases], (what, got)
+        finally:
+            globals()["its_nights"] = rule
+        assert ("22", None, True) in got[1] and ("22", None, True) in got[2], (what, got)
+    # A show open for weeks with two evenings of its name, and one reception, stay beside it.
+    long = item(title="Every Brilliant Thing", start="2026-10-22", end="2026-12-15", source_url="https://sjprep.net/theatre/", **{**at, "all_day": True})
+    weeks = row(22, all_day=True, start_time=None, end_at="2026-12-16T00:00:00-06:00", source_uid="page:2026-10-22:x")
+    for order, rows in (([long, show(23), show(24)], []), ([show(23), show(24), long], []), ([show(23), show(24)], [weeks]), ([show(23), show(24), long], [weeks])):
+        assert len(after(order, rows)) == 3, (len(order), bool(rows), after(order, rows))
+    assert len(after([show(23)], [whole])) == 2
 
 
 def item(**kw):
@@ -5145,7 +5211,7 @@ TESTS = [t_school_only_event_goes_to_its_followers, t_a_news_still_showing_is_as
          t_all_day_a_day_apart_is_one, t_no_time_joins_the_timed_one, t_later_read_fills_the_time, t_merge_true_pair,
          t_merge_near_miss_kept_apart, t_posted_twice, t_same_time_no_place, t_no_place_is_its_posters_own, t_place_is_not_its_title, t_reread_updates, t_the_clock_is_kept, t_a_wrong_time_stays_right, t_back_home_is_no_move, t_social_reread_keeps_own_page, t_post_link_known_after_its_week, t_places_by_the_names_their_hosts_use, t_admin_status_kept, t_a_game_has_a_team_from_here, t_misread_comes_back, t_cancelled, t_show_from_by_size, t_kept_out_when_nobody_can_go,
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
-         t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one,
+         t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one, t_a_shows_nights_replace_its_run,
          t_long_titles_shortened_and_kept, t_news_titles_fit_their_two_lines, t_short_levels_kept_apart, t_one_host_listed_twice,
          t_one_meet_under_three_bound_ids, t_one_school_meet_from_league_and_own_calendar, t_moved_meet_from_another_school, t_a_move_needs_its_own_words, t_one_bound_game_one_event, t_college_page_game]
 

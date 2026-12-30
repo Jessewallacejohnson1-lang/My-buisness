@@ -1,6 +1,6 @@
 # ADR-022 — Every place with a website is watched, approved in one batch
 
-**Status:** Accepted
+**Status:** Accepted; [ADR-024](ADR-024-the-hunt-may-watch-a-page.md) lets the Hunt add a page without the batch.
 **Date:** 2026-10-15
 **Decided by:** Jesse, 2026-10-13 to 2026-10-15, in the watch-every-place plan (BP app
 `docs/plans/watch-every-place`, SPEC and ticket 06).
