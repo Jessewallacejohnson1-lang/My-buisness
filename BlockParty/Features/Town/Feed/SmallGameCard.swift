@@ -184,16 +184,30 @@ struct SmallRow: View {
     let now: Date
     /// Under Today: the when without its day.
     var timeOnly = false
+    /// The game's newest score while the row shows, as its Event page has it: You's Going and the calendar are read once,
+    /// so a live score from them would stand still.
+    @Environment(LiveGames.self) private var live: LiveGames?
+    @State private var holder = "row-" + UUID().uuidString
 
     var body: some View {
-        if let game = item.game {
-            SmallGameCard(item: item, game: game, onShare: share, timeOnly: timeOnly)
+        if let game = newest.game {
+            SmallGameCard(item: newest, game: game, onShare: share, timeOnly: timeOnly)
+                .onAppear { live?.hold(holder, [item]) }
+                .onChange(of: item) { _, item in live?.hold(holder, [item]) }
+                .onDisappear { live?.hold(holder, []) }
         } else {
             SmallEventCard(item: item, now: now, onShare: share, timeOnly: timeOnly)
         }
     }
 
-    private func share() { ShareCenter.shared.present(.event(item)) }
+    private var newest: FeedCardItem {
+        guard let game = live?.game(item) else { return item }
+        var item = item
+        item.game = game
+        return item
+    }
+
+    private func share() { ShareCenter.shared.present(.event(newest)) }
 }
 
 /// The 56 pt square: the split card's two colours either side of its white line, each team's logo bare on its side.

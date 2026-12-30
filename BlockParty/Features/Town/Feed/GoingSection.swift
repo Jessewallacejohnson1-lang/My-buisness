@@ -54,7 +54,7 @@ private struct GoingTitle: View {
     }
 }
 
-/// Every Event you're Going to in the You tab's three weeks, not over, soonest first, as small cards. Its top is
+/// Every Event you're Going to in the You tab's three weeks, not over, soonest first, each a `SmallRow`. Its top is
 /// Liked's: the back chevron and the title in the middle.
 struct GoingPage: View {
     let model: YouModel
