@@ -214,6 +214,8 @@ struct OnboardingContactBubbles: View {
         .padding(.horizontal, BubbleMetric.side)
         .padding(.top, BubbleMetric.wordsTop)
         .allowsHitTesting(false)
+        // Read first, though the bubbles are drawn under them.
+        .accessibilitySortPriority(1)
     }
 
     private var note: some View {
