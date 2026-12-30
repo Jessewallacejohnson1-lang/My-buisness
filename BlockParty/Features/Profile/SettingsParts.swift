@@ -153,6 +153,8 @@ struct SettingsRow: View {
     let icon: SettingsIcon
     let title: String
     var subtitle: String? = nil
+    /// What it's set to, in grey before the chevron.
+    var value: String? = nil
     var accessory: SettingsAccessory = .chevron
     var action: (() -> Void)? = nil
 
@@ -166,7 +168,16 @@ struct SettingsRow: View {
     }
 
     private var label: some View {
-        SettingsLabel(icon: icon, title: title, subtitle: subtitle) { accessory.view }
+        SettingsLabel(icon: icon, title: title, subtitle: subtitle) {
+            if let value {
+                Text(value)
+                    .font(.sans(17))
+                    .monospacedDigit()
+                    .foregroundStyle(Hue.inkSecondary)
+                    .accessibilityHidden(true)      // the row's own value says it
+            }
+            accessory.view
+        }
     }
 }
 

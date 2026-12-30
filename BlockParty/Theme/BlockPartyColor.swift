@@ -435,6 +435,7 @@ nonisolated enum Hue {
     static let settingsPurple  = Color(uiColor: .systemPurple)
     static let settingsIndigo  = Color(uiColor: .systemIndigo)
     static let settingsTeal    = Color(uiColor: .systemTeal)
+    static let settingsPink    = Color(uiColor: .systemPink)
     /// About BlockParty.'s square: the logo's black in both appearances, so its white symbol always shows.
     static let settingsInk     = Color(hex: 0x111111)
     static let settingsGlyph   = Color(hex: 0xFFFFFF)

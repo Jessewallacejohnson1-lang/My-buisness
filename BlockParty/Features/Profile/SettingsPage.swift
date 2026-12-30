@@ -44,10 +44,17 @@ struct SettingsPage: View {
     @State private var revealed = false
     /// Edit profile, from the top card (BP app backlog 92).
     @State private var editingFromSettings = false
+    /// Your Interests, from their row (BP app settings-appearance 01).
+    @State private var showInterests = LaunchFlags.has(.profileInterests)
     @State private var showAbout = false
     @State private var showModeration = LaunchFlags.has(.profileModeration)
     @State private var confirmSignOut = false
     @State private var confirmDelete = false
+    /// Remove business (BP app business-accounts 33): its question, a call out, and a count of failures, each of which
+    /// shakes the row.
+    @State private var confirmRemove = false
+    @State private var removing = false
+    @State private var removeFailures = 0
     /// The Phone and Code steps, changing your number or adding one (onboarding 17).
     @State private var changing: PhoneForm?
 
@@ -63,6 +70,9 @@ struct SettingsPage: View {
 
     /// Your Place, while you're switched to it.
     private var place: PostingAs? { owner.pageAs }
+    /// The Place or page you are switched to, for Remove business: also one Search has no page for, which You shows
+    /// as your Profile, so its owner is never left with no way to let go.
+    private var placeYouRun: PostingAs? { owner.actingAs }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -97,11 +107,25 @@ struct SettingsPage: View {
                         if AuthStore.shared.hasAccount {
                             VStack(spacing: 2) {
                                 SettingsCard {
+                                    if let placeYouRun {
+                                        SettingsRow(icon: SettingsIcon(symbol: "storefront.fill", tint: Hue.settingsGrey),
+                                                    title: Self.removeWords(placeYouRun.kind), accessory: .none) { confirmRemove = true }
+                                            .turnBackShake(failures: removeFailures, shakes: !reduceMotion)
+                                        SettingsDivider()
+                                    }
                                     SettingsRow(icon: SettingsIcon(symbol: "rectangle.portrait.and.arrow.right", tint: Hue.settingsRed),
                                                 title: "Log out", accessory: .none) { confirmSignOut = true }
                                 }
-                                .opacity(model.deletingAccount ? 0.45 : 1)
+                                .opacity(model.deletingAccount || removing ? 0.45 : 1)
                                 deleteAccountButton
+                                // Where and as Delete account's own failure line shows.
+                                if removeFailures > 0, !removing {
+                                    Text(Self.removeFailedLine)
+                                        .font(.sans(13))
+                                        .foregroundStyle(Hue.inkSecondary)
+                                        .multilineTextAlignment(.center)
+                                        .padding(.horizontal, 6)
+                                }
                                 if model.deleteFailed {
                                     Text(ProfileModel.deleteFailedLine)
                                         .font(.sans(13))
@@ -130,12 +154,13 @@ struct SettingsPage: View {
                 PageBar(title: "Settings", ground: Hue.settingsGround) { closeSettings() }
             }
         }
-        // While a delete runs nothing here takes a tap, so its answer can't go unseen.
-        .disabled(model.deletingAccount)
+        // While a delete or a remove runs nothing here takes a tap, so its answer can't go unseen.
+        .disabled(model.deletingAccount || removing)
         .onDisappear { model.deleteFailed = false }
         .background(Hue.settingsGround.ignoresSafeArea())
         // Edit profile, from Settings' top card: its own sheet, as the Profile's sits under this page.
         .sheet(isPresented: $editingFromSettings) { EditProfileView(model: model) }
+        .sheet(isPresented: $showInterests) { InterestsSheet(model: model) }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showAbout) {
             AboutBlockPartySheet()
@@ -166,6 +191,33 @@ struct SettingsPage: View {
             // Switched, the business's name tops this page: say its page isn't what goes (Jesse, 2026-12-28).
             Text(Self.deleteLine(place: place != nil))
         }
+        // Delete account's box, for its Cancel (Jesse's yes to the mock, 2026-12-28).
+        .alert("Remove \(placeYouRun?.name ?? "")?", isPresented: $confirmRemove) {
+            Button(Self.removeWords(placeYouRun?.kind), role: .destructive) { Task { await remove() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You won't run its page anymore. The page stays in BlockParty.")
+        }
+    }
+
+    /// Lets go of your Place and lands on your own Profile, still signed in. A failure keeps the Place and says so.
+    private func remove() async {
+        removing = true
+        defer { removing = false }
+        do {
+            try await owner.cancel()
+            closeSettings()
+        } catch {
+            removeFailures += 1
+            Haptics.error()
+            AccessibilityNotification.Announcement(Self.removeFailedLine).post()
+        }
+    }
+
+    static let removeFailedLine = "Couldn't remove it. Try again."
+
+    static func removeWords(_ kind: PostingAs.Kind?) -> String {
+        kind == .page ? "Remove organization" : "Remove business"
     }
 
     /// An account made with Apple asks Apple's own sheet once more at Delete, for a fresh code (BP app onboarding 59).
@@ -228,7 +280,7 @@ struct SettingsPage: View {
         }
     }
 
-    /// Notifications, your Calendar's switch and Privacy.
+    /// Notifications, Appearance, Interests, your Calendar's switch and Privacy.
     private var preferences: some View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsTitle("Preferences")
@@ -241,6 +293,21 @@ struct SettingsPage: View {
                 } else {
                     SettingsRow(icon: bell, title: "Notifications",
                                 action: { Task { if await Push.notAsked() { await Push.ask() } else { openSystemSettings() } } })
+                }
+                // Yours, not your Place's: both leave while you're switched to it (settings-appearance 01).
+                if place == nil {
+                    SettingsDivider()
+                    NavigationLink(value: AppearanceRoute()) {
+                        SettingsLabel(icon: SettingsIcon(symbol: "paintpalette.fill", tint: Hue.settingsPink), title: "Appearance") {
+                            SettingsAccessory.chevron.view
+                        }
+                    }
+                    .buttonStyle(.press(.row))
+                    SettingsDivider()
+                    let count = Interests.count(model.interestIds)
+                    SettingsRow(icon: SettingsIcon(symbol: "star.fill", tint: Hue.settingsIndigo), title: "Interests",
+                                value: count == 0 ? nil : "\(count)", action: { showInterests = true })
+                        .accessibilityValue(count == 0 ? "" : "\(count) chosen")
                 }
                 SettingsDivider()
                 // Your Going in your iPhone Calendar (ticket 05): Apple's switch, on while iOS is asked; a refusal
