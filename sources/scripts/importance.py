@@ -153,6 +153,8 @@ def news_todo(db, now):
                      f"&status=eq.published&importance=is.null&category=in.({','.join(sorted(write_judged.NEWS_CATEGORIES))})&published_at=gte.{since}&order=id")
     line = lambda r: {"id": r["id"], "title": r["title"], "host": r.get("source_name") or "",
                       "about": " ".join((r.get("blurb") or "").split())[:300], "category": r["category"],
+                      # A deal with an end is no ad that is true on any day (Jesse, 2026-12-29).
+                      **({"ends": str(last)} if (last := write_judged.news_last_day(r)) else {}),
                       **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {})}
     # Area news waiting unseen for its level (area-news 02): its line names its town, and the brief rates it for here.
     week = quote((now - timedelta(days=AREA_DAYS)).isoformat())
@@ -541,7 +543,7 @@ def selftest():
         now = datetime(2026, 11, 29, 8, 0, tzinfo=write_judged.LOCAL)
         area = lambda i, town: {k: v for k, v in item(i, None, town=town, source_name="WJON").items() if k != "published_at"}
         db = FakeDb(answers={"board_items?": lambda m, path, b: [area("costco", "St. Cloud"), area("cafe", "Foley"), area("wait", "Rice")]
-                             if "status=eq.staging" in path else [item("snow", "2026-11-29T06:00:00-06:00"), item("gone", "2026-11-10T06:00:00-06:00")]})
+                             if "status=eq.staging" in path else [item("snow", "2026-11-29T06:00:00-06:00", ends_on="2026-11-30"), item("gone", "2026-11-10T06:00:00-06:00")]})
         r = Run(Path(tmp), date(2026, 11, 29), db)
         prepare(r, now)
         laid = news_given(r.folder)
@@ -551,6 +553,7 @@ def selftest():
            f"only News still showing and with no level is laid out, then the Area news waiting unseen: {laid}")
         ok([(n.get("town"), "city" in n) for n in laid] == [(None, True), ("St. Cloud", False), ("Foley", False), ("Rice", False)],
            f"an Area news's line names its town: {laid}")
+        ok([n.get("ends") for n in laid] == ["2026-11-30", None, None, None], f"a News with a last day says it: {laid}")
         ok((r.folder / "importance/news-batch-1.txt").exists(), "News has batches of its own")
         calls = len(db.calls)
         prepare(r, now, events=False)
