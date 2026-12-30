@@ -32,6 +32,9 @@ enum ContactBubbles {
     /// stretches the places up and down with it; a shorter one draws the bubbles and the telephone smaller too.
     static let top: CGFloat = 98
     static let foot: CGFloat = 190
+    /// The line under the title ends 202 pt down; a name is 19 pt under its bubble.
+    static let wordsEnd: CGFloat = 202
+    static let name: CGFloat = 19
     /// The telephone, 120 x 200 pt, its middle 462 pt down.
     static let art = CGSize(width: 120, height: 200)
     static let artMiddle: CGFloat = 462
@@ -47,32 +50,41 @@ enum ContactBubbles {
         (147.8, 567.2, 38), (292.5, 357, 36), (193.5, 362.3, 30), (88.2, 607.2, 30),
     ]
 
-    private static func stretch(_ screen: CGSize) -> CGFloat { (screen.height - top - foot) / (design.height - top - foot) }
+    /// Where the bubbles' room starts and how far it is stretched. A taller phone stretches it from the top. A shorter
+    /// one (the iPhone SE) shrinks it from under the words, which keep their size, and leaves the lowest name its line:
+    /// no bubble under the words, no name in the grey line.
+    private static func room(_ screen: CGSize) -> (top: CGFloat, stretch: CGFloat) {
+        let from = screen.height < design.height ? wordsEnd : top
+        let kept = screen.height < design.height ? foot + name : foot
+        return (from, (screen.height - from - kept) / (design.height - from - kept))
+    }
 
     /// A bubble's disc on a screen of `screen`.
     static func frame(_ spot: Spot, in screen: CGSize) -> CGRect {
-        let side = spot.size * min(1, stretch(screen))
+        let room = room(screen)
+        let side = spot.size * min(1, room.stretch)
         let x = screen.width / 2 + (spot.x - design.width / 2) * screen.width / design.width
-        let y = top + (spot.y - top) * stretch(screen)
+        let y = room.top + (spot.y - room.top) * room.stretch
         return CGRect(x: x - side / 2, y: y - side / 2, width: side, height: side)
     }
 
     static func telephone(in screen: CGSize) -> CGRect {
-        let scale = min(1, stretch(screen))
+        let room = room(screen)
+        let scale = min(1, room.stretch)
         let size = CGSize(width: art.width * scale, height: art.height * scale)
-        return CGRect(x: (screen.width - size.width) / 2, y: top + (artMiddle - top) * stretch(screen) - size.height / 2,
+        return CGRect(x: (screen.width - size.width) / 2,
+                      y: room.top + (artMiddle - room.top) * room.stretch - size.height / 2,
                       width: size.width, height: size.height)
     }
 
     /// Neighbours you could still add first, so they have the large spots; then the contacts to invite, a photo first,
-    /// then A to Z; one for each spot at most.
+    /// then A to Z; one for each spot at most. `invite` comes A to Z (`ContactCodes.invite`), and this runs on every
+    /// frame of a drag, so it sorts nothing.
     static func pick(onApp: [Neighbor], invite: [PhoneContact]) -> [Bubble] {
         let here = onApp.filter { $0.relation == .stranger }
             .map { Bubble(id: $0.id, name: $0.displayName, first: $0.firstName, neighbor: $0) }
-        let rest = invite.sorted {
-            if ($0.thumbnail != nil) != ($1.thumbnail != nil) { return $0.thumbnail != nil }
-            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-        }.map { Bubble(id: $0.id, name: $0.name, first: $0.first, contact: $0) }
+        let rest = (invite.filter { $0.thumbnail != nil } + invite.filter { $0.thumbnail == nil }).prefix(spots.count)
+            .map { Bubble(id: $0.id, name: $0.name, first: $0.first, contact: $0) }
         return Array((here + rest).prefix(spots.count))
     }
 
@@ -91,6 +103,8 @@ private enum BubbleMetric {
     /// The grey line ends 147 pt over the bottom edge, 19 over Next, 24 pt in.
     static let noteFoot: CGFloat = 147
     static let noteSide: CGFloat = 24
+    /// Its lines break as the mock's two even ones: after "Only".
+    static let noteWide: CGFloat = 228
     /// The crescent: a disc 2 pt larger under the bubble, 2.5 pt left and 3 down; the light round a bubble.
     static let rimOut: CGFloat = 2
     static let rimShift = CGSize(width: -2.5, height: 3)
@@ -142,8 +156,12 @@ struct OnboardingContactBubbles: View {
     ])], lead: TypedScript.lead)
 
     private var bubbles: [ContactBubbles.Bubble] {
-        guard case .ready(let onApp, let invite) = model.state else { return [] }
-        return ContactBubbles.pick(onApp: onApp, invite: invite)
+        switch model.state {
+        case .ready(let onApp, let invite): ContactBubbles.pick(onApp: onApp, invite: invite)
+        // The check failed: an invite never needed the server, so the phone's own contacts still show.
+        case .failed: ContactBubbles.pick(onApp: [], invite: model.invitable)
+        case .asking, .off: []
+        }
     }
 
     var body: some View {
@@ -205,6 +223,9 @@ struct OnboardingContactBubbles: View {
                 .font(.apple(16))
                 .foregroundStyle(Hue.deepOffWords)
                 .typedRest(typed)
+                // Nobody to tap (contacts off, or none with a number): the line would ask for nothing.
+                .opacity(model.state != .asking && bubbles.isEmpty ? 0 : 1)
+                .accessibilityHidden(model.state != .asking && bubbles.isEmpty)
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
@@ -226,6 +247,8 @@ struct OnboardingContactBubbles: View {
             .fixedSize(horizontal: false, vertical: true)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .typedRest(typed)
+            // Two even lines, as the mock's balanced wrap.
+            .frame(maxWidth: BubbleMetric.noteWide)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .padding(.horizontal, BubbleMetric.noteSide)
             .padding(.bottom, BubbleMetric.noteFoot)

@@ -141,6 +141,9 @@ final class ContactsMatch {
     }
 
     private(set) var state = State.asking
+    /// The phone's contacts to invite, whatever the check answers: an invite never needed the server, so onboarding's
+    /// bubbles show them when the check fails (BP app onboarding 52).
+    private(set) var invitable: [PhoneContact] = []
     /// Checked once a visit: back from a neighbour's page, the list stays as it was and no check
     /// is spent (the review: five profiles opened used up the day's five).
     private var started = false
@@ -177,6 +180,7 @@ final class ContactsMatch {
         let sorted = contacts.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         // The faces row's contacts first: the row trusts today's kept match (friends 22).
         let send = FriendsFacesPick.send(sorted)
+        invitable = ContactCodes.invite(sorted, matched: [])
         let ready = { (found: [(code: String, neighbor: Neighbor)]) in
             State.ready(onApp: found.map(\.neighbor), invite: ContactCodes.invite(sorted, matched: Set(found.map(\.code))))
         }

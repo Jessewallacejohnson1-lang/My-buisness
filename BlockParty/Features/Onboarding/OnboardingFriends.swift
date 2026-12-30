@@ -230,7 +230,7 @@ struct OnboardingContactsList: View {
         .rise(shown, delay: 0.12 + 0.03 * Double(min(index, 11)), by: 8, duration: 0.32)
         .accessibilityLabel(person.displayName)
         .accessibilityValue(on ? "Picked" : "Not picked")
-        .accessibilityHint("Sends a friend request when you tap the button below")
+        .accessibilityHint("Sends a friend request when you close this list and go on")
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("contact-row")
     }

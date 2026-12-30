@@ -21,7 +21,8 @@ final class ContactBubblesTests: XCTestCase {
     /// Neighbours you could still add come first, so they have the large spots; then contacts with a photo, then the
     /// rest A to Z; nine bubbles at most.
     func testNeighboursFirstThenPhotosThenAToZ() {
-        let invite = [contact("Abe"), contact("Cy", photo: true), contact("Bea", photo: true), contact("Dot")]
+        // A to Z, as `ContactCodes.invite` hands them over.
+        let invite = [contact("Abe"), contact("Bea", photo: true), contact("Cy", photo: true), contact("Dot")]
         let picked = ContactBubbles.pick(onApp: [neighbor("Sam", .friends), neighbor("Maya Larson"), neighbor("Heidi", .sent)],
                                          invite: invite)
         XCTAssertEqual(picked.map(\.name), ["Maya Larson", "Bea", "Cy", "Abe", "Dot"])
@@ -62,13 +63,27 @@ final class ContactBubblesTests: XCTestCase {
         XCTAssertEqual(ticks, 1)
     }
 
-    /// Every spot is on the screen and clear of the telephone in the middle, on Jesse's phone and on a small one.
+    /// The check failed (no connection, nothing kept): the phone's own contacts still have their bubbles to invite.
+    func testAFailedCheckStillHasTheInvites() async {
+        let model = ContactsMatch(match: { _, _ in throw URLError(.notConnectedToInternet) }, kept: { nil })
+        await model.show([PhoneContact(id: "c:Cy", name: "Cy", phone: "555", thumbnail: nil, phoneCodes: ["cy"]),
+                          PhoneContact(id: "c:Abe", name: "Abe", phone: "556", thumbnail: nil, phoneCodes: ["abe"]),
+                          PhoneContact(id: "c:Mail", name: "Mail only", phone: nil, thumbnail: nil, emailCodes: ["m"])])
+        XCTAssertEqual(model.state, .failed)
+        XCTAssertEqual(ContactBubbles.pick(onApp: [], invite: model.invitable).map(\.name), ["Abe", "Cy"])
+    }
+
+    /// Every spot is on the screen and clear of the telephone in the middle, of the words over it and, with its name,
+    /// of the grey line under it: on Jesse's phone, a small one (the iPhone SE) and a large one.
     func testTheSpotsClearTheTelephone() {
         for size in [CGSize(width: 402, height: 874), CGSize(width: 375, height: 667), CGSize(width: 440, height: 956)] {
             let phone = ContactBubbles.telephone(in: size)
             for (index, spot) in ContactBubbles.spots.enumerated() {
                 let frame = ContactBubbles.frame(spot, in: size)
                 XCTAssertTrue(CGRect(origin: .zero, size: size).contains(frame), "spot \(index) at \(size)")
+                XCTAssertGreaterThanOrEqual(frame.minY, ContactBubbles.wordsEnd, "spot \(index) under the words at \(size)")
+                XCTAssertLessThanOrEqual(frame.maxY + ContactBubbles.name, size.height - ContactBubbles.foot,
+                                         "spot \(index)'s name over the grey line at \(size)")
                 // Partiful's small bubble sits over its telephone's top corner; none covers the middle of ours.
                 XCTAssertFalse(frame.intersects(phone.insetBy(dx: phone.width * 0.3, dy: phone.height * 0.2)),
                                "spot \(index) at \(size)")
