@@ -233,6 +233,9 @@ private struct FollowsSwipe: ViewModifier {
 private struct SwipesBack: ViewModifier {
     let swipe: StepSwipe
     let back: () -> (() -> Void)?
+    /// What had the keyboard as the swipe began, which takes it back if the step stays: the keyboard goes as the
+    /// swipe starts, as a cover's does, not after the step has slid out from over it (night run, 2026-12-30).
+    @State private var typing = Typing()
 
     func body(content: Content) -> some View {
         content.background {
@@ -243,14 +246,15 @@ private struct SwipesBack: ViewModifier {
     private func follow(_ pan: UIScreenEdgePanGestureRecognizer, _ view: UIView) {
         switch pan.state {
         case .began:
+            typing.view = view.typing
+            typing.view?.resignFirstResponder()
             swipe.on = true
             swipe.move(pan.out)
         case .changed:
             swipe.move(pan.out)
         case .ended:
             if pan.leaves(view), let back = back() {
-                // The keyboard goes with the step, as its arrow or X sends it.
-                view.typing?.resignFirstResponder()
+                typing.view = nil
                 back()
             } else {
                 stay()
@@ -266,7 +270,14 @@ private struct SwipesBack: ViewModifier {
 
     private func stay() {
         withAnimation(Motion.smooth) { swipe.move(0) }
+        typing.view?.becomeFirstResponder()
+        typing.view = nil
     }
+}
+
+/// Held across a swipe, not drawn.
+private final class Typing {
+    weak var view: UIView?
 }
 
 // MARK: - On a view
