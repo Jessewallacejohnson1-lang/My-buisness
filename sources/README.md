@@ -364,6 +364,11 @@ rewrite a rule's line when Jesse changes it.
   Event whatever its titles (`one_facebook_event`). Two levels of one meet stay two cards, each saying its level
   (`read_events.bound_meet_title`). A close call shows both until the morning review settles it, never
   hidden (BP app loopholes 11).
+- 2026-12-30 — **An Event's own host takes it over from a paper's list** (Jesse, "yes to all"; the School of Theology's
+  talk of Jan 15 stood under the diocese's paper, which has no page, so its page showed no host). Once the host's own
+  calendar lists it, at a place that is the host's, the Event takes that host's name, link and id
+  (`write_judged.host_listing`, `take_over`); the paper's listing stays its Mention. Never a game, and never over
+  another official listing.
 - 2026-11-06 — A host's read that gives no time leaves its Event's time alone (Jesse: "yes i agree"): a Mention
   only (`write_judged.plan`). A listing with its own id still updates when it drops its time.
 - 2026-12-21 — **The host's newest post wins over its own listing** when the post comes from the host and names the

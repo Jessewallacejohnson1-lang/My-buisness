@@ -353,7 +353,7 @@ venues: ["Sexton Arena", "Clemens Stadium", "Warner Palaestra", "Warner Palaestr
   "Alcuin Library", "Learning Commons", "Alcuin Learning Commons", "Saint John's Abbey Arboretum",
   "Outdoor U", "Haws Field", "Stephen B. Humphrey Theater", "New Science Center", "Alice R. Rogers and Target Gallery",
   "Alice R. Rogers and Target Galleries", "SBH Auditorium", "Stephen B. Humphrey Auditorium", "Radio Towers",
-  "Gertken Organ Studio"]
+  "Gertken Organ Studio", "Emmaus Hall"]
 sources:
   - url: https://www.csbsju.edu/outdooru/events/
     kind: website
@@ -370,6 +370,7 @@ venue_at:
   "alcuin librar": [45.58129, -94.39178]
   "learning commons": [45.58129, -94.39178]
   "Sexton Arena": [45.58373, -94.39257]
+  "Emmaus Hall": [45.5786, -94.39502]
   "sexton arena": [45.58373, -94.39257]
   "New Science Center (Outdoor U)": [45.58147, -94.38988]
   "new science center": [45.58147, -94.38988]
