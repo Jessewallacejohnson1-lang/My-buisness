@@ -105,9 +105,9 @@ final class SmallGameSeatTests: XCTestCase {
     private func own(_ side: Int) -> Path { SplitSide(side: side, line: SmallGameMetric.line).path(in: square) }
 
     func testEveryShapeStaysOnItsOwnColour() {
-        // From a tall crest to Sauk Rapids-Rice's wordmark (3.5 wide) and past it.
+        // Past both ends of the live files' shapes (0.6 to 5.4 wide, 228 files, 2026-12-30).
         for side in 0..<2 {
-            for aspect in stride(from: CGFloat(0.4), through: 5, by: 0.1) {
+            for aspect in stride(from: CGFloat(0.4), through: 6, by: 0.1) {
                 let seat = SmallGameMetric.seat(CGSize(width: aspect * 100, height: 100), side: side)
                 let inside = seat.insetBy(dx: hair, dy: hair)
                 for corner in [CGPoint(x: inside.minX, y: inside.minY), CGPoint(x: inside.maxX, y: inside.minY),
@@ -141,7 +141,7 @@ final class SmallGameSeatTests: XCTestCase {
 
     func testTheGoingTagCoversNoLogo() {
         let tagTop = SmallGameMetric.picture - (SmallCardMetric.tagHeight - SmallCardMetric.tagDrop)
-        for aspect in stride(from: CGFloat(0.4), through: 5, by: 0.1) {
+        for aspect in stride(from: CGFloat(0.4), through: 6, by: 0.1) {
             XCTAssertLessThanOrEqual(SmallGameMetric.seat(CGSize(width: aspect, height: 1), side: 1).maxY, tagTop + hair)
         }
     }
