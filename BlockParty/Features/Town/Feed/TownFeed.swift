@@ -135,7 +135,7 @@ final class TownFeed {
     /// Every game's newest score: the feed holds its games there while it's on screen, and its cards
     /// carry what it says (codebase-health-2 08). nil in tests that don't need it.
     private let live: LiveGames?
-    /// Past the ranked list, the mix (town-feed 92): the later Events, and each round's order given the round, the
+    /// Past the ranked list, the mix (town-feed 92): the later Events and ads, and each round's order given the round, the
     /// Events this phone holds (the list's in its order, then the later ones) and the last ones the column showed.
     private let readLater: () async throws -> [TownFeedEntry]
     private let readMore: (Int, [String], [String]) async throws -> [TownMoreRow]
@@ -300,9 +300,10 @@ final class TownFeed {
 
     // MARK: The mix (town-feed 92)
 
-    /// The Events of the next 30 days not yet at their show-from day, read once the ranked list's end comes near.
+    /// The Events of the next 30 days not yet at their show-from day, and the ads of places you don't follow
+    /// (town-feed 108), read once the ranked list's end comes near.
     private(set) var later: [TownFeedEntry] = []
-    /// Each round of the mix, in `get_town_more`'s order: Events the list or `later` holds.
+    /// Each round of the mix, in `get_town_more`'s order: Events the list or `later` holds, and `later`'s ads.
     private(set) var rounds: [[TownMoreRow]] = []
     /// A round on its way: the column ends in a card's skeleton.
     private(set) var loadingMore = false
@@ -323,22 +324,31 @@ final class TownFeed {
         guard !ranked.isEmpty else { return [] }
         let items = mix(ranked)
         if !rounds.isEmpty {
-            var drew = false
-            if case .again(_, let round)? = items.last { drew = round == rounds.count - 1 }
-            lastRoundBlank = !drew
+            switch items.last {
+            case .again(_, let round)?, .ad(_, let round)?: lastRoundBlank = round != rounds.count - 1
+            default: lastRoundBlank = true
+            }
         }
         return [.caughtUp] + items
     }
 
-    /// The mix's cards, round after round in `get_town_more`'s order, from `list` and the later Events: never one that
+    /// The mix's cards, round after round in `get_town_more`'s order, from `list`, the later Events and the ads: never one that
     /// has left or you hid or muted, or with `all` every one the phone holds, as `bigFrom` counts them.
     func mix(_ list: [TownFeedEntry], all: Bool = false) -> [TownFeedItem] {
         let at = holding ? heldClock : clock
-        let cards = Dictionary((list + later.filter { all || $0.leavesAt > at }).compactMap(\.card)
-                                   .filter { all || !hides.isHidden($0) }.map { ($0.id, $0) },
+        let on = later.filter { all || $0.leavesAt > at }
+        let cards = Dictionary((list + on).compactMap(\.card).filter { all || !hides.isHidden($0) }.map { ($0.id, $0) },
                                uniquingKeysWith: { first, _ in first })
+        let ads = Dictionary(on.compactMap(\.news).filter { all || !hides.isHidden(id: $0.id, host: $0.place) }
+                                 .map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return rounds.enumerated().flatMap { round, rows in
-            rows.filter { $0.kind == .again }.compactMap { row in cards[row.id].map { TownFeedItem.again($0, round: round) } }
+            rows.compactMap { row -> TownFeedItem? in
+                switch row.kind {
+                case .again: cards[row.id].map { .again($0, round: round) }
+                case .news: ads[row.id].map { .ad($0, round: round) }
+                case .unknown: nil
+                }
+            }
         }
     }
 
@@ -359,17 +369,18 @@ final class TownFeed {
         let mine = moreRead, round = rounds.count
         do {
             let newLater = round == 0 ? try await readLater() : later
-            // What the phone holds: the list's Events in its order (no News, no posts), then the later ones. What the
-            // column showed last: the list's before the first round, then the round before's; `get_town_more` keeps
-            // the tail it needs.
-            let listed = shown.compactMap(\.card).map(\.id)
-            let inList = Set(listed)
-            let held = listed + newLater.compactMap(\.card).map(\.id).filter { !inList.contains($0) }
+            // What the phone holds: the list's Events in its order (no News, no posts), then the later ones and the ads,
+            // never one the list still shows. What the column showed last: the list's Events before the first round,
+            // then the round before's; `get_town_more` keeps the tail it needs.
+            let ranked = shown
+            let listed = ranked.compactMap(\.card).map(\.id)
+            let inList = Set(ranked.map(\.id))
+            let held = listed + newLater.map(\.id).filter { !inList.contains($0) }
             let last = rounds.last.map { $0.filter { $0.kind == .again }.map(\.id) } ?? listed
             let rows = try await readMore(round, held, last)
             guard mine == moreRead else { return }
             if round == 0 {
-                actions?.read(newLater.compactMap(\.card))
+                readActions(newLater)
                 later = newLater
             }
             rounds.append(rows)

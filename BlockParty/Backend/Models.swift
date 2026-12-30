@@ -681,9 +681,9 @@ nonisolated enum TownFeedLine: Hashable {
 }
 
 /// One line of a round of the mix past the Town feed's line (`get_town_more`, town-feed 92): an Event the phone
-/// holds, the list's or a later one, again. An unknown kind is never drawn.
+/// holds, the list's or a later one, again, or a later ad (`news`, town-feed 108). An unknown kind is never drawn.
 nonisolated struct TownMoreRow: Decodable, Hashable, Sendable {
-    enum Kind: String, Decodable, Sendable { case again, unknown }
+    enum Kind: String, Decodable, Sendable { case again, news, unknown }
     let kind: Kind
     let id: String
 }
