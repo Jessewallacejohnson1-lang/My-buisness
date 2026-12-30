@@ -115,15 +115,15 @@ struct SettingsPage: View {
                                                 title: "Log out", accessory: .none) { confirmSignOut = true }
                                 }
                                 .opacity(model.deletingAccount || removing ? 0.45 : 1)
+                                deleteAccountButton
+                                // Where and as Delete account's own failure line shows.
                                 if removeFailures > 0, !removing {
                                     Text(Self.removeFailedLine)
                                         .font(.sans(13))
                                         .foregroundStyle(Hue.inkSecondary)
                                         .multilineTextAlignment(.center)
                                         .padding(.horizontal, 6)
-                                        .padding(.top, 8)
                                 }
-                                deleteAccountButton
                                 if model.deleteFailed {
                                     Text(ProfileModel.deleteFailedLine)
                                         .font(.sans(13))
