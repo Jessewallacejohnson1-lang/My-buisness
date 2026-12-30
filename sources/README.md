@@ -317,7 +317,9 @@ rewrite a rule's line when Jesse changes it.
   (Jesse, of a scoop of the week's flavour marked weak: "an image of what the news is directly about just like how protrait of
   person works. we need to have the ai use its reasoning"): the person, the product, the dish a post announces run like a
   portrait; examples guide it, not a list to match. Down only for what a neighbour would call wrong at a glance. BP app
-  event-photos 30, `sources/models/photo-judge.md`. For an Event people watch, a fresh look at the photo alone comes first
+  event-photos 30, `sources/models/photo-judge.md`. The same judge sees each photo the app matched to an
+  upcoming Event (a scene, or its place's cover) on that Event, games between two teams aside: two judges saying down
+  keep it off that Event only (`public.event_photo_fit`, BP app event-photos 38). For an Event people watch, a fresh look at the photo alone comes first
   (Jesse, 2026-11-23, of a play's cast reading to schoolchildren: "this photo is wrong"): its people off doing something
   else come down, even in costume. The same host's other play stays up (Jesse, 2026-11-23, "yes" to leaving that rule out).
   BP app event-photos 32, `sources/models/photo-look.md`.

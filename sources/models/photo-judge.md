@@ -56,7 +56,8 @@ for one second, knowing nothing of the Event, took it for.
    than the ones taking part: a college game on a high school tournament (Jesse, 2026-12-29, of a Johnnies game on one: "is the photo
    correct"), the same word meaning two things. A place that lends its gym or rink does not
    make its own team part of the Event. No clash: a school's team at a meet it hosts or travels to, another squad of
-   that team (its varsity on a JV meet), a team that plays in the tournament at another of its games, or a place's own
+   that team (its varsity on a JV meet), a middle school's Event with its own district's high schoolers at the same thing
+   (Jesse, 2026-12-29), a team that plays in the tournament at another of its games, or a place's own
    people at another of the things it runs. When you can't tell who they are, it is no clash.
 6. **The story itself.** Reason it out the way a photo editor would: set the caption beside the story and ask
    whether the photo shows exactly what the Event or post is about, clear at card size. A portrait of the person a
