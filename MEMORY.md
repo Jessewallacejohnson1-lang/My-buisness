@@ -12,9 +12,10 @@ or its `docs/rules/` file and leaves here.
 
 ## How to work with Jesse
 
-- 2026-09-24 — Text-size (Dynamic Type) and dark-mode checks wait until Jesse picks them back
-  up: verify at the default text size, in light mode. Keep `TypographyScalingGuardTests` and
-  the `Hue` tokens so both come back cleanly; their passes wait in `docs/SHIP-CHECKLIST.md`.
+- 2026-09-24 — Text-size (Dynamic Type) checks wait until Jesse picks them back up: verify at the
+  default text size. Keep `TypographyScalingGuardTests` so it comes back cleanly; its pass waits in
+  `docs/SHIP-CHECKLIST.md`. Dark mode came back 2026-12-29 (Settings' Appearance page): check a
+  screen you change in light and in dark.
 - UI specs and prompts give numbers: spring response and damping, ms, scale, hex, pt. Never
   adjectives like "premium feel".
 - 2026-11-03 — **A wrong Event or News comes out without asking** (Jesse, 2026-10-29; its push too,

@@ -7,7 +7,7 @@ nonisolated enum LaunchFlags {
     /// with no line.
     nonisolated enum Flag: String, CaseIterable {
         /// `-appearance system|light|dark` makes the same kept write a tap on the appearance choice would make, through
-        /// the real setter. The app has no appearance switch, so this flag is the only way to set it. Relaunch without
+        /// the real setter, Settings' Appearance page's. Relaunch without
         /// the flag to prove the choice stuck.
         case appearance = "-appearance"
         /// `-appearance-demo` walks the appearance through Dark, Light and System on a timer (1.8 s, 3.4 s and 5 s
