@@ -52,13 +52,13 @@ async function fourThousand() {
 // kept, since a busy machine only ever adds time; what following costs is the two fastest reads apart, in the
 // fastest yardstick.
 // The feed as it was and this one, side by side in one database on a quiet M4 Air (2026-12-30): following 45 cost 3.2
-// yardsticks before (16.25 against 13.03) and 0.2 after (12.75 against 12.57). This story alone, at a load of 6 to 25,
-// read 4.27 and 2.75 on the feed as it was and 2.46, -1.86 and -2.28 on this one: it swings by about 2.5 either way,
-// so no bar between those two holds and it did not fail on the feed as it was. The bar is four times that swing.
-// What it fails on: a feed that asks the check of every followed activity for every Event, as before town-feed 67,
-// reads 449 more (16.3 s a read).
-const FOLLOWING_YARDSTICKS = 10;
-test('following 45 school activities costs the Town feed under 10 yardsticks more than following nothing', async () => {
+// yardsticks before (16.25 against 13.03) and 0.2 after (12.75 against 12.57). This story cannot tell those two
+// apart, and it did not fail on the feed as it was: alone at a load of 6 to 10 it read 4.27 and 2.75 on that feed and
+// 2.46 and -1.86 on this one, and beside a full `npm test` -2.28 and -7.49. The bar is 20: more than twice the
+// widest of those swings. What it fails on: a feed that asks the check of every followed activity for every Event, as
+// before town-feed 67, reads 449 more (16.3 s a read).
+const FOLLOWING_YARDSTICKS = 20;
+test('following 45 school activities costs the Town feed under 20 yardsticks more than following nothing', async () => {
   await fourThousand();
   const read = async (who) => {
     await db.exec(`reset role; set role authenticated; set request.jwt.claim.sub = '${who}'`);
