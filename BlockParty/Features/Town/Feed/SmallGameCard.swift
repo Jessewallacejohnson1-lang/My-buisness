@@ -176,6 +176,26 @@ struct SmallGameCard: View {
     }
 }
 
+/// An Event's row in the Going and Today sections and on their pages: a game with both teams' logos and names, never its
+/// host's logo (Jesse, 2026-12-29: ROCORI vs St. Croix Prep showed St. John's Prep; BP app watch-every-place 83), any
+/// other the small card.
+struct SmallRow: View {
+    let item: FeedCardItem
+    let now: Date
+    /// Under Today: the when without its day.
+    var timeOnly = false
+
+    var body: some View {
+        if let game = item.game {
+            SmallGameCard(item: item, game: game, onShare: share, timeOnly: timeOnly)
+        } else {
+            SmallEventCard(item: item, now: now, onShare: share, timeOnly: timeOnly)
+        }
+    }
+
+    private func share() { ShareCenter.shared.present(.event(item)) }
+}
+
 /// The 56 pt square: the split card's two colours either side of its white line, each team's logo bare on its side.
 struct SmallGamePicture: View {
     let game: Game

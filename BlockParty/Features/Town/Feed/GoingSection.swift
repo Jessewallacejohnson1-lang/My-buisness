@@ -2,7 +2,8 @@
 //  GoingSection.swift
 //  Block Party — "Going ›" at the Town feed's top, under the Event of the day poster (BP app town-feed 87; Jesse,
 //  2026-12-09): your next three Events not over, today's included, soonest first, as small cards with the green
-//  Going tag. "Going ›" opens the Going page, all of them (Jesse at Check-in 1). Nothing Going, no section.
+//  Going tag, a game as the small game card (Jesse, 2026-12-30). "Going ›" opens the Going page, all of them (Jesse at
+//  Check-in 1). Nothing Going, no section.
 //
 //  The list is the You tab's (`get_my_going`, kept in the shell's `YouModel`) with this session's taps laid over it
 //  (`RealLifeActions`), as You's Calendar reads it, so a Join anywhere shows here at once.
@@ -29,7 +30,7 @@ struct GoingSection: View {
             .accessibilityLabel("Going, see all")
             .accessibilityAddTraits(.isHeader)
             ForEach(events) { item in
-                SmallEventCard(item: item, now: now, onShare: { ShareCenter.shared.present(.event(item)) })
+                SmallRow(item: item, now: now)
             }
         }
     }
@@ -85,8 +86,7 @@ struct GoingPage: View {
                             .padding(.top, 72)
                     }
                     ForEach(going ?? []) { item in
-                        SmallEventCard(item: item, now: context.date,
-                                       onShare: { ShareCenter.shared.present(.event(item)) })
+                        SmallRow(item: item, now: context.date)
                     }
                 }
                 .padding(.bottom, 96)
