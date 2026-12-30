@@ -322,7 +322,7 @@ enum TownFixtures {
     /// Bo-Diddley's ad past "You're all caught up" (town-feed 108), as `get_town_feed` sent it on 2026-12-29.
     private static func adRow(now: Date) -> [String: Any] {
         ["id": "ad1", "kind": "news", "source_name": "Bo-Diddley's", "title": "Online pickup ordering open",
-         "description": "Order ahead and skip the line.", "source_url": "https://www.bodiddleys.com/",
+         "description": "Order ahead and skip the line.", "source_url": "https://orders.cake.net/11158111",
          "leaves_at": stamp(now.addingTimeInterval(7 * 86_400)), "created_at": stamp(now.addingTimeInterval(-10 * 3600)),
          "place_picture": ["url": logos + "ChIJxSjlws9ZtFIR91vPZw-Cw2s/logo-09b361dc.webp", "kind": "logo"]]
     }
