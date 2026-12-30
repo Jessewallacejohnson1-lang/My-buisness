@@ -3,8 +3,8 @@
 -- every Event in the Town (4,023) to keep one team's 21, about 0.35 ms each, and no index can answer it. The answer
 -- changes only when an Event or an activity changes, so it is kept in a table and every read looks it up.
 --
--- Adds only: one table, three functions, five triggers, and a new body for team_season. Nothing a neighbour sees
--- changes.
+-- Adds only: one table, four functions (two of them the triggers'), five triggers, and a new body for team_season.
+-- Nothing a neighbour sees changes.
 --
 --   private.activity_events           one row for each activity and each Event that belongs to it, whatever the
 --                                     Event's status: a read keeps its own rules for approved, called off, level

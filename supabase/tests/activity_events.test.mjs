@@ -188,8 +188,9 @@ test('the check reads only the fields whose change works the pairs out again', a
 });
 
 // A Team page's season read 2.2 s on the live database with 4,023 Events (2026-12-30): activity_has_event ran on
-// every one to keep a team's 21. From the kept pairs it reads 0.6 yardsticks here (15.5 ms against 25.6, M4 Air,
-// 2026-12-30); asking every Event again read 8.0 (207.4 ms against 25.8).
+// every one to keep a team's 21. From the kept pairs it reads 0.6 yardsticks here alone (15.5 ms against 25.6, M4
+// Air, 2026-12-30) and 0.7 beside a full `npm test` (49.5 against 66.6); asking every Event again read 8.0 (207.4 ms
+// against 25.8).
 const SEASON_YARDSTICKS = 2;
 
 // The Town as the live database had it: about 4,000 Events, 2,300 of them games between 20 schools with 27
