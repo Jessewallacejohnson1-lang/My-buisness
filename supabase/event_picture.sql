@@ -77,6 +77,9 @@ as $$
                  or ('christmas' = any (s.seasons) and private.christmas_fit(e.title, e.event_date)))
             and not ('girls' = any (s.subjects) and k.gender = 'boys')
             and not ('boys' = any (s.subjects) and k.gender = 'girls')
+            -- Two judges said it shows other people than this Event's (event-photos 38): the next one that fits.
+            and not exists (select 1 from public.event_photo_fit n
+                             where n.event_id = p_event and n.photo_id = s.id and n.verdict = 'down')
           order by s.seasons = '{}', md5(e.id::text || s.id::text)
           limit 1),
         -- A flyer is always whole.
@@ -97,9 +100,15 @@ as $$
         -- A cover brings its place's logo, which a small card shows in its place (town-feed 102), as
         -- private.entry_picture picks it; read here, since the morning's watch role may not run that one.
         -- offset 0 keeps Postgres from pasting place_picture back in, once per use.
+        -- A cover two judges sent down for this Event (event-photos 38) leaves only that logo, else nothing.
         (select case when c.picture->>'kind' = 'photo'
-                     then c.picture || '{"cover": true}'::jsonb
-                          || coalesce(
+                     then (select case when exists (select 1 from public.event_photo_fit n
+                                                      join public.place_photos np on np.id = n.photo_id
+                                                     where n.event_id = p_event and n.verdict = 'down'
+                                                       and np.url = c.picture->>'url')
+                                       then j.logo->'logo'
+                                       else c.picture || '{"cover": true}'::jsonb || j.logo end
+                             from (select coalesce(
                                (select jsonb_build_object('logo', jsonb_build_object('url', l.url, 'kind', 'logo', 'hue', l.hue))
                                   from public.place_photos l
                                  where l.entry_id = c.entry and l.status = 'live' and l.kind = 'logo'
@@ -110,7 +119,7 @@ as $$
                                   from public.places pl
                                  where pl.entry_id = c.entry and pl.search_logo->>'url' is not null
                                  order by pl.name limit 1),
-                               '{}'::jsonb)
+                               '{}'::jsonb) as logo offset 0) j)
                      else c.picture end
            from (select e.place_entry_id as entry, public.place_picture(e.place_entry_id) as picture
                    from public.club_events e where e.id = p_event offset 0) c))
