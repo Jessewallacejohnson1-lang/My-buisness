@@ -643,14 +643,17 @@ struct ChatEventFace: View {
 }
 
 /// A Group in a Group chat's row and bar: its logo or its photo in the Going chat's rounded square, else its initials
-/// circle in the square's place (BP app town-feed 107). nil: the Group isn't read yet, a plain grey circle.
+/// circle in the square's place (BP app town-feed 107). nil: the Group isn't read yet (or never is), so the chat's own
+/// name gives the initials; with no name either, a plain grey circle.
 struct ChatGroupFace: View {
     let group: TownGroup?
+    var name: String? = nil
     var size = ChatMetric.face
 
     var body: some View {
         let scale = size / ChatMetric.face
-        YouGroupPicture(group: group, side: size, logoSide: YouMetric.groupLogo * scale)
+        YouGroupPicture(group: group ?? name.map { TownGroup(id: "", name: $0) }, side: size,
+                        logoSide: YouMetric.groupLogo * scale)
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: ChatMetric.eventFaceCorner * scale, style: .continuous))
             .accessibilityHidden(true)
@@ -668,7 +671,7 @@ struct ChatFace: View {
         if let card = chat.card {
             ChatEventFace(card: card, size: size)
         } else if let club = chat.clubId {
-            ChatGroupFace(group: townGroups?.group(club), size: size)
+            ChatGroupFace(group: townGroups?.group(club), name: chat.name, size: size)
         } else if chat.kind == .direct || chat.others.count < 2 {
             Avatar(avatarUrl: chat.others.first?.avatarUrl, size: size)
         } else {
