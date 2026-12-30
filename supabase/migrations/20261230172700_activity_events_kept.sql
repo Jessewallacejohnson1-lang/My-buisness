@@ -21,12 +21,16 @@
 --   - an Event added, or changed in one of the five fields the check reads (sport, activity_name, team_ids,
 --     activity_team, meet_teams): that Event's pairs. A change to any other field (a score, a photo, a time) runs
 --     nothing.
---   - an activity added, deleted or changed (team_id, name, fielded_by, coop, sort): every activity of the teams the
---     row names, since the check looks at an activity's sisters. Once a statement, not once a row.
+--   - an activity added, deleted or changed (team_id, name, fielded_by, coop, sort, and its stored sport_base and
+--     sport_gender): every activity of the teams the row names, since the check looks at an activity's sisters. Once
+--     a statement, not once a row. The two stored columns change with no other field when a migration remakes
+--     private.sport_base or sport_gender and refreshes the rows (`update public.team_activities set name = name`,
+--     school-feed 06): the check and the fill read them, so that refresh works those teams' pairs out again.
 -- What no trigger sees: a migration that remakes activity_has_event or one of its helpers changes the answer with no
 -- row changed, so it also runs `select private.activity_events_keep();` (tests/activity_events.test.mjs checks every
--- migration after this one). An activity changed in the same instant an Event is added can miss that one pair; the
--- nightly Promise (fast-reads 02) lists it.
+-- migration after this one), after the refresh when it has one. An activity changed in the same instant an Event is
+-- added can miss that one pair; the nightly Promise (fast-reads 02) lists it, and
+-- `select private.activity_events_keep();` puts it right (supabase/README.md, "Which Events are an activity's").
 --
 -- The first fill is the last statement here. The stories load migrations on empty tables, so on the live database
 -- read `select count(*) from private.activity_events` after applying (fast-reads 09).
@@ -112,7 +116,8 @@ execute function private.activity_events_of_event();
 
 -- Once a statement: the teams its rows name, before and after (the school, the team that fields it, its co-op), then
 -- every activity of those teams again, the changed rows' sisters included. An update that changed nothing the check
--- reads (a club's meeting times, a note) names no team and runs nothing.
+-- reads (a club's meeting times, a note) names no team and runs nothing. sport_base and sport_gender are stored
+-- columns: a refresh after their function changed (`set name = name`) changes them and nothing else.
 create function private.activity_events_of_activities() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -122,7 +127,8 @@ begin
     select array_agg(distinct x.team) into teams
     from was w join changed c on c.id = w.id,
          lateral unnest(array[w.team_id, w.fielded_by, w.coop, c.team_id, c.fielded_by, c.coop]) x(team)
-    where (w.team_id, w.name, w.fielded_by, w.coop, w.sort) is distinct from (c.team_id, c.name, c.fielded_by, c.coop, c.sort)
+    where (w.team_id, w.name, w.fielded_by, w.coop, w.sort, w.sport_base, w.sport_gender)
+            is distinct from (c.team_id, c.name, c.fielded_by, c.coop, c.sort, c.sport_base, c.sport_gender)
       and x.team is not null;
   else
     select array_agg(distinct x.team) into teams

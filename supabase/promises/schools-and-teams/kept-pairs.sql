@@ -7,6 +7,12 @@
 -- changes; a pair it lacks is a game missing from a Team page, and a pair the check refuses is a game on the wrong
 -- one. A row is "missing <activity> <Event>" or "extra <activity> <Event>".
 --
+-- A third row, "stale <activity>": the activity's stored sport_base or sport_gender is not what private.sport_base or
+-- private.sport_gender now says of its name. The check and the fill both read the stored columns, so both sides
+-- above would be wrong the same way and list nothing. It means a migration remade one of the two functions and did
+-- not refresh the rows (`update public.team_activities set name = name;`, then
+-- `select private.activity_events_keep();`).
+--
 -- Cheap enough for each night: the check is asked only of likely pairs (private.activity_events_checked: an Event
 -- that names the activity's team), and then of each pair the table holds that was not among them.
 
@@ -28,6 +34,10 @@ from unsure u
 join public.team_activities a on a.id = u.activity_id
 join public.club_events e on e.id = u.event_id
 where public.activity_has_event(a, e) is not true
+union all
+select 'stale ' || a.id
+from public.team_activities a
+where (a.sport_base, a.sport_gender) is distinct from (private.sport_base(a.name), private.sport_gender(a.name))
 
 -- == bad example (2 rows)
 -- A school's boys and girls basketball games, each kept under its own team as it is added. Then the girls game is

@@ -69,7 +69,10 @@ kept right as rows change): read the table from a function that runs as its owne
 `private.activity_events_of(<activities>)` from one that runs as its caller. `tests/activity_events.test.mjs` fails
 when anything but the pairs' own fill names the check. A migration that remakes `activity_has_event`, `sport_base`,
 `sport_gender`, `activity_may_have` or `slash_bases` must contain `select private.activity_events_keep();`: no row
-changes, so no trigger works the pairs out again.
+changes, so no trigger works the pairs out again. One that remakes `sport_base` or `sport_gender` refreshes
+`team_activities`' stored columns first (`update public.team_activities set name = name;`, school-feed 06), then
+runs it: refresh, then keep. The check and the fill read those columns; the nightly Promise
+(`promises/schools-and-teams/kept-pairs.sql`) lists a row left behind as `stale <activity>`.
 
 ## Town feed rules (Jesse)
 

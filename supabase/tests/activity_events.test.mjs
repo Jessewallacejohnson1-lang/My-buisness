@@ -164,6 +164,45 @@ test("a club's new meeting times or note run nothing: the check reads neither", 
   await keeps(meeting, ['kept-high Robotics']);
 });
 
+test('an activity moved to another school leaves the old school\'s Events and gets the new one\'s', async () => {
+  await db.exec(`insert into public.team_activities (team_id, name, kind, sort) values ('kept-high', 'Math Team', 'club', 30)`);
+  const here = await event({ activity_name: 'Math Team', activity_team: 'kept-high' });
+  const there = await event({ activity_name: 'Math Team', activity_team: 'kept-east' });
+  await keeps(here, ['kept-high Math Team']);
+  await keeps(there, []);
+  await db.exec(`update public.team_activities set team_id = 'kept-east' where team_id = 'kept-high' and name = 'Math Team'`);
+  await keeps(here, []);
+  await keeps(there, ['kept-east Math Team']);
+});
+
+// A later migration that changes what a name's sport is: private.sport_base as it was, with wrestling now called
+// grappling. Postgres never works a stored column out again when its function changes, so team_activities' stored
+// sport_base stays 'wrestling' until the rows are refreshed (school_feed.test.mjs, school-feed 06).
+const WRESTLING_IS_GRAPPLING = `
+  do $do$ begin
+    execute replace(pg_get_functiondef('private.sport_base(text)'::regprocedure), 'private.sport_base(', 'private.sport_base_was(');
+  end $do$;
+  create or replace function private.sport_base(p text) returns text language sql immutable set search_path = '' as
+    $$ select replace(private.sport_base_was(p), 'wrestling', 'grappling') $$;`;
+const REFRESH = 'update public.team_activities set name = name';
+const KEEP = 'select private.activity_events_keep()';
+
+for (const [order, steps] of [['the pairs worked out first, then the rows refreshed', [KEEP, REFRESH]],
+                              ['the rows refreshed first, then the pairs worked out', [REFRESH, KEEP]]]) {
+  test(`a migration that changes what a name's sport is leaves the kept pairs right: ${order}`, async () => {
+    const meet = await event({ title: `Grappling, ${order}`, sport: 'Grappling', team_ids: ['kept-east', 'kept-away'] });
+    await keeps(meet, []);
+    await db.exec('begin');
+    try {
+      await db.exec(WRESTLING_IS_GRAPPLING);
+      for (const step of steps) await db.exec(step);
+      await keeps(meet, ['kept-east Wrestling']);
+    } finally {
+      await db.exec('rollback');
+    }
+  });
+}
+
 // What no trigger sees. The upkeep runs when a row changes, so a change to the check itself needs two things by hand.
 test('a migration that remakes the check or one of its helpers also works every pair out again', () => {
   const since = '20261230172700_activity_events_kept.sql';
@@ -234,7 +273,8 @@ test('the check reads only the fields whose change works the pairs out again', a
     where proname = 'activity_has_event' and pronamespace = 'public'::regnamespace`);
   const read = (alias) => [...new Set([...prosrc.matchAll(new RegExp(`\\b[${alias}]\\.(\\w+)`, 'g'))].map((m) => m[1]))].sort();
   // An Event's five (the trigger activity_events_of_changed_event), and an activity's or a sister's
-  // (private.activity_events_of_activities; sport_base and sport_gender are worked out from the name).
+  // (private.activity_events_of_activities; sport_base and sport_gender are stored from the name, and it watches
+  // them too: a refresh after their function changed moves them alone).
   assert.deepEqual(read('e'), ['activity_name', 'activity_team', 'meet_teams', 'sport', 'team_ids'],
     'activity_has_event reads another field of an Event: add it to the trigger activity_events_of_changed_event');
   assert.deepEqual(read('ar'), ['coop', 'fielded_by', 'name', 'sort', 'sport_base', 'sport_gender', 'team_id'],
