@@ -50,6 +50,8 @@ struct EditProfileView: View {
             }
             // Save waits for the two checks' answer (break-it 33): the sheet stays to show it, under the bar.
             .safeAreaInset(edge: .top, spacing: 0) { SaveProblemLine(line: problem) }
+            // The keyboard stops short of the whole box you type in, where iOS clears only its words.
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: LinkMetric.between * 2) }
             .background(Hue.paper.ignoresSafeArea())
             .editSheet("Edit profile", changed: changed, canSave: changed) { try await save() }
         }
@@ -217,7 +219,6 @@ struct EditProfileView: View {
                 out[site] = link
             } else {
                 refused[site, default: 0] += 1
-                linkFocused = site
                 throw EditSheetRefused(reason: site.refusal)
             }
         }
