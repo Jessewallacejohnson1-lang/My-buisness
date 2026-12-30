@@ -194,7 +194,8 @@ struct FeedPostCard: View {
                 // On the photos alone: after the overlays, the ••• and the pill said it too.
                 .accessibilityHint("Opens the photos")
                 .feedCardLikeBurst(likeBurst, reduceMotion: reduceMotion)
-                .overlay(alignment: .topTrailing) { posterPill }
+                // On their own page it opens nothing: the tap goes to the photo.
+                .overlay(alignment: .topTrailing) { posterPill.allowsHitTesting(posterRow?.targetId != postsOf) }
                 .overlay(alignment: .topLeading) { photoMenu }
                 .matchedTransitionSource(id: "photos", in: zoom)
                 .onChange(of: photoPage) { _, page in if (page ?? 0) > 0 { taps?.tapped(post.id, .photo) } }
@@ -470,10 +471,13 @@ struct FeedPostCard: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
                 }
             if folds && fullHeight > shownHeight + 1 {
-                Text("See more")
-                    .font(.sansSemibold(16))
-                    .foregroundStyle(sub)
-                    .accessibilityHidden(true)
+                Button { withAnimation(reduceMotion ? nil : Motion.snappy) { expanded = true } } label: {
+                    Text("See more")
+                        .font(.sansSemibold(16))
+                        .foregroundStyle(sub)
+                }
+                .buttonStyle(.press(.dim))
+                .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -578,6 +582,8 @@ struct PostPhotos: View {
     /// Two fingers lift it where it sits (BP app photo-zoom), as a post's one photo does.
     var zooms = false
     var label = "Photos"
+    /// A finger rests on it: it shades, where a tap does more than open it (New post's Adjust).
+    var held = false
 
     @State private var shown: Set<URL> = []
     /// On glass the dots are white, as over a photo.
@@ -600,6 +606,11 @@ struct PostPhotos: View {
             pager(urls, on: on)
                 .aspectRatio(CGFloat(aspect), contentMode: .fit)
                 .frame(maxWidth: .infinity)
+                .overlay {
+                    Color.black.opacity(held ? FeedMotion.pressDim : 0)
+                        .animation(.easeOut(duration: Press.inSeconds), value: held)
+                        .allowsHitTesting(false)
+                }
                 .overlay(alignment: counterAt) {
                     if counter && urls.count > 1 {
                         PhotoCounter(text: "\(on + 1)/\(urls.count)")

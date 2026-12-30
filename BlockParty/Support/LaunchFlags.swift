@@ -28,7 +28,8 @@ nonisolated enum LaunchFlags {
         /// turned down, Jesse decided it two minutes ago, so the hello pill and the bell say so; `taken`: someone else runs
         /// it, so its page's ••• can report the owner (business-accounts 04); `asked`: no Claim, but an Add your business
         /// request left open for an agent, so You shows it and a second Send is refused (business-accounts 19); `page`: you
-        /// run the sample Organizer page, the Millstream Arts Festival, linked, so Switch and You show it (business-accounts 14).
+        /// run the sample Organizer page, the Millstream Arts Festival, linked, so Switch and You show it (business-accounts 14);
+        /// any other word: a Place's registry id, which you run, linked, such as one with no logo (town-feed 103).
         case claim = "-claim"
         /// `-insights-audience` (with `-claim linked`): Bad Habit Brewing's Insights with 214 followers and a made-up
         /// audience, to see the Audience tab past 100 followers, which no Place has yet (business-accounts 11).
@@ -373,7 +374,7 @@ nonisolated enum LaunchFlags {
         case openPage = "-open-page"
         /// `-open-profile` pushes your Profile over Town (BP app five-tabs 03, you-tab 17), as `-open-tab you` does. Add
         /// `-profile-settings` (Settings), `-profile-bottom` (Settings scrolled to Log out), `-profile-edit`,
-        /// `-profile-edit-interests` or `-profile-moderation`. Under `-town-samples` its Calendar and Agenda show the
+        /// or `-profile-moderation`. Under `-town-samples` its Calendar and Agenda show the
         /// sample plans, your counts show 24 friends and 9 following, the share circle, Edit profile and the round map
         /// beside the picture (no "+ Add bio": the sample run has no account), and a sample neighbour's page shows a bio
         /// ("Dad of two. Coach at the rink in winter."), 12 friends, its sample mutual count, 6 following and the
@@ -423,15 +424,17 @@ nonisolated enum LaunchFlags {
         /// a run with no account or a samples run, so without one there is nothing to scroll to.
         case profileBottom = "-profile-bottom"
         /// `-profile-edit` (with `-open-tab you` or `-open-profile`) opens the Edit profile sheet over your Profile at
-        /// launch. `-profile-adjust` and `-profile-edit-interests` need it.
+        /// launch. `-profile-adjust` needs it.
         case profileEdit = "-profile-edit"
         /// `-profile-adjust photo` (with `-profile-edit`) opens Adjust over Edit profile on a bundled photo
         /// (`millstream-arts-festival.jpg`) as if just picked, since AXe can't reach Apple's picker (BP app backlog
         /// 32).
         case profileAdjust = "-profile-adjust"
-        /// `-profile-edit-interests` (with `-profile-edit`) opens Edit profile's interest picker at launch, so its
-        /// chrome outside onboarding can be screenshotted.
-        case profileEditInterests = "-profile-edit-interests"
+        /// `-profile-interests` (with `-profile-settings`) opens Settings' Interests sheet at launch, so its chrome
+        /// outside onboarding can be screenshotted.
+        case profileInterests = "-profile-interests"
+        /// `-profile-appearance` (with `-profile-settings`) opens Settings' Appearance page over it at launch.
+        case profileAppearance = "-profile-appearance"
         /// `-linkedin-row` (with `-town-samples`) counts the samples' account as a real one for your Profile's Add your
         /// LinkedIn, which the samples' two Business & networking Going offer (BP app onboarding-fixes 08).
         case linkedinRow = "-linkedin-row"
@@ -661,6 +664,11 @@ nonisolated enum LaunchFlags {
         /// Brewing's real id), and its Comments show the box though the sample run has no account, so the box's
         /// words for a Place's post can be shot: "Add a comment for Bad Habit Brewing" (BP app break-it 26).
         case townPostsPlace = "-town-posts-place"
+        /// `-comment-posting` (with `-town-samples`) ends every post's and News's sample comments with one of yours
+        /// still with the check, "Posting…" and faded, tagging #JoeTownNights, so its plain tag can be shot (BP app
+        /// break-it 61). It never answers. The sample News "New Joetown merch" has three comments too, Kim's tagging
+        /// #JoetownMerch, which no post carries.
+        case commentPosting = "-comment-posting"
         /// `-town-neighbor-event` (with `-town-samples`) has the first sample Event posted by a neighbour as themself, Marlene
         /// Ostendorf, as `private.card_host` sends one, so Report's thanks after it shows Block (BP app break-it 60).
         case townNeighborEvent = "-town-neighbor-event"
@@ -672,7 +680,7 @@ nonisolated enum LaunchFlags {
         case townFriendsEvent = "-town-friends-event"
         /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
         /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending
-        /// nothing, so its "Couldn't save your profile" shows; every Join, heart and save gets no answer, so it stays
+        /// nothing, so its "Couldn't save" line shows; every Join, heart and save gets no answer, so it stays
         /// tapped and keeps trying, with no shake (town-feed 24); Friends' searches and friends reads fail, and so do
         /// You's Liked and every Profile's counts. Like `-town-samples`, it makes no account, offers Join and the heart
         /// with no account, and Your code shows the sample owner. It beats `-town-samples` on every screen when both

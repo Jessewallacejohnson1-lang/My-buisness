@@ -98,6 +98,10 @@ struct ShellPages: ViewModifier {
             .navigationDestination(for: PrivacyRoute.self) { _ in
                 PrivacyPage(model: session.profile).modifier(ShellPage(session: session))
             }
+            // Settings' Appearance (settings-appearance 01).
+            .navigationDestination(for: AppearanceRoute.self) { _ in
+                AppearancePage(model: session.profile).modifier(ShellPage(session: session))
+            }
             // The Town feed's "Going ›" (town-feed 87).
             .navigationDestination(for: GoingRoute.self) { _ in GoingPage(model: session.you).modifier(ShellPage(session: session)) }
             // The Town feed's "Today / Sunday ›" (town-feed 96).
@@ -116,7 +120,7 @@ struct ShellPages: ViewModifier {
             }
             // Insights from the strip on your own page, and one Event's or News story's (business-accounts 11).
             .navigationDestination(for: InsightsRoute.self) { _ in
-                InsightsTab(places: session.searchModel.items, pushed: true).modifier(ShellPage(session: session))
+                InsightsTab(pushed: true).modifier(ShellPage(session: session))
             }
             .navigationDestination(for: InsightsItemRoute.self) {
                 InsightsItemPage(item: $0.item).modifier(ShellPage(session: session))
@@ -151,6 +155,6 @@ struct ShellPage: ViewModifier {
             .environment(session.calendar)
             // A pushed page's preferences stop at its stack, so the shell's dim never sees its pictures: each page
             // dims for its own (the Picture press, framed-card 04; the Event page's host and map showed no dim).
-            .picturePressDim()
+            .picturePressDim(overToasts: true)
     }
 }

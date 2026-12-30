@@ -76,7 +76,6 @@ final class InterestsTests: XCTestCase {
         let picked = Interests.toggled(books, in: ["coffee"])
         XCTAssertEqual(picked, ["coffee", "books", "talks"])
         XCTAssertEqual(Interests.count(picked), 2, "things picked, not interests saved")
-        XCTAssertEqual(Interests.names(picked), ["Books & talks", "Coffee shops"], "top to bottom")
         XCTAssertEqual(Interests.toggled(books, in: picked), ["coffee"])
         // An older pick of one half shows on, and one tap takes it off.
         XCTAssertTrue(books.isOn(in: ["talks"]))

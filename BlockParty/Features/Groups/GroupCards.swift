@@ -125,9 +125,8 @@ struct GroupInviteSheet: View {
 
     private var head: some View {
         HStack(spacing: 12) {
-            YouGroupPicture(group: group, placePhoto: true)
+            YouGroupPicture(group: group, side: Metric.picture)
                 .frame(width: Metric.picture, height: Metric.picture)
-                .background(Hue.fill)
                 .clipShape(RoundedRectangle(cornerRadius: Metric.pictureCorner, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(group.name).font(.sansSemibold(17)).foregroundStyle(Hue.ink).lineLimit(1)

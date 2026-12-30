@@ -292,6 +292,7 @@ struct MainTabsView: View {
         if SettingsPage.debugSettings() {
             session.opener.open(.profile)
             session.opener.push(SettingsRoute())
+            if LaunchFlags.has(.profileAppearance) { session.opener.push(AppearanceRoute()) }
         }
     }
 
@@ -381,13 +382,12 @@ struct MainTabsView: View {
         .task { await PushAsk.shared.debugLaunch() }
         #endif
         .sheet(isPresented: $creating) {
-            NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted)
+            newPost()
                 .presentationDragIndicator(.visible)
         }
         // The Post button's New post: presented with no slide of its own over its circle, fading in and out on it.
         .fullScreenCover(isPresented: Bindable(reveal).presented) {
-            NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted,
-                         again: again, close: { reveal.close(reduceMotion: reduceMotion) })
+            newPost(again: again, close: { reveal.close(reduceMotion: reduceMotion) })
                 // Faded in under a sheet of its own paper, not by its own opacity: faded itself, its parts faded one by one
                 // and the grey Post pill went dark on the way (eyes pass, 2026-12-10).
                 .overlay { Hue.paper.opacity(reveal.shown ? 0 : 1).ignoresSafeArea().allowsHitTesting(false) }
@@ -442,8 +442,7 @@ struct MainTabsView: View {
         }
         // Edit on your own post's ••• (town-feed 44), from Town, Following or the bell's post page: New post on it.
         .sheet(item: Bindable(townFeed.hides).editing) { post in
-            NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, editing: post,
-                         onEdited: { townFeed.hides.saved($0) })
+            newPost(editing: post)
                 .presentationDragIndicator(.visible)
         }
         .onAppear {
@@ -546,7 +545,15 @@ struct MainTabsView: View {
     }
 
     /// The tabs this account's bar shows (five-tabs 17).
-    private var bar: [Tab] { Tab.bar(business: session.owner.business) }
+    private var bar: [Tab] { session.owner.bar }
+
+    /// New post, every way the shell opens it (codebase-health-4 05): the sheet, the Post button's cover, or Edit post on
+    /// your own post, whose save every list shows at once.
+    private func newPost(editing: TownPost? = nil, again: HelloItem.Posted? = nil,
+                         close: (() -> Void)? = nil) -> NewPostSheet {
+        NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted,
+                     editing: editing, onEdited: { townFeed.hides.saved($0) }, again: again, close: close)
+    }
 
     /// New post as a sheet, for a real account (Jesse, 2026-11-01: "anyone signed in").
     /// No account check, as the Post button's: the tabs, and so this, are only up with one (`RootView.tabsUp`).
@@ -670,7 +677,7 @@ struct MainTabsView: View {
         }
         // A card's picture under a finger: everything else on the screen dims, the bars too (the Picture press, BP
         // app framed-card 01; Jesse: "i want everywhere but the card to dim").
-        .picturePressDim()
+        .picturePressDim(overToasts: true)
         #if DEBUG
         // The timing runs and the share demo a launch asked for (`FrameGapRuns`, `ShareCenter.demoAtLaunch`).
         .onAppear {
@@ -689,7 +696,7 @@ struct MainTabsView: View {
         case .insights:
             // A neighbour put back on this tab's number (LeftOff keeps the number, and the numbers moved on
             // 2026-12-24): nothing until the Claim read sends them to Town.
-            if session.owner.business { InsightsTab(places: searchModel.items) }
+            if session.owner.business { InsightsTab() }
         // Neighbours and Groups (five-tabs 02): the Friends page as a tab; on top the Block Party tab's old top, the
         // wordmark, Joetown's logo and the Week (five-tabs 17).
         case .friends:

@@ -247,6 +247,16 @@ enum TownFixtures {
         }
     }
 
+    /// The merch News's three comments (BP app break-it 61): Kim's #JoetownMerch is on no post, so its page has nothing.
+    static func newsCommentRows(now: Date) -> [[String: Any]] {
+        [("Kim Thao", "Need the winter cap #JoetownMerch", 50.0), ("Joe Brandt", "Got the hoodie, so warm", 30.0),
+         ("Mae Olson", "Do they have kids sizes?", 10.0)].enumerated().map { n, comment in
+            ["id": "sample-news-comment-\(n + 1)", "body": comment.1,
+             "created_at": stamp(now.addingTimeInterval(-comment.2 * 60)),
+             "author": ["id": "sample:\(comment.0)", "name": comment.0]] as [String: Any]
+        }
+    }
+
     /// The places' saved logos in Storage, read from the network.
     private static let logos = "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/st-joseph/"
 
@@ -262,13 +272,13 @@ enum TownFixtures {
              "Fresh Joetown tees, sweatshirts, winter caps and baseball hats are for sale at Minnesota Street Market and The House Food & Tap.",
              "https://www.instagram.com/p/Dfde7-gjf99/", nil),
             ("The Wandering Cow", "Flight Friday", "Four scoops for $5 at Wandering Cow on Fridays.",
-             "https://www.instagram.com/p/Deki5CwgiQG/", "ChIJFfdMxRVZtFIR77H-NqLzUTc/logo-7225f2ed.webp"),
+             "https://www.instagram.com/p/Deki5CwgiQG/", "ChIJFfdMxRVZtFIR77H-NqLzUTc/logo-7eb4a887.webp"),
             ("City of St. Joseph", "Life Saving Awards", "St. Joseph police, fire and Mayo Ambulance members received Life Saving Awards at the Oct 19 council meeting.",
              "https://www.facebook.com/CityofStJosephMN/", "city-of-st-joseph/logo-009e4537f4.webp"),
             ("White Peony Boutique", "Layer Up drop tonight", "White Peony's Layer Up collection of fall jackets and layers goes on sale tonight at 7 PM, in store and online.",
-             "https://www.instagram.com/p/DezQTPEjSr0/", "stjoe-white-peony-boutique/logo-65fd9c1b.webp"),
+             "https://www.instagram.com/p/DezQTPEjSr0/", "stjoe-white-peony-boutique/logo-05769d37.webp"),
             ("Neighbors Route 75", "Taco Tuesday", "Taco Tuesday at Neighbors Route 75: $2 tacos all night with a drink purchase, dine in only. Ground beef, chicken or pork carnitas, with chips and salsa on the side. Trivia starts at 7.",
-             "https://www.facebook.com/NeighborsEateryandSaloon/", "ChIJz-W_cL1ZtFIRnuug5NtJwqA/logo-ffdc8eb9.webp"),
+             "https://www.facebook.com/NeighborsEateryandSaloon/", "ChIJz-W_cL1ZtFIRnuug5NtJwqA/logo-970b072d.webp"),
             ("Stearns Electric Association", "Stearns Electric 2027 budget", "The co-op's board set its 2027 budget and rates.",
              "https://www.facebook.com/StearnsElectric/", nil),
             // Two Area news from the saved week of 2026-12-22 (BP app area-news 04): their cards say their town.
@@ -276,7 +286,7 @@ enum TownFixtures {
              "https://wjon.com/storm-timing-shifts-but-snow-and-ice-still-on-the-way/", nil),
             ("Newsleaders of St. Joseph and Sartell-St. Stephen", "Many stunned, saddened by Perkins closure",
              "Many stunned, saddened by Perkins closure", "https://thenewsleaders.com/many-stunned-saddened-by-perkins-closure/",
-             "stjoe-the-newsleaders/pin-5269747b.png"),
+             "stjoe-the-newsleaders/pin-d2973b7c.png"),
         ]
         return samples.enumerated().map { i, s in
             var row: [String: Any] = [
@@ -693,9 +703,9 @@ enum TownFixtures {
         // places' real ids and saved logos, so the card's two marks, its menu and the Event page's two hosts show.
         if id == "e1" && LaunchFlags.has(.townCollab) {
             card["club_name"] = "The House Food and Tap"
-            card["host_picture"] = ["url": logos + "ChIJy9h63EtZtFIRYVJtkqYK2zQ/logo-8c6a222a.webp", "kind": "logo"]
+            card["host_picture"] = ["url": logos + "ChIJy9h63EtZtFIRYVJtkqYK2zQ/logo-c308512e.webp", "kind": "logo"]
             card["collabs"] = [["id": "796f4577-dd1a-49f6-aac5-49d3f8632ecb", "name": "Milk & Honey Ciders",
-                                "picture": ["url": logos + "stjoe-milk-honey-ciders/logo-5d9d05fa.webp", "kind": "logo"]] as [String: Any]]
+                                "picture": ["url": logos + "stjoe-milk-honey-ciders/logo-117182aa.webp", "kind": "logo"]] as [String: Any]]
         }
         // `-town-group`: the first card is the St. Joe Rod and Gun Club's, the real group's id, so
         // its Join and the club's Group page in Search are one (rsvp-and-groups 07).

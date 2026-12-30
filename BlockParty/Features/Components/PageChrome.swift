@@ -76,6 +76,7 @@ struct PageBar: View {
         .frame(height: PageMetric.bar)
         .frame(maxWidth: .infinity)
         .background(ground.ignoresSafeArea(edges: .top))
+        .dimsOverPicture(in: TopBarShape())
     }
 }
 

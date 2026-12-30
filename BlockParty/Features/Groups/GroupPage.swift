@@ -400,7 +400,7 @@ struct GroupPage: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(.squish))
             .accessibilityLabel(group.name)
             .accessibilityHint("Shows the details")
             // Clear of the circles on either side.
@@ -607,11 +607,11 @@ struct GroupPage: View {
         .environment(\.colorScheme, .light)
     }
 
-    /// The picture blurred behind the top, scrolling with the page; none for the grey glyph or under Reduce
+    /// The picture blurred behind the top, scrolling with the page; none for its initials or under Reduce
     /// Transparency.
     @ViewBuilder private var wash: some View {
         if !reduceTransparency, YouGroupPicture.draws(group) {
-            picture
+            picture(Metric.picture)
                 .frame(width: nil, height: Metric.wash)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, -Metric.washSide)
@@ -631,16 +631,16 @@ struct GroupPage: View {
         }
     }
 
-    /// The Group's picture as the circle draws it: its logo first, else its photo, else where it meets, else the glyph.
-    private var picture: some View {
+    /// The Group's picture as the circle draws it: its logo first, else its photo, else where it meets, else its
+    /// initials.
+    private func picture(_ size: CGFloat) -> some View {
         let scale = Metric.picture / YouMetric.highlightPhoto
-        return YouGroupPicture(group: group, placePhoto: true, logoSide: YouMetric.groupLogo * scale,
-                               glyph: YouMetric.groupGlyph * scale)
+        return YouGroupPicture(group: group, side: size, logoSide: YouMetric.groupLogo * scale)
     }
 
     /// The picture in its circle, a hairline round it.
     private func pictureCircle(_ size: CGFloat) -> some View {
-        picture
+        picture(size)
             .frame(width: size, height: size)
             .background(Hue.groupedFill)
             .clipShape(Circle())
@@ -1133,7 +1133,6 @@ struct GroupPage: View {
         Button { open(face) } label: {
             VStack(spacing: 0) {
                 Avatar(avatarUrl: face.avatar, size: Metric.face)
-                    .pictureGrows()
                     .clipShape(Circle())
                     .opacity(face.invited ? Metric.invited : 1)
                 Text(face.name)
@@ -1150,7 +1149,8 @@ struct GroupPage: View {
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
-        .buttonStyle(.press(.picture(corner: Metric.face / 2)))
+        // A face keeps its squish (framed-card 04).
+        .buttonStyle(.press(.squish))
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the profile")
     }
@@ -1390,7 +1390,8 @@ struct GroupPage: View {
 }
 
 extension YouGroupPicture {
-    /// Whether it draws a picture (a logo or a photo), not the grey glyph: the Group page's wash needs one.
+    /// Whether it draws a picture (a logo or a photo), not its initials: the Group page's wash and the Groups tab's
+    /// dark fade need one.
     static func draws(_ group: TownGroup) -> Bool {
         group.logo.flatMap({ FeedCardImageSource($0).logo }) != nil || group.imageUrl != nil || !group.photos.isEmpty
     }

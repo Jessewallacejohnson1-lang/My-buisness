@@ -50,7 +50,7 @@ extension BellRow {
             case .item(let item):
                 switch item.row(now: now, town: town).picture {
                 case .photo(let url): return url.flatMap(URL.init(string:))
-                case .logo(let url), .place(let url): return url
+                case .logo(let url), .team(let url), .place(let url): return url
                 case .tick, .clock, .turnedDown: return nil
                 }
             }
@@ -372,6 +372,8 @@ private struct HelloItemRow: View {
     let now: Date
     @Environment(TownFeed.self) private var townFeed
     @Environment(Opener.self) private var shell
+    /// The words are down beside Add friend: the whole row shades.
+    @State private var pressed = false
 
     var body: some View {
         let row = BellRow.item(item)
@@ -398,14 +400,21 @@ private struct HelloItemRow: View {
         // A neighbour who joined: the Contacts page's button, at its own width beside the words.
         if case .joined(let person) = item.what {
             HStack(spacing: 0) {
-                tapped(words
+                let words = words
                     .padding(.leading, FriendsMetric.side)
                     .padding(.trailing, NoticeMetric.gap)
-                    .padding(.vertical, NoticeMetric.rowPad), opens: open)
+                    .padding(.vertical, NoticeMetric.rowPad)
+                if let open {
+                    Button(action: open) { words.contentShape(Rectangle()) }
+                        .buttonStyle(PressReport(down: $pressed))
+                } else {
+                    words.accessibilityElement(children: .combine)
+                }
                 RelationButtons(person: person)
                     .fixedSize()
                     .padding(.trailing, FriendsMetric.side)
             }
+            .press(.row, down: pressed)
         } else {
             tapped(words
                 .padding(.horizontal, FriendsMetric.side)
@@ -438,11 +447,9 @@ private struct HelloItemFace: View {
         case .photo(let url):
             Avatar(avatarUrl: url, size: side, outlined: true)
         case .logo(let logo):
-            LogoDisc(logo: logo, initial: String(name.prefix(1)), logoSide: NoticeMetric.logo * side / NoticeMetric.face,
-                     letter: .sansSemibold(17))
-                .frame(width: side, height: side)
-                .overlay(Circle().strokeBorder(glass?.ringColor ?? Hue.hairline, lineWidth: GlassMetric.rim))
-                .accessibilityHidden(true)
+            onDisc(LogoDisc(logo: logo, name: name, size: side, logoSide: logoSide))
+        case .team(let logo):
+            onDisc(LogoDisc(logo: logo, initial: String(name.prefix(1)), logoSide: logoSide, letter: .sansSemibold(17)))
         case .place(let url):
             NoticeFace(url: url, side: side)
         case .tick:
@@ -462,6 +469,15 @@ private struct HelloItemFace: View {
                 .frame(width: side, height: side)
                 .accessibilityHidden(true)
         }
+    }
+
+    private var logoSide: CGFloat { NoticeMetric.logo * side / NoticeMetric.face }
+
+    private func onDisc(_ logo: LogoDisc) -> some View {
+        logo
+            .frame(width: side, height: side)
+            .overlay(Circle().strokeBorder(glass?.ringColor ?? Hue.hairline, lineWidth: GlassMetric.rim))
+            .accessibilityHidden(true)
     }
 }
 

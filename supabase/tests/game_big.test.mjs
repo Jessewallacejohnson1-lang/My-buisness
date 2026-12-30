@@ -27,3 +27,15 @@ test('an Event that is no game has no game, so nothing to say', async () => {
   const card = (await db.query('select card from private.event_cards($1)', [[id]])).rows[0].card;
   assert.equal(card.game, null);
 });
+
+test("a game's venue is never its host; any other Event's still is (watch-every-place 83)", async () => {
+  await db.exec(`insert into public.places (id, name, lat, lon, family, primary_type, entry_id) values
+    ('00000000-0000-0000-0000-000000000083', 'Lent Gym', 45.56, -94.32, 'business', 'gym', 'lent-gym')`);
+  // Both by a source with no page here, at one venue, their Location blank: it still names the venue's place.
+  const ids = (await db.query(`insert into public.club_events (status, title, source_name, place_entry_id, sport, team_ids, event_date, start_time, lat, lng)
+    select 'approved', t, 'Nowhere High School', 'lent-gym', s, case when s is not null then array['apollo', 'tech'] end, $1, '7 PM', 45.56, -94.32
+    from (values ('Game', 'Boys Hockey'), ('Concert', null)) v(t, s) returning id`, [townDay(2)])).rows;
+  const cards = (await db.query('select card from private.event_cards($1)', [ids.map((r) => r.id)])).rows.map((r) => r.card);
+  const by = Object.fromEntries(cards.map((c) => [c.title, [c.host?.name ?? null, c.location]]));
+  assert.deepEqual(by, { Game: [null, 'Lent Gym'], Concert: ['Lent Gym', 'Lent Gym'] });
+});

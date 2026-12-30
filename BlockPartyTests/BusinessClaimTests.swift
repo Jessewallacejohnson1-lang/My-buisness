@@ -75,7 +75,7 @@ final class BusinessClaimTests: XCTestCase {
     func testTheClaimCountsAsReadOnceAsked() async {
         let server = FakeServer()
         server.answers["place_claims"] = .init(status: 500, body: "")
-        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send), search: searched())
         XCTAssertFalse(owner.read)
         await owner.refresh()
         XCTAssertTrue(owner.read, "a failed read still counts: no Insights tab waits forever")
@@ -89,14 +89,14 @@ final class BusinessClaimTests: XCTestCase {
         let server = FakeServer()
         server.answers["place_claims"] = .init(body: #"[{"target":"holistic-flower-farm","state":"linked","kind":"place"}]"#)
         server.answers["rpc/place_mark"] = .init(body: #"{"url":"https://x/holistic-logo.png","kind":"logo","hue":null}"#)
-        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send), search: searched())
         await owner.refresh()
         let logo = PlacePicture(url: URL(string: "https://x/holistic-logo.png")!, kind: .logo)
         XCTAssertEqual(owner.mark, logo)
         XCTAssertEqual((server.lastBody as? [String: String])?["p_entry"], "holistic-flower-farm")
         owner.asPlace = true
         defer { owner.asPlace = false }
-        XCTAssertEqual(owner.postingAs(places: [])?.mark, logo, "New post and the post on its way take it")
+        XCTAssertEqual(owner.actingAs?.mark, logo, "New post and the post on its way take it")
 
         server.answers["rpc/place_mark"] = .init(body: "null")
         await owner.refresh()
@@ -143,34 +143,35 @@ final class BusinessClaimTests: XCTestCase {
 
     /// business-accounts 14: switched to your Place, You is its page; switched back or waiting, your Profile; a Place
     /// Search hasn't read waits while Search reads, then falls back to your Profile; an Organizer's is its page.
-    func testSwitchedToYourPlaceYouShowsItsPage() async {
+    func testSwitchedToYourPlaceYouShowsItsPage() async throws {
         let server = FakeServer()
         server.answers["place_claims"] = .init(body: #"[{"target":"bad-habit-brewing","state":"linked","kind":"place"}]"#)
         server.answers["rpc/place_mark"] = .init(body: "null")
-        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        let search = searched()
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send), search: search)
         await owner.refresh()
-        var place = SearchItem(id: "p:1", kind: .business, name: "Bad Habit Brewing")
-        place.entryId = "bad-habit-brewing"
 
-        XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .profile, "not switched: your Profile")
+        XCTAssertEqual(owner.youShows, .profile, "not switched: your Profile")
         owner.asPlace = true
         defer { owner.asPlace = false }
-        XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .place(place))
-        XCTAssertEqual(owner.youShows(places: [], placesLoaded: false), .loading, "Search still reading")
-        XCTAssertEqual(owner.youShows(places: [], placesLoaded: true), .profile, "Search has no page for it")
-        let coldStart = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
-        XCTAssertEqual(coldStart.youShows(places: [place], placesLoaded: true), .loading,
-                       "switched on this phone, Claim not read yet: never your Profile first")
+        XCTAssertEqual(owner.youShows, .loading, "Search still reading")
+        search.show([POI]())
+        XCTAssertEqual(owner.youShows, .profile, "Search has no page for it")
+        search.show([poi("bad-habit-brewing", "Bad Habit Brewing")])
+        let place = try XCTUnwrap(search.items.first { $0.entryId == "bad-habit-brewing" })
+        XCTAssertEqual(owner.youShows, .place(place))
+        let coldStart = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send), search: search)
+        XCTAssertEqual(coldStart.youShows, .loading, "switched on this phone, Claim not read yet: never your Profile first")
 
         server.answers["place_claims"] = .init(body: #"[{"target":"bad-habit-brewing","state":"waiting","kind":"place"}]"#)
         await owner.refresh()
-        XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .profile, "waiting: never switched")
+        XCTAssertEqual(owner.youShows, .profile, "waiting: never switched")
 
         server.answers["place_claims"] = .init(body: #"[{"target":"9f0c","state":"linked","kind":"page"}]"#)
         server.answers["town_pages"] = .init(body: #"[{"name":"Millstream Arts Festival","picture":null}]"#)
         await owner.refresh()
         owner.asPlace = true
-        XCTAssertEqual(owner.youShows(places: [], placesLoaded: true), .page(id: "9f0c", name: "Millstream Arts Festival"))
+        XCTAssertEqual(owner.youShows, .page(id: "9f0c", name: "Millstream Arts Festival"))
     }
 
     /// business-accounts 31: Settings' top card is your Place while You shows its page, else you; and after Log out while
@@ -179,23 +180,134 @@ final class BusinessClaimTests: XCTestCase {
         let server = FakeServer()
         server.answers["place_claims"] = .init(body: #"[{"target":"bad-habit-brewing","state":"linked","kind":"place"}]"#)
         server.answers["rpc/place_mark"] = .init(body: "null")
-        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        let search = searched()
+        search.show([poi("bad-habit-brewing", "Bad Habit Brewing")])
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send), search: search)
         await owner.refresh()
-        var place = SearchItem(id: "p:1", kind: .business, name: "Bad Habit Brewing")
-        place.entryId = "bad-habit-brewing"
-        XCTAssertNil(owner.pageAs(places: [place], placesLoaded: true), "not switched: you")
+        XCTAssertNil(owner.pageAs, "not switched: you")
         owner.asPlace = true
         defer { UserDefaults.standard.removeObject(forKey: OwnerModel.asPlaceKey) }
-        XCTAssertEqual(owner.pageAs(places: [place], placesLoaded: true)?.name, "Bad Habit Brewing")
-        XCTAssertNil(owner.pageAs(places: [], placesLoaded: true), "Search has no page for it: You is your Profile")
+        XCTAssertEqual(owner.pageAs?.name, "Bad Habit Brewing")
+        search.show([POI]())
+        XCTAssertNil(owner.pageAs, "Search has no page for it: You is your Profile")
 
         owner.accountChanged()
         server.answers["place_claims"] = .init(body: "[]")
         server.answers["place_proposals"] = .init(body: "[]")
         await owner.refresh()
-        XCTAssertEqual(owner.youShows(places: [place], placesLoaded: true), .profile)
-        XCTAssertNil(owner.pageAs(places: [place], placesLoaded: true))
+        search.show([poi("bad-habit-brewing", "Bad Habit Brewing")])
+        XCTAssertEqual(owner.youShows, .profile)
+        XCTAssertNil(owner.pageAs)
         XCTAssertFalse(owner.asPlace, "nor does it post as the last account's Place")
+    }
+
+    /// business-accounts 33: Settings' Remove business lets go of the Place on the server, and only then are you yourself
+    /// again; a failure keeps the Place, and claiming it again later doesn't open switched to it.
+    func testRemoveBusinessLetsGoOnlyOnceTheServerSaysYes() async throws {
+        let server = FakeServer()
+        let claim = #"[{"target":"bad-habit-brewing","state":"linked","kind":"place"}]"#
+        server.answers["place_claims"] = .init(body: claim)
+        server.answers["rpc/place_mark"] = .init(body: "null")
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send), search: searched())
+        await owner.refresh()
+        owner.asPlace = true
+        defer { UserDefaults.standard.removeObject(forKey: OwnerModel.asPlaceKey) }
+
+        server.answers["rpc/unlink_place"] = .init(status: 500, body: #"{"message":"down"}"#)
+        do {
+            try await owner.cancel()
+            XCTFail("the server said no")
+        } catch {}
+        XCTAssertTrue(owner.asPlace, "a failure keeps the Place, still switched to it")
+
+        server.answers["rpc/unlink_place"] = .init(body: "")
+        try await owner.cancel()
+        XCTAssertEqual(called(server).last, "unlink_place")
+        XCTAssertNil(owner.mine)
+        XCTAssertEqual(owner.youShows, .profile)
+        XCTAssertNil(UserDefaults.standard.string(forKey: OwnerModel.asPlaceKey))
+
+        await owner.refresh()
+        XCTAssertEqual(owner.linked?.target, "bad-habit-brewing", "claimed again")
+        XCTAssertFalse(owner.asPlace, "yourself until you switch")
+    }
+
+    func testRemoveNamesABusinessOrAnOrganization() {
+        XCTAssertEqual(SettingsPage.removeWords(.place), "Remove business")
+        XCTAssertEqual(SettingsPage.removeWords(.page), "Remove organization")
+    }
+
+    /// codebase-health-4 05: OwnerModel answers who the account acts as and what the shell shows. A waiting Claim gets
+    /// the business shell and acts as you; linked and switched, the Place with its name and picture; signed out, nobody's
+    /// Place; another account on this phone, itself; an Organizer page you run, the page.
+    func testOwnerModelAnswersWhoYouActAs() async {
+        let server = FakeServer()
+        server.answers["place_claims"] = .init(body: #"[{"target":"bad-habit-brewing","state":"waiting","kind":"place"}]"#)
+        server.answers["rpc/place_mark"] = .init(body: #"{"url":"https://x/bad-habit.png","kind":"logo","hue":null}"#)
+        let search = searched()
+        search.show([poi("bad-habit-brewing", "Bad Habit Brewing")])
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send), search: search)
+        defer { UserDefaults.standard.removeObject(forKey: OwnerModel.asPlaceKey) }
+        XCTAssertEqual(owner.bar, Tab.bar(business: false), "nothing read yet: a neighbour's bar")
+        await owner.refresh()
+        XCTAssertEqual(owner.bar, Tab.bar(business: true), "a waiting Claim: the business shell")
+        owner.asPlace = true
+        XCTAssertNil(owner.actingAs, "waiting: acts as you")
+        XCTAssertNil(owner.yours, "waiting: no Place in Switch")
+        XCTAssertEqual(owner.youShows, .profile)
+        XCTAssertEqual(owner.claimName, "Bad Habit Brewing", "its name from Search while Jesse checks")
+        XCTAssertEqual(owner.claim(place: "bad-habit-brewing")?.state, .waiting, "its page says Waiting at once")
+        XCTAssertNil(owner.claim(place: "the-middy"))
+
+        server.answers["place_claims"] = .init(body: #"[{"target":"bad-habit-brewing","state":"linked","kind":"place"}]"#)
+        await owner.refresh()
+        owner.asPlace = true
+        let logo = PlacePicture(url: URL(string: "https://x/bad-habit.png")!, kind: .logo)
+        XCTAssertEqual(owner.actingAs, PostingAs(kind: .place, id: "bad-habit-brewing", name: "Bad Habit Brewing", mark: logo),
+                       "linked and switched: the Place, its name and picture")
+        XCTAssertEqual(owner.yourItem?.entryId, "bad-habit-brewing", "Insights' and You's page")
+        XCTAssertEqual(owner.pageAs, owner.actingAs, "You, the round button and Settings agree with New post")
+        XCTAssertNil(owner.runs(page: "bad-habit-brewing"), "a Place is no Organizer page")
+        owner.asPlace = false
+        XCTAssertNil(owner.actingAs, "switched back: you")
+        XCTAssertEqual(owner.yours?.name, "Bad Habit Brewing", "Switch still lists it")
+
+        // Signed out while switched: nobody's Place, a neighbour's bar.
+        owner.asPlace = true
+        owner.accountChanged()
+        XCTAssertNil(owner.actingAs)
+        XCTAssertNil(owner.yours)
+        XCTAssertNil(owner.claimName)
+        XCTAssertEqual(owner.bar, Tab.bar(business: false))
+        // Another account on this phone acts as itself, though the switch is kept by the Place's id.
+        server.answers["place_claims"] = .init(body: "[]")
+        server.answers["place_proposals"] = .init(body: "[]")
+        await owner.refresh()
+        XCTAssertNil(owner.actingAs, "another account acts as itself")
+        XCTAssertEqual(owner.youShows, .profile)
+        XCTAssertEqual(owner.bar, Tab.bar(business: false))
+
+        // An Organizer page you run: its own Post and Insights, and New post as it.
+        server.answers["place_claims"] = .init(body: #"[{"target":"9f0c","state":"linked","kind":"page"}]"#)
+        server.answers["town_pages"] = .init(body: #"[{"name":"Millstream Arts Festival"}]"#)
+        server.answers["rpc/page_mark"] = .init(body: "null")
+        await owner.refresh()
+        XCTAssertEqual(owner.runs(page: "9f0c")?.target, "9f0c")
+        XCTAssertNil(owner.runs(page: "another-page"))
+        XCTAssertNil(owner.yourItem, "a page has no Search item")
+        owner.asPlace = true
+        XCTAssertEqual(owner.actingAs, PostingAs(kind: .page, id: "9f0c", name: "Millstream Arts Festival"))
+    }
+
+    /// Search, with no Places read yet (`show` reads them).
+    private func searched() -> SearchModel {
+        SearchModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: FakeServer().send),
+                    defaults: UserDefaults(suiteName: "BusinessClaimTests")!)
+    }
+
+    private func poi(_ entry: String, _ name: String) -> POI {
+        POI(id: entry, placeId: nil, name: name, lat: 0, lon: 0, family: .business, primaryType: "brewery", types: [],
+            address: nil, logoUrl: nil, entryId: entry)
     }
 
     func testDeleteAccountSaysTheBusinesssPageStaysOnlyWhileSwitched() {
@@ -558,7 +670,7 @@ final class BusinessClaimTests: XCTestCase {
     func testAnOpenRequestShowsOnYouUntilAClaimOrAnAnswer() async {
         let server = FakeServer()
         server.answers["place_proposals"] = .init(body: #"[{"name":"Joetown Winter Rock Festival","kind":"page"}]"#)
-        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        let owner = OwnerModel(supabase: Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send), search: searched())
         await owner.refresh()
         XCTAssertEqual(owner.asked, "Joetown Winter Rock Festival")
         XCTAssertFalse(owner.business, "a request alone keeps the tab bar a neighbour's")

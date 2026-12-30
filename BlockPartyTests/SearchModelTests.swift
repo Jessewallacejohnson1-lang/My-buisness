@@ -161,14 +161,14 @@ final class SearchModelTests: XCTestCase {
     }
 
     /// Restaurants and coffee shops open their page as a business does, with a logo or, until one is
-    /// made, their letter disc (Jesse, 2026-11-08).
+    /// made, their initials circle (Jesse, 2026-12-28).
     func testWhatOpens() {
         let items = SearchModel.places(from: [
             poi("ChIJmTKJ0M9ZtFIRm7FAmBzwApc", "The Local Blend", .food, "coffee_shop", logo: logo()),
             poi("stjoe-krewe", "Krewe Restaurant", .food, "cajun_restaurant"),
         ])
         XCTAssertEqual(items.first { $0.name == "The Local Blend" }?.opens, true)
-        XCTAssertEqual(items.first { $0.name == "Krewe" }?.opens, true, "no logo: its letter disc flies")
+        XCTAssertEqual(items.first { $0.name == "Krewe" }?.opens, true, "no logo: its initials circle flies")
         XCTAssertEqual(items.first { $0.name == "Krewe" }?.initial, "K")
     }
 
@@ -1150,27 +1150,27 @@ final class SearchModelTests: XCTestCase {
         near(Hue.hslToRGB(34, 9, 94), (0.9454, 0.9407, 0.9346))
     }
 
-    /// A logo pops in a wave from the top left, 44 ms apart, no more than ten deep, once per
-    /// app open; a logo that comes on screen later starts a wave of its own.
-    func testLogoPopStaggersFromTopLeftOncePerLogo() {
-        let reveal = LogoReveal(), start = Date()
-        let urls = (0..<12).map { URL(string: "https://example.com/logo-\($0).webp")! }
-        // Asked right to left, as a sideways row does: the left one still goes first.
-        let row = urls.enumerated().map { ($0.element, CGPoint(x: 400 - Double($0.offset) * 30, y: 100)) }
-        let delays = reveal.delays(for: row, now: start)
-        XCTAssertEqual(delays[11], 0)
-        XCTAssertEqual(delays[10]!, 0.044, accuracy: 1e-9)
-        XCTAssertEqual(delays[0]!, 0.44, accuracy: 1e-9)
-        XCTAssertEqual(reveal.delays(for: [(urls[0], .zero)], now: start + 1), [nil])
-        XCTAssertEqual(reveal.delays(for: [(URL(string: "https://example.com/late.webp")!, .zero)], now: start + 2), [0])
+    /// A logo's skeleton stands in until every logo is in (the gate) and its own file is too; one whose
+    /// fetch failed stops waiting, so its place can still be opened.
+    func testLogoWaitsForTheGateAndItsOwnFile() {
+        XCTAssertTrue(LogoReveal.waits(open: false, loaded: true, failed: false))
+        XCTAssertTrue(LogoReveal.waits(open: true, loaded: false, failed: false))
+        XCTAssertFalse(LogoReveal.waits(open: true, loaded: true, failed: false))
+        XCTAssertFalse(LogoReveal.waits(open: true, loaded: false, failed: true))
     }
 
-    /// The elastic swings past its spot, back, and has settled by the pop's end.
-    func testElasticSwingsAndSettles() {
-        XCTAssertEqual(elasticOffset(0, from: -24, response: 0.7, damping: 0.42), -24, accuracy: 1e-9)
-        let swing = stride(from: 0.0, to: 1.2, by: 0.01).map { elasticOffset($0, from: -24, response: 0.7, damping: 0.42) }
-        XCTAssertGreaterThan(swing.max()!, 5)
-        XCTAssertLessThan(abs(elasticOffset(1.2, from: -24, response: 0.7, damping: 0.42)), 0.5)
-        XCTAssertLessThan(abs(elasticOffset(1.2, from: -0.5, response: 0.61, damping: 0.5)), 0.005)
+    /// A wall logo is whole once it is clear of the wall's edges (a 96 pt logo, 48 pt from its middle), at rest
+    /// under the header too, and eases to nothing 20 pt past either edge without a jump (business-micro's mock:
+    /// the header's foot at 159; the screen's foot at 874).
+    func testWallLogoEasesAtTheEdges() {
+        let ease = { SearchMetric.edgeEase(mid: $0, top: 159, bottom: 874) }
+        XCTAssertEqual(ease(500), 1)
+        XCTAssertEqual(ease(228), 1)
+        XCTAssertEqual(ease(159 + 50), 1)
+        XCTAssertEqual(ease(874 - 50), 1)
+        XCTAssertEqual(ease(139), 0)
+        XCTAssertEqual(ease(894), 0)
+        XCTAssertEqual(ease(874 - 15), 0.5, accuracy: 0.001)
+        XCTAssertLessThan(ease(160), ease(180))
     }
 }

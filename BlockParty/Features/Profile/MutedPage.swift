@@ -40,7 +40,7 @@ struct MutedPage: View {
     /// Blocked's row: the host's mark, its name, Unmute at the right. A failed Unmute comes back
     /// and shakes.
     private func row(_ host: MutedHost) -> some View {
-        ListRow(leading: { Avatar(nil, size: FriendsMetric.neighborFace, blank: .initial(host.name, font: 20)) },
+        ListRow(leading: { Avatar(nil, size: FriendsMetric.neighborFace, blank: .initials(host.name)) },
                 title: host.name) {
             // `muted-undo`
             RowButton("Unmute") { Task { await feed.unmute(host) } }

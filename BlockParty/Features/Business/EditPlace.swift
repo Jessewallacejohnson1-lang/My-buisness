@@ -303,7 +303,6 @@ struct EditPlaceSheet: View {
         // row it took the ✕'s tap.
         .scaleEffect(lifted == photo.id ? 1.05 : 1)
         .offset(x: lifted == photo.id ? shift : 0)
-        .zIndex(lifted == photo.id ? 1 : 0)
         .gesture(LongPressGesture(minimumDuration: 0.3).sequenced(before: DragGesture(minimumDistance: 0))
             .onChanged { value in
                 guard case .second(true, let drag) = value else { return }
@@ -327,6 +326,7 @@ struct EditPlaceSheet: View {
                     .padding(.vertical, 3)
                     .background(.black.opacity(0.55), in: Capsule())
                     .padding(Metric.coverInset)
+                    .modifier(TileLift(lifted: lifted == photo.id, shift: shift, tile: Metric.tile, alignment: .bottomLeading))
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -346,7 +346,9 @@ struct EditPlaceSheet: View {
             }
             .buttonStyle(.press(.squish))
             .accessibilityLabel("Remove photo")
+            .modifier(TileLift(lifted: lifted == photo.id, shift: shift, tile: Metric.tile, alignment: .topTrailing))
         }
+        .zIndex(lifted == photo.id ? 1 : 0)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(cover ? "Cover photo" : "Photo")
         .accessibilityAction(named: "Make cover") { move(photo.id, to: 0) }
@@ -386,7 +388,7 @@ struct EditPlaceSheet: View {
             } else if let mark = item.logo {
                 SeatedLogo(logo: mark, disc: Metric.logo)
             } else {
-                LetterDisc(initial: item.initial, side: Metric.logo)
+                InitialsCircle(name: item.name, size: Metric.logo)
             }
         }
         .frame(width: Metric.logo, height: Metric.logo)
@@ -707,5 +709,21 @@ private struct DayHoursSheet: View {
             .accessibilityHint(on ? "Closes the time wheel" : "Opens the time wheel")
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// What sits on a photo tile goes with it when it's lifted: laid out over the whole tile, so it grows about the tile's
+/// middle and drags as the photo does.
+private struct TileLift: ViewModifier {
+    let lifted: Bool
+    let shift: CGFloat
+    let tile: CGSize
+    let alignment: Alignment
+
+    func body(content: Content) -> some View {
+        content
+            .frame(width: tile.width, height: tile.height, alignment: alignment)
+            .scaleEffect(lifted ? 1.05 : 1)
+            .offset(x: lifted ? shift : 0)
     }
 }

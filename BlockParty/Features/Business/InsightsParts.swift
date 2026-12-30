@@ -154,8 +154,7 @@ struct InsightsContent: View {
             LazyVStack(spacing: 0) {
                 ForEach(rows) { item in
                     NavigationLink(value: InsightsItemRoute(item: item)) { row(item) }
-                        // A row keeps its size and only its picture grows (taste.md 2026-12-02).
-                        .buttonStyle(.press(item.image != nil ? .picture(corner: 0) : .row))
+                        .buttonStyle(.press(.softRow()))
                 }
             }
             .padding(.top, 6)
@@ -318,11 +317,10 @@ private extension Array {
 struct InsightsItemPage: View {
     let item: Insights.Item
     @Environment(OwnerModel.self) private var owner
-    @Environment(SearchModel.self) private var search
 
     /// Your Place's Search item, for its logo where the item has no picture.
     private var place: SearchItem? {
-        owner.linked.flatMap { mine in mine.kind == "page" ? nil : search.items.first { $0.entryId == mine.target } }
+        owner.yourItem
     }
 
     var body: some View {

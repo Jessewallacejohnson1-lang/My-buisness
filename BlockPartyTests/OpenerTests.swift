@@ -159,7 +159,7 @@ final class OpenerTests: XCTestCase {
     }
 
     /// A Place Search can open pushes its page onto the shell's stack as every page is (place-page-open 01), with a
-    /// logo or without one (its letter disc), from a host row, Search or your own business row; one Search can't open,
+    /// logo or without one (its initials circle), from a host row, Search or your own business row; one Search can't open,
     /// or an activity, doesn't open, and says so first.
     func testAPlacePushesItsPageWithOrWithoutALogo() async throws {
         let (opener, _, search, _, _) = await made()

@@ -48,11 +48,11 @@ enum HelloDrop {
     struct Listed: Hashable, Identifiable {
         let item: FeedCardItem
         let picture: URL?
-        /// The picture is a logo, drawn whole on white rather than filling the square; with no picture, `letter` on
-        /// the white.
+        /// The picture is a logo, drawn whole on white rather than filling the square; with no picture, `name`'s
+        /// initials circle.
         var logo = false
-        /// On the white while its logo can't be drawn: what you follow's first letter, else its title's.
-        let letter: String
+        /// Whose initials show when there is no picture: what you follow, else its host, else its title.
+        let name: String
         /// "6 PM · The Middy", another day's "Sat 6 PM", an untimed one's "Sunday".
         let line: String
         var id: String { item.id }
@@ -61,9 +61,9 @@ enum HelloDrop {
             item = event.item
             if let name = event.item.followed {
                 // What you follow (added-pill review): the Event's own photo, else whose picture as the "added" line
-                // picks it without the follows (a game of your team shows your side's logo), else the name's first
-                // letter on white. Never its Place's photo or another host's picture.
-                letter = String(name.prefix(1))
+                // picks it without the follows (a game of your team shows your side's logo), else the name's
+                // initials. Never its Place's photo or another host's picture.
+                self.name = name
                 if case .eventPhoto(let own) = event.item.image {
                     picture = own
                 } else {
@@ -73,7 +73,8 @@ enum HelloDrop {
                 }
             } else {
                 // Anything else: its photo (its Place's too), else who puts it on.
-                letter = String(event.item.title.prefix(1))
+                let host = event.item.hostMark.name
+                name = host.isEmpty ? event.item.title : host
                 if let photo = event.photo {
                     picture = photo
                 } else {
@@ -100,16 +101,18 @@ enum HelloDrop {
         var photo = false
         var tint: UInt32? = nil
         var confetti: [UInt32]? = nil
-        /// With no picture, this letter on the white disc: what you follow added, when Block Party has no picture
-        /// of it (added-pill 01). nil: no picture at all.
-        var letter: String? = nil
+        /// Whose picture it is: with none, or one that can't load, this name's initials circle (Jesse, 2026-12-28). nil:
+        /// a final's, or no picture at all.
+        var name: String? = nil
+        /// `name` is a team or a school you follow: its letter in place of the circle, as a final's.
+        var team = false
         /// Your post, up: after `HelloDropView.holdHello` the same pill turns into "Send it to friends?" with Send, which
         /// opens the post's share sheet (BP app backlog 72).
         var send: HelloItem.Post.Share? = nil
 
-        /// On the white disc while its logo can't be drawn, so it's never empty (added-pill review): `letter`, else the
-        /// line's own first, which names whose picture it is ("Johnnies beat Gusties").
-        var initial: String { letter ?? String(text.prefix(1)) }
+        /// On a team's white disc while its logo can't be drawn, so it's never empty (added-pill review): the line's own
+        /// first letter, which names whose picture it is ("Johnnies beat Gusties").
+        var initial: String { String(text.prefix(1)) }
 
         /// Its picture is a person's (a contact who joined, a request accepted), so it is the blank figure.
         var isPerson: Bool {
@@ -260,7 +263,7 @@ enum HelloDrop {
         if let event = followed.first(where: { Self.sides($0) == nil }) {
             let picture = HelloItem.Added.picture(event.item)
             return Message(text: "\(event.item.title)\(at(event))", target: .event(event.item), logo: picture?.url,
-                           photo: picture?.photo ?? false)
+                           photo: picture?.photo ?? false, name: picture == nil ? nil : event.item.followed)
         }
         if let event = mine.filter({ Town.day($0.starts) == tomorrow }).min(by: { $0.starts < $1.starts }) {
             return Message(text: "\(event.item.title) is tomorrow", target: .event(event.item))
@@ -271,7 +274,7 @@ enum HelloDrop {
             // The picture says who posted it, so the words stand alone beside it (Jesse, 2026-10-23).
             let text = post.picture == nil ? "\(post.place): \(post.words)" : post.words
             return Message(text: text, target: .news(post), logo: post.picture?.url,
-                           photo: post.picture?.kind == .photo)
+                           photo: post.picture?.kind == .photo, name: post.picture == nil ? nil : post.place)
         }
         // The counts, top down, each about different events than the ones above it (Friday's week is
         // its weekend; Sunday's weekend is today); the first that isn't yesterday's words is said.
@@ -456,6 +459,8 @@ struct HelloDropView: View {
     @State private var hello = ""
     @State private var said: HelloDrop.Message?
     @State private var dragY: CGFloat = 0
+    /// A finger rests on the pill's line; it lets go once the finger drags it away.
+    @GestureState private var down = false
     /// A count's line, tapped: the pill is open down into its Events (hello-drop 10).
     @State private var expanded = false
     @State private var run: Task<Void, Never>?
@@ -615,6 +620,9 @@ struct HelloDropView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { tapped() }
                 .gesture(drag)
+                .simultaneousGesture(DragGesture(minimumDistance: 0).updating($down) { value, down, _ in
+                    down = abs(value.translation.height) < 4 && abs(value.translation.width) < 10
+                })
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(step == .message ? .isButton : [])
                 .accessibilityValue(rows == nil ? "" : expanded ? "Open" : "Closed")
@@ -638,7 +646,10 @@ struct HelloDropView: View {
         .foregroundStyle(words)
         .background { glass }
         .clipShape(shape)
+        .dimsWithPage(in: shape)
         .shadow(color: .black.opacity(0.12), radius: 14, y: 8)
+        // The closed pill sinks under a finger when it opens something; Send, on it, has its own press.
+        .press(.squish, down: down && step == .message && !expanded && !offering)
         .padding(.horizontal, Self.side)
     }
 
@@ -739,13 +750,13 @@ struct HelloDropView: View {
     }
 
     /// The picture at the line's left: a person or a news photo round, a logo on its white disc (with none, the
-    /// letter of what you follow, added-pill 01), a count's first Events overlapping, three at most (hello-drop 10).
+    /// initials circle of whose line it is), a count's first Events overlapping, three at most (hello-drop 10).
     @ViewBuilder
     private func picture(_ said: HelloDrop.Message, photos: Int) -> some View {
         if let rows {
             HStack(spacing: -Self.stackOverlap) {
                 ForEach(Array(rows.prefix(photos).enumerated()), id: \.element.id) { index, row in
-                    HelloRowPicture(row: row, logoSide: Self.logoSide)
+                    HelloRowPicture(row: row, size: Self.picture, logoSide: Self.logoSide)
                         .frame(width: Self.picture, height: Self.picture)
                         .clipShape(Circle())
                         .overlay { Circle().stroke(Hue.surface.onLightCanvas, lineWidth: Self.stackRing) }
@@ -753,12 +764,15 @@ struct HelloDropView: View {
                 }
             }
             .accessibilityHidden(true)
-        } else if said.logo != nil || said.letter != nil {
+        } else if said.logo != nil || said.name != nil {
             Group {
                 if said.photo, let logo = said.logo {
-                    Avatar(logo, size: Self.picture, blank: said.isPerson ? .figure : .initial(""))
+                    Avatar(logo, size: Self.picture,
+                           blank: said.isPerson ? .figure : said.name.map { .initials($0) } ?? .initial("", font: 12))
+                } else if let name = said.name, !said.team {
+                    LogoDisc(logo: said.logo, name: name, size: Self.picture, logoSide: Self.logoSide)
                 } else {
-                    // Its letter while the logo can't be drawn (none, or one that failed): never an empty disc.
+                    // A team's letter while its logo can't be drawn: never an empty disc.
                     LogoDisc(logo: said.logo, initial: said.initial, logoSide: Self.logoSide, letter: .sansSemibold(12))
                 }
             }
@@ -789,7 +803,9 @@ struct HelloDropView: View {
                     } label: {
                         HelloListRow(row: row)
                     }
-                    .buttonStyle(.press(.row))
+                    // Round inside the pill's own corners, on its light glass, or white on a dark team's tint.
+                    .buttonStyle(.press(.softRow(white: words == .white, corner: Radius.helloList - Self.listInset, reach: .zero)))
+                    .environment(\.colorScheme, .light)
                     .accessibilityLabel("\(row.item.title), \(row.line)")
                 }
             }
@@ -866,7 +882,7 @@ private struct HelloListRow: View {
 
     var body: some View {
         HStack(spacing: HelloDropView.rowGap) {
-            HelloRowPicture(row: row, logoSide: HelloDropView.rowLogo)
+            HelloRowPicture(row: row, size: HelloDropView.rowPhoto, logoSide: HelloDropView.rowLogo)
             .frame(width: HelloDropView.rowPhoto, height: HelloDropView.rowPhoto)
             .clipShape(RoundedRectangle(cornerRadius: Radius.helloRowPhoto, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
@@ -886,22 +902,24 @@ private struct HelloListRow: View {
     }
 }
 
-/// An Event's picture in the pill: its photo filling the frame, or its logo whole on white, its letter while the logo
-/// can't be drawn or when it has none.
+/// An Event's picture in the pill: its photo filling the frame, or its logo whole on white, or with neither its
+/// initials circle.
 private struct HelloRowPicture: View {
     let row: HelloDrop.Listed
+    let size: CGFloat
     let logoSide: CGFloat
 
     var body: some View {
-        if row.logo {
-            Hue.surface.onLightCanvas
-                .overlay {
-                    LogoDisc(logo: row.picture, initial: row.letter, logoSide: logoSide,
-                             letter: .sansSemibold(14), fits: true, disc: false)
-                }
+        if let url = row.picture {
+            if row.logo {
+                Hue.surface.onLightCanvas
+                    .overlay { LogoDisc(logo: url, name: row.name, size: size, logoSide: logoSide, fits: true, disc: false) }
+            } else {
+                Hue.fill
+                    .overlay { FeedCardURLPhoto(url: url, loadingFill: Hue.fill) }
+            }
         } else {
-            Hue.fill
-                .overlay { if let url = row.picture { FeedCardURLPhoto(url: url, loadingFill: Hue.fill) } }
+            InitialsCircle(name: row.name, size: size)
         }
     }
 }

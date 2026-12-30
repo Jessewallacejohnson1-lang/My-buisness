@@ -479,7 +479,7 @@ struct ChatCard: View {
         if let card {
             ChatEventFace(card: card, size: side)
         } else if let club = chat?.clubId {
-            ChatGroupFace(group: townGroups?.group(club), size: side)
+            ChatGroupFace(group: townGroups?.group(club), name: chat?.name, size: side)
         }
     }
 
@@ -500,7 +500,7 @@ struct ChatCard: View {
                 FaceCrowd(faces: going.faces, more: going.more, ring: ring)
             }
         } else if let chat, let club = chat.clubId {
-            OneFace { ChatGroupFace(group: townGroups?.group(club), size: m.oneFace) }
+            OneFace { ChatGroupFace(group: townGroups?.group(club), name: chat.name, size: m.oneFace) }
         } else if let chat, chat.kind == .direct || chat.others.count < 2 {
             OneFace {
                 Avatar(avatarUrl: chat.others.first?.avatarUrl, size: m.oneFace)
@@ -590,6 +590,7 @@ struct FriendsNewChatPill: View {
             }
         }
         .buttonStyle(MeetupPillStyle(height: height, minWidth: 0, sidePadding: small ? m.createInner : m.fabSide))
+        .dimsOverPicture(in: Capsule())
         .accessibilityLabel(words)
     }
 }
@@ -716,6 +717,8 @@ struct FriendsGoingCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var starting = false
     @State private var failures = 0
+    /// The card's own button is down: the card sinks with Message on it.
+    @State private var pressed = false
 
     var body: some View {
         let m = FriendsCardMetric.self
@@ -734,7 +737,7 @@ struct FriendsGoingCard: View {
                 FaceCrowd(faces: event.item.friendsGoing.map(\.photo), ring: Hue.onboardingCream)
             }
         }
-        .buttonStyle(.press(.squish))
+        .buttonStyle(PressReport(down: $pressed))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([place, event.item.title, FriendsChatWords.when(event, now: now),
                              RSVPWords.friendsLine(event.item.friendsGoing.map(\.name), bar: false)]
@@ -756,6 +759,7 @@ struct FriendsGoingCard: View {
                 .padding(.bottom, m.cardY)
             }
         }
+        .press(.squish, down: pressed)
     }
 
     /// One friend: your chat with them. Several: the group of just them you already have, else a new one, which
@@ -869,7 +873,7 @@ struct RequestsLine<Route: Hashable>: View {
             .padding(.bottom, m.requestBottom)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.press(.row))
+        .buttonStyle(.press(.softRow(reach: .zero)))
     }
 }
 

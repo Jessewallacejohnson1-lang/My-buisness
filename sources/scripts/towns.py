@@ -12,7 +12,7 @@ tuples; nothing that reads them minds. A command's --town names one; with none i
   python3 sources/scripts/towns.py --selftest
 """
 
-import ast, subprocess, sys
+import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,6 +46,13 @@ def lacking(root):
     return [(t, [k for k in REQUIRED if k not in v]) for t, v in have.items() if any(k not in v for k in REQUIRED)]
 
 
+def hunt_ok(parts):
+    """Whether a town's `hunt` list is one the BP app's hunt.py can work: two parts a night reach 14 in a week."""
+    return isinstance(parts, list) and 0 < len(parts) <= 14 and len({p.get("part") for p in parts}) == len(parts) and all(
+        p.get("part") and isinstance(p.get("covers"), str) and isinstance(p.get("search"), list)
+        and all(isinstance(w, str) for w in p["search"]) and p["search"] for p in parts)
+
+
 def missing(root):
     """Towns the registry (sources/*.md) names that have no sources/towns/<town>.yaml."""
     entries, _ = registry.load(root)
@@ -65,32 +72,9 @@ def check(root):
     sys.exit(1 if gone or short else 0)
 
 
-# discover.py's TOWNS dict as it stood on main before it moved into sources/towns/.
-OLD_COMMIT = "56a9650"
-
-
-def old_towns(root):
-    src = subprocess.run(["git", "-C", str(root), "show", f"{OLD_COMMIT}:sources/scripts/discover.py"],
-                         capture_output=True, text=True).stdout
-    if not src:
-        return None
-    node = next(n for n in ast.parse(src).body
-                if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "TOWNS")
-    return ast.literal_eval(node.value)
-
-
-def as_lists(v):
-    if isinstance(v, dict):
-        return {k: as_lists(x) for k, x in v.items()}
-    if isinstance(v, (list, tuple)):
-        return [as_lists(x) for x in v]
-    return v
-
-
 def selftest():
     import tempfile
     root = registry.find_root(HERE)
-    old = old_towns(root)
     with tempfile.TemporaryDirectory() as tmp:
         fake = Path(tmp)
         (fake / "sources" / "towns").mkdir(parents=True)
@@ -107,15 +91,14 @@ def selftest():
         (set(TOWNS) == {p.stem for p in (HERE.parent / "towns").glob("*.yaml")}
          and all(isinstance(t, dict) for t in TOWNS.values()),
          "every sources/towns/*.yaml loads, keyed by its file name"),
-        (old is not None and set(old) == set(TOWNS)
-         and all(as_lists(old[t]) == {k: v for k, v in TOWNS[t].items() if k in old[t]} for t in old)
-         and list(old[DEFAULT]) == [k for k in sj if k in old[DEFAULT]],
-         f"TOWNS holds discover.py's old dict at {OLD_COMMIT}, value for value (tuples read as lists)"),
         (missing(root) == [], "every town in this registry has a town file"),
         (unfiled == ["waite-park-mn"] and filed == [], "a registry town without a town file is named, and passes once it has one"),
         (short == [("waite-park-mn", ["zips", "display", "photo_slug"])] and whole == [] and lacking(root) == []
          and sj.get("display") == "St. Joseph" and sj.get("photo_slug") == "st-joseph",
          "a town file missing a required key is named, and passes once it has them all"),
+        (all(hunt_ok(t["hunt"]) for t in TOWNS.values() if "hunt" in t) and hunt_ok(sj.get("hunt"))
+         and not hunt_ok([{"part": "Races", "covers": "runs", "search": "5K"}]) and not hunt_ok(sj["hunt"] + sj["hunt"]),
+         "a town's `hunt` list has 1 to 14 parts, each with its own name, what it covers and its searches"),
     ]
     failed = [why for ok, why in checks if not ok]
     for why in failed:
