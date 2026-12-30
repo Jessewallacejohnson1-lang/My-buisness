@@ -7,8 +7,8 @@
 //  game (`Game.big`) keeps the split card.
 //
 //  It holds still under a finger as every Town card does: a tap opens the Event page and a hold opens Apple's menu
-//  (`TownCardHold`), as the small card's do. No heart and no going line; the small card's green Going tag once you go
-//  (Jesse, 2026-12-29).
+//  (`TownCardHold`), as the small card's do. No heart and no going line; the small card's green Going tag once you go,
+//  until its final is in (Jesse, 2026-12-29).
 //
 
 import SwiftUI
@@ -74,9 +74,11 @@ struct SmallGameCard: View {
         .onDisappear { actions.cardClosed(item.id, group: item.groupID) }
     }
 
+    /// Wears the Going tag: never once its final is in, as "Going" reads wrong on a game that's over.
+    private var going: Bool { game.final == nil && actions.going(item).isGoing }
+
     private func row(at date: Date) -> some View {
         let score = game.final ?? game.live?.score
-        let going = actions.going(item).isGoing
         // Room for the hanging tag over the next row, the divider under it too.
         let bottom = SmallGameMetric.bottom + (going ? SmallCardMetric.tagDrop : 0)
         return HStack(alignment: .top, spacing: SmallCardMetric.gap) {
@@ -84,7 +86,12 @@ struct SmallGameCard: View {
                 .cardZoomSource(zoomKey, corner: SmallGameMetric.corner)
                 // Hung from the picture's foot, after the zoom source's clip, as the small card's.
                 .overlay(alignment: .bottom) {
-                    if going { SmallCardTag(text: "Going", going: true).offset(y: SmallCardMetric.tagDrop) }
+                    if going {
+                        SmallCardTag(text: "Going", going: true)
+                            // The square stays 56 pt at every text size: past this the tag would run into the words.
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .offset(y: SmallCardMetric.tagDrop)
+                    }
                 }
                 .padding(.bottom, bottom)
             HStack(spacing: SmallGameMetric.scoreGap) {
@@ -164,7 +171,7 @@ struct SmallGameCard: View {
     /// The teams and score as the split card says them, then what the row's second line says, then where.
     private func spoken(at date: Date) -> String {
         [game.spoken, Self.line(game, item, at: date, timeOnly: timeOnly).text, SmallEventCard.place(item).first,
-         actions.going(item).isGoing ? "Going" : nil].compactMap { $0 }
+         going ? "Going" : nil].compactMap { $0 }
             .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
