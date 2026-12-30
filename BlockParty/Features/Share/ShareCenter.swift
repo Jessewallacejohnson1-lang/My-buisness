@@ -29,6 +29,8 @@ struct ShareStory: Equatable {
     var nextPhotos: [URL] = []
     /// The picture is a flyer: it keeps its shape, so none of its words are cut (Jesse, 2026-12-26, framed-card 09).
     var flyer = false
+    /// A poll's choices: the card shows the poll in place of a picture (backlog 158). Empty for anything else.
+    var choices: [String] = []
     /// What stands where the photo would be when there is none. No default, so no share forgets its own.
     var mark: ShareMark
 
@@ -149,7 +151,8 @@ struct SharePayload: Identifiable {
     /// What Copy link copies: an Event's or a News's link; a Group's words with its link; else the words and the website.
     var copied: String {
         if sendsLinkAlone, let link { return link.absoluteString }
-        return link == nil ? shareText + " " + FriendsInvite.link.host()! : shareText
+        // A poll's choices are lines of their own: the website goes on one after them, not on the last choice's.
+        return link == nil ? shareText + (shareText.contains("\n") ? "\n" : " ") + FriendsInvite.link.host()! : shareText
     }
 }
 
@@ -365,11 +368,13 @@ final class ShareCenter: ObservableObject {
 
 extension SharePayload {
     /// A neighbour's post: its words over its photo, the poster's name and picture; from its card's share and from the
-    /// pill's Send after Post (BP app backlog 72).
-    static func post(words: String, name: String, photo: URL?, face: URL?, sends: SentPost? = nil) -> SharePayload {
+    /// pill's Send after Post (BP app backlog 72). A poll: its question over its choices, in the words too (backlog 158).
+    static func post(words: String, name: String, photo: URL?, face: URL?, choices: [String] = [],
+                     sends: SentPost? = nil) -> SharePayload {
+        let text = words.isEmpty ? "\(name) posted on BlockParty." : "\(name): \(words)"
         var payload = SharePayload(story: ShareStory(title: words.isEmpty ? name : words, line: name, photo: photo,
-                                                     mark: .of(face: face, name: name)),
-                                   shareText: words.isEmpty ? "\(name) posted on BlockParty." : "\(name): \(words)")
+                                                     choices: choices, mark: .of(face: face, name: name)),
+                                   shareText: ([text] + choices.map { "• \($0)" }).joined(separator: "\n"))
         payload.post = sends
         return payload
     }
