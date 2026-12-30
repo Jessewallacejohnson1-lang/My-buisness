@@ -68,6 +68,9 @@ struct SettingsPage: View {
 
     /// Your Place, while you're switched to it.
     private var place: PostingAs? { owner.pageAs }
+    /// The Place or page you are switched to, for Remove business: also one Search has no page for, which You shows
+    /// as your Profile, so its owner is never left with no way to let go.
+    private var placeYouRun: PostingAs? { owner.actingAs }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -102,20 +105,22 @@ struct SettingsPage: View {
                         if AuthStore.shared.hasAccount {
                             VStack(spacing: 2) {
                                 SettingsCard {
-                                    if let place {
+                                    if let placeYouRun {
                                         SettingsRow(icon: SettingsIcon(symbol: "storefront.fill", tint: Hue.settingsGrey),
-                                                    title: Self.removeWords(place.kind), accessory: .none) { confirmRemove = true }
+                                                    title: Self.removeWords(placeYouRun.kind), accessory: .none) { confirmRemove = true }
                                             .turnBackShake(failures: removeFailures, shakes: !reduceMotion)
                                         SettingsDivider()
                                     }
                                     SettingsRow(icon: SettingsIcon(symbol: "rectangle.portrait.and.arrow.right", tint: Hue.settingsRed),
                                                 title: "Log out", accessory: .none) { confirmSignOut = true }
                                 }
-                                .opacity(model.deletingAccount ? 0.45 : 1)
+                                .opacity(model.deletingAccount || removing ? 0.45 : 1)
                                 if removeFailures > 0, !removing {
                                     Text(Self.removeFailedLine)
                                         .font(.sans(13))
                                         .foregroundStyle(Hue.inkSecondary)
+                                        .multilineTextAlignment(.center)
+                                        .padding(.horizontal, 6)
                                         .padding(.top, 8)
                                 }
                                 deleteAccountButton
@@ -184,8 +189,8 @@ struct SettingsPage: View {
             Text(Self.deleteLine(place: place != nil))
         }
         // Delete account's box, for its Cancel (Jesse's yes to the mock, 2026-12-28).
-        .alert("Remove \(place?.name ?? "")?", isPresented: $confirmRemove) {
-            Button(Self.removeWords(place?.kind), role: .destructive) { Task { await remove() } }
+        .alert("Remove \(placeYouRun?.name ?? "")?", isPresented: $confirmRemove) {
+            Button(Self.removeWords(placeYouRun?.kind), role: .destructive) { Task { await remove() } }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("You won't run its page anymore. The page stays in BlockParty.")
