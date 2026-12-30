@@ -2,14 +2,19 @@
 //  EventCalendar.swift
 //  Block Party — the Event calendar (BP app five-tabs 10; made simpler in backlog 91): a year of the Town's public
 //  Events, one month at a time (`get_town_calendar`). The month swipes, with three glass buttons on its right (Today,
-//  the Interest filter, search); its days are plain numbers, the picked one wearing its first Event's photo. Under a
-//  hairline, the picked day's Events as one list, its own and then those Still on from before, swiped day to day. As
-//  the list scrolls up the month folds to the picked week.
+//  the Interest filter, search); a press on the month's name opens Apple's date picker (BP app backlog 166). Each day
+//  from today with Events wears a photo, the picked one ringed. Under a hairline, the picked day's Events as one list,
+//  its own and then those Still on from before, swiped day to day; a filter with none that day lists what's coming.
+//  As the list scrolls up the month folds to the picked week.
 //
 //  Reference: Partiful's Discover calendar (BP app `docs/plans/ui-review/assets/34-event-calendar/partiful.jpg`), in
 //  the mock Jesse approved (https://claude.ai/artifact/K9QpbWXxVmLBMfmWKFPacE, `references/calendar-simpler/`).
 //  Jesse, 2026-12-20: "yes" to the photo on the picked day alone, no arrows and Still on in the list; "add three glass
 //  buttons on the top right"; "yes to both" (the filter takes the Interests; search finds every upcoming Event).
+//  Jesse, 2026-12-30 (backlog 166, mock https://claude.ai/artifact/6yuZtmgbbYpB888iFwEo3M, BP app
+//  `references/calendar-edits/`): "lets you select a date", "pictures show for every date", and for a filter with
+//  nothing that day "chronological order of all those events coming up aswell as telling how much"; "yes i agree to
+//  all" (the month's name opens the picker, as Partiful's; photos from today; the list runs the whole year).
 //
 
 import SwiftUI
@@ -24,6 +29,14 @@ enum CalendarMetric {
     static let toolGap: CGFloat = 8
     static let todaySide: CGFloat = 15
     static let toolGlyph: CGFloat = 17
+    /// The small arrow after the month's name, as Partiful's, and Apple's date picker it opens (the mock's, backlog 166).
+    static let monthArrow: CGFloat = 13
+    static let monthArrowGap: CGFloat = 6
+    static let pickerWidth: CGFloat = 320
+    static let pickerPad: CGFloat = 10
+    /// "None this day · 95 coming up", over a filter's coming Events.
+    static let comingTop: CGFloat = 2
+    static let comingBottom: CGFloat = 8
     /// The search field's magnifier, its inset and the gap to Cancel.
     static let fieldIconLead: CGFloat = 12
     static let fieldIconGap: CGFloat = 8
@@ -238,8 +251,60 @@ enum EventCalendar {
     static func search(_ events: [DailyEvent], for words: String, today: Date, now: Date) -> [CalendarLine] {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return [] }
-        return events.filter { $0.starts >= today && !$0.isOver(now) && $0.item.title.localizedStandardContains(words) }
+        return upcoming(events.filter { $0.item.title.localizedStandardContains(words) }, today: today, now: now)
+    }
+
+    /// What a filter's pick shows on a day with none of its Events (BP app backlog 166; Jesse, 2026-12-30:
+    /// "chronological order of all those events coming up"): every Event from today on that fits the pick, through the
+    /// whole year, at its own day only, soonest first, timed as search's.
+    static func coming(_ events: [DailyEvent], pick: InterestPick, today: Date, now: Date) -> [CalendarLine] {
+        upcoming(events.filter { fits($0, pick) }, today: today, now: now)
+    }
+
+    /// Those of `events` from today on that aren't over, in their order, each with its day and time ("Jan 6 · 9 AM").
+    private static func upcoming(_ events: [DailyEvent], today: Date, now: Date) -> [CalendarLine] {
+        events.filter { $0.starts >= today && !$0.isOver(now) }
             .map { CalendarLine(event: $0, time: $0.ownWhen.listDay(now) + " · " + $0.startTime(now: now)) }
+    }
+
+    /// How many are coming, after "None this day · " (Jesse, 2026-12-30: "telling how much of those events are coming
+    /// up"): "95 coming up".
+    static func comingUp(_ count: Int) -> String { "\(count) coming up" }
+
+    /// The photo each day from `today` wears (BP app backlog 166; Jesse, 2026-12-30: "pictures show for every date"):
+    /// the day's first Event, in the calendar's order, with a photo no earlier day of that month shows, so a photo
+    /// repeats only on a day with no other (Jesse, five-tabs 15: "i dont want reapeting photos on calender unless its
+    /// our only option"). Each month walks from today and starts fresh. A day before today, or with no photo, has none.
+    static func dayPhotos(_ byDay: [Date: [DailyEvent]], today: Date) -> [Date: URL] {
+        var shown: [Date: Set<String>] = [:]
+        var photos: [Date: URL] = [:]
+        for day in byDay.keys.filter({ $0 >= today }).sorted() {
+            let month = self.month(of: day)
+            let own = (byDay[day] ?? []).compactMap(\.photo)
+            guard let photo = own.first(where: { !shown[month, default: []].contains(photoKey($0)) }) ?? own.first
+            else { continue }
+            shown[month, default: []].insert(photoKey(photo))
+            photos[day] = photo
+        }
+        return photos
+    }
+
+    /// A photo's own name, the hash our storage ends each file with, so one photo copied into an Event's folder counts
+    /// once: Mass's "events/event-cdd9893be1.webp" is the church's "photo-cdd9893be1.webp".
+    static func photoKey(_ url: URL) -> String {
+        url.deletingPathExtension().lastPathComponent.split(separator: "-").last.map(String.init) ?? url.absoluteString
+    }
+
+    /// Whether `page` is the month shown or the one before or after it: the months whose days ask for their photos
+    /// (a year of them at once kept the month on screen waiting behind the rest, five-tabs 15).
+    static func near(_ page: Date, _ shown: Date, in months: [Date]) -> Bool {
+        guard let a = months.firstIndex(of: page), let b = months.firstIndex(of: shown) else { return page == shown }
+        return abs(a - b) <= 1
+    }
+
+    /// The days Apple's date picker offers: today to the last day of the year shown.
+    static func pickable(_ months: [Date], today: Date) -> ClosedRange<Date> {
+        today...max(days(months).last ?? today, today)
     }
 
     /// "Friday, November 13, 3 Events"; "Today, …" for today. No count before the read is in (nil).
@@ -303,6 +368,8 @@ struct EventCalendarView: View {
     /// The filter's pick, by its words; nil is All Events.
     @State private var filter: String?
     @State private var searching = false
+    /// Apple's date picker is up, from the month's name.
+    @State private var picking = false
     @State private var words = ""
     @FocusState private var fieldFocused: Bool
     @Namespace private var ring
@@ -329,15 +396,17 @@ struct EventCalendarView: View {
             let results = searching && !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             let lines = dayLines(day, byDay: byDay, now: now)
             VStack(spacing: 0) {
-                topRow(month, months: months, today: today, picks: EventCalendar.picks(events ?? [], in: month),
-                       kind: kind)
+                topRow(month, months: months, today: today, day: day,
+                       picks: EventCalendar.picks(events ?? [], in: month), kind: kind)
                 weekdays
                 AgendaPager(pages: months, day: month, pick: { go(to: $0, today: today, day: day, planned: planned) },
                             jump: reduceMotion ? nil : Motion.smooth) { page in
                     // Drawn up to two months past the furthest one shown, so every month one or two slides can
                     // pass is there: the year at once held the first frame for half a second (BP app tab-lag 02).
                     if EventCalendar.drawn(page, shown: month, furthest: furthest, reach: reach, in: months) {
+                        // Only the month shown and its neighbours ask for their days' photos.
                         grid(page, has: Set(planned), today: today, day: day,
+                             photos: EventCalendar.near(page, month, in: months) ? model.dayPhotos : [:],
                              photo: lines.lazy.compactMap(\.event.photo).first, loaded: events != nil, byDay: byDay)
                             .padding(.horizontal, CalendarMetric.gridSide - YouMetric.side)
                     } else {
@@ -391,7 +460,8 @@ struct EventCalendarView: View {
     // MARK: The month
 
     /// "December" and the three glass buttons; searching, the search field and Cancel in their place.
-    private func topRow(_ month: Date, months: [Date], today: Date, picks: [InterestPick], kind: InterestPick?) -> some View {
+    private func topRow(_ month: Date, months: [Date], today: Date, day: Date, picks: [InterestPick],
+                        kind: InterestPick?) -> some View {
         HStack(spacing: CalendarMetric.toolGap) {
             if searching {
                 searchField
@@ -405,16 +475,22 @@ struct EventCalendarView: View {
                 .buttonStyle(.press(.dim))
                 .padding(.leading, CalendarMetric.cancelGap - CalendarMetric.toolGap)
             } else {
-                // A tap on the month's name opens a folded month; open, it is only a name.
-                Group {
-                    if folded {
-                        Button { unfold(true) } label: { monthName(month, thisYear: months[0]) }
-                            .buttonStyle(.press(.dim))
-                            .accessibilityHint("Shows the whole month")
-                    } else {
+                // A press on the month's name, with Partiful's small arrow, opens Apple's date picker (backlog 166);
+                // Today stays the one tap back to today.
+                Button { picking = true } label: {
+                    HStack(spacing: CalendarMetric.monthArrowGap) {
                         monthName(month, thisYear: months[0])
+                        Image(systemName: "chevron.down")
+                            .font(.glyph(CalendarMetric.monthArrow, weight: .bold))
+                            .foregroundStyle(Hue.ink)
+                            .accessibilityHidden(true)
                     }
+                    .frame(height: PageMetric.tapMin)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.press(.dim))
+                .accessibilityHint("Picks a date")
+                .popover(isPresented: $picking, arrowEdge: .top) { datePicker(day, today: today, months: months) }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     withAnimation(reduceMotion ? nil : Motion.select) {
@@ -442,6 +518,25 @@ struct EventCalendarView: View {
         }
         .frame(height: CalendarMetric.monthRow)
         .padding(.horizontal, CalendarMetric.side)
+    }
+
+    /// Apple's date picker in its popover, from today to the year's last day, in the Town's days: a pick closes it and
+    /// takes the month and the day's list there.
+    private func datePicker(_ day: Date, today: Date, months: [Date]) -> some View {
+        let date = Binding<Date>(get: { max(day, today) }, set: { chosen in
+            picking = false
+            pick(EventCalendar.calendar.startOfDay(for: chosen), from: day)
+        })
+        return DatePicker("Pick a date", selection: date, in: EventCalendar.pickable(months, today: today),
+                          displayedComponents: .date)
+            .datePickerStyle(.graphical)
+            .labelsHidden()
+            .tint(Hue.ink)
+            .environment(\.calendar, EventCalendar.calendar)
+            .environment(\.timeZone, Town.timeZone)
+            .frame(width: CalendarMetric.pickerWidth)
+            .padding(CalendarMetric.pickerPad)
+            .presentationCompactAdaptation(.popover)
     }
 
     /// "December", with its year after it in grey when it isn't this year's ("January 2027").
@@ -538,8 +633,10 @@ struct EventCalendarView: View {
     }
 
     /// A month's weeks; folded, every week but the picked day's goes to nothing and fades.
-    private func grid(_ month: Date, has: Set<Date>, today: Date, day: Date, photo: URL?, loaded: Bool,
-                      byDay: [Date: [DailyEvent]]) -> some View {
+    /// `photos`: each day's photo (`EventCalendar.dayPhotos`); `photo`: the picked day's own list's, for a day with
+    /// none there (a past day, or one with only Events Still on). Today keeps its black disc until it is picked.
+    private func grid(_ month: Date, has: Set<Date>, today: Date, day: Date, photos: [Date: URL], photo: URL?,
+                      loaded: Bool, byDay: [Date: [DailyEvent]]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(EventCalendar.weeks(month).enumerated()), id: \.offset) { _, week in
                 let open = !folded || week.contains(day)
@@ -549,7 +646,9 @@ struct EventCalendarView: View {
                             let past = date < today
                             Button { pick(date, from: day) } label: {
                                 CalendarDay(date: date, isToday: date == today, off: past || !has.contains(date),
-                                            isPicked: date == day, photo: date == day ? photo : nil, ring: ring)
+                                            isPicked: date == day,
+                                            photo: date == day ? photos[date] ?? photo : date == today ? nil : photos[date],
+                                            ring: ring)
                             }
                             .buttonStyle(.press(.squish))
                             .disabled(past)
@@ -597,11 +696,16 @@ struct EventCalendarView: View {
                           now: Date, kind: InterestPick?, planned: [Date]) -> some View {
         if events != nil {
             let pages = EventCalendar.pages(planned, months: months, today: today, day: day)
+            // The filter's coming Events, for each day with none of its own (backlog 166).
+            let coming = kind.map { EventCalendar.coming(events ?? [], pick: $0, today: today, now: now) } ?? []
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 0) {
                     ForEach(pages, id: \.self) { page in
-                        list(dayLines(page, byDay: byDay, now: now).filter { EventCalendar.fits($0.event, kind) },
-                             now: now, empty: kind == nil ? PageNoteCopy.nothingPlanned : "No Events match", fold: page == day)
+                        let fit = dayLines(page, byDay: byDay, now: now).filter { EventCalendar.fits($0.event, kind) }
+                        let none = fit.isEmpty && !coming.isEmpty
+                        list(none ? coming : fit, now: now,
+                             empty: kind == nil ? PageNoteCopy.nothingPlanned : "No Events match", fold: page == day,
+                             coming: none)
                             .containerRelativeFrame(.horizontal)
                             // VoiceOver reads the day shown; the month takes it to another.
                             .accessibilityHidden(page != day)
@@ -633,10 +737,22 @@ struct EventCalendarView: View {
         }
     }
 
-    /// Rows down a scroll; `fold`: this list's scroll folds and opens the month.
-    private func list(_ lines: [CalendarLine], now: Date, empty: String, fold: Bool) -> some View {
+    /// Rows down a scroll; `fold`: this list's scroll folds and opens the month; `coming`: the rows are a filter's coming
+    /// Events on a day with none, under "None this day · 95 coming up".
+    private func list(_ lines: [CalendarLine], now: Date, empty: String, fold: Bool, coming: Bool = false) -> some View {
         ScrollView(.vertical, showsIndicators: false) {
             LazyVStack(spacing: 0) {
+                if coming {
+                    let count = Text(EventCalendar.comingUp(lines.count)).font(.displaySemi(15)).foregroundStyle(Hue.ink)
+                    Text("\(Text("None this day · ").foregroundStyle(Hue.inkSecondary))\(count)")
+                        .font(.sans(15))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CalendarMetric.side)
+                        .padding(.top, CalendarMetric.comingTop)
+                        .padding(.bottom, CalendarMetric.comingBottom)
+                }
                 if lines.isEmpty {
                     // Working words; Jesse writes the final ones.
                     Text(empty)
@@ -724,16 +840,17 @@ struct EventCalendarView: View {
     }
 }
 
-/// One day of the Event calendar's month (backlog 91): its number alone, grey when past or with no Events of its own;
-/// today a black disc; the picked day its first Event's photo under a dark wash, ringed in the page and then ink.
-/// Its own, so You's Calendar (`YouDay`) keeps its look.
+/// One day of the Event calendar's month (backlog 91, 166): a day from today with Events wears its photo under a dark
+/// wash (`EventCalendar.dayPhotos`); without one its number alone, grey when past or with no Events of its own; today
+/// a black disc until picked; the picked day ringed in the page and then ink. Its own, so You's Calendar (`YouDay`)
+/// keeps its look.
 struct CalendarDay: View {
     let date: Date
     let isToday: Bool
     /// Past, or no Events of its own: its number in the light grey.
     let off: Bool
     let isPicked: Bool
-    /// The picked day's photo; nil on every other day.
+    /// The day's photo; nil on a past day, on today until it is picked, and on a day with none.
     let photo: URL?
     let ring: Namespace.ID
 

@@ -3,7 +3,7 @@
 //  Block Party — the Event calendar's year of public Events (BP app five-tabs 10), held once by the session
 //  (`AppSession`) for every screen that shows it: Search's calendar pill and typing, the Week at the top of Friends, the
 //  map, Place pages and Friends are going (BP app codebase-health-4 03). It owns the read, the account change, the
-//  days, Still on, the reader's order, and a day's games less your hides.
+//  days and their photos, Still on, the reader's order, and a day's games less your hides.
 //
 
 import Foundation
@@ -26,6 +26,9 @@ final class EventCalendarModel {
     /// The Events still on each day after their first (`EventCalendar.stillOn`, data-audit 08), made once per read:
     /// the day card's "Still on" row.
     private(set) var stillOn: [Date: [DailyEvent]] = [:]
+    /// The photo each day from today wears on the Event calendar (`EventCalendar.dayPhotos`, BP app backlog 166), made
+    /// once per read and walked again from a new day.
+    private(set) var dayPhotos: [Date: URL] = [:]
     /// Each place's Events by registry id, from the 1st of this month (place-pages 05): which of the calendar's
     /// Events its page shows. Read once per place per app open; a failed read shows no row.
     private(set) var placeEventIDs: [String: Set<String>] = [:]
@@ -186,6 +189,7 @@ final class EventCalendarModel {
         days = YouCalendar.byDay(ordered)
         shownDay = EventCalendar.calendar.startOfDay(for: now)
         stillOn = EventCalendar.stillOn(ordered, from: EventCalendar.month(of: now))
+        dayPhotos = EventCalendar.dayPhotos(days ?? [:], today: EventCalendar.calendar.startOfDay(for: now))
         onShow(now)
     }
 
