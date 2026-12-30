@@ -436,11 +436,6 @@ tier: watched
 category: college
 added_by: agent:claude
 sources:
-  - url: https://www.csbsju.edu/literary-arts-institute/upcoming-events/
-    kind: website
-    method: fetch
-    trust: official
-    added_by: agent:hunt 2026-12-29
   - url: https://my.csbsju.edu/api/v2/events/unauthenticated/?calendar=2,193,212,224
     method: api
     trust: official
@@ -512,6 +507,25 @@ sources:
 Notes: The app's College page "CSB SJU Libraries" (BP app business-accounts 12, Jesse's yes 2026-12-06). Its events
 come through `csbsju-events` (campus calendar 224), so nothing here is read. Website and Instagram found by two
 separate agent checks.
+
+## CSB SJU Literary Arts Institute
+```yaml
+id: csbsju-literary-arts-institute
+aka: ["Literary Arts Institute"]
+status: active
+tier: watched
+category: college
+added_by: agent:claude
+sources:
+  - url: https://www.csbsju.edu/literary-arts-institute/upcoming-events/
+    kind: website
+    method: fetch
+    trust: official
+    added_by: agent:hunt 2026-12-29
+```
+Notes: The app's College page "CSB SJU Literary Arts Institute" (BP app backlog 161, Jesse's yes 2026-12-30). Its events page
+was found by the Hunt on 2026-12-29 and first sat under `csbsju-events`; it is here since the page. Website and Facebook found
+by two separate agent checks; its site links no Instagram of its own, only the colleges'.
 
 ## CSB SJU Outdoor U
 ```yaml
