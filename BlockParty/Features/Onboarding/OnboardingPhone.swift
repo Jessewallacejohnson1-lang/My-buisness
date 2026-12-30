@@ -569,7 +569,7 @@ struct PhoneSignInScreen: View {
                         .frame(minHeight: 46)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.press(.row))
+                    .buttonStyle(.press(.softRow(reach: CGSize(width: 8, height: 0))))
                     .accessibilityAddTraits(form.country == country ? .isSelected : [])
                 }
             }

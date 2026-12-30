@@ -327,7 +327,7 @@ extension EnvironmentValues {
 /// Instagram's Follow (70 x 32, 8 pt corners) on the page's colour; on a game's page still Meetup's grey card
 /// under the day and place (event-page-formats 06; ticket 21). Its card says who hosts it (codebase-health-3 10), so the
 /// row is there when the page opens. Nothing for an Event with no host to follow. The row opens the host's page,
-/// its picture growing in the Picture press; Follow keeps its own tap. A host with no page: the row stays still.
+/// sinking or shading under the finger; Follow keeps its own tap. A host with no page: the row stays still.
 struct EventHostRow: View {
     let item: FeedCardItem
     /// Paper above it once it shows; none while it doesn't.
@@ -392,7 +392,7 @@ struct EventHostRow: View {
 }
 
 /// One host on an Event page: Meetup's grey card on a game's page, else the plain row. The row opens the host's page,
-/// its picture growing in the Picture press; Follow keeps its own tap. A host with no page: the row stays still. Each of
+/// sinking or shading under the finger; Follow keeps its own tap. A host with no page: the row stays still. Each of
 /// an Event's hosts (town-feed 58) is its own row, so each presses alone.
 private struct EventHostLine: View {
     let host: FollowRow
@@ -409,7 +409,7 @@ private struct EventHostLine: View {
     @Environment(\.hostOpener) private var opener
     /// The last open, so a quick second tap doesn't push the page twice.
     @State private var openedAt = Date.distantPast
-    /// The button under the card is down: its picture grows.
+    /// The button under the card is down.
     @State private var pressed = false
 
     var body: some View {
@@ -417,8 +417,8 @@ private struct EventHostLine: View {
         Group {
             if plain { row(host, opens: opens) } else { card(host, opens: opens) }
         }
-        // The Picture press (framed-card 04): the row keeps its size, its picture grows and the rest of the screen dims.
-        .press(.picture(corner: !plain ? Radius.card : 0), down: pressed)
+        // A small picture, so no Picture press (Jesse, 2026-12-29): the card squishes, the row on its dark page shades.
+        .press(plain ? .softRow(white: true) : .squish, down: pressed)
         .animation(Motion.smooth, value: actions.follow(host.target).count)
     }
 
@@ -436,7 +436,6 @@ private struct EventHostLine: View {
                                       corner: host.targetType == .profile ? nil : EventHostRow.pictureCorner)
                     }
                 }
-                .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: host.targetType == .profile ? EventHostRow.picture / 2
                                             : EventHostRow.pictureCorner, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
@@ -482,7 +481,6 @@ private struct EventHostLine: View {
             Group {
                 // Every picture on the plain row is round.
                 hostPicture(host, size: sun ? EventLook.lumaHostFace : EventLook.hostLogo)
-                    .pictureGrows()
                     .clipShape(Circle())
                 VStack(alignment: .leading, spacing: sun ? EventLook.lumaHostKindGap : 1) {
                     let name = Text(host.name)
@@ -553,7 +551,7 @@ private struct EventHostLine: View {
     /// The button under the row that opens the host's page; VoiceOver presses the words instead.
     private func pressButton(_ host: FollowRow) -> some View {
         Button { open(host) } label: { Color.clear.contentShape(Rectangle()) }
-            .buttonStyle(HostCardPress(pressed: $pressed))
+            .buttonStyle(PressReport(down: $pressed))
             .accessibilityHidden(true)
     }
 
@@ -562,14 +560,5 @@ private struct EventHostLine: View {
         openedAt = Date()
         if let eventID { taps?.tapped(eventID, .place) }
         opener?.open(host)
-    }
-}
-
-/// Tells the host card when the button under it is down, so its picture grows.
-private struct HostCardPress: ButtonStyle {
-    @Binding var pressed: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.onChange(of: configuration.isPressed) { _, down in pressed = down }
     }
 }

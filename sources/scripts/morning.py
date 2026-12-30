@@ -60,7 +60,8 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             places busy with Events in the last 60 days that have no watched page of their own, a `venue_only` entry
             aside (busy_lines; BP app watch-every-place 28). The own page of each Event showing in the
             Town feed is read for sign-ups that filled, closed or opened again (signups.py; BP app watch-every-place 49), and
-            each tournament's own page for its games' starts and places (tournaments.py; watch-every-place 68). Each final that
+            each tournament's own page for its games' starts and places, and an Event for each of its sites in town
+            (tournaments.py; watch-every-place 68, 74). Each final that
             differs from a school's own schedule is a line, no score changed (team_seasons.final_lines; BP app team-pages 12). On Sundays it reads each school's club
             page for its clubs' meeting times, a line per change (meeting_times.sunday; BP app nothing-scheduled 05),
             and ends with how many things with nothing scheduled are due for a walk (nothing_scheduled.due_line; BP app
@@ -463,6 +464,9 @@ def summary_lines(prep, result, written):
              + (f", {count['folded']} folded into the News of the post they came in" if count.get("folded") else ""),
              *([f"- Area news: {len(area)} stories from the outlets wait for their level (shown at 4 or 5)"] if area else []),
              f"- Skipped: {count.get('skipped', 0)} (past, outside the area or unreadable)"]
+    away = sorted({d.removeprefix(write_judged.FROM_AWAY) for what, d in result["outcomes"]
+                   if what == "skipped" and d.startswith(write_judged.FROM_AWAY)})
+    lines += [f"- Games left out, no team from here: {len(away)}: {'; '.join(away)}"] * bool(away)
     lines += [f"- Source failed: {f}" for f in prep.get("failed", [])]
     lines += [f"- {a}" for a in prep.get("aside", [])]
     lines += not_recorded_lines(prep)
@@ -953,7 +957,49 @@ def made_with(items, folder):
     return items
 
 
-def write(run, dry_run):
+# A story's own date in its page's HTML: the article meta tags, then JSON-LD's.
+STORY_DATE = [re.compile(r'<meta\b(?=[^>]*(?:property|name|itemprop)\s*=\s*["\'](?:article:published_time|datePublished)["\'])'
+                         r'[^>]*?\bcontent\s*=\s*["\']([^"\']+)', re.I),
+              re.compile(r'"datePublished"\s*:\s*"([^"]+)"', re.I)]
+STORY_OLDEST = timedelta(days=60)  # older is a page's own age, not a story's: Kwik Trip's deals page says 2018
+
+
+def page_date(raw, now):
+    """When a story's page says it was published, as ISO, or None: no date, one still to come, or one too old to be a
+    story we just found. A date with no offset is this town's clock (gojohnnies.com)."""
+    said = next((m[1] for p in STORY_DATE if (m := p.search(raw))), None)
+    try:
+        at = datetime.fromisoformat(said.strip()) if said else None
+    except ValueError:
+        return None
+    at = at and (at if at.tzinfo else at.replace(tzinfo=LOCAL)).astimezone(timezone.utc)
+    return at.isoformat(timespec="seconds") if at and now - STORY_OLDEST <= at <= now else None
+
+
+def story_dates(items, town, get, now=None, seconds=90):
+    """Each News from a website's own story page carries when the site published it (`posted`, as made_with gives a
+    social post's), so its age counts from the story, not from the morning that found it (BP app area-news 12; Jesse,
+    2026-12-29). A home page or a watched page is no story (write_judged.own_link). One polite read each, none started
+    after `seconds`; a page that won't answer leaves its News counting from the day it was found, as before."""
+    stop, now = time.monotonic() + seconds, now or datetime.now(timezone.utc)
+    for it in items:
+        url = it.get("source_url") if isinstance(it, dict) and it.get("kind") == "news" and not it.get("posted") else None
+        if not isinstance(url, str) or POST_SITE.search(url) or write_judged.skip_reason(it, town) or not write_judged.own_link(url):
+            continue
+        if time.monotonic() > stop:
+            break
+        try:
+            at = page_date(get(url)[1], now)
+        except Exception:  # a date that only corrects an age must never stop the morning
+            continue
+        if at:
+            it["posted"] = at
+
+
+POST_SITE = re.compile(r"//([\w-]+\.)*(facebook|instagram|youtube)\.com/", re.I)
+
+
+def write(run, dry_run, get=None):
     out, today, db = run.folder, run.today, run.db
     prep = run.summary()
     hours = [x for x in read_items(out / "judged.jsonl") if isinstance(x, dict) and x.get("kind") == "hours"]
@@ -966,6 +1012,8 @@ def write(run, dry_run):
     pages = judged_pages(out)
     recaps = [it for it in items if isinstance(it, dict) and recap(it, pages)]
     items = [it for it in items if not any(it is r for r in recaps)]
+    if get:
+        story_dates(items, TOWNS[run.town], get)
     existing = write_judged.listed_in_db(db)
     splits = []
     asked, questions, answered = repeat_answers(out, splits.append)
@@ -1014,7 +1062,7 @@ def save_words(run, items, dry_run):
 def save_posted(run, items, dry_run):
     """Each News from a place's own post keeps when the place posted it (BP app town-feed 70; Jesse, 2026-11-16), so its
     card's "News · 2d" counts from the post, not from the morning that found it: the page's `posted` (social.posted_at),
-    found and written as save_words does. Before the column is live the database refuses it in one line."""
+    found and written as save_words does; a website's story, the date its page gave (story_dates)."""
     return _keep_from_post(run, items, dry_run, "posted", "posted_at", "the post's own time")
 
 
@@ -1024,7 +1072,8 @@ def _keep_from_post(run, items, dry_run, key, column, what):
     said = [(p["url"], p[key]) for p in pages if isinstance(p, dict) and p.get("url") and p.get(key)]
     news = [it for it in items if isinstance(it, dict) and it.get("kind") == "news"
             and isinstance(it.get("source_url"), str) and write_judged.own_link(it["source_url"])]
-    found = [(it, v) for it in news if (v := next((v for u, v in said if write_judged.same_link(u, it["source_url"])), None))]
+    found = [(it, v) for it in news if (v := next((v for u, v in said if write_judged.same_link(u, it["source_url"])),
+                                                 it.get("posted") if key == "posted" else None))]
     if not found or dry_run:
         return [f"- Would keep {what} for {len(found)} News"] if found else []
     kept = 0
@@ -1595,7 +1644,7 @@ def save(run, dry_run):
         sys.exit("[morning] save stopped, nothing written: fix these lines in .runs/morning/judged.jsonl, then run save "
                  "again (a second save writes, skipping any still wrong):\n" + "\n".join(bad))
     else:
-        kept.save(write(run, dry_run))
+        kept.save(write(run, dry_run, fetch))
     if run.summary().get("run"):
         return  # a social check: social.py done finishes it
     untagged(run)
@@ -2267,6 +2316,11 @@ def selftest():
     checks.append((lines[3].endswith(", 1 folded into the News of the post they came in")
                    and "- Folded: 'Wrinkle-Free Wednesdays' into 'Molly now at Well & Company', the News of the post "
                        "they share" in lines, "the summary names each News folded into its post's News"))
+    away = [("skipped", f"{write_judged.FROM_AWAY}{g}") for g in ("Duluth East Hockey vs Simley, Dec 29", "Benilde Hockey vs Simley, Dec 30",
+                                                                   "Duluth East Hockey vs Simley, Dec 29")]
+    checks.append(("- Games left out, no team from here: 2: Benilde Hockey vs Simley, Dec 30; Duluth East Hockey vs Simley, Dec 29"
+                   in summary_lines(prep, {**result, "outcomes": away}, None) and not any("no team from here" in ln for ln in lines),
+                   "the summary counts and names the games with no team from here (BP app watch-every-place 77)"))
     long_news, short_news = "Pumpkin Crafted Cold Brew at Caribou", "Pumpkin Cold Brew at Caribou"
     told = summary_lines(prep, {**result, "news": [{"title": long_news, "source_name": "Caribou"},
                                                    {"title": short_news, "source_name": "Caribou"}]}, None)
@@ -2385,6 +2439,40 @@ def selftest():
                                              {"posted_at": "2026-11-12T15:00:00+00:00"})],
                        "a News from its own post keeps when it was posted, once, found by its cleaned link; a place's page "
                        "link gets none (town-feed 70)"))
+        # area-news 12: a website's story counts from its own page's date.
+        noon, asked = datetime(2026, 12, 29, 18, tzinfo=timezone.utc), []
+        meta = '<meta property="article:published_time" content="%s" />'
+        site = {"https://thenewsleaders.com/levy/": meta % "2026-12-18T12:40:49-06:00" + '"datePublished":"2026-12-01"',
+                "https://gojohnnies.com/news/2026/12/22/five.aspx": '{"datePublished":"2026-12-22T14:03:00"}',
+                "https://shop.example/deals": meta % "2018-10-31T22:29:29+00:00", "https://shop.example/soon": meta % "2027-01-04T06:00:00Z",
+                "https://shop.example/odd": meta % "last week", "https://shop.example/plain": "<h1>Hours</h1>"}
+        def story_page(url):
+            asked.append(url)
+            return 200, site[url]  # an address not in it raises, as a page that won't answer does
+        story = lambda url, **more: {"kind": "news", "title": "A story", "source_name": "The Newsleaders", "source_url": url,
+                                     "category": "announcement", "trust": "official", "page": "p1", **more}
+        told = [story(u) for u in [*site, "https://down.example/story"]]
+        unread = [story("https://thenewsleaders.com/"), story("https://www.instagram.com/p/C9/"),
+                  story("https://thenewsleaders.com/levy/", posted="2026-12-20T00:00:00+00:00"),
+                  dict(story("https://thenewsleaders.com/levy/"), kind="event"), "unreadable line: x"]
+        kept_skip, write_judged.skip_reason = write_judged.skip_reason, lambda it, town: None
+        try:
+            story_dates(told + unread, "St. Joseph", story_page, now=noon)
+            story_dates([late_one := story("https://thenewsleaders.com/levy/")], "St. Joseph", story_page, now=noon, seconds=-1)
+        finally:
+            write_judged.skip_reason = kept_skip
+        checks.append(([it.get("posted") for it in told] == ["2026-12-18T18:40:49+00:00", "2026-12-22T20:03:00+00:00", *[None] * 5]
+                       and asked == [it["source_url"] for it in told] and "posted" not in late_one
+                       and unread[2]["posted"] == "2026-12-20T00:00:00+00:00",
+                       "a website's story takes its page's own date, in the town's clock when it names none; a date years old, "
+                       "still to come or unreadable, a page with none or that won't answer, a home page, a post, an Event and "
+                       "a read past its time get none (area-news 12)"))
+        (Path(tmp) / "pages.json").write_text("[]")
+        sdb = FakeDb(answers={"board_items": [{"id": "n1"}]})
+        checks.append((save_posted(type("R", (), {"folder": Path(tmp), "db": sdb})(), told, False) == ["- Kept the post's own time for 2 News"]
+                       and sdb.writes()[0] == ("PATCH", f"board_items?source_url=eq.{quote('https://thenewsleaders.com/levy/', safe='')}&posted_at=is.null",
+                                               {"posted_at": "2026-12-18T18:40:49+00:00"}),
+                       "a website story's own date is saved as a post's is (area-news 12)"))
         fb = "https://www.facebook.com/events/1707823090962331/"
         (Path(tmp) / "pages.json").write_text(json.dumps([
             {"file": "events-1707823090962331", "url": fb, "words": "Santa arrives 4:30 PM, tree lighting 7 PM"},

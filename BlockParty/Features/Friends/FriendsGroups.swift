@@ -285,10 +285,15 @@ struct GroupsTabCard: View {
                 EmptyView()
             }
         }
-        // A photo that opens something takes the Picture press (taste.md 2026-12-02).
-        .buttonStyle(.press(.picture(corner: 0)))
+        .buttonStyle(.press(Self.press(group)))
         .padding(.horizontal, GroupsTabCardMetric.side)
     }
+
+    /// The photo its card shows; nil when its logo or the group icon stands in.
+    static func photo(_ group: TownGroup) -> URL? { group.imageUrl ?? group.photos.first?.url }
+
+    /// A photo that opens something takes the Picture press, a card with none keeps the squish (taste.md 2026-12-02).
+    static func press(_ group: TownGroup) -> Press { photo(group) == nil ? .squish : .pictureInside }
 
     /// The words beside its faces (friends 17): "Dale, Marlene and 16 others", up to two friends by first name; "12
     /// members" with no friend in it; nil under 3 members (first-look 04).
@@ -340,6 +345,7 @@ struct MeetupCard<Picture: View, Corner: View>: View {
                 }
                 .frame(height: m.photo)
                 .clipShape(RoundedRectangle(cornerRadius: m.corner, style: .continuous))
+                .pictureSpot(corner: m.corner)
                 .overlay(alignment: .topLeading) {
                     if let label, !label.isEmpty {
                         HStack(spacing: m.starGap) {
@@ -399,7 +405,7 @@ private struct GroupsTabCardPicture: View {
     let group: TownGroup
 
     var body: some View {
-        PhotoOr(group.imageUrl ?? group.photos.first?.url, loadingFill: Hue.fill) {
+        PhotoOr(GroupsTabCard.photo(group), loadingFill: Hue.fill) {
             YouGroupPicture(group: group, side: GroupsTabCardMetric.photo * 0.5, logoSide: GroupsTabCardMetric.photo * 0.5)
         }
     }

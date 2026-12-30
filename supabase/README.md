@@ -30,6 +30,18 @@ waitlist website.
   The migrations load on empty tables, so a migration's one-time change to rows already live has
   no story: read a count on the live database before and after applying it.
 
+- `promises/`: each Department's Promises (BP app `GLOSSARY.md`), one file each: a plain sentence that must always
+  be true, the read that lists what breaks it, and a bad example. `sources/scripts/promise_check.py` reads them
+  against the live database each night (its top says how a file is written); `tests/promises.test.mjs` puts each bad
+  example in and the check must list it. A Promise's sentence, check and bad example are loosened or removed only by
+  Jesse: `scripts/push_main.py` refuses a push that changes or deletes a Promise main holds unless a commit that
+  touches the file has, on one line of its body, his words (three or more, in quotes) and their day
+  (`Jesse, 2026-12-29: "…"`). One more way through: the Department loop's commit (the line `Department-loop: row <ID>`)
+  on a Promise the loop itself added to main at most 3 nights ago, its trial; that line on any other Promise is
+  refused. A new Promise is a new file and needs neither. A check, key or trigger that makes a Promise's bad rows
+  impossible is named `promised_…`: the test takes those away before a bad example goes in, so the Promise's file
+  stays as it is.
+
 ## Changing the schema
 
 A schema change is a new migration file here, committed with the Swift change that needs
@@ -89,7 +101,7 @@ when Jesse changes it.
 - 2026-12-22 — **An outlet's game story reaches its teams' followers** (Jesse: "yes" to the plan; BP app area-news 05, `board_items.team_ids`, `supabase/town_feed.sql`): the judge names a game story's teams; one with a team that has a page (`teams.local`) goes up at once, at home or in the area, and shows to those teams' and schools' followers at any level, to everyone at level 4 or 5 or when one of its teams played a Big game in the 3 days before. St. Joseph's own teams go by the same rule. A story with no such team stays under the Area bar.
 - 2026-11-29 — **News carries importance 1 to 5 too, and a real alert is must-know** (Jesse; BP app feed-learns 05): the same two
   Sonnet helpers rate it (`sources/models/news-importance.md`), the lower level wins; level 1 News reaches only its place's
-  followers. Must-know needs both helpers and only a real alert (snow emergency, boil-water, a school closing for weather):
+  followers, and a business's ad that is true on any day ("Order ahead and skip the line") is a 1 (Jesse, 2026-12-29). Must-know needs both helpers and only a real alert (snow emergency, boil-water, a school closing for weather):
   first in every Feed for 24 hours, the normal News card, no push; a hide removes it.
 - 2026-11-19 — **A church's own round stays on its page; its special days go in the Town feed** (Jesse: "yes to all", BP app town-feed 78): an ordinary Mass or service, Adoration, practices, classes, groups and socials are importance 1, and an importance 1 Event reaches only those who follow its place, host or page, have a friend Going, or are Going or Hearted it. Holy days, holidays, breakfasts, retreats and concerts reach everyone. **An Event that says little sits lower**: no About to speak of (under 30 characters, a game aside) or no place, × 0.5 each (`supabase/town_feed.sql`). A title names only its own day (`write_judged.own_day`).
 

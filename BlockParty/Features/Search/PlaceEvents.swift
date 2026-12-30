@@ -407,6 +407,27 @@ struct PlaceEventsSection: View {
     }
 }
 
+/// "See all" under a Place page's list, then "Show less": the rest open in place.
+struct SeeAllButton: View {
+    @Binding var all: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : Motion.smooth) { all.toggle() }
+        } label: {
+            Text(all ? "Show less" : "See all")
+                .font(.displaySemi(15))
+                .foregroundStyle(Hue.ink)
+                .frame(maxWidth: .infinity, minHeight: PlaceEventsMetric.seeAll)
+                .background(Capsule().fill(Hue.fill))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.press(.squish))
+        .padding(.top, PlaceEventsMetric.seeAllTop)
+    }
+}
+
 /// Each day's title and its Events, the next ten and then "See all" (profile-left 05): a place's page under
 /// "Events".
 struct PlaceEventList: View {
@@ -427,20 +448,7 @@ struct PlaceEventList: View {
                     .padding(.top, Size.dayTop)
                 ForEach(day.rows) { row($0, now: now).padding(.top, Size.listRowTop) }
             }
-            if PlaceEvents.seeAll(rows) {
-                Button {
-                    withAnimation(reduceMotion ? nil : Motion.smooth) { all.toggle() }
-                } label: {
-                    Text(all ? "Show less" : "See all")
-                        .font(.displaySemi(15))
-                        .foregroundStyle(Hue.ink)
-                        .frame(maxWidth: .infinity, minHeight: Size.seeAll)
-                        .background(Capsule().fill(Hue.fill))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.press(.squish))
-                .padding(.top, Size.seeAllTop)
-            }
+            if PlaceEvents.seeAll(rows) { SeeAllButton(all: $all) }
         }
     }
 
@@ -500,7 +508,7 @@ struct PlaceEventList: View {
         .contentShape(Rectangle())
 
         return VStack(alignment: .leading, spacing: 0) {
-            opener(event.item, press: event.photo != nil ? .picture(corner: 0) : .row) { label }
+            opener(event.item, press: .softRow()) { label }
                 // Seen on a Place page counts for its Insights (business-accounts 10).
                 .countsSeen(event.item.id, .event)
                 .accessibilityElement(children: .ignore)
@@ -547,7 +555,7 @@ struct PlaceEventList: View {
     /// One of a repeat's more dates, "Nov 28 / Saturday" with a chevron, opening that date's Event page.
     private func date(of event: DailyEvent, now: Date) -> some View {
         let title = PlaceEvents.title(PlaceEvents.calendar.startOfDay(for: event.starts), now: now)
-        return opener(event.item, press: .row) {
+        return opener(event.item, press: .softRow()) {
             HStack(spacing: Size.lineGap) {
                 Text("\(Text(title.day).foregroundStyle(Hue.ink))\(Text(" / " + title.weekday).foregroundStyle(Hue.weekday))")
                     .font(.sans(15))

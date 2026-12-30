@@ -199,7 +199,8 @@ struct FeedCardMenu: View {
             .padding(.vertical, 13)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.press(.row))
+        // Round: the rows stop 6 pt short of the glass's edge.
+        .buttonStyle(.press(.softRow(reach: .zero)))
     }
 
     // MARK: The grey menu (News, and a held Town card's Report)

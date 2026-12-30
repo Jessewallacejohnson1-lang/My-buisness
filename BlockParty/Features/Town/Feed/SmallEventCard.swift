@@ -84,6 +84,14 @@ extension FeedCardItem {
         return (own ? face?.url : nil, nil)
     }
 
+    /// The logo its square falls to on `school`'s page, and the name its initials come from: the page's school when a
+    /// school hosts the Event, never another one (ROCORI's skiers race on Apollo's team; Jesse, 2026-12-28, BP app
+    /// school-feed 07).
+    func squareFace(on school: SmallCardSchool?) -> (logo: URL?, name: String) {
+        if let school, let logo = school.logo, host?.targetType == .team { return (logo, school.name) }
+        return (smallSquare.logo, hostMark.name.isEmpty ? title : hostMark.name)
+    }
+
     /// The logo an `EventSquare` falls to: the small card's, else a game's first team's (a club team has no page to
     /// bring one).
     var squareLogo: URL? { smallSquare.logo ?? game?.teams.lazy.compactMap(\.logo).first }
@@ -313,10 +321,10 @@ struct SmallEventCard: View {
     }
 
     private var ownPicture: some View {
-        let host = item.hostMark
         let square = item.smallSquare
+        let face = item.squareFace(on: school)
         return SmallCardPicture(photo: square.photo, flyer: item.whole && square.photo == item.image.url,
-                                logo: square.logo, name: host.name.isEmpty ? item.title : host.name)
+                                logo: face.logo, name: face.name)
     }
 
     @ViewBuilder
@@ -366,19 +374,20 @@ struct SmallEventCard: View {
                     }
                     VStack(alignment: .leading, spacing: SmallCardMetric.lineGap) {
                         time
-                        placeLine { SmallLine(tries: place) }
+                        placeLine { SmallLine(tries: place, runsOn: true) }
                     }
                 }
             }
         } else if !place.isEmpty {
-            placeLine { SmallLine(tries: place) }
+            placeLine { SmallLine(tries: place, runsOn: true) }
                 .padding(.top, SmallCardMetric.lineGap)
         }
     }
 
-    /// The pin and the place's words.
+    /// The pin and the place's words. A place too long for one line takes two, the pin beside the first: never a pin
+    /// alone (Jesse, 2026-12-28, BP app school-feed 07).
     private func placeLine<Words: View>(@ViewBuilder _ words: () -> Words) -> some View {
-        HStack(spacing: SmallCardMetric.glyphGap) {
+        HStack(alignment: .firstLineMiddle, spacing: SmallCardMetric.glyphGap) {
             PinGlyph()
                 .stroke(glyphInk, lineWidth: 1.3)
                 .frame(width: 11, height: 13.5)
@@ -457,6 +466,9 @@ private extension VerticalAlignment {
 /// A small card on a school's page (BP app school-feed 02, Mock 4): the Town feed's colours made light on the school's
 /// dark colour, its activity in place of the host when the title doesn't name it, and its place as the page says it.
 struct SmallCardSchool {
+    /// The page's school and its logo, for an Event another school hosts (`FeedCardItem.squareFace(on:)`).
+    let name: String
+    let logo: URL?
     /// "Robotics", over a title that doesn't say it; nil says nothing.
     let label: String?
     let title: String
