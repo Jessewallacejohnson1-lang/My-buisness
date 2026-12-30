@@ -93,7 +93,8 @@ nonisolated enum ProfileSite: String, CaseIterable, Sendable {
             // "share/p/…", "share/g/…" are a post and a group.
             guard parts.count == 2, parts[1].wholeMatch(of: /[A-Za-z0-9]{6,40}/) != nil else { return nil }
             return URL(string: "https://www.facebook.com/share/\(parts[1])/")
-        case "groups", "events", "pages", "watch", "marketplace", "login", "stories", "reel", "photo", "hashtag", "me":
+        case "groups", "events", "pages", "watch", "marketplace", "login", "stories", "reel", "photo", "hashtag", "me",
+             "friends", "messages", "home", "notifications", "settings", "search", "gaming", "bookmarks", "help":
             return nil
         default:
             guard parts.count == 1, !first.hasSuffix(".php"), first.wholeMatch(of: /[A-Za-z0-9.\-]{3,100}/) != nil else { return nil }

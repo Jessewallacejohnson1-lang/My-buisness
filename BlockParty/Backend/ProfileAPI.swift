@@ -157,14 +157,6 @@ struct ProfileAPI {
                           prefer: "resolution=merge-duplicates,return=minimal")
     }
 
-    /// Your LinkedIn profile link (BP app friends 10), already in `LinkedIn.profileLink`'s shape, or nil to take it
-    /// off. Only that column travels; the row is made if there is none yet, as the birthday's.
-    func setLinkedIn(_ link: URL?) async throws {
-        let row: [String: Any] = ["user_id": try db.userID, "linkedin_url": link?.absoluteString ?? NSNull()]
-        try await db.rest("town_profiles", method: "POST", [("on_conflict", "user_id")], body: row,
-                          prefer: "resolution=merge-duplicates,return=minimal")
-    }
-
     /// How many Business & networking Events you're Going to or went to, called-off ones aside: two offer your
     /// LinkedIn as the pick does (BP app onboarding-fixes 08). RLS keeps the read to your own Going.
     func networkingGoing() async throws -> Int {

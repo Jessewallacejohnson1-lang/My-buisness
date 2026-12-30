@@ -178,7 +178,7 @@ struct EditProfileView: View {
     /// stands alone (Meta's and LinkedIn's rules); VoiceOver says the name.
     private var linksSection: some View {
         VStack(spacing: 0) {
-            SettingsTitle("Links")
+            SettingsTitle("Links").padding(.top, -LinkMetric.titleLift)
             VStack(spacing: LinkMetric.between) {
                 ForEach(ProfileSite.allCases, id: \.self) { linkField($0) }
             }
@@ -218,7 +218,11 @@ struct EditProfileView: View {
             } else if let link = site.link(typed) {
                 out[site] = link
             } else {
-                refused[site, default: 0] += 1
+                // Once the keyboard is down and the line is in, so the shake isn't lost in the slide.
+                Task {
+                    try? await Task.sleep(for: .seconds(0.4))
+                    refused[site, default: 0] += 1
+                }
                 throw EditSheetRefused(reason: site.refusal)
             }
         }
@@ -236,6 +240,8 @@ private enum LinkMetric {
     static let logo: CGFloat = 22
     static let gap: CGFloat = 12
     static let between: CGFloat = 12
+    /// The title sits nearer the bio's count than the boxes sit apart (mock `.links`).
+    static let titleLift: CGFloat = 17
 }
 
 /// Start a group's About box: grey on white, 26 pt corners (break-it 48, pick A: Edit profile's text boxes).

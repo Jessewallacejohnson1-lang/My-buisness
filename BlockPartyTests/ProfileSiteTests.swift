@@ -46,6 +46,8 @@ final class ProfileSiteTests: XCTestCase {
             ("https://www.facebook.com/share/1AbCdEf9/?mibextid=wwXIfr", "https://www.facebook.com/share/1AbCdEf9/"),
             ("https://www.facebook.com/share/p/1AbCdEf9/", nil),
             ("https://www.facebook.com/groups/12345/", nil),
+            ("https://www.facebook.com/friends/", nil),
+            ("https://www.facebook.com/messages/", nil),
             ("https://www.facebook.com/ana.lee.5/posts/123", nil),
             ("https://www.facebook.com/permalink.php?story_fbid=1&id=61550000000000", nil),
             ("https://www.instagram.com/ana.lee/", nil),

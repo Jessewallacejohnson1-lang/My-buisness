@@ -178,7 +178,8 @@ struct LinkedInCard: View {
         saving = true
         defer { saving = false }
         do {
-            try await ProfileAPI(.app).setLinkedIn(link)
+            try await ProfileAPI(.app).upsert(displayName: nil, avatarUrl: nil, interests: nil, onboarded: false,
+                                              links: [.linkedin: link])
         } catch {
             problem = "Couldn't save. Try again."
             wrongs += 1
