@@ -56,6 +56,14 @@ final class HeartFloatTests: XCTestCase {
         XCTAssertNil(HeartFloat.point(of: heart, at: last + HeartFloat.frameMs))
     }
 
+    /// Every like's last heart is gone 787 ms after the tap: 70 ms of wait, 167 until it shows, 33 frames.
+    func testTheLastHeartIsGone787msAfterTheTap() {
+        for like in HeartFloat.likes {
+            let flight = HeartFlight(hearts: like, start: .now)
+            XCTAssertEqual(flight.end, 787, accuracy: 0.5)
+        }
+    }
+
     /// The clip's reach: the big hearts 1.36 of the button heart, the highest 4.17 widths above
     /// its middle, none more than 0.9 widths to a side.
     func testTheClipsReach() {
