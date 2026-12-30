@@ -66,7 +66,13 @@ Interests' white one. Schools left Follow 3 and Interests for a step of their ow
 2026-12-07; `OnboardingSchools.swift`): "Follow any schools?", the 11 schools of `Town.schoolsStep` in Follow 3's
 circles, each crest on dark glass; a tap on a school with activities opens its sheet (Apple's sheet, the school page's
 top, Follow, Search and a star on each activity, its top folding into the bar as the list scrolls), one with none
-follows on the tap; its pill says Skip till a school or an activity is followed. The alerts ask (BP app notifications 05,
+follows on the tap; its pill says Skip till a school or an activity is followed. Contacts (BP app onboarding 52,
+2026-12-30; `OnboardingContactBubbles.swift`, BP app `references/contact-bubbles/SPEC.md`) is Partiful's "See who's on"
+screen on the same night: the question typed with the logo for the name, up to nine of the person's own contacts as
+bubbles in Partiful's sizes and places round a telephone, a first name under each. A neighbour already here wears the
+app's icon and a tap ticks them for a friend request; any other bubble opens Messages with the invite written and
+ticks once it is sent. "See all contacts" under Next opens the list the step was before, in Apple's sheet. The step is
+skipped when the phone holds no contact with a number or an email. The alerts ask (BP app notifications 05,
 2026-12-07; `OnboardingAlerts.swift`) is the last step on every way to Done (after Contacts, Not now on Find your
 friends, contacts refused, a business's yes): Instagram's sign-up "Turn on notifications" page, its spacing measured,
 with the bell page's yellow bell ringing in the middle and one Next that brings Apple's question; no back, no Not now. A

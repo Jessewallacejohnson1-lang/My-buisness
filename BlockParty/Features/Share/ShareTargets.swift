@@ -19,9 +19,15 @@ enum MessagesComposer {
         func messageComposeViewController(_ controller: MFMessageComposeViewController,
                                           didFinishWith result: MessageComposeResult) {
             controller.dismiss(animated: true)
-            if result == .sent { sent() }
+            MessagesComposer.finished(result, sent: sent)
             MessagesComposer.Delegate.retained = nil
         }
+    }
+
+    /// The composer closed: `sent` only once the text went, never after Cancel or a text that failed (an invite's
+    /// tick, BP app onboarding 52).
+    nonisolated static func finished(_ result: MessageComposeResult, sent: () -> Void) {
+        if result == .sent { sent() }
     }
 
     @MainActor

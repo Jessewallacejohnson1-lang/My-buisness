@@ -1,10 +1,10 @@
 //
 //  OnboardingFriends.swift
-//  Block Party — "Find your friends" and "Friends on Block Party", onboarding's last two steps: the ask
-//  before Apple's prompt, with Jesse's market drawing (BP app onboarding 51), then Luma's people
-//  picker made simpler (onboarding 37, mock v8), over the Friends page's contact check (`ContactsMatch`). A tick waits on the
-//  phone (`OnboardingStore.requests`) and goes up once onboarding is done and the name is saved, since
-//  the server refuses a request from an account with no name.
+//  Block Party — "Find your friends", the ask before Apple's prompt, with Jesse's market drawing (BP app onboarding
+//  51), and the list "See all contacts" opens over the next step's bubbles (`OnboardingContactBubbles`, onboarding 52):
+//  Luma's people picker made simpler (onboarding 37, mock v8), over the Friends page's contact check
+//  (`ContactsMatch`). A tick waits on the phone (`OnboardingStore.requests`) and goes up once onboarding is done and
+//  the name is saved, since the server refuses a request from an account with no name.
 //
 
 import SwiftUI
@@ -115,22 +115,22 @@ private enum RowMetric {
     static let minHeight: CGFloat = 62
     static let corner: CGFloat = Radius.tile
     static let invite = CGSize(width: 72, height: 30)
+    /// The sheet's title under its grabber, and the room under the last row.
+    static let sheetTop: CGFloat = 32
+    static let sheetBottom: CGFloat = 40
 }
 
-/// Step 7, Luma's people picker made simpler: the question scrolls away with a search box and two white
-/// cards. "On Block Party" (neighbours the check found you could still add): tap a row and its circle ticks;
-/// the flow's one button sends every tick. "Invite to Block Party" (everyone else with a phone number):
-/// iOS's small grey Invite on each row opens Messages with the invite written. Nobody here: only Invite.
-struct OnboardingContactsList<Heading: View>: View {
+/// Every contact, in Apple's sheet over Contacts' bubbles (the step itself until onboarding 52), Luma's people picker
+/// made simpler: the title scrolls away with a search box and two white cards. "On BlockParty" (neighbours the check
+/// found you could still add): tap a row and its circle ticks; the flow's one button sends every tick. "Invite to
+/// BlockParty" (everyone else with a phone number): iOS's small grey Invite on each row opens Messages with the invite
+/// written, and reads Invited once it is sent. Nobody here: only Invite.
+struct OnboardingContactsList: View {
     let model: ContactsMatch
     let requests: [String]
-    /// The question has typed: the search and the rows come in (BP app onboarding 76).
-    var typed = true
+    /// Contacts whose invite went, here or from a bubble.
+    @Binding var invited: Set<String>
     let toggle: (String) -> Void
-    @ViewBuilder let heading: Heading
-
-    /// Contacts Messages opened for, this visit.
-    @State private var invited: Set<String> = []
     @State private var query = ""
     /// The rows rise in once the check lands.
     @State private var shown = false
@@ -140,17 +140,17 @@ struct OnboardingContactsList<Heading: View>: View {
             // The search pins at the scroll's top as the rest goes under it (mock v8 `.pin`, sticky), as
             // Follow 3's does.
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
-                heading
+                OnboardingQuestion("All contacts")
                 // Mock v8's 16 pt and the `.pin`'s 12 over the box, outside the pin so it holds the box at the top.
                 if searchable { Color.clear.frame(height: 28) }
-                Section { rows.typedRest(typed) } header: { if searchable { search.typedRest(typed) } }
+                Section { rows } header: { if searchable { search } }
             }
             .padding(.horizontal, FollowGridMetric.gutter)
-            .padding(.top, FollowGridMetric.headingTop - FollowGridMetric.scrollTop)
-            .padding(.bottom, 200)
+            .padding(.top, RowMetric.sheetTop)
+            .padding(.bottom, RowMetric.sheetBottom)
         }
         .scrollDismissesKeyboard(.immediately)
-        // Once a visit of onboarding: back to Find your friends and on again shows the same list, no check spent.
+        // The bubbles' own check, already made: opening the list spends none.
         .task { await model.load() }
         .onAppear { if case .ready = model.state { shown = true } }
         .onChange(of: model.state) { _, state in if case .ready = state { shown = true } }
@@ -227,7 +227,7 @@ struct OnboardingContactsList<Heading: View>: View {
             }
         }
         .buttonStyle(.press(.row))
-        .rise(shown && typed, delay: 0.12 + 0.03 * Double(min(index, 11)), by: 8, duration: 0.32)
+        .rise(shown, delay: 0.12 + 0.03 * Double(min(index, 11)), by: 8, duration: 0.32)
         .accessibilityLabel(person.displayName)
         .accessibilityValue(on ? "Picked" : "Not picked")
         .accessibilityHint("Sends a friend request when you tap the button below")
@@ -235,15 +235,14 @@ struct OnboardingContactsList<Heading: View>: View {
         .accessibilityIdentifier("contact-row")
     }
 
-    /// Someone to invite: iOS's small grey Invite at the end, grey "Invited" once Messages opened.
+    /// Someone to invite: iOS's small grey Invite at the end, grey "Invited" once the text is sent.
     private func inviteRow(_ contact: PhoneContact, index: Int) -> some View {
         let done = invited.contains(contact.id)
         return row(name: contact.name, line: contact.phone) {
             ContactFace(contact: contact, size: RowMetric.face)
         } end: {
             Button {
-                invited.insert(contact.id)
-                FriendsInvitePresenter.messages(to: contact.phone)
+                FriendsInvitePresenter.messages(to: contact.phone) { invited.insert(contact.id) }
             } label: {
                 Text(done ? "Invited" : "Invite")
                     .font(.apple(14, weight: .semibold))
@@ -258,7 +257,7 @@ struct OnboardingContactsList<Heading: View>: View {
             .buttonStyle(.press(.squish))
             .accessibilityLabel("\(done ? "Invited" : "Invite") \(contact.name)")
         }
-        .rise(shown && typed, delay: 0.12 + 0.03 * Double(min(index, 11)), by: 8, duration: 0.32)
+        .rise(shown, delay: 0.12 + 0.03 * Double(min(index, 11)), by: 8, duration: 0.32)
     }
 
     private func section(_ title: String) -> some View {

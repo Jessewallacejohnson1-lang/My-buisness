@@ -25,8 +25,12 @@ nonisolated struct PhoneContact: Identifiable, Equatable {
     /// The scrambled codes of the card's emails and phone numbers (`ContactCodes`).
     var emailCodes: [String] = []
     var phoneCodes: [String] = []
+    /// The first name as the phone holds it; empty for a card with none ("Dad", a business).
+    var given = ""
 
     var codes: Set<String> { Set(emailCodes + phoneCodes) }
+    /// The name under a small picture: the first name, or the whole name of a card with none.
+    var first: String { given.isEmpty ? name : given }
 }
 
 /// What leaves the phone: SHA-256 (hex) of each email lower-cased and trimmed, and of each phone
@@ -236,6 +240,7 @@ final class ContactsMatch {
     /// Every contact with a name, and its codes; `photos` false skips the thumbnails. The Friends faces row reads it too.
     nonisolated static func read(_ store: CNContactStore, photos: Bool = true) -> [PhoneContact] {
         var keys: [CNKeyDescriptor] = [CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
+                                       CNContactGivenNameKey as CNKeyDescriptor,
                                        CNContactPhoneNumbersKey as CNKeyDescriptor,
                                        CNContactEmailAddressesKey as CNKeyDescriptor]
         if photos { keys.append(CNContactThumbnailImageDataKey as CNKeyDescriptor) }
@@ -245,7 +250,8 @@ final class ContactsMatch {
             contacts.append(PhoneContact(id: c.identifier, name: name, phone: c.phoneNumbers.first?.value.stringValue,
                                          thumbnail: photos ? c.thumbnailImageData : nil,
                                          emailCodes: c.emailAddresses.compactMap { ContactCodes.email($0.value as String) },
-                                         phoneCodes: c.phoneNumbers.compactMap { ContactCodes.phone($0.value.stringValue) }))
+                                         phoneCodes: c.phoneNumbers.compactMap { ContactCodes.phone($0.value.stringValue) },
+                                         given: c.givenName.trimmingCharacters(in: .whitespaces)))
         }
         return contacts
     }
