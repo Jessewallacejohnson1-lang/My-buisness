@@ -183,8 +183,9 @@ final class TownFilesTests: XCTestCase {
             _ = try? await app.getTownFeed(top: top.args)
         }
         let sent = server.requests.compactMap(TownFiles.key)
-        // Read by its name (`activitiesNext`): one file of every local team's for the lists Search asks.
-        for row in wanted where row["file"] as? String != "activities-next.json" {
+        // Read by its name (`activitiesNext`): one file of every local team's for the lists Search asks. And the later
+        // read as an app from before the ads sends it (town-feed 108), which phones still have.
+        for row in wanted where !["activities-next.json", "feed-later.json"].contains(row["file"] as? String) {
             let entry = TownFiles.Entry(file: row["file"] as? String ?? "", method: row["method"] as? String ?? "",
                                         path: row["path"] as? String ?? "", query: row["query"] as? String,
                                         body: row["body"] as? NSObject, everyone: row["everyone"] as? Bool ?? false)

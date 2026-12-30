@@ -22,6 +22,8 @@
     "everyone": false },
   { "file": "feed-later.json", "method": "POST", "path": "rpc/get_town_feed",
     "body": { "p_news": false, "p_later": true }, "everyone": false },
+  { "file": "feed-later-ads.json", "method": "POST", "path": "rpc/get_town_feed",
+    "body": { "p_news": true, "p_later": true }, "everyone": false },
   { "file": "feed-1.json", "method": "POST", "path": "rpc/get_town_feed", "body": { "p_news": true, "p_top_seed": 1 },
     "everyone": false, "chain": true },
   { "file": "feed-2.json", "method": "POST", "path": "rpc/get_town_feed", "body": { "p_news": true, "p_top_seed": 2 },
