@@ -10731,8 +10731,8 @@ Notes: Organizer, added 2026-12-30: it puts on Events here and had no page (BP a
 ```yaml
 id: paramount-center-for-the-arts
 aka: ["The Paramount", "Paramount Theatre", "Paramount Theater", "Paramount Arts"]
-status: proposed
-tier: listed
+status: active
+tier: watched
 place_type: "Community group"
 category: amenity=theatre
 address: "913 W St. Germain St, St. Cloud, MN 56301"
@@ -10744,19 +10744,15 @@ sources:
     kind: ical
     method: fetch
     trust: official
-  - url: https://paramountarts.org/feed/
-    kind: rss
-    method: fetch
-    trust: official
 ```
-Notes: Added 2026-12-30 (Jesse: "add these three places to the app the paramount in st. cloud avon folk school and ledge aplatheater"). Downtown St. Cloud's theatre and visual arts centre, a nonprofit by its own site, 6.7 miles from St. Joseph. Its own site gives the address and phone. Its calendar feed listed 27 coming shows on 2026-12-30 (through August 2027); its news feed is gallery exhibitions and community calls, about 6 a month. Its own site names Facebook and Instagram `paramountartsmn`.
+Notes: Added 2026-12-30 (Jesse: "add these three places to the app the paramount in st. cloud avon folk school and ledge aplatheater"). Downtown St. Cloud's theatre and visual arts centre, a nonprofit by its own site, 6.7 miles from St. Joseph. Its own site gives the address and phone. Its calendar feed listed 27 coming shows on 2026-12-30 (through August 2027); its news feed (`/feed/`: gallery exhibitions and community calls, about 6 a month) is not read. Its own site names Facebook and Instagram `paramountartsmn`. Watched since 2026-12-30 on Jesse's yes ("yes to all": the push, the Place, its Events pages).
 
 ## The Ledge Amphitheater
 ```yaml
 id: the-ledge-amphitheater
 aka: ["The Ledge", "Ledge Amphitheater", "The Ledge Waite Park Amphitheater", "Ledge Amp"]
-status: proposed
-tier: listed
+status: active
+tier: watched
 place_type: "Park / historic"
 category: amphitheater
 address: "1700 Parkway Dr, Waite Park, MN 56387"
@@ -10768,14 +10764,14 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Added 2026-12-30 (Jesse: "add these three places to the app the paramount in st. cloud avon folk school and ledge aplatheater"). The City of Waite Park's outdoor concert venue (its own site's footer names the city), 3.4 miles from St. Joseph. Its own site gives the address. On 2026-12-30 its events page listed no dated show (the 2027 season was not announced); its Updates page (`/updates`, show-day gate times) was an empty template and is left out. Its own site names Facebook `TheLedgeAmp` and Instagram `theledgeamp`.
+Notes: Added 2026-12-30 (Jesse: "add these three places to the app the paramount in st. cloud avon folk school and ledge aplatheater"). The City of Waite Park's outdoor concert venue (its own site's footer names the city), 3.4 miles from St. Joseph. Its own site gives the address. On 2026-12-30 its events page listed no dated show (the 2027 season was not announced); its Updates page (`/updates`, show-day gate times) was an empty template and is left out. Its own site names Facebook `TheLedgeAmp` and Instagram `theledgeamp`. Watched since 2026-12-30 on Jesse's yes ("yes to all": the push, the Place, its Events pages).
 
 ## Avon Hills Folk School
 ```yaml
 id: avon-hills-folk-school
 aka: ["Avon Folk School"]
-status: proposed
-tier: listed
+status: active
+tier: watched
 place_type: "Community group"
 category: "place_of_learning"
 address: "31335 Kalla Lake Rd, Avon, MN 56310"
@@ -10792,4 +10788,4 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Added 2026-12-30 (Jesse: "add these three places to the app the paramount in st. cloud avon folk school and ledge aplatheater"). A nonprofit that teaches traditional crafts and skills, 8.2 miles from St. Joseph; it holds some classes at Milk & Honey Ciders in St. Joseph, and those reached the app through Facebook events before it had an entry (6 live on 2026-12-30). Its own site (intheavonhills.com forwards to it) gives the address and phone. Its courses page listed 15 dated courses on 2026-12-30 and its events page 2 coming gatherings. Its own site names Facebook and Instagram `avonhillsfolkschool`.
+Notes: Added 2026-12-30 (Jesse: "add these three places to the app the paramount in st. cloud avon folk school and ledge aplatheater"). A nonprofit that teaches traditional crafts and skills, 8.2 miles from St. Joseph; it holds some classes at Milk & Honey Ciders in St. Joseph, and those reached the app through Facebook events before it had an entry (6 live on 2026-12-30). Its own site (intheavonhills.com forwards to it) gives the address and phone. Its courses page listed 15 dated courses on 2026-12-30 and its events page 2 coming gatherings. Its own site names Facebook and Instagram `avonhillsfolkschool`. Watched since 2026-12-30 on Jesse's yes ("yes to all": the push, the Place, its Events pages).
