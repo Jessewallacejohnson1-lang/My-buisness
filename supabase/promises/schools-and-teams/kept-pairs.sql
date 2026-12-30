@@ -13,6 +13,12 @@
 -- not refresh the rows (`update public.team_activities set name = name;`, then
 -- `select private.activity_events_keep();`).
 --
+-- When it lists a missing or extra row: `select private.activity_events_keep();` works every pair out again and
+-- writes only the rows that differ, and this check then lists nothing (a migration of that one line;
+-- supabase/README.md, "Which Events are an activity's"). One cause is known and rare: an activity changed in the same
+-- instant an Event is added can miss that Event's pair. A row that comes back after the repair is a fault in the
+-- upkeep, and a ticket.
+--
 -- Cheap enough for each night: the check is asked only of likely pairs (private.activity_events_checked: an Event
 -- that names the activity's team), and then of each pair the table holds that was not among them.
 

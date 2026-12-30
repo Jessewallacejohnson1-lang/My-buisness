@@ -74,6 +74,11 @@ changes, so no trigger works the pairs out again. One that remakes `sport_base` 
 runs it: refresh, then keep. The check and the fill read those columns; the nightly Promise
 (`promises/schools-and-teams/kept-pairs.sql`) lists a row left behind as `stale <activity>`.
 
+One known gap: an activity changed in the same instant an Event is added can miss that Event's pair. The Promise
+lists it the next night (`missing …` or `extra …`). The repair is `select private.activity_events_keep();`, in a
+migration of that one line, applied as any other (`scripts/apply_migration.py <file> --apply`): it works every pair
+out again and writes only the rows that differ. `python3 sources/scripts/promise_check.py` then reads the Promise kept.
+
 ## Town feed rules (Jesse)
 
 Jesse's standing rules for what the feed shows, to whom and in what order, moved from `MEMORY.md`
