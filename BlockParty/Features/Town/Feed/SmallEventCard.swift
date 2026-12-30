@@ -75,6 +75,8 @@ extension FeedCardItem {
         let face = hostMark.picture
         if !coverOnly, let url = image.url { return (url, face?.kind == .logo ? face?.url : nil) }
         if face?.kind == .logo { return (nil, face?.url) }
+        // A game's place only lends its floor (BP app watch-every-place 83): a team's logo, never the building's.
+        if let game { return (nil, game.teams.lazy.compactMap(\.logo).first) }
         if case .placeLogo(let picture) = image { return (nil, picture.url) }
         if case .placeLogo(let picture)? = place { return (nil, picture.url) }
         if let placeLogo { return (nil, placeLogo) }

@@ -1523,6 +1523,7 @@ def bound_items(text, entry, src, today):
             count[(*pair_day(g), words)] += 1
             if count[(*pair_day(g), words)] > 1:
                 games[n] = (g, f"{words}, Game {count[(*pair_day(g), words)]}")
+    listed = Counter(i.get("activity_name") for i in out)
     sides = Counter(k for g, _ in games for k in (g["activity_name"], *((g["activity_name"], t) for t in g["game"]["teams"])))
     for g, words in games:
         g["title"] = game_title(g["game"]["teams"], g["game"]["sport"], words)
@@ -1533,10 +1534,11 @@ def bound_items(text, entry, src, today):
         # A tournament's game between two other schools is on this calendar too. Its host is a school of ours that plays
         # in it, in this school's own gym too (BP app watch-every-place 77 and 83: Cathedral hosted Montevideo vs Sauk
         # Rapids at St. Cloud State, Apollo Royalton vs Sauk Rapids in its gym).
-        # A team in more than half its games of a sport is this school's own under another name: ROCORI's gymnasts are Albany's.
+        # A team in more than half its games of a sport is this school's own under another name: ROCORI's gymnasts are
+        # Albany's, and Cathedral's skiers race one dual meet as Sartell. A sport on its calendar once shows no team of its own.
         play, act = ours(g["game"]["teams"]), g["activity_name"]
         if play and entry["_name"] not in [e["_name"] for e in play] and not any(
-                sides[(act, t)] * 2 > sides[act] for t in g["game"]["teams"]):
+                listed[act] > 1 and sides[(act, t)] * 2 > sides[act] for t in g["game"]["teams"]):
             host = next((e for e in play if any(s.get("reader") == "gobound" for s in e["sources"])), play[0])
             g.update(source_name=host["_name"], activity_team=league_team(host), lent=True)
     # The whole schedule was read: an event of this school's gone from it was called off. A schedule
@@ -2135,6 +2137,10 @@ def read_all(entries, today, readers=READERS, saved=None, stop=None):
                 row["note"] = "0 games on its schedule: its games are left as they are"
             summary.append(row)
     items = one_each(items)
+    # A game in a lent gym is on the lender's calendar alone, under a school that plays (bound_items): with one calendar
+    # not read, a game missing from the others was not called off (BP app watch-every-place 83).
+    if any(r["error"] for r in summary if r["reader"] == "gobound"):
+        items = [i for i in items if not (i["kind"] == "schedule" and i["uid_prefix"] == "bound:")]
     schools = [r for r in summary if r["reader"] == "mshsl"]
     if schools:
         found, left = games(listings, today)
@@ -2855,6 +2861,14 @@ def t_parts():
                      ["gobound:Tech", "gobound:Sartell"]], parts
     assert [i["source_name"] for i in items if "Jazz" in i.get("title", "")] == ["Tech High School"], "one festival, its venue's"
     assert items == whole and items[-1]["kind"] == "schedule", "the same games and schedule line as one long read"
+    # One Bound calendar down: a game it alone holds may stand under another school, so no Bound game is called off.
+    lines = lambda items: [i["uid_prefix"] for i in items if i["kind"] == "schedule"]
+    def down(s, e, t):
+        if s["url"] == "gobound:Tech":
+            raise OSError("down")
+        return bound_items(jazz, e, s, t)
+    assert lines(whole) == ["bound:"] * 3 + ["mshsl:"], lines(whole)
+    assert lines(read_all(entries, LEAGUE_DAY, {**readers, "gobound": down})[0]) == ["mshsl:"], "one calendar down"
 
 
 def t_league_river_lakes_hosts():
@@ -3101,6 +3115,8 @@ def t_a_game_is_its_own_schools():
     assert who(both) == [("Sauk Rapids-Rice High School", "sauk-rapids-rice")] and "lent" not in both[0], "one game, its own school's copy"
     in_gym = cal("Cathedral High School", ev("g", "Basketball", "Montevideo vs Sauk Rapids-Rice", "St. Cloud Cathedral High School North Gym"), *busy)
     assert who(in_gym)[0] == ("Sauk Rapids-Rice High School", "sauk-rapids-rice"), "a gym lent to two other schools hosts nothing"
+    alone = cal("Cathedral High School", ev("g", "Basketball", "Montevideo vs Sauk Rapids-Rice", "St. Cloud Cathedral High School North Gym"))
+    assert who(alone) == [("Sauk Rapids-Rice High School", "sauk-rapids-rice")], "nor when it is that calendar's only game"
     # ROCORI's gymnasts compete as Albany: its calendar's Albany meets stay ROCORI's, for those who follow it.
     coop = cal("ROCORI High School", ev("r1", "Gymnastics", "Albany vs Maple Lake", "Maple Lake Gym"), ev("r2", "Gymnastics", "Albany vs Annandale", "Annandale Gym"))
     assert who(coop) == [("ROCORI High School", "rocori")] * 2, who(coop)
