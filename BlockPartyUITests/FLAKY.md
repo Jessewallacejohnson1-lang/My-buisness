@@ -10,6 +10,10 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-30 · `EventCardPhotoTapTests.testSingleTapOnPhotoPushesTheEventPage` ("a single tap on the photo did not push
+  the event page") and `PollTitleTapUITests.testATapJustOffTheTitlePutsTheCursorInIt` ("at the finger, not the end:
+  First post is up nowV") · each red, then green on its second try in one `xc.sh test` on the Mac that began at load 3
+  (BP app watch-every-place 87, which changes the small game rows only) · cause not found
 - 2026-12-30 · `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush` ("a double tap on the photo pushed the
   event page") and `StartGroupSwipeTests.testTheEdgeSwipeGoesBackToStartAGroup` ("the swipe didn't go back to Start a
   group") · each red, then green on its second try in one `xc.sh test` on the Mac at load 30 to 58, the database stories
