@@ -1474,7 +1474,11 @@ def news_times(row):
     last = news_last_day(row)
     # Days of 24 hours, as the database adds them, across a clock change too.
     after = lambda days: (shows.astimezone(timezone.utc) + timedelta(days)).astimezone(LOCAL)
-    return shows, min(after(NEWS_MOST), datetime.combine(last + timedelta(1), time(), LOCAL)) if last else after(NEWS_DAYS)
+    if last:
+        return shows, min(after(NEWS_MOST), datetime.combine(last + timedelta(1), time(), LOCAL))
+    # An ad that is true on any day stays the 30 (town-feed 108; Jesse, 2026-12-30).
+    ad = row.get("importance") == 1 and row.get("category") == "business" and not row.get("starts_at") and row.get("team_ids") is None
+    return shows, after(NEWS_MOST if ad else NEWS_DAYS)
 
 
 def news_lasts_until(old):
@@ -2479,7 +2483,7 @@ def news_in_db(now=None, db=None):
     or are an outlet's story kept under the Area news bar (`staging`, BP app area-news 02)."""
     now = now or datetime.now(LOCAL)
     since = (now - timedelta(NEWS_MOST)).replace(microsecond=0).isoformat()
-    ask = "board_items?select=title,source_name,place_entry_id,source_url,status,created_at,published_at,posted_at,starts_at,ends_on"
+    ask = "board_items?select=title,source_name,place_entry_id,source_url,status,created_at,published_at,posted_at,starts_at,ends_on,category,importance,team_ids"
     rows = (db or Supabase()).rest("GET", f"{ask}&status=eq.published&published_at=gte.{quote(since, safe=':')}") or []
     showing = [r for r in rows if now < news_lasts_until(r)]
     # Gone from the feed, or taken out, in the last LINK_DAYS: for repeat_of's link rule only.
@@ -3956,6 +3960,7 @@ def t_news_look_back_is_the_feeds_week():
             {"title": "Ends in 3 days, 20 old", "created_at": made(20), "ends_on": "2026-11-01"},
             {"title": "Ended, 20 old", "created_at": made(20), "ends_on": "2026-10-20"},
             {"title": "About a day ahead, 10 old", "created_at": made(10), "starts_at": "2026-11-16T00:00:00-06:00"},
+            {"title": "An ad true on any day, 20 old", "created_at": made(20), "category": "business", "importance": 1},
             {"title": "Ends far off, 31 old", "created_at": made(31), "ends_on": "2027-04-30"}]
     global Supabase
     asked, saved = [], Supabase
@@ -3965,8 +3970,8 @@ def t_news_look_back_is_the_feeds_week():
     finally:
         Supabase = saved
     assert asked[0].endswith("&published_at=gte.2026-09-29T21:40:12-05:00"), asked
-    assert "select=title,source_name,place_entry_id,source_url,status,created_at,published_at,posted_at,starts_at,ends_on&" in asked[0], asked
-    assert kept == ["Plain, 6 days", "Ends in 3 days, 20 old", "About a day ahead, 10 old"], kept
+    assert "select=title,source_name,place_entry_id,source_url,status,created_at,published_at,posted_at,starts_at,ends_on,category,importance,team_ids&" in asked[0], asked
+    assert kept == ["Plain, 6 days", "Ends in 3 days, 20 old", "About a day ahead, 10 old", "An ad true on any day, 20 old"], kept
 
 
 def t_news_says_when_it_ends():
