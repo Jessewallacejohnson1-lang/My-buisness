@@ -119,9 +119,12 @@ const kennedyRows = `alter table public.team_activities drop constraint team_act
   insert into public.team_activities (team_id, name, note, kind, fielded_by, sort, coop)
   select 'kennedy', r ->> 0, r ->> 1, 'sport', 'apollo', (r ->> 2)::int, r ->> 3
   from jsonb_array_elements('${JSON.stringify(CASES.kennedy_rows).replaceAll("'", "''")}'::jsonb) r`;
-// The page's rule as it stood before school-feed 08: the newest earlier migration that makes it.
+// The page's rule as it stood before school-feed 08: the newest earlier migration that makes it. A page reads each
+// activity's kept Events (fast-reads 06), so the pairs are worked out again by that rule, as a migration that remakes
+// it must (activity_events.test.mjs).
 const ruleBefore = readFileSync(`${migrations}/20261221201823_school_feed_pages.sql`, 'utf8')
-  .match(/CREATE OR REPLACE FUNCTION public\.activity_has_event[\s\S]*?^\$function\$;/m)[0];
+  .match(/CREATE OR REPLACE FUNCTION public\.activity_has_event[\s\S]*?^\$function\$;/m)[0]
+  + '\nselect private.activity_events_keep();';
 
 test("eval 1: Kennedy's page with its 19 borrowed team rows: the school-page Promise lists the 50 coming games", async () => {
   assert.deepEqual(await listed(ownGames, kennedyRows, { on: pages, by: true }), { kennedy: 50 });
