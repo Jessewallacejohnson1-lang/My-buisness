@@ -26,14 +26,14 @@ final class ProfileModel {
     /// Profile's bio, and the counts and groups `get_profile` sends (BP app references/profile-remake).
     /// Nil until read; an anonymous account has none.
     var bio = ""
-    /// Your LinkedIn profile link (BP app friends 10), from your row; nil when you have none.
-    var linkedin: String?
+    /// Your Instagram, Facebook and LinkedIn (BP app friends 10, you-tab 19), from your row.
+    var links: [ProfileSite: URL] = [:]
     /// The color you picked in onboarding or Settings' Appearance (onboarding 73, settings-appearance 01), which your
     /// Profile and Notifications wear (BP app backlog 133); nil for none, and until your row is read.
     var color: OnboardingColor?
     /// Color writes that failed and put the last one back; each one shakes the row.
     private(set) var colorFailures = 0
-    /// Your row has been read for this account, so `linkedin` and `interestIds` are the server's.
+    /// Your row has been read for this account, so `links` and `interestIds` are the server's.
     private(set) var rowRead = false
     /// How many Business & networking Events you're Going to or went to (BP app onboarding-fixes 08): 0 till read.
     private(set) var networkingGoing = 0
@@ -166,7 +166,7 @@ final class ProfileModel {
         // Onboarding went away for a while; a row made then has only its own stamp.
         sinceLabel = ProfileModel.since(from: row.onboardedAt ?? row.createdAt)
         bio = row.bio ?? ""
-        linkedin = row.linkedinUrl
+        links = row.links
         color = row.color.flatMap(OnboardingColor.init(rawValue:))
         FriendsInvite.accountBirthday = row.birthday.flatMap { try? OnboardingAge.day.parse($0) }
         rowRead = true
@@ -209,7 +209,7 @@ final class ProfileModel {
         onboardedAt = nil
         isAdmin = false
         bio = ""
-        linkedin = nil
+        links = [:]
         color = nil
         FriendsInvite.accountBirthday = nil
         rowRead = false
@@ -424,7 +424,7 @@ final class ProfileModel {
     }
 
     /// Only a real account has a bio, a cover, friends and a `get_profile` to read.
-    var canDescribe: Bool { auth.hasAccount }
+    var canDescribe: Bool { auth.hasAccount || LaunchFlags.has(.profileLinks) }
 
     // MARK: - Edit / save
 
@@ -466,27 +466,28 @@ final class ProfileModel {
     /// what's shown travels, and a photo only when one was picked: a Save before your row was read
     /// (offline, a slow signal) never clears the photo, bio, name or Interests it hadn't read yet (break-it 02).
     func save(name: String? = nil, image: UIImage? = nil, interests: [String]? = nil,
-              bio: String? = nil) async -> SaveProblem? {
+              bio: String? = nil, links: [ProfileSite: URL?] = [:]) async -> SaveProblem? {
         turn += 1
         let newName = name.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .flatMap { $0 == displayName ? nil : $0 }
         let newInterests = interests == interestIds ? nil : interests
         let newBio = bio.map { Self.clampBio($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
             .flatMap { canDescribe && $0 != self.bio ? $0 : nil }
+        let newLinks = canDescribe ? links.filter { $0.value != self.links[$0.key] } : [:]
         var newUrl: String?
         do {
             // A newly picked photo must upload successfully; otherwise we'd save a
             // profile that silently dropped the avatar the user chose.
             if let image, let data = Self.avatarJPEG(image) { newUrl = try await profiles.uploadPhoto(data) }
             try await profiles.upsert(displayName: newName, avatarUrl: newUrl, interests: newInterests,
-                                      onboarded: false, bio: newBio)
+                                      onboarded: false, bio: newBio, links: newLinks)
         } catch {
             Log.network("Profile.save: \(error)")
             return SaveProblem.of(error)
         }
 
         // A new name, photo or bio waits for the two checks before anyone sees it (BP app break-it 33), and Save
-        // waits with it. Interests, and a name or bio taken off, wait for nothing.
+        // waits with it. Links, Interests, and a name or bio taken off, wait for nothing.
         var held: SaveProblem?
         if newName?.isEmpty == false || newUrl != nil || newBio?.isEmpty == false { held = await checked() }
 
@@ -500,6 +501,7 @@ final class ProfileModel {
             lateLandings += 1
         }
         if let newBio, shown || newBio.isEmpty { self.bio = newBio }
+        for (site, link) in newLinks { self.links[site] = link }
         keep()
         return held
     }

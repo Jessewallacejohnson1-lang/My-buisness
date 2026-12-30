@@ -125,6 +125,12 @@ extension TownFeedItem {
             }
             if let picture = news.picture, picture.kind == .logo, picture.url != Town.logoURL { pictures.logos.append(picture.url) }
             return pictures
+        case .ad(let news, _):
+            var pictures = FeedPictures()
+            let box = CGSize(width: SmallCardMetric.picture, height: SmallCardMetric.picture)
+            pictures.photos = [news.photo].compactMap { $0 }.map { .init(url: $0, box: box) }
+            if let picture = news.picture, picture.kind == .logo { pictures.logos = [picture.url] }
+            return pictures
         case .post(let post):
             var pictures = FeedPictures()
             // Edge to edge, the column's width: at the card's, the photo was decoded twice (BP app backlog 20).

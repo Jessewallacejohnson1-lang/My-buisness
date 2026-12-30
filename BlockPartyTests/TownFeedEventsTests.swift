@@ -861,7 +861,7 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(town.cards.map(\.id), ["new", "b", "a"])
     }
 
-    /// The mix past the list is Events alone (town-feed 92): News and posts are never sent for it.
+    /// The list's News and posts never go past the line (town-feed 92): only its Events, and the later read's ads.
     func testNewsIsNotAskedForAgainPastTheList() async throws {
         let news = TownNews(id: "n1", place: "Cow", words: "Scoops", post: try XCTUnwrap(URL(string: "https://x.example/p")),
                             leavesAt: .distantFuture)
@@ -897,6 +897,7 @@ final class TownFeedEventsTests: XCTestCase {
         let news = TownNews(id: "n1", place: "Cow", words: "Scoops", post: try XCTUnwrap(URL(string: "https://x.example/p")),
                             leavesAt: .distantFuture)
         XCTAssertEqual(TownFeedItem.news(news).seenID, "n1")
+        XCTAssertNil(TownFeedItem.ad(news, round: 0).seenID, "nothing past the line counts a view")
         XCTAssertNil(TownFeedItem.caughtUp.seenID)
     }
 
@@ -2643,6 +2644,46 @@ final class TownFeedEventsTests: XCTestCase {
         XCTAssertEqual(lasts.value, [["a", "b", "c"], ["c", "a", "b"]], "the round before's, for the seam")
         XCTAssertEqual(items.last?.hideID, "a", "Not interested on a card in the mix folds it in place")
         XCTAssertNil(items.last?.eventID, "nothing past the line counts a view")
+    }
+
+    /// An ad of a place you don't follow comes past the line only, where the round puts it (town-feed 108).
+    func testAnAdComesInEveryRoundWhereTheServerPutsItUntilItIsHiddenOrOver() async throws {
+        let ads = [ad("n1", place: "Bo-Diddley's"), ad("n2", place: "KPower Yoga"), ad("n3", place: "Bad Habit"),
+                   ad("over", place: "Cow", leavesIn: -1)]
+        let asked = Box<[(shown: [String], last: [String])]>([])
+        // The list still shows n3: you followed Bad Habit, then left it.
+        let town = TownFeed(read: { [self] in [TownFeed.entry(row("a")), ad("n3", place: "Bad Habit")] },
+                            choose: { _ in nil },
+                            readLater: { [self] in [TownFeed.entry(row("x"))] + ads },
+                            readMore: { _, shown, last in
+                                asked.value.append((shown, last))
+                                return [.init(kind: .again, id: "x"), .init(kind: .news, id: "n1"), .init(kind: .again, id: "a"),
+                                        .init(kind: .news, id: "over"), .init(kind: .news, id: "n2")]
+                            })
+        await town.reload(at: now)
+        await town.loadMore()
+        XCTAssertEqual(town.column(eventOfTheDay: [], now: now).map(\.id),
+                       ["event:a", "news:n3", "caught-up", "again:0:x", "ad:0:n1", "again:0:a", "ad:0:n2"])
+        await town.loadMore()
+        XCTAssertEqual(asked.value.count, 2, "a round that ends on an ad isn't a blank one")
+        XCTAssertEqual(asked.value.map(\.shown), Array(repeating: ["a", "x", "n1", "n2", "over"], count: 2),
+                       "the ads go with the Events, never one the list still shows")
+        XCTAssertEqual(asked.value.last?.last, ["x", "a"], "the seam is the Events' alone")
+        await town.hides.hide(id: "n1", host: "Bo-Diddley's", mute: false)
+        town.hides.undoEnded("n1")
+        await town.hides.hide(id: "n2", host: "KPower Yoga", mute: true)
+        town.hides.undoEnded("n2")
+        XCTAssertEqual(town.column(eventOfTheDay: [], now: now).map(\.id),
+                       ["event:a", "news:n3", "caught-up", "again:0:x", "again:0:a", "again:1:x", "again:1:a"],
+                       "Not interested and Mute take it out of every round")
+        XCTAssertEqual(TownFeedItem.ad(try XCTUnwrap(ads[0].news), round: 0).hideID, "n1", "its Undo line stands in its place")
+    }
+
+    private func ad(_ id: String, place: String, leavesIn hours: Double = 24) -> TownFeedEntry {
+        let leaves = now.addingTimeInterval(hours * 3600)
+        return TownFeedEntry(item: .news(TownNews(id: id, place: place, words: "Order ahead and skip the line.",
+                                                  post: URL(string: "https://x.example/p")!, leavesAt: leaves,
+                                                  title: "Online pickup ordering open")), leavesAt: leaves)
     }
 
     func testALaterEventInTheMixCountsNoView() async {

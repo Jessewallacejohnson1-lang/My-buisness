@@ -1,8 +1,8 @@
 //
 //  CardZoom.swift
-//  Block Party — a Town card's Event page grows out of the card's picture and shrinks back into it, with a light
-//  tick, as Luma's do (BP app card-opens-luma 03; Jesse, 2026-12-14: "the animation that clicks when you open up a
-//  card, I want that exact one"). Apple's zoom: each Town card's picture is a source under its own key (the same
+//  Block Party — a Town card's Event page grows out of the card (a small one's picture) and shrinks back into it,
+//  with a light tick, as Luma's do (BP app card-opens-luma 03; Jesse, 2026-12-14: "the animation that clicks when you open up a
+//  card, I want that exact one"). Apple's zoom: each Town card is a source under its own key (the same
 //  Event can show twice: the feed's repeats, Going under the Going page), the tap marks that key on the opener, and
 //  the shell's Event page reads the mark once. Every other way in keeps the slide.
 //
@@ -31,7 +31,8 @@ extension Opener {
 }
 
 extension View {
-    /// A Town card's picture as its page's zoom source, cut to the card's corner; nothing outside the shell.
+    /// A Town card, or a small one's picture, as its page's zoom source, cut to its corner even at rest; nothing
+    /// outside the shell.
     func cardZoomSource(_ key: UUID, corner: CGFloat) -> some View {
         modifier(CardZoomSource(key: key, corner: corner))
     }

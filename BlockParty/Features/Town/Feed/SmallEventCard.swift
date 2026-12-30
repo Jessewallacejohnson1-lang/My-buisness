@@ -277,7 +277,7 @@ struct SmallEventCard: View {
                 picture
                     .grayscale(item.cancelled ? 1 : 0)
                     // Its page grows out of this picture and shrinks back into it (card-opens-luma 03).
-                    .cardZoomSource(zoomKey, corner: SmallCardMetric.corner)
+                    .cardZoomSource(zoomKey, corner: showsInitials ? SmallCardMetric.picture / 2 : SmallCardMetric.corner)
                     // After the zoom source: its clip to the picture's corners cut the hanging tag in half
                     // (town-feed 99).
                     .overlay(alignment: .bottom) {
@@ -320,6 +320,12 @@ struct SmallEventCard: View {
         } else {
             ownPicture
         }
+    }
+
+    /// The initials circle is round, so its page's zoom is too.
+    private var showsInitials: Bool {
+        item.smallSquare.photo == nil && item.squareFace(on: school).logo == nil
+            && !(school != nil && item.game?.teams.count == 2)
     }
 
     private var ownPicture: some View {

@@ -153,6 +153,10 @@ final class SupabaseRequestTests: XCTestCase {
         _ = try await community.getMyLikes(from: "2026-11-01")
         XCTAssertEqual(last.url!.absoluteString, "\(rest)/rpc/get_my_likes")
         XCTAssertEqual(lastBody, ["p_from": "2026-11-01"])
+        // Past the line (town-feed 108): with News asked for too, the later read brings the ads.
+        _ = try await community.getTownFeedLater()
+        XCTAssertEqual(last.url!.absoluteString, "\(rest)/rpc/get_town_feed")
+        XCTAssertEqual(server.lastBody as? [String: Bool], ["p_news": true, "p_later": true])
         // The mix (town-feed 92): the round, the Events the phone holds and the last ones shown; live, the database's
         // ids alone.
         let id = UUID().uuidString
