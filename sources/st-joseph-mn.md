@@ -10690,3 +10690,19 @@ sources:
     trust: official
 ```
 Notes: Organizer, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed.
+
+## Pacesetter Sports
+```yaml
+id: pacesetter-sports
+status: active
+tier: listed
+place_type: "Business"
+category: youth-sports
+added_by: agent:claude
+sources:
+  - url: https://www.pacesettersports.net/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Organizer, added 2026-12-30: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed. Organizer: its only address is P.O. Box 222, Paynesville, MN 56362 (its home page); it holds region playoffs at St. Ben's (CSB) in February and March 2027. No Facebook page in our saved reads.
