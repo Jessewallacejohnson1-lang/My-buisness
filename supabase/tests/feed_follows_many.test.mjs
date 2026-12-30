@@ -56,7 +56,7 @@ async function fourThousand() {
 // apart, and it did not fail on the feed as it was: alone at a load of 6 to 10 it read 4.27 and 2.75 on that feed and
 // 2.46 and -1.86 on this one, and beside a full `npm test` -2.28 and -7.49. The bar is 20: more than twice the
 // widest of those swings. What it fails on: a feed that asks the check of every followed activity for every Event, as
-// before town-feed 67, reads 449 more (16.3 s a read).
+// before town-feed 67, reads 382 more (10.4 s a read).
 const FOLLOWING_YARDSTICKS = 20;
 test('following 45 school activities costs the Town feed under 20 yardsticks more than following nothing', async () => {
   await fourThousand();
