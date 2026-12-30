@@ -256,6 +256,13 @@ final class SmallCardsTests: XCTestCase {
               {"id": "b", "name": "North Iowa Bulls", "short": "North Iowa Bulls", "logo": "https://x/bulls.webp"}]}
             """.utf8))
         XCTAssertEqual(item.squareLogo, URL(string: "https://x/jacks.webp"))
+        // Never the logo of the building it is played in (BP app watch-every-place 83).
+        let gym = PlacePicture(url: URL(string: "https://x/gym.png")!, kind: .logo)
+        var away = card("Albany Boys Basketball vs Sartell", .placeLogo(gym))
+        away.place = .placeLogo(gym)
+        XCTAssertEqual(away.smallSquare.logo, gym.url, "any other Event's place's logo stays")
+        away.game = item.game
+        XCTAssertEqual(away.smallSquare.logo, URL(string: "https://x/jacks.webp"))
     }
 
     /// Going sits under the poster, and an Event shown there leaves the list below.

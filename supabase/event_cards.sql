@@ -17,7 +17,10 @@ as $$
            case when e.as_page is not null then (select pg.source_name from public.town_pages pg where pg.id = e.as_page)
                 else e.source_name end as host_source,
            case when e.as_place is null and e.as_page is null then e.submitted_by end as host_by,
-           coalesce(e.as_place, e.place_entry_id) as host_place
+           -- A game's venue is only where it is played, never who puts it on (BP app watch-every-place 83): Albany's game
+           -- at Saint John's said Saint John's. A game whose team has no page here has no page to open.
+           coalesce(e.as_place, case when cardinality(e.team_ids) = 2 and e.sport is not null then null
+                                     else e.place_entry_id end) as host_place
     from public.club_events e
     where e.id = any (p_events)
   ),
@@ -123,7 +126,7 @@ as $$
     select p.name || coalesce(', ' || nullif(regexp_replace(p.address, '(,\s*(MN|Minnesota)(\s+\d{5}(-\d{4})?)?)?(,\s*USA)?\s*$', '', 'i'), ''), '') as line
     from public.places p
     where nullif(btrim(e.location), '') is null and e.no_place is not true
-      and p.entry_id = e.host_place
+      and p.entry_id = coalesce(e.as_place, e.place_entry_id)
       and abs(p.lat - e.lat) < 0.001 and abs(p.lon - e.lng) < 0.0015
     limit 1
   ) at_place on true

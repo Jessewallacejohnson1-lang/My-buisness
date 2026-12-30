@@ -67,6 +67,14 @@ final class SmallGameLineTests: XCTestCase {
         XCTAssertEqual(line.short.map { "Boys Hockey · \($0)" }, line.text, "where it doesn't fit, the when alone")
     }
 
+    func testUnderTodayItSaysTheTimeAlone() {
+        var item = item
+        item.eventDate = Town.format(.now, "yyyy-MM-dd")  // a card's "Today" reads the real clock
+        let line = SmallGameCard.line(game(), item, at: at(12), timeOnly: true)
+        XCTAssertEqual(line.text, "Boys Hockey · 7 PM")
+        XCTAssertEqual(line.short, "7 PM")
+    }
+
     func testOnWithNoScoreItSaysNow() {
         let line = SmallGameCard.line(game(), item, at: at(19, 10))
         XCTAssertNotNil(line.dot)

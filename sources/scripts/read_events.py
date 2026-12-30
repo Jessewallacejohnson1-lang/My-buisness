@@ -64,7 +64,7 @@ the schedules is marked cancelled by the writer (Jesse, 2026-10-15); a school wh
 back with nothing on it is left out of that, so its games stay as they are (Jesse, 2026-10-27).
 A game goes in only when a school or club read here plays in it (Jesse, 2026-12-29, BP app watch-every-place 77; it
 replaces "whichever schools play"): ours() says whose teams play, the writer leaves the rest out and names them, and a
-game's host and link are a school's that plays in it, or the school's whose gym it is.
+game's host and link are a school's that plays in it, never the school's that only lends its gym.
 Games arrive complete (BP app smooth-mornings 06): every game the league, Bound and the CSB/SJU
 Athletics calendars bring has a title that names both teams, however long (game_title, the title-and-place
 rules), and an About made of its schedule's facts (game_about), so no game reaches the morning's
@@ -1162,8 +1162,8 @@ def league_start(day, clock_text):
 def games(listings, today):
     """Every school's listings -> one judged item per game, meet or tournament day, and what
     was left out. A school's list also holds the other teams' games at a tournament it is in: a game's host is the
-    venue's school, else one that plays in it, and its link is a page of one that plays (watch-every-place 77). The same game from both teams (date, sport, venue and the two teams) is one
-    Event; a meet, or a day of tournament pool matches (three or more rows for one school), is
+    venue's school when it plays, else one that does, and its link is a page of one that plays (watch-every-place 77, 83).
+    The same game from both teams (date, sport, venue and the two teams) is one Event; a meet, or a day of tournament pool matches (three or more rows for one school), is
     one Event per sport, venue and day. Kept only at a venue within 20 miles (NEARBY).
     A meet is for its schools' followers, as a game is for its teams' (BP app town-feed 93, 95; Jesse,
     2026-12-18): it carries the host's team, and every school read here that lists it (`meet_teams`), which a
@@ -1210,7 +1210,7 @@ def games(listings, today):
         mark = {}
         own = [l for l in ls if l["lister"] == home]
         first = (own or sorted(ls, key=lambda l: l["lister"]))[0]
-        host, page = home or first["lister"], first["page"]
+        host, page = home or first["lister"], first["page"]  # a meet's; a game's is a team's that plays, below
         if key[0] == "meet":
             name = next((l["opponent"] for l in sorted(ls, key=lambda l: (not l["named"], l["lister"]))
                          if l["named"]), f"{short_team(first['team'])} {first['sport']} Tournament")
@@ -1236,7 +1236,8 @@ def games(listings, today):
             when = min(ls, key=lambda l: league_start(l["day"], l["time"])[::-1])  # timed first, earliest
         else:
             pair, act = (first["team"], first["opponent"]), first["activity"]
-            mine = lambda lister: [n for n, t in enumerate(pair) if named[(lister, act, t)] * 2 > rows[(lister, act)]]
+            # One game alone can't show whose team it is.
+            mine = lambda lister: [n for n, t in enumerate(pair) if named[(lister, act, t)] * 2 > rows[(lister, act)] > 1]
             # The venue's school hosts only a game it plays in, and then goes first: a section game on a
             # third school's ground has no host. On ground that is no school's, the host line is the lister's.
             hosts = ([n for n, t in enumerate(pair) if plays_for(t, home)] or (mine(home) if own else [])) if home else []
@@ -1244,10 +1245,14 @@ def games(listings, today):
             teams = [short_team(us), short_team(them)]
             play = ours(teams)
             theirs = [l for l in sorted(ls, key=lambda l: l["lister"]) if l["lister"] in [e["_name"] for e in play]]
+            # A gym lent to two other schools hosts nothing: ROCORI vs St. Croix Prep in Guild Hall showed St. John's
+            # Prep's logo (Jesse, 2026-12-29, BP app watch-every-place 83).
+            gym = home if hosts or home in [e["_name"] for e in play] else None
+            host = gym or first["lister"]
             if theirs and first not in theirs:
-                host, page = home or theirs[0]["lister"], theirs[0]["page"]
+                host, page = gym or theirs[0]["lister"], theirs[0]["page"]
             elif play and not theirs and not mine(first["lister"]):  # only a third school's list holds it
-                host, page = home or play[0]["_name"], next(
+                host, page = gym or play[0]["_name"], next(
                     (s["url"] for s in play[0]["sources"] if s.get("reader") == "mshsl"), page)
             title = game_title(teams, first["sport"])
             about = game_about("Varsity", first["sport"], teams[0], teams[1], hosted=len(hosts) == 1)
@@ -1518,6 +1523,7 @@ def bound_items(text, entry, src, today):
             count[(*pair_day(g), words)] += 1
             if count[(*pair_day(g), words)] > 1:
                 games[n] = (g, f"{words}, Game {count[(*pair_day(g), words)]}")
+    listed = Counter(i.get("activity_name") for i in out)
     sides = Counter(k for g, _ in games for k in (g["activity_name"], *((g["activity_name"], t) for t in g["game"]["teams"])))
     for g, words in games:
         g["title"] = game_title(g["game"]["teams"], g["game"]["sport"], words)
@@ -1526,13 +1532,13 @@ def bound_items(text, entry, src, today):
         if words and words not in CARD_SAYS_NO_LEVEL and not g["game"]["sport"].startswith("MS "):
             g["game"]["sport"] += f" · {LEVEL_SHORT.get(words, words)}"
         # A tournament's game between two other schools is on this calendar too. Its host is a school of ours that plays
-        # in it, unless it is in this school's own gym (BP app watch-every-place 77: Cathedral hosted Montevideo vs Sauk
-        # Rapids at St. Cloud State).
-        # A team in more than half its games of a sport is this school's own under another name: ROCORI's gymnasts are Albany's.
-        play, gym = ours(g["game"]["teams"]), re.sub(r" (Area )?(High|Community) School$", "", entry["_name"])
-        act = g["activity_name"]
-        if play and entry["_name"] not in [e["_name"] for e in play] and not re.search(rf"\b{re.escape(gym)}\b", g["place"], re.I) \
-                and not any(sides[(act, t)] * 2 > sides[act] for t in g["game"]["teams"]):
+        # in it, in this school's own gym too (BP app watch-every-place 77 and 83: Cathedral hosted Montevideo vs Sauk
+        # Rapids at St. Cloud State, Apollo Royalton vs Sauk Rapids in its gym).
+        # A team in more than half its games of a sport is this school's own under another name: ROCORI's gymnasts are
+        # Albany's, and Cathedral's skiers race one dual meet as Sartell. A sport on its calendar once shows no team of its own.
+        play, act = ours(g["game"]["teams"]), g["activity_name"]
+        if play and entry["_name"] not in [e["_name"] for e in play] and not any(
+                listed[act] > 1 and sides[(act, t)] * 2 > sides[act] for t in g["game"]["teams"]):
             host = next((e for e in play if any(s.get("reader") == "gobound" for s in e["sources"])), play[0])
             g.update(source_name=host["_name"], activity_team=league_team(host), lent=True)
     # The whole schedule was read: an event of this school's gone from it was called off. A schedule
@@ -2131,6 +2137,10 @@ def read_all(entries, today, readers=READERS, saved=None, stop=None):
                 row["note"] = "0 games on its schedule: its games are left as they are"
             summary.append(row)
     items = one_each(items)
+    # A game in a lent gym is on the lender's calendar alone, under a school that plays (bound_items): with one calendar
+    # not read, a game missing from the others was not called off (BP app watch-every-place 83).
+    if any(r["error"] for r in summary if r["reader"] == "gobound"):
+        items = [i for i in items if not (i["kind"] == "schedule" and i["uid_prefix"] == "bound:")]
     schools = [r for r in summary if r["reader"] == "mshsl"]
     if schools:
         found, left = games(listings, today)
@@ -2851,6 +2861,14 @@ def t_parts():
                      ["gobound:Tech", "gobound:Sartell"]], parts
     assert [i["source_name"] for i in items if "Jazz" in i.get("title", "")] == ["Tech High School"], "one festival, its venue's"
     assert items == whole and items[-1]["kind"] == "schedule", "the same games and schedule line as one long read"
+    # One Bound calendar down: a game it alone holds may stand under another school, so no Bound game is called off.
+    lines = lambda items: [i["uid_prefix"] for i in items if i["kind"] == "schedule"]
+    def down(s, e, t):
+        if s["url"] == "gobound:Tech":
+            raise OSError("down")
+        return bound_items(jazz, e, s, t)
+    assert lines(whole) == ["bound:"] * 3 + ["mshsl:"], lines(whole)
+    assert lines(read_all(entries, LEAGUE_DAY, {**readers, "gobound": down})[0]) == ["mshsl:"], "one calendar down"
 
 
 def t_league_river_lakes_hosts():
@@ -3074,8 +3092,13 @@ def t_a_game_is_its_own_schools():
     alone = games([scsu("Cathedral High School"), *own], day)[0][0]
     assert (alone["source_name"], alone["source_url"]) == ("Sauk Rapids-Rice High School", f"{LEAGUE}/group/506/full-schedule"), alone
     gym = lambda lister: row(lister, "Albany", "Goodhue", "Sartell High School")
-    assert read(gym("Sartell High School"), gym("Albany High School")) == [("Sartell High School", "Albany High School")], \
-        "the gym's school hosts it, and the link is a team's that plays"
+    assert read(gym("Sartell High School"), gym("Albany High School")) == [("Albany High School",) * 2] == read(gym("Albany High School")), \
+        "a gym lent to two other schools hosts nothing: the host and the link are a team's that plays"
+    # ROCORI vs St. Croix Prep in St. John's Prep's gym, on both schools' lists or the Prep's alone; its own game there is its own.
+    hall = lambda lister, team="ROCORI", them="St. Croix Prep": row(lister, team, them, "Guild Hall")
+    assert read(hall("St. John's Prep"), hall("ROCORI High School")) == [("ROCORI High School",) * 2]
+    assert read(hall("St. John's Prep"))[0][0] == "ROCORI High School"
+    assert read(hall("St. John's Prep", "St. John's Prep", "ROCORI"), hall("ROCORI High School", "ROCORI", "St. John's Prep")) == [("St. John's Prep",) * 2]
 
     def ev(uid, act, teams, place, level="Junior Varsity"):
         return (f"BEGIN:VEVENT\r\nDTSTART;TZID=America/Chicago:20261230T190000\r\nGEO:45.55;-94.15\r\nLOCATION:{place}\r\n"
@@ -3091,7 +3114,9 @@ def t_a_game_is_its_own_schools():
     both = one_each([dict(i) for i in lent[:1] + cal("Sauk Rapids-Rice High School", at_state)])
     assert who(both) == [("Sauk Rapids-Rice High School", "sauk-rapids-rice")] and "lent" not in both[0], "one game, its own school's copy"
     in_gym = cal("Cathedral High School", ev("g", "Basketball", "Montevideo vs Sauk Rapids-Rice", "St. Cloud Cathedral High School North Gym"), *busy)
-    assert who(in_gym)[0][0] == "Cathedral High School", "the school whose gym it is"
+    assert who(in_gym)[0] == ("Sauk Rapids-Rice High School", "sauk-rapids-rice"), "a gym lent to two other schools hosts nothing"
+    alone = cal("Cathedral High School", ev("g", "Basketball", "Montevideo vs Sauk Rapids-Rice", "St. Cloud Cathedral High School North Gym"))
+    assert who(alone) == [("Sauk Rapids-Rice High School", "sauk-rapids-rice")], "nor when it is that calendar's only game"
     # ROCORI's gymnasts compete as Albany: its calendar's Albany meets stay ROCORI's, for those who follow it.
     coop = cal("ROCORI High School", ev("r1", "Gymnastics", "Albany vs Maple Lake", "Maple Lake Gym"), ev("r2", "Gymnastics", "Albany vs Annandale", "Annandale Gym"))
     assert who(coop) == [("ROCORI High School", "rocori")] * 2, who(coop)
@@ -3709,7 +3734,7 @@ def t_games_complete():
                dict(row("Albany", "Sartell High School", 4, team="Eden Valley-Watkins"), sport="Girls Basketball", activity=7,
                     lister="Eden Valley-Watkins High School")]
     assert [(i["title"], i["blurb"], i["source_name"]) for i in games(section, LEAGUE_DAY)[0]] == [
-        ("Albany Girls Basketball vs Eden Valley", "Varsity girls basketball: Albany and Eden Valley-Watkins play.", "Sartell High School")], games(section, LEAGUE_DAY)[0]
+        ("Albany Girls Basketball vs Eden Valley", "Varsity girls basketball: Albany and Eden Valley-Watkins play.", "Albany High School")], games(section, LEAGUE_DAY)[0]
     campus = [i for i in pathify_items(json.loads(sample("csbsju-events.json")), {"_name": "x"},
                                        {"url": "https://my.csbsju.edu/api"}, TODAY) if "Athletics" in i["source_name"]]
     raw = {str(r["id"]): r for r in json.loads(sample("csbsju-events.json"))}
