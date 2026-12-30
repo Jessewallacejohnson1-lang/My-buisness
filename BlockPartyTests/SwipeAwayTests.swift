@@ -20,6 +20,7 @@ final class SwipeAwayTests: XCTestCase {
     /// Files whose stack's pages all show Apple's bar, which keeps Apple's swipe, or that push nothing.
     private static let stacksWithAppleBar: Set<String> = [
         "EditPlace.swift", "InsightsPage.swift", "GroupCalendar.swift", "GroupCards.swift", "EditProfileView.swift",
+        "InterestsSheet.swift",
     ]
 
     /// Files with a full-screen cover whose content swipes out in its own file, and which one that is.
