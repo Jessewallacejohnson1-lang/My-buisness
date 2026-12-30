@@ -174,14 +174,15 @@ enum FollowSuggestions {
                                          logo: logo.map { SearchLogo(placeId: "page-\(page.id)", row: .init(url: $0, hue: 0, chroma: false)) },
                                          picture: picture, line: page.followSpot, isLogo: logo != nil, isTown: page.slug == "town",
                                          categories: [page.kind == "College" ? "campus" : page.kind == "School" ? "school" : "town"],
-                                         partOf: page.partOf.map { .init(type: .page, id: $0) }),
+                                         partOf: page.partOf.map { FollowTarget(type: .page, id: $0) }),
                         interests(ofPage: page), page.sourceName.flatMap { bySource[$0] } ?? [])
         }
         // A whole stands for its parts until it is followed, so what they have is its own too. A part has no parts.
         let has = { (page: TownPageRow) in items.map { known in page.sourceName.map { known.sources.contains($0) } ?? false } ?? true }
         for (i, page) in pages.enumerated() {
             let parts = pages.indices.filter { pages[$0].partOf == page.id }
-            fromPages[i].events += parts.reduce(0) { $0 + fromPages[$1].events }
+            let theirs = parts.reduce(0) { $0 + fromPages[$1].events }
+            fromPages[i].events += theirs
             fromPages[i].takenOut = bare(fromPages[i]) || !(has(page) || parts.contains { has(pages[$0]) })
         }
         return fromPlaces + fromSchools + fromPages
@@ -289,7 +290,9 @@ enum FollowSuggestions {
     static func grid(_ all: [FollowSuggestion], picked: [String], under18: Bool = false,
                      follows: Set<FollowTarget> = []) -> [FollowSuggestion] {
         let byWhole = Dictionary(grouping: ordered(all.filter { !$0.takenOut }, picked: picked, under18: under18), by: \.partOf)
-        return (byWhole[.none] ?? []).flatMap { [$0] + (follows.contains($0.target) ? byWhole[$0.target] ?? [] : []) }
+        return (byWhole[.none] ?? []).flatMap { whole -> [FollowSuggestion] in
+            follows.contains(whole.target) ? [whole] + (byWhole[whole.target] ?? []) : [whole]
+        }
     }
 
     /// A whole's parts that have a circle, in the order they were read: what following it brings out.
