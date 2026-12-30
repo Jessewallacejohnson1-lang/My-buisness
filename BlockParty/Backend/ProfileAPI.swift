@@ -18,7 +18,7 @@ struct ProfileAPI {
     /// select to the caller, so no explicit user_id filter is needed.
     func getMyProfile() async throws -> TownProfile? {
         let rows: [TownProfile] = try Supabase.decode(await db.rest("town_profiles", [
-            ("select", "user_id,display_name,avatar_url,interests,onboarded_at,plans_to_friends,plans_to_neighbors,suggest_me,bio,created_at,linkedin_url,birthday,color"),
+            ("select", "user_id,display_name,avatar_url,interests,onboarded_at,plans_to_friends,plans_to_neighbors,suggest_me,bio,created_at,instagram_url,facebook_url,linkedin_url,birthday,color"),
             ("limit", "1"),
         ]))
         return rows.first
@@ -92,11 +92,12 @@ struct ProfileAPI {
     /// reinstall/new device can skip onboarding. Idempotent (PK = user_id).
     /// Each field travels only when given, so one never read is never cleared (break-it 02); ""
     /// clears a name or a bio. An anonymous account may not set a bio, so its Edit profile leaves
-    /// it out. A cover never travels (profile-left 01): the one stored stays as it is. `color`, Edit profile's (BP app
-    /// backlog 133): left out it stays, `.some(nil)` clears it.
+    /// it out. A cover never travels (profile-left 01): the one stored stays as it is. `color`, Appearance's (BP app
+    /// backlog 133): left out it stays, `.some(nil)` clears it. `links` holds only the ones that changed, nil to take one off.
     func upsert(displayName: String?, avatarUrl: String?,
                 interests: [String]?, onboarded: Bool,
-                bio: String? = nil, color: OnboardingColor?? = nil) async throws {
+                bio: String? = nil, color: OnboardingColor?? = nil,
+                links: [ProfileSite: URL?] = [:]) async throws {
         let uid = try db.userID
 
         let now = DateHelpers.timestampString(Date())
@@ -108,6 +109,7 @@ struct ProfileAPI {
         if onboarded { b["onboarded_at"] = now }
         if let bio { b["bio"] = bio.isEmpty ? NSNull() : bio }
         if let color { b["color"] = color?.rawValue ?? NSNull() }
+        for (site, link) in links { b[site.column] = link?.absoluteString ?? NSNull() }
 
         try await db.rest("town_profiles", method: "POST", [("on_conflict", "user_id")], body: b,
                           prefer: "resolution=merge-duplicates,return=minimal")
@@ -152,14 +154,6 @@ struct ProfileAPI {
         if let bio { b["bio"] = bio }
         if !interests.isEmpty { b["interests"] = interests }
         try await db.rest("town_profiles", method: "POST", [("on_conflict", "user_id")], body: b,
-                          prefer: "resolution=merge-duplicates,return=minimal")
-    }
-
-    /// Your LinkedIn profile link (BP app friends 10), already in `LinkedIn.profileLink`'s shape, or nil to take it
-    /// off. Only that column travels; the row is made if there is none yet, as the birthday's.
-    func setLinkedIn(_ link: URL?) async throws {
-        let row: [String: Any] = ["user_id": try db.userID, "linkedin_url": link?.absoluteString ?? NSNull()]
-        try await db.rest("town_profiles", method: "POST", [("on_conflict", "user_id")], body: row,
                           prefer: "resolution=merge-duplicates,return=minimal")
     }
 

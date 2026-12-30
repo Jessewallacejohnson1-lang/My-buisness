@@ -23,10 +23,10 @@ async function story(c) {
   await db.query(`insert into public.town_follows (follower_id, target_type, target_id) values ($1, 'place', $2)`, [ME, place]);
   const { rows: [{ id }] } = await db.query(
     `insert into public.board_items (title, blurb, category, source_name, source_url, status, place_entry_id,
-                                     created_at, published_at, posted_at, starts_at, ends_on)
+                                     created_at, published_at, posted_at, starts_at, ends_on, importance)
      values ('Fall arrivals', 'New sweaters are in.', $1, 'White Peony', 'https://www.instagram.com/p/x/', 'published',
-             'white-peony', $2, $3, $4, $5, $6) returning id`,
-    [c.category, c.created_at, c.published_at, c.posted_at ?? null, c.starts_at ?? null, c.ends_on ?? null]);
+             'white-peony', $2, $3, $4, $5, $6, $7) returning id`,
+    [c.category, c.created_at, c.published_at, c.posted_at ?? null, c.starts_at ?? null, c.ends_on ?? null, c.importance ?? null]);
   await db.query('insert into public.news_likes (user_id, item_id) values ($1, $2)', [ME, id]);
   return id;
 }

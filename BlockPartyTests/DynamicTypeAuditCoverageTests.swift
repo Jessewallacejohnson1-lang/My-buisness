@@ -42,7 +42,6 @@ final class DynamicTypeAuditCoverageTests: XCTestCase {
         // `.audited` the day the page is finished; the surface is parked in
         // `DynamicTypeAuditTests.notDevelopedYet`, ready to move one line.
 
-        "EditProfileView.swift:$connectingLinkedIn": .notYetAudited(reason: "Connect LinkedIn (BP app friends 10): a logo, a title, a line and two buttons in a sheet sized to its content, so larger text grows it. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "ProfileView.swift:$addingLinkedIn": .notYetAudited(reason: "Connect LinkedIn (BP app friends 10, from Add your LinkedIn, onboarding-fixes 08): a logo, a title, a line and two buttons in a sheet sized to its content, so larger text grows it. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "BusinessPage.swift:$editing": .notYetAudited(reason: "Edit page (business-accounts 17): Apple's grouped form in a sheet that scrolls, so larger text wraps and scrolls; its Days and times sheet has a fixed height. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "InsightsPage.swift:$showingAbout": .notYetAudited(reason: "About Insights (business-accounts 11): a list of what each number counts in a sheet that scrolls, so larger text wraps and scrolls. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
@@ -77,7 +76,7 @@ final class DynamicTypeAuditCoverageTests: XCTestCase {
         "ProfilePage.swift:$showingPhoto": .notYetAudited(reason: "A profile's photo, whole, with only a close button: no text to grow."),
         "BusinessPage.swift:$showingPhotos": .notYetAudited(reason: "A business's cover photos, whole (`CoverPhotoViewer`), with only a close button: no text to grow."),
         "SettingsPage.swift:$showModeration": .notYetAudited(reason: "Moderation. Long copy."),
-        "EditProfileView.swift:$showInterests": .notYetAudited(reason: "Interest picker; a grid of chips, which is what breaks first at AX5."),
+        "SettingsPage.swift:$showInterests": .notYetAudited(reason: "Interest picker; a grid of chips, which is what breaks first at AX5."),
         "ModerationView.swift:$link": .notYetAudited(reason: "Safari view on a found event's page — system UI, scales on its own."),
         "TownNewsCard.swift:$link": .notYetAudited(reason: "Safari view on a town news post (town-feed 35) — system UI, scales on its own."),
         "RootView.swift:$creating": .notYetAudited(reason: "New post, from the Town bar's + (BP app post-screen): the name line wraps, the chips scroll sideways, the words grow; its Event chip's name field and Place row hold one line and truncate at the largest sizes; Tag friends and Place are Lists that wrap. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),

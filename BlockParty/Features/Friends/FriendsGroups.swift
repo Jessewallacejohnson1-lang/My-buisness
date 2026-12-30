@@ -8,7 +8,7 @@
 import SwiftUI
 
 /// One Group to join: its picture (logo on its backdrop, else its starter's photo, else its first photo, the meeting
-/// Place's, whose credit shows on the Group page (BP app first-look 04), else Search's group icon), name, when it next
+/// Place's, whose credit shows on the Group page (BP app first-look 04), else its initials), name, when it next
 /// meets, and Join, the charcoal of Join group.
 /// Once you're in, the pill says Joined in the light face and a tap leaves (the See all page). A Join that took holds
 /// its Joined before the Group moves up into yours (`GroupsModel.joined`).
@@ -33,8 +33,7 @@ struct GroupJoinRow: View {
         HStack(spacing: FriendsMetric.avatarGap) {
             NavigationLink(value: group) {
                 HStack(spacing: FriendsMetric.avatarGap) {
-                    glass.tile
-                        .overlay { YouGroupPicture(group: group, placePhoto: true) }
+                    YouGroupPicture(group: group, side: tile)
                         .frame(width: tile, height: tile)
                         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
                     VStack(alignment: .leading, spacing: FriendsMetric.lineGap) {
@@ -279,7 +278,8 @@ struct GroupsTabCard: View {
         let members = actions.member(group).count
         NavigationLink(value: group) {
             MeetupCard(label: group.kind, name: group.name, lines: Self.lines(group, now: Date()),
-                       members: Self.membersLine(group.faces, count: members), faces: group.faces) {
+                       members: Self.membersLine(group.faces, count: members), faces: group.faces,
+                       fades: YouGroupPicture.draws(group)) {
                 GroupsTabCardPicture(group: group)
             } corner: {
                 EmptyView()
@@ -325,6 +325,8 @@ struct MeetupCard<Picture: View, Corner: View>: View {
     var members: String? = nil
     /// The faces before `members`, three at most (friends 17).
     var faces: [GroupFace] = []
+    /// The dark at the photo's foot: none under an initials circle (BP app town-feed 107).
+    var fades = true
     @ViewBuilder var picture: Picture
     @ViewBuilder var corner: Corner
 
@@ -335,9 +337,11 @@ struct MeetupCard<Picture: View, Corner: View>: View {
                 // Inside a Picture press it grows in its frame, under the clip (taste.md 2026-12-02).
                 .overlay { picture.pictureGrows() }
                 .overlay {
-                    LinearGradient(stops: [.init(color: .clear, location: m.fadeFrom),
-                                           .init(color: Hue.ink.onLightCanvas.opacity(m.fadeDark), location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
+                    if fades {
+                        LinearGradient(stops: [.init(color: .clear, location: m.fadeFrom),
+                                               .init(color: Hue.ink.onLightCanvas.opacity(m.fadeDark), location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
                 }
                 .frame(height: m.photo)
                 .clipShape(RoundedRectangle(cornerRadius: m.corner, style: .continuous))
@@ -396,13 +400,13 @@ struct MeetupCard<Picture: View, Corner: View>: View {
 }
 
 /// The card's photo: a people shot first (the Group's own photo, then its first found one), then its logo on its
-/// backdrop, then Search's group icon (`YouGroupPicture`).
+/// backdrop, then its initials circle on the card's grey (`YouGroupPicture`).
 private struct GroupsTabCardPicture: View {
     let group: TownGroup
 
     var body: some View {
         PhotoOr(GroupsTabCard.photo(group), loadingFill: Hue.fill) {
-            YouGroupPicture(group: group, logoSide: GroupsTabCardMetric.photo * 0.5)
+            YouGroupPicture(group: group, side: GroupsTabCardMetric.photo * 0.5, logoSide: GroupsTabCardMetric.photo * 0.5)
         }
     }
 }

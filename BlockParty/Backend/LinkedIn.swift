@@ -2,14 +2,13 @@
 //  LinkedIn.swift
 //  Block Party — a neighbour's LinkedIn profile link (BP app friends 10). LinkedIn gives new apps no
 //  profile link, so the link is pasted: Open LinkedIn opens your own page there, you copy its link,
-//  and Apple's Paste button brings it back. Only neighbours who also picked Business & networking see
-//  it (`get_profile`). Never asked in a pop-up: your Profile offers it in a row (BP app onboarding-fixes 08).
+//  and Apple's Paste button brings it back; Edit profile takes it typed too (`ProfileSite`, you-tab 19). Never asked in a pop-up: your Profile offers it in a row (BP app onboarding-fixes 08).
 //
 
 import Foundation
 
-enum LinkedIn {
-    /// The Interest that offers it and shows it (`Interests.swift`).
+nonisolated enum LinkedIn {
+    /// The Interest that offers it on your Profile (`Interests.swift`).
     static let interest = "networking"
     /// Your own page in LinkedIn's app, or its site when the app isn't on the phone.
     static let ownPage = URL(string: "https://www.linkedin.com/in/me/")!
@@ -18,10 +17,7 @@ enum LinkedIn {
     /// in the one shape the server keeps: `https://www.linkedin.com/in/<name>/`. Nil for anything else: a
     /// company page, another site, or `/in/me/`, which opens whoever taps it on their own page.
     static func profileLink(_ pasted: String) -> URL? {
-        let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
-        let range = NSRange(pasted.startIndex..., in: pasted)
-        let found = (detector?.matches(in: pasted, range: range) ?? []).compactMap(\.url)
-        for url in found + [URL(string: "https://" + pasted.trimmingCharacters(in: .whitespacesAndNewlines))].compactMap({ $0 }) {
+        for url in ProfileSite.addresses(in: pasted) {
             guard let host = url.host()?.lowercased(),
                   host == "linkedin.com" || host.hasSuffix(".linkedin.com") else { continue }
             let parts = url.pathComponents.filter { $0 != "/" }
@@ -44,7 +40,7 @@ enum LinkedIn {
     static let eventsToOffer = 2
 
     /// Whether LinkedIn is yours to add: you picked Business & networking, or went to `eventsToOffer` of its Events
-    /// (BP app onboarding-fixes 08). Your Profile's row and Edit profile's both follow it.
+    /// (BP app onboarding-fixes 08). Your Profile's row follows it; Edit profile has the box for every real account.
     static func offered(picked: [String], networkingGoing: Int) -> Bool {
         picked.contains(interest) || networkingGoing >= eventsToOffer
     }

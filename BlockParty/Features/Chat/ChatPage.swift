@@ -392,7 +392,7 @@ struct ChatPage: View {
             if let card = goingCard {
                 ChatEventFace(card: card, size: ChatMetric.barSquare)
             } else if clubID != nil {
-                ChatGroupFace(group: townGroup, size: ChatMetric.barSquare)
+                ChatGroupFace(group: townGroup, name: current?.name ?? groupName, size: ChatMetric.barSquare)
             } else if isGroup, others.count > 1 {
                 ChatDuoFace(first: others[0], second: others[1], size: ChatMetric.barSquare)
             } else {
@@ -1645,6 +1645,12 @@ private struct ChatPhoto: View {
     @State private var open = false
     @Namespace private var zoom
 
+    /// The zoom takes one corner for all four, and cuts the photo at rest too: a run's tight one where it has one.
+    private var corner: CGFloat {
+        let corners = shape.cornerRadii
+        return min(corners.topLeading, corners.bottomLeading, corners.bottomTrailing, corners.topTrailing)
+    }
+
     private var size: CGSize {
         let aspect = CGFloat(max(height, 1)) / CGFloat(max(width, 1))
         let tall = min(ChatMetric.photoWidth * aspect, ChatMetric.photoTallest)
@@ -1654,7 +1660,9 @@ private struct ChatPhoto: View {
     var body: some View {
         Button { open = true } label: { picture.frame(width: size.width, height: size.height).clipShape(shape) }
             .buttonStyle(.press(.squish))
-            .matchedTransitionSource(id: "photo", in: zoom)
+            .matchedTransitionSource(id: "photo", in: zoom) {
+                $0.clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            }
             // Apple's zoom: it grows from the bubble, and a drag down takes it back there.
             .fullScreenCover(isPresented: $open) {
                 ChatPhotoView(image: image, link: link, aspect: size.height / size.width)

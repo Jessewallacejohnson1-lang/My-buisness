@@ -359,9 +359,9 @@ private struct AgendaCard: View {
         let card = RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
         return HStack(alignment: .top, spacing: AgendaMetric.textGap) {
             if let group = event.group {
-                glass.tile
+                Color.clear
                     .frame(width: AgendaMetric.photo, height: AgendaMetric.photo)
-                    .overlay { PhotoOr(event.photo) { YouGroupPicture(group: group) } }
+                    .overlay { PhotoOr(event.photo) { YouGroupPicture(group: group, side: AgendaMetric.photo) } }
                     .pictureGrows()
                     .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
             } else {
@@ -557,6 +557,11 @@ private struct GroupCardMenu: ViewModifier {
     let takeOff: AgendaCards.TakeOff?
 
     func body(content: Content) -> some View {
+        // It lifts in its own round corners.
+        menu(content.contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)))
+    }
+
+    @ViewBuilder private func menu(_ content: some View) -> some View {
         if let group = event.group, let meeting = event.meeting {
             content.contextMenu {
                 // A working line.

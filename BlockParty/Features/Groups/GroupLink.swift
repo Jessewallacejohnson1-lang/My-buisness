@@ -101,13 +101,9 @@ struct GroupCodeSheet: View {
         let link = GroupLink.link(for: group.id)
         CodeSheet(name: group.name, line: GroupPage.kindLine(group), link: link, label: "\(group.name) code",
                   hint: "Let a friend scan this.") {
-            Hue.fill
-                .overlay {
-                    // You's Group circle, grown from its 62 pt to the code's face.
-                    YouGroupPicture(group: group,
-                                    logoSide: YouMetric.groupLogo * FriendsMetric.codeFace / YouMetric.highlightPhoto,
-                                    glyph: YouMetric.groupGlyph * FriendsMetric.codeFace / YouMetric.highlightPhoto)
-                }
+            // You's Group circle, grown from its 62 pt to the code's face.
+            YouGroupPicture(group: group, side: FriendsMetric.codeFace,
+                            logoSide: YouMetric.groupLogo * FriendsMetric.codeFace / YouMetric.highlightPhoto)
                 .frame(width: FriendsMetric.codeFace, height: FriendsMetric.codeFace)
                 .clipShape(Circle())
                 .overlay(Circle().strokeBorder(Hue.surface, lineWidth: FriendsMetric.codeFaceRing))

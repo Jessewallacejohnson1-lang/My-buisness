@@ -78,3 +78,30 @@ test('a Thin place taken out still reads, for typing and its page', async () => 
   assert.deepEqual(rows, [{ name: 'p20' }]);
   await db.query(`update public.places set thin_at = null where name = 'p20'`);
 });
+
+// The way back (BP app thin-places 04): each morning a taken-out Thin place that gained something shows again.
+test('a Thin place taken out comes back the morning it gains an Event, a follower, an Owner or a third part', async () => {
+  const thin = ['event', 'follower', 'owner', 'third', 'nothing', 'old event', 'unmarked'];
+  const id = (name) => uuid(600 + thin.indexOf(name));
+  await db.query(`insert into public.places (id, name, lat, lon, family, entry_id, about, hours, thin_at)
+    select id, name, 45.5, -94.3, 'business', name, 'Open.', '{"mon":[["09:00","17:00"]]}', case when name = 'unmarked' then null else now() end
+    from unnest($1::uuid[], $2::text[]) as t(id, name)`, [thin.map(id), thin]);
+  const owner = uuid(700);
+  await db.query('insert into auth.users (id) values ($1)', [owner]);
+  await db.query(`insert into public.club_events (title, status, place_entry_id, event_date) values
+    ('soon', 'approved', 'event', current_date + 3), ('gone', 'approved', 'old event', current_date - 3),
+    ('waiting', 'pending', 'nothing', current_date + 3)`);
+  await db.query(`insert into public.town_follows (follower_id, target_type, target_id) values ($1, 'place', $2)`, [owner, id('follower')]);
+  await db.query(`insert into public.place_claims (user_id, kind, target, state, proof) values ($1, 'place', 'owner', 'linked', 'jesse')`, [owner]);
+  await db.query(`insert into public.place_photos (entry_id, url, source_url, kind) values ('third', 'https://x/t.jpg', 'https://x', 'photo')`);
+  await db.query(`insert into public.place_photos (entry_id, url, source_url, kind, status) values ('nothing', 'https://x/n.jpg', 'https://x', 'photo', 'proposed')`);
+  await assert.rejects(as('anon', 'select private.thin_way_back()'), 'nobody in the app runs it');
+  const { rows } = await db.query('select private.thin_way_back() as n');
+  assert.equal(rows[0].n, 4);
+  const marked = (await db.query(`select name from public.places where thin_at is not null and name = any($1) order by name`, [thin])).rows.map((r) => r.name);
+  assert.deepEqual(marked, ['nothing', 'old event'], 'a past Event, a pending one or a proposed photo brings none back');
+  assert.equal((await db.query(`select thin_at from public.places where name = 'unmarked'`)).rows[0].thin_at, null, 'it never sets a mark');
+  assert.equal((await db.query('select private.thin_way_back() as n')).rows[0].n, 0, 'run again, nothing more');
+  const job = (await db.query(`select sched, cmd from fake.schedules where name = 'thin-way-back'`)).rows;
+  assert.deepEqual(job, [{ sched: '12 10 * * *', cmd: 'select private.thin_way_back()' }], 'once a day, before the morning report');
+});

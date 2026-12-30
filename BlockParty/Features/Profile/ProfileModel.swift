@@ -26,12 +26,14 @@ final class ProfileModel {
     /// Profile's bio, and the counts and groups `get_profile` sends (BP app references/profile-remake).
     /// Nil until read; an anonymous account has none.
     var bio = ""
-    /// Your LinkedIn profile link (BP app friends 10), from your row; nil when you have none.
-    var linkedin: String?
-    /// The color you picked in onboarding or Edit profile (onboarding 73), which your Profile and Notifications wear
-    /// (BP app backlog 133); nil for none, and until your row is read.
+    /// Your Instagram, Facebook and LinkedIn (BP app friends 10, you-tab 19), from your row.
+    var links: [ProfileSite: URL] = [:]
+    /// The color you picked in onboarding or Settings' Appearance (onboarding 73, settings-appearance 01), which your
+    /// Profile and Notifications wear (BP app backlog 133); nil for none, and until your row is read.
     var color: OnboardingColor?
-    /// Your row has been read for this account, so `linkedin` and `interestIds` are the server's.
+    /// Color writes that failed and put the last one back; each one shakes the row.
+    private(set) var colorFailures = 0
+    /// Your row has been read for this account, so `links` and `interestIds` are the server's.
     private(set) var rowRead = false
     /// How many Business & networking Events you're Going to or went to (BP app onboarding-fixes 08): 0 till read.
     private(set) var networkingGoing = 0
@@ -69,7 +71,7 @@ final class ProfileModel {
     /// first read has them (BP app onboarding 24). An account change leaves it: tabs that came up stay.
     private(set) var answersLanded = false
     /// Onboarding's answers that reached the account after the tabs came up (a slow signal, or the
-    /// account came later): the Town feed reads again on each, sorted by them.
+    /// account came later), and new Interests from Settings: the Town feed reads again on each, sorted by them.
     private(set) var lateLandings = 0
     /// ponytail: a fixed wait; a slower signal gets the feed's second read instead.
     nonisolated static let answersWait: Duration = .seconds(2.5)
@@ -164,7 +166,7 @@ final class ProfileModel {
         // Onboarding went away for a while; a row made then has only its own stamp.
         sinceLabel = ProfileModel.since(from: row.onboardedAt ?? row.createdAt)
         bio = row.bio ?? ""
-        linkedin = row.linkedinUrl
+        links = row.links
         color = row.color.flatMap(OnboardingColor.init(rawValue:))
         FriendsInvite.accountBirthday = row.birthday.flatMap { try? OnboardingAge.day.parse($0) }
         rowRead = true
@@ -207,7 +209,7 @@ final class ProfileModel {
         onboardedAt = nil
         isAdmin = false
         bio = ""
-        linkedin = nil
+        links = [:]
         color = nil
         FriendsInvite.accountBirthday = nil
         rowRead = false
@@ -422,7 +424,7 @@ final class ProfileModel {
     }
 
     /// Only a real account has a bio, a cover, friends and a `get_profile` to read.
-    var canDescribe: Bool { auth.hasAccount }
+    var canDescribe: Bool { auth.hasAccount || LaunchFlags.has(.profileLinks) }
 
     // MARK: - Edit / save
 
@@ -452,49 +454,40 @@ final class ProfileModel {
         var line: String {
             switch self {
             case .signedOut: "Couldn't save. Log in and try again."
-            case .other: "Couldn't save your profile. Check your connection and try again."
+            case .other: "Couldn't save. Check your connection and try again."
             case .refused(let why): why
             case .unchecked: "Couldn't check that. Try again."
             case .limit: "You've hit today's limit."
             }
         }
-
-        /// The row's write went through and only the checks said no or nothing: Interests and follows are saved.
-        var afterTheWrite: Bool {
-            switch self {
-            case .signedOut, .other: false
-            case .refused, .unchecked, .limit: true
-            }
-        }
     }
 
-    /// Saves the edit; nil when the server took it, else why it didn't. Only what differs from
+    /// Saves Edit profile's edit, or the Interests alone; nil when the server took it, else why it didn't. Only what differs from
     /// what's shown travels, and a photo only when one was picked: a Save before your row was read
     /// (offline, a slow signal) never clears the photo, bio, name or Interests it hadn't read yet (break-it 02).
-    func save(name: String, image: UIImage?, interests: [String],
-              bio: String? = nil, color: OnboardingColor?? = nil) async -> SaveProblem? {
+    func save(name: String? = nil, image: UIImage? = nil, interests: [String]? = nil,
+              bio: String? = nil, links: [ProfileSite: URL?] = [:]) async -> SaveProblem? {
         turn += 1
-        // Only a color other than yours travels (BP app backlog 133); none clears it.
-        let newColor: OnboardingColor?? = color.flatMap { $0 == self.color ? nil : .some($0) }
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let newName = trimmed == displayName ? nil : trimmed
+        let newName = name.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .flatMap { $0 == displayName ? nil : $0 }
         let newInterests = interests == interestIds ? nil : interests
         let newBio = bio.map { Self.clampBio($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
             .flatMap { canDescribe && $0 != self.bio ? $0 : nil }
+        let newLinks = canDescribe ? links.filter { $0.value != self.links[$0.key] } : [:]
         var newUrl: String?
         do {
             // A newly picked photo must upload successfully; otherwise we'd save a
             // profile that silently dropped the avatar the user chose.
             if let image, let data = Self.avatarJPEG(image) { newUrl = try await profiles.uploadPhoto(data) }
             try await profiles.upsert(displayName: newName, avatarUrl: newUrl, interests: newInterests,
-                                      onboarded: false, bio: newBio, color: newColor)
+                                      onboarded: false, bio: newBio, links: newLinks)
         } catch {
             Log.network("Profile.save: \(error)")
             return SaveProblem.of(error)
         }
 
         // A new name, photo or bio waits for the two checks before anyone sees it (BP app break-it 33), and Save
-        // waits with it. Interests, and a name or bio taken off, wait for nothing.
+        // waits with it. Links, Interests, and a name or bio taken off, wait for nothing.
         var held: SaveProblem?
         if newName?.isEmpty == false || newUrl != nil || newBio?.isEmpty == false { held = await checked() }
 
@@ -503,10 +496,12 @@ final class ProfileModel {
         let shown = held == nil
         if let newName, shown || newName.isEmpty { displayName = newName }
         if let newUrl, shown { avatarUrl = newUrl }
-        if let newInterests { interestIds = newInterests }
-        // A color waits for no check: nobody's words are in it.
-        if let newColor { self.color = newColor }
+        if let newInterests {
+            interestIds = newInterests
+            lateLandings += 1
+        }
         if let newBio, shown || newBio.isEmpty { self.bio = newBio }
+        for (site, link) in newLinks { self.links[site] = link }
         keep()
         return held
     }
@@ -653,19 +648,45 @@ final class ProfileModel {
         await flip(\.suggestMe, to: on, failures: \.suggestFailures, column: "suggest_me")
     }
 
+    /// Your color, as the switches save: on the page at once, none clears it, and a refusal puts the last one back.
+    /// It waits for no check: nobody's words are in it. A read sent before it, or while it was out, never lands.
+    func setColor(_ pick: OnboardingColor?) async {
+        await change(\.color, to: pick, failures: \.colorFailures) { [self] want in
+            turn += 1
+            defer { turn += 1 }
+            try await profiles.upsert(displayName: nil, avatarUrl: nil, interests: nil, onboarded: false, color: .some(want))
+        }
+        // A tap before your row was read put that read off: your name, bio and switches still need it.
+        if !rowRead { await read() }
+    }
+
     private func flip(_ value: ReferenceWritableKeyPath<ProfileModel, Bool?>, to on: Bool,
                       failures: ReferenceWritableKeyPath<ProfileModel, Int>, column: String) async {
-        guard let shown = self[keyPath: value], shown != on else { return }
-        self[keyPath: value] = on
+        guard self[keyPath: value] != nil else { return }
+        await change(value, to: on, failures: failures) { [self] want in
+            if let want { try await profiles.setSwitch(column, want) }
+        }
+    }
+
+    private func change<Value: Equatable>(_ value: ReferenceWritableKeyPath<ProfileModel, Value>, to picked: Value,
+                                          failures: ReferenceWritableKeyPath<ProfileModel, Int>,
+                                          write: (Value) async throws -> Void) async {
+        let shown = self[keyPath: value]
+        guard shown != picked else { return }
+        self[keyPath: value] = picked
         guard !writing.contains(value) else { return }
         writing.insert(value)
         defer { writing.remove(value) }
         var saved = shown
-        while let want = self[keyPath: value], want != saved {
+        // Another account's value is never this tap's to write.
+        let owner = auth.userId
+        while auth.userId == owner, self[keyPath: value] != saved {
+            let want = self[keyPath: value]
             do {
-                if let sampleWrite { try await sampleWrite() } else { try await profiles.setSwitch(column, want) }
+                if let sampleWrite { try await sampleWrite() } else { try await write(want) }
                 saved = want
             } catch {
+                guard auth.userId == owner else { return }
                 guard self[keyPath: value] == want else { continue }
                 withAnimation(.easeInOut(duration: RealLifeActions.flip)) { self[keyPath: value] = saved }
                 try? await Task.sleep(for: .seconds(RealLifeActions.flip))

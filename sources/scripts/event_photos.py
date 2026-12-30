@@ -14,6 +14,7 @@ have a photo of event. dont worry about games for now"). A step of the morning j
   python3 sources/scripts/event_photos.py dig-keep [--dry-run]  the picks saved; every Event the dig finished marked
   python3 sources/scripts/event_photos.py judge            the live picks no judge has seen, in batches for the lookers
                                                            (the photo alone) and the judges
+  python3 sources/scripts/event_photos.py judge-second   the matched photos the judge sent down, laid out for a second one
   python3 sources/scripts/event_photos.py judge-keep [--dry-run]  each judge's verdict saved; a photo sent down comes off
   python3 sources/scripts/event_photos.py --selftest
 
@@ -1192,7 +1193,9 @@ def to_judge(db, now):
     days (newest first)."""
     today = now.astimezone(LOCAL).date()
     mine = f"&status=eq.live&judged=is.null&proposed_by=in.{in_list({OWN, DIG})}&position=eq.0"
-    rows = db.rest("GET", "place_photos?select=id,url,kind,source_url,club_events!inner(title,event_date,location,description,status)"
+    # The key is named (`!event_id`): event_photo_fit links the two tables as well, and a bare club_events is refused as
+    # unclear (HTTP 300), which stopped the whole judge on 2026-12-30.
+    rows = db.rest("GET", "place_photos?select=id,url,kind,source_url,club_events!event_id!inner(title,event_date,location,description,status)"
                           f"{mine}&kind=in.(event,flyer)&club_events.status=eq.approved"
                           f"&club_events.or={quote(f'(event_date.gte.{today},end_at.gte.{today})')}") or []
     news = db.rest("GET", "place_photos?select=id,url,kind,source_url,board_items!inner(title,blurb,source_name,status,created_at)"
@@ -1212,6 +1215,22 @@ def to_judge(db, now):
     return out
 
 
+MATCH_MOST = 60   # Events with a matched photo judged in one morning; the rest wait for the next
+
+
+def to_match(db):
+    """One block per matched photo and title: the upcoming Events, games aside, showing a photo nobody picked for them (a
+    scene of their place's kind of Event, or its cover) that no judge has seen on that Event (public.photos_to_match; BP
+    app event-photos 38, Jesse, 2026-12-29: a Johnnies game on a high school tournament)."""
+    blocks = {}
+    for r in db.rest("POST", "rpc/photos_to_match", {"p_most": MATCH_MOST}) or []:
+        b = blocks.setdefault((r["url"], r["title"]), {"url": r["url"], "matched": True, "host": r["host"], "shows": r["shows"] or "",
+                                                       "found_on": r["source_url"] or "", "pairs": [], "events": []})
+        b["pairs"].append({"event_id": r["event_id"], "photo_id": r["photo_id"], "title": r["title"]})
+        b["events"].append({"title": r["title"], "event_date": r["event_date"], "location": r["location"], "description": r["about"]})
+    return list(blocks.values())
+
+
 def judge_line(key, b, image):
     """A judge's line for one picture: what it runs on and the page it was found on, nothing of why it was picked."""
     if "news" in b:
@@ -1222,7 +1241,8 @@ def judge_line(key, b, image):
     return {"photo": key, "image": image, "title": " / ".join(sorted({x["title"] for x in b["events"]})),
             "dates": sorted({x["event_date"] for x in b["events"]}), "place": e.get("location") or "",
             "about": " ".join((e.get("description") or "").split())[:800], "found_on": b["found_on"],
-            **({"flyer": True} if b["flyer"] else {}), **({"exhibit": True} if is_exhibit(e) else {})}
+            **({"flyer": True} if b.get("flyer") else {}), **({"exhibit": True} if is_exhibit(e) else {}),
+            **({"matched": True, "host": b["host"], "shows": b["shows"]} if b.get("matched") else {})}
 
 
 # The Event page's top as the app draws it (iOS EventLook, EventPage.tooSmall): 402 x 410 pt at 3x, filled by a photo
@@ -1276,7 +1296,8 @@ def judge(out, now=None, db=None, grab=None):
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     laid, lines, looks, failed = {}, [], [], []
-    for i, b in enumerate(to_judge(db or Supabase(), now or datetime.now(timezone.utc)), 1):
+    db = db or Supabase()
+    for i, b in enumerate(to_judge(db, now or datetime.now(timezone.utc)) + to_match(db), 1):
         key, dest = f"p{i}", folder / f"p{i}.png"
         try:
             grab(b["url"], dest)
@@ -1290,7 +1311,7 @@ def judge(out, now=None, db=None, grab=None):
                 line["frames"] = str(folder / f"p{i}-frames.png")
             except Exception:  # judged on the photo alone
                 pass
-        laid[key] = {"ids": b["ids"], "title": line["title"]}
+        laid[key] = {**({"pairs": b["pairs"]} if b.get("matched") else {"ids": b["ids"]}), "title": line["title"]}
         lines.append(json.dumps(line, ensure_ascii=False))
         if not any(line.get(k) for k in ("news", "flyer", "exhibit")):
             looks.append(json.dumps({"photo": key, "image": str(dest)}))
@@ -1304,15 +1325,71 @@ def judge(out, now=None, db=None, grab=None):
     return said
 
 
+def said_in(folder, name, laid):
+    """The verdicts in one answers file, by photo key; a line for a photo never laid out is left out."""
+    return {ln["photo"]: ln for ln in read_items(folder / name)
+            if isinstance(ln, dict) and ln.get("photo") in laid and ln.get("verdict") in VERDICTS}
+
+
+def laid_out(folder):
+    return json.loads((folder / "laid.json").read_text()) if (folder / "laid.json").exists() else {}
+
+
+def judge_second(out):
+    """The matched photos the first judge sent down, laid out again word for word for a judge that isn't told: a photo
+    comes off an Event only when two say so (two_checks)."""
+    folder = out / "judge"
+    laid = laid_out(folder)
+    downs = {k for k, ln in said_in(folder, "verdicts.jsonl", laid).items() if ln["verdict"] == "down" and "pairs" in laid[k]}
+    for f in folder.glob("second-*.txt"):
+        f.unlink()
+    lines = [x for f in sorted(folder.glob("batch-*.txt")) for x in f.read_text().splitlines() if json.loads(x)["photo"] in downs]
+    for n, i in enumerate(range(0, len(lines), PER_JUDGE), 1):
+        (folder / f"second-{n}.txt").write_text("\n".join(lines[i:i + PER_JUDGE]) + "\n")
+    said = (f"[judge] laid out {len(lines)} photos for a second judge in {-(-len(lines) // PER_JUDGE)} batches" if lines
+            else "[judge] nothing for a second judge")
+    print(said)
+    return said
+
+
+def keep_matches(laid, first, second, db, dry_run):
+    """Each matched photo's verdict on its Events (public.save_photo_fit): down only when both judges said so, else a split,
+    which stays. One the second judge didn't answer waits. Returns the report's lines."""
+    from two_checks import agree, record_rest, told
+    splits, settled = [], {}
+    for k, ln in first.items():
+        if "pairs" not in laid[k]:
+            continue
+        v = ln["verdict"]
+        if v == "down":
+            both = agree("Is it wrong on this Event?", {"id": f"{laid[k]['pairs'][0]['photo_id']} on {laid[k]['title']}"[:200]},
+                         told("yes", second[k]["verdict"] == "down" if k in second else None), agent="photo-match", record=splits.append)
+            v = None if both is None else "down" if both else "split"
+        if v:
+            settled[k] = v
+    if settled and not dry_run:
+        db.rest("POST", "rpc/save_photo_fit", {"p_rows": [{**p, "verdict": v, "why": " ".join(str(first[k].get("why") or "").split())[:200]}
+                                                          for k, v in settled.items() for p in laid[k]["pairs"]]})
+        record_rest(db, splits)
+    n, total = Counter(settled.values()), sum("pairs" in b for b in laid.values())
+    if not total:
+        return []
+    return [f"[judge] {len(settled)} of {total} matched photos judged on their Event: {n['run']} run, {n['weak']} weak, "
+            f"{n['down']} taken off, {n['split']} split" + (f"; {total - len(settled)} wait" if total > len(settled) else "")] + [
+            f"[judge]   {'taken off' if v == 'down' else 'split, it stays'}: {laid[k]['title']}: {first[k].get('why')}"
+            for k, v in settled.items() if v in ("down", "split")]
+
+
 def judge_keep(out, dry_run=False, db=None):
     """Each verdict on its picture's rows (public.judge_photos); down retires them (by retire_pictures), so each card falls back to its
     place's own picture. A picture no judge answered stays unjudged for the next morning. The lines go in the morning's
     report (finish)."""
     folder = out / "judge"
-    laid = json.loads((folder / "laid.json").read_text()) if (folder / "laid.json").exists() else {}
-    said = {ln["photo"]: ln for ln in read_items(folder / "verdicts.jsonl")
-            if isinstance(ln, dict) and ln.get("photo") in laid and ln.get("verdict") in VERDICTS}
+    everything = laid_out(folder)
+    first = said_in(folder, "verdicts.jsonl", everything)
     db = db or (None if dry_run else Supabase())
+    laid = {k: b for k, b in everything.items() if "ids" in b}
+    said = {k: ln for k, ln in first.items() if k in laid}
     for key, ln in said.items():
         if not dry_run:  # the database's function: the Watch key may take down only these steps' own picks
             db.rest("POST", "rpc/judge_photos", {"p_ids": laid[key]["ids"], "p_verdict": ln["verdict"],
@@ -1322,7 +1399,8 @@ def judge_keep(out, dry_run=False, db=None):
              + (f"; {len(laid) - len(said)} wait for the next morning" if len(said) < len(laid) else "")
              + (" (dry run: nothing written)" if dry_run else "")]
     lines += [f"[judge]   taken down: {laid[k]['title']}: {ln.get('why')}" for k, ln in said.items() if ln["verdict"] == "down"]
-    if laid and not dry_run:
+    lines += keep_matches(everything, first, said_in(folder, "second.jsonl", everything), db, dry_run)
+    if everything and not dry_run:
         (folder / "report.txt").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     return lines
@@ -2251,6 +2329,7 @@ def selftest():
             ev = lambda t, d, where, about: {"title": t, "event_date": d, "location": where, "description": about,
                                              "status": "approved"}
             if "club_events" in path:
+                assert "club_events!event_id!inner(" in path  # a bare embed is refused: two links (event_photo_fit)
                 return [{"id": 1, "url": "u1", "kind": "event", "source_url": "https://facebook.com/parish/posts/1",
                          "club_events": ev("Fish Fry", "2026-12-04", "Parish hall", "Lent")},
                         {"id": 2, "url": "u1", "kind": "event", "club_events": ev("Fish Fry", "2026-12-11", "Parish hall", "Lent")},
@@ -2278,7 +2357,8 @@ def selftest():
         check(Image.open(out / "tall-frames.png").size == (98 + 20 + 80, 100) and "frames" not in lines[0]
               and shown_whole((1067, 1600)) and shown_whole((1600, 1067)) and not shown_whole((2000, 1333)),
               "judge: the Event page's top and the Daily side by side, none for a flyer; a 1067 x 1600 photo shows whole")
-        check(all("judged=is.null" in p and "position=eq.0" in p and "status=eq.live" in p for m, p, b in db.calls),
+        check(all("judged=is.null" in p and "position=eq.0" in p and "status=eq.live" in p for m, p, b in db.calls
+                  if p.startswith("place_photos")),
               "judge: only live pictures no judge has seen, each card's lead")
         (out / "judge" / "verdicts.jsonl").write_text("\n".join([json.dumps({"photo": "p1", "verdict": "run", "why": "The show's art"}),
                                                                    json.dumps({"photo": "p2", "verdict": "down", "why": "Another event"}),
@@ -2292,6 +2372,35 @@ def selftest():
               and (out / "judge" / "report.txt").read_text().splitlines() == said,
               f"judge-keep: each verdict on every row of its picture, down retired, a line it never laid out ignored ({said})")
 
+    class MatchDb(JudgeDb):
+        def rest(self, method, path, body=None, *a, **k):
+            if path != "rpc/photos_to_match":
+                return super().rest(method, path, body, *a, **k) if path.startswith("place_photos") else self.calls.append((method, path, body))
+            row = lambda i, title, url, **more: {"event_id": f"e{i}", "title": title, "event_date": "2026-12-29", "location": "SJU", "host": "sju",
+                                                 "about": "High school", "photo_id": i, "url": url, "kind": "scene", "shows": "A Johnnie", "source_url": "https://x/"}
+            return [row(1, "Classic", "m1"), row(2, "Classic", "m1"), row(3, "Jazz V", "m2"), row(4, "Yoga", "m3"), row(5, "Quilts", "m4")]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        out, db = Path(tmp), MatchDb()
+        judge(out, now=datetime(2026, 11, 22, 12, tzinfo=timezone.utc), db=db, grab=lambda url, dest: (1200, 900))
+        lines = [json.loads(x) for x in (out / "judge" / "batch-1.txt").read_text().splitlines()]
+        keys = {x["title"]: x["photo"] for x in lines if x.get("matched")}
+        check(list(keys) == ["Classic", "Jazz V", "Yoga", "Quilts"] and lines[-1]["shows"] == "A Johnnie" and lines[-1]["host"] == "sju",
+              "judge: a photo the app matched to an Event is laid out once per title, with who it shows")
+        say = lambda name, said: (out / "judge" / name).write_text("\n".join(json.dumps({"photo": keys[t], "verdict": v, "why": "w"}) for t, v in said.items()))
+        say("verdicts.jsonl", {"Classic": "down", "Jazz V": "down", "Yoga": "run", "Quilts": "down"})
+        judge_second(out)
+        check([json.loads(x) for x in (out / "judge" / "second-1.txt").read_text().splitlines()]
+              == [x for x in lines if x.get("title") in ("Classic", "Jazz V", "Quilts") and x.get("matched")],
+              "judge-second: only the matched photos sent down, in the first judge's very words, nothing of what was said")
+        say("second.jsonl", {"Classic": "down", "Jazz V": "weak"})
+        db.calls.clear()
+        said = judge_keep(out, db=db)
+        saved = next(b["p_rows"] for m, p, b in db.calls if p == "rpc/save_photo_fit")
+        check([(r["event_id"], r["verdict"]) for r in saved] == [("e1", "down"), ("e2", "down"), ("e3", "split"), ("e4", "run")]
+              and "1 run, 0 weak, 1 taken off, 1 split; 1 wait" in said[1],
+              f"judge-keep: two downs take it off each of its Events, one is a split that stays, an unanswered one waits ({said})")
+
     print(f"{ok} passed, {bad} failed")
     return bad == 0
 
@@ -2299,7 +2408,7 @@ def selftest():
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("step", nargs="?", choices=["prepare", "keep", "dig", "dig-sheets", "dig-posts", "dig-keep", "judge",
-                                                "judge-keep"])
+                                                "judge-second", "judge-keep"])
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--all", action="store_true", help="dig: the weekly pass today, whatever the day")
     ap.add_argument("--town", default=DEFAULT, help="the town whose photo folder the photos go in")
@@ -2323,6 +2432,8 @@ def main(argv=None):
         dig_keep(out_dir(), a.dry_run)
     elif a.step == "judge":
         judge(out_dir())
+    elif a.step == "judge-second":
+        judge_second(out_dir())
     elif a.step == "judge-keep":
         judge_keep(out_dir(), a.dry_run)
     else:

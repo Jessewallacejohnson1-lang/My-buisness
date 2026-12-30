@@ -75,6 +75,8 @@ extension FeedCardItem {
         let face = hostMark.picture
         if !coverOnly, let url = image.url { return (url, face?.kind == .logo ? face?.url : nil) }
         if face?.kind == .logo { return (nil, face?.url) }
+        // A game's place only lends its floor (BP app watch-every-place 83): a team's logo, never the building's.
+        if let game { return (nil, game.teams.lazy.compactMap(\.logo).first) }
         if case .placeLogo(let picture) = image { return (nil, picture.url) }
         if case .placeLogo(let picture)? = place { return (nil, picture.url) }
         if let placeLogo { return (nil, placeLogo) }
@@ -275,7 +277,7 @@ struct SmallEventCard: View {
                 picture
                     .grayscale(item.cancelled ? 1 : 0)
                     // Its page grows out of this picture and shrinks back into it (card-opens-luma 03).
-                    .cardZoomSource(zoomKey, corner: SmallCardMetric.corner)
+                    .cardZoomSource(zoomKey, corner: showsInitials ? SmallCardMetric.picture / 2 : SmallCardMetric.corner)
                     // After the zoom source: its clip to the picture's corners cut the hanging tag in half
                     // (town-feed 99).
                     .overlay(alignment: .bottom) {
@@ -318,6 +320,12 @@ struct SmallEventCard: View {
         } else {
             ownPicture
         }
+    }
+
+    /// The initials circle is round, so its page's zoom is too.
+    private var showsInitials: Bool {
+        item.smallSquare.photo == nil && item.squareFace(on: school).logo == nil
+            && !(school != nil && item.game?.teams.count == 2)
     }
 
     private var ownPicture: some View {

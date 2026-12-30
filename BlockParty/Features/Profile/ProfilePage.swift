@@ -39,8 +39,8 @@ struct ProfileFace {
     var going: [DailyEvent]?
     /// Your own page with no bio: "+ Add bio" where the bio would be.
     var addsBio = false
-    /// Their LinkedIn (BP app friends 10): yours, or theirs when you both picked Business & networking.
-    var linkedin: URL?
+    /// Their Instagram, Facebook and LinkedIn (BP app friends 10, you-tab 19).
+    var links: [ProfileSite: URL] = [:]
     /// The time the Going rows' "Now" and start times are read at.
     var now = Date()
     /// A neighbour's color isn't known yet (`get_profile` is out): the glass keeps Block Party's fixed colour, so their
@@ -81,8 +81,8 @@ struct ProfileFace {
 
     /// Changes when a section comes or goes, so it fades rather than pops.
     fileprivate var shape: [Int] {
-        [bio == nil ? 0 : 1, addsBio ? 1 : 0, linkedin == nil ? 0 : 1, friends ?? -1, following ?? -1, countsLoading ? 1 : 0, groups.count,
-         going?.count ?? -1, toJoin.count]
+        [bio == nil ? 0 : 1, addsBio ? 1 : 0, friends ?? -1, following ?? -1, countsLoading ? 1 : 0, groups.count,
+         going?.count ?? -1, toJoin.count] + ProfileSite.allCases.map { links[$0] == nil ? 0 : 1 }
     }
 }
 
@@ -135,11 +135,13 @@ enum ProfileMetric {
     /// semibold) 2 pt over its word (Apple 15, grey), the mock's.
     static let countsGap: CGFloat = 10
     static let countWordGap: CGFloat = 2
-    /// The LinkedIn pill under the bio (mock v3 `.lpill`): 34 pt tall, 12 in, its 18 pt logo; 44 to the finger.
-    static let linkedinTop: CGFloat = 10
-    static let linkedinPill: CGFloat = 34
-    static let linkedinPad: CGFloat = 12
-    static let linkedinLogo: CGFloat = 18
+    /// The link pills under the bio (friends 10's mock v3 `.lpill`, you-tab 19's `.pills`): 34 pt tall and 46 wide, 12 in,
+    /// the 18 pt logo, 8 apart; 44 to the finger.
+    static let linkTop: CGFloat = 12
+    static let linkPill: CGFloat = 34
+    static let linkPad: CGFloat = 14
+    static let linkLogo: CGFloat = 18
+    static let linkGap: CGFloat = 8
     /// Their skeleton while the read is out (picked): a block 12 pt tall where each number will be.
     static let countSkeletonHeight: CGFloat = 12
     /// The two equal buttons 14 pt under the bio, 8 pt apart: the Friends buttons' 36 pt with 12 pt corners
@@ -428,7 +430,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 .padding(.top, ProfileMetric.addBioTop)
             }
 
-            if let link = face.linkedin { linkedinPill(link) }
+            if !face.links.isEmpty { linkPills }
 
             HStack(spacing: ProfileMetric.buttonsGap) { row() }
                 .padding(.top, ProfileMetric.buttonsTop)
@@ -475,7 +477,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         case .going: Image(systemName: "calendar").font(.glyph(ProfileMetric.tabGlyph))
         // Apple's speech bubble with lines, the mock's.
         case .posts: Image(systemName: "text.bubble").font(.glyph(ProfileMetric.tabGlyph))
-        // Search's group icon, as a Group with no logo shows.
+        // Search's group icon.
         case .groups: Image(systemName: "person.3").font(.glyph(ProfileMetric.tabGlyph))
         // The app's own heart, as the Liked row had it.
         case .liked: FeedActionGlyphView(glyph: .heart, size: ProfileMetric.tabGlyph)
@@ -533,8 +535,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         card(top: top) {
             ForEach(face.groups) { group in
                 Button { openGroup(group) } label: { groupRow(group) }
-                    // A logo or the glyph keeps its squish (framed-card 04).
-                    .buttonStyle(.press(YouGroupPicture.isPhoto(group, placePhoto: true) ? .softRow() : .squish))
+                    // A logo or its initials keep their squish (framed-card 04).
+                    .buttonStyle(.press(YouGroupPicture.isPhoto(group) ? .softRow() : .squish))
                     .padding(.top, Sizes.rowTop)
             }
             if let startGroup {
@@ -550,38 +552,47 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         }
     }
 
-    /// LinkedIn's logo alone in a grey pill (LinkedIn's rules: never beside words). A tap opens their page in
-    /// LinkedIn's app, else the in-app browser.
-    private func linkedinPill(_ link: URL) -> some View {
+    /// Your links, up to three pills in `ProfileSite`'s order (you-tab 19).
+    private var linkPills: some View {
+        HStack(spacing: ProfileMetric.linkGap) {
+            ForEach(ProfileSite.allCases, id: \.self) { site in
+                if let link = face.links[site] { linkPill(site, link) }
+            }
+        }
+        .padding(.top, ProfileMetric.linkTop - (PageMetric.tapMin - ProfileMetric.linkPill) / 2)
+        .padding(.bottom, -(PageMetric.tapMin - ProfileMetric.linkPill) / 2)
+    }
+
+    /// A site's logo alone in a grey pill (LinkedIn's and Meta's rules: never beside words). A tap opens their page in
+    /// the site's app, else the in-app browser.
+    private func linkPill(_ site: ProfileSite, _ link: URL) -> some View {
         Button {
             Haptics.light()
             Task {
                 if await !UIApplication.shared.open(link, options: [.universalLinksOnly: true]) { InAppBrowser.open(link) }
             }
         } label: {
-            Image("LinkedInBug")
+            Image(site.logo)
                 .resizable()
                 .scaledToFit()
-                .frame(width: ProfileMetric.linkedinLogo, height: ProfileMetric.linkedinLogo)
-                .padding(.horizontal, ProfileMetric.linkedinPad)
-                .frame(height: ProfileMetric.linkedinPill)
+                .frame(width: ProfileMetric.linkLogo, height: ProfileMetric.linkLogo)
+                .padding(.horizontal, ProfileMetric.linkPad)
+                .frame(height: ProfileMetric.linkPill)
                 .background {
                     if glass != nil {
                         // Frosted on glass, as Friends and Message are (BP app backlog 92).
                         Capsule().fill(Hue.glassInk.opacity(GlassMetric.button))
                             .overlay { Capsule().strokeBorder(Hue.glassInk.opacity(GlassMetric.buttonRim), lineWidth: GlassMetric.rim) }
                     } else {
-                        Capsule().fill(Hue.linkedInPill)
+                        Capsule().fill(Hue.linkPill)
                     }
                 }
-                .frame(minHeight: PageMetric.tapMin)
+                .frame(minWidth: PageMetric.tapMin, minHeight: PageMetric.tapMin)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press(.squish))
-        .padding(.top, ProfileMetric.linkedinTop - (PageMetric.tapMin - ProfileMetric.linkedinPill) / 2)
-        .padding(.bottom, -(PageMetric.tapMin - ProfileMetric.linkedinPill) / 2)
-        .accessibilityLabel("\(face.name)'s LinkedIn")
-        .accessibilityHint("Opens LinkedIn")
+        .accessibilityLabel("\(face.name)'s \(site.word)")
+        .accessibilityHint("Opens \(site.word)")
     }
 
     /// The circle at the left. A tap opens it whole; it drags down to close.
@@ -596,7 +607,10 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         .disabled(face.avatarUrl == nil)
         // No photo to open: the blank picture says nothing, so VoiceOver skips it, never "dimmed".
         .accessibilityHidden(face.avatarUrl == nil)
-        .matchedTransitionSource(id: "photo", in: zoom)
+        // Round as it leaves and lands: with no shape Apple's zoom takes the picture's square.
+        .matchedTransitionSource(id: "photo", in: zoom) {
+            $0.clipShape(RoundedRectangle(cornerRadius: ProfileMetric.picture / 2, style: .circular))
+        }
         .accessibilityLabel("\(face.name)'s photo")
         .accessibilityHint(face.avatarUrl == nil ? "" : "Opens it larger")
     }
@@ -734,12 +748,11 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The group's logo on its backdrop, else its starter's photo, else where it meets, else Search's group icon, in the
+    /// The group's logo on its backdrop, else its starter's photo, else where it meets, else its initials, in the
     /// date tile's square; its count from 3 members, as on Friends (first-look 04, 11).
     private func groupRow(_ group: TownGroup) -> some View {
         HStack(spacing: Sizes.rowGap) {
-            tileFill
-                .overlay { YouGroupPicture(group: group, placePhoto: true) }
+            YouGroupPicture(group: group, side: Sizes.tile)
                 .frame(width: Sizes.tile, height: Sizes.tile)
                 .clipShape(RoundedRectangle(cornerRadius: Sizes.tileCorner, style: .continuous))
                 // Asks to join waiting on a Group you run (start-a-group 03): the quiet yellow dot.

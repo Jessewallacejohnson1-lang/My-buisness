@@ -1,8 +1,8 @@
 //
 //  EditProfileView.swift
-//  Block Party — edit your community profile: photo · name · bio · interests (the bio for a
-//  real account only, BP app references/profile-remake; no cover since profile-left 01). Mirrors the
-//  onboarding steps (same avatar well, the shared interest chips) and saves through
+//  Block Party — edit your community profile: photo · name · bio · links (the last two for a
+//  real account only, BP app references/profile-remake, you-tab 19; no cover since profile-left 01; your color and Interests are
+//  Settings' since settings-appearance 01). Mirrors the onboarding steps (same avatar well) and saves through
 //  ProfileModel.save (upload avatar → town_profiles upsert). A clean opaque form —
 //  glass is for the profile display, input reads calmer on paper.
 //
@@ -13,59 +13,26 @@ import PhotosUI
 struct EditProfileView: View {
     let model: ProfileModel
     @Environment(\.dismiss) private var dismiss
-    @Environment(RealLifeActions.self) private var actions
 
     @State private var name = ""
     @State private var image: UIImage?
-    @State private var interests: [String] = []
-    /// Interests' Schools: nil while reading, empty when the read failed.
-    @State private var schools: [FollowSuggestion]?
-    /// Follows tapped in Interests, sent with Save as the picks are, so Cancel leaves both as they were.
-    @State private var heldFollows: [FollowTarget: Bool] = [:]
     @State private var pick: PhotosPickerItem?
     @State private var bio = ""
-    /// Your color (BP app backlog 133), saved with the rest; nil for none.
-    @State private var color: OnboardingColor?
     @FocusState private var nameFocused: Bool
     @FocusState private var bioFocused: Bool
     /// A photo just picked, in Adjust before it lands (backlog 32), in the profile photo's shape.
     @State private var adjustingPhoto: UIImage?
-    @State private var showInterests = EditProfileView.debugOpenInterests()
-    @State private var saveProblem: ProfileModel.SaveProblem?
-    /// Connect LinkedIn, opened from its row (BP app friends 10).
-    @State private var connectingLinkedIn = false
-    @State private var removingLinkedIn = false
-    /// A Remove that didn't land: the row shakes, as a failed commit does (taste/buttons-and-pills.md 2026-09-27).
-    @State private var removeFailures = 0
-
-    /// DEBUG-only: `-profile-edit-interests` auto-opens the interest picker so its
-    /// (non-onboarding) chrome can be screenshotted headlessly. No effect in release.
-    private static func debugOpenInterests() -> Bool {
-        LaunchFlags.has(.profileEditInterests)
-    }
-
-    private var interestLabels: [String] { Interests.names(interests) }
-    /// What the summary counts: what the sheet counts, schools followed included.
-    private var chosen: Int {
-        interestLabels.count + FollowSuggestions.schoolTargets(in: schools ?? []).filter { isFollowing($0) }.count
-    }
-
-    private func isFollowing(_ target: FollowTarget) -> Bool {
-        heldFollows[target] ?? actions.follow(target).isFollowing
-    }
-
-    private func toggleFollow(_ target: FollowTarget) {
-        heldFollows[target] = !isFollowing(target)
-        let college = FollowSuggestions.collegeTargets(in: schools ?? [])
-        // Following under the college picks Campus life; an unfollow leaves it to take off (onboarding 48).
-        guard college.contains(target), isFollowing(target) else { return }
-        interests = Interests.withCollege(interests)
-    }
+    /// Why the last save didn't land, or which box isn't a profile link.
+    @State private var problem: String?
+    /// The three link boxes as typed.
+    @State private var links: [ProfileSite: String] = [:]
+    @FocusState private var linkFocused: ProfileSite?
+    /// Each refusal shakes its box, as a failed commit does (taste/buttons-and-pills.md 2026-09-27).
+    @State private var refused: [ProfileSite: Int] = [:]
 
     /// Anything that Save would send: the check waits for it, and the X asks before it's lost.
     private var changed: Bool {
-        name != model.displayName || image != nil || interests != model.interestIds || bio != model.bio
-            || color != model.color || heldFollows.contains { actions.follow($0.key).isFollowing != $0.value }
+        name != model.displayName || image != nil || bio != model.bio || ProfileSite.allCases.contains(where: linkChanged)
     }
 
     var body: some View {
@@ -77,30 +44,25 @@ struct EditProfileView: View {
                         .padding(.top, 8)
                     nameField
                     if model.canDescribe { bioField }
-                    colorField
-                    interestsSection
-                    // Only while it's offered: your Business & networking pick, or two of its Events (friends 10,
-                    // onboarding-fixes 08).
-                    if model.canDescribe && LinkedIn.offered(picked: interests, networkingGoing: model.networkingGoing) {
-                        linkedinField
-                    }
+                    if model.canDescribe { linksSection }
                 }
                 .padding(24)
             }
             // Save waits for the two checks' answer (break-it 33): the sheet stays to show it, under the bar.
-            .safeAreaInset(edge: .top, spacing: 0) { problemLine }
+            .safeAreaInset(edge: .top, spacing: 0) { SaveProblemLine(line: problem) }
+            // The keyboard stops short of the whole box you type in, where iOS clears only its words.
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: LinkMetric.between * 2) }
             .background(Hue.paper.ignoresSafeArea())
             .editSheet("Edit profile", changed: changed, canSave: changed) { try await save() }
         }
         .presentationDetents([.large])
         .onAppear {
             if name.isEmpty { name = model.displayName }
-            if interests.isEmpty { interests = model.interestIds }
             if bio.isEmpty { bio = model.bio }
-            if color == nil { color = model.color }
+            if links.isEmpty { links = model.links.mapValues { Self.shown($0) } }
             // The two checks' no to onboarding's name or photo (BP app break-it 33), on the failed-save line, once.
             if let why = model.takeHeldReason() {
-                saveProblem = .refused(why)
+                problem = why
                 AccessibilityNotification.Announcement(why).post()
             }
             #if DEBUG
@@ -110,12 +72,13 @@ struct EditProfileView: View {
             }
             #endif
         }
-        // Opened before Profile's read landed: its name, Interests and bio come in then, unless you've
+        // Opened before Profile's read landed: its name, bio and links come in then, unless you've
         // changed them, so Save never sends the empty ones the sheet opened with (break-it 02).
         .onChange(of: model.displayName) { old, new in if name == old { name = new } }
-        .onChange(of: model.interestIds) { old, new in if interests == old { interests = new } }
         .onChange(of: model.bio) { old, new in if bio == old { bio = new } }
-        .onChange(of: model.color) { old, new in if color == old { color = new } }
+        .onChange(of: model.links) { old, new in
+            for site in ProfileSite.allCases where (links[site] ?? "") == Self.shown(old[site]) { links[site] = Self.shown(new[site]) }
+        }
         .onChange(of: pick) { _, item in
             guard let item else { return }
             Task {
@@ -128,67 +91,21 @@ struct EditProfileView: View {
         .photoAdjust($adjustingPhoto, shape: .face) { cut in
             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { image = cut }
         }
-        .sheet(isPresented: $showInterests) {
-            InterestsSheet(picked: $interests, schools: schools,
-                           isFollowing: { isFollowing($0) }, toggleFollow: { toggleFollow($0) },
-                           schoolsOpened: { readSchools() }, retrySchools: { schools = nil; await loadSchools() })
-                .task { if schools == nil { await loadSchools() } }
-        }
-        .sheet(isPresented: $connectingLinkedIn) {
-            LinkedInCard { model.linkedin = $0.absoluteString }
-        }
-    }
-
-    /// Which schools you follow, then their tiles, so a tile never says Follow on one you do. Read
-    /// when the sheet opens, not to change a name. Without the follows it's a failed read: nothing
-    /// could say which you follow.
-    private func loadSchools() async {
-        guard let follows = try? await CommunityAPI(.app).myFollows() else {
-            schools = []
-            return
-        }
-        actions.read(following: follows.map(\.target))
-        schools = (try? await FollowSuggestions.loadSchools()) ?? []
-    }
-
-    /// Schools opened with nothing read (no signal back then): read again.
-    private func readSchools() {
-        guard schools?.isEmpty == true else { return }
-        schools = nil
-        Task { await loadSchools() }
     }
 
     // MARK: - Saving
 
-    /// Why the last Save didn't land, at the top where it's seen from anywhere on the sheet.
-    @ViewBuilder private var problemLine: some View {
-        if let saveProblem {
-            Text(saveProblem.line)
-                .font(.sansBold(13))
-                .foregroundStyle(Hue.ink)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 10)
-                .background(Hue.paper)
-                .transition(.opacity)
-        }
-    }
-
     /// Everything at once through `ProfileModel.save`; a no keeps the sheet open with its line.
     private func save() async throws {
-        saveProblem = nil
-        let problem = await model.save(name: name, image: image, interests: interests,
-                                       bio: model.canDescribe ? bio : nil, color: .some(color))
-        // The schools go with the Interests: saved whenever the row's write went through.
-        if problem?.afterTheWrite ?? true {
-            for (target, follow) in heldFollows where actions.follow(target).isFollowing != follow {
-                actions.toggleFollow(target)
+        problem = nil
+        do {
+            let links = try typedLinks()
+            if let no = await model.save(name: name, image: image, bio: model.canDescribe ? bio : nil, links: links) {
+                throw EditSheetRefused(reason: no.line)
             }
-        }
-        if let problem {
-            withAnimation(.easeOut(duration: 0.2)) { saveProblem = problem }
-            throw EditSheetRefused(reason: problem.line)
+        } catch {
+            withAnimation(.easeOut(duration: 0.2)) { problem = (error as? EditSheetRefused)?.reason }
+            throw error
         }
         Haptics.success()
         dismiss()
@@ -257,183 +174,74 @@ struct EditProfileView: View {
         }
     }
 
-    /// Your color, onboarding's nine (BP app backlog 133: Jesse, "yes to all 3"): one row across the whole sheet, so each
-    /// circle's column is 44 pt or more, the picked
-    /// one ringed in ink; a second tap takes it off. Your Profile and Notifications wear it, and neighbours see it on
-    /// your Profile.
-    private var colorField: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Color").font(.mono(11)).tracking(1.5).foregroundStyle(Hue.inkSecondary)
-            HStack(spacing: 0) {
-                ForEach(OnboardingColor.allCases, id: \.self) { option in
-                    let on = color == option
-                    Button {
-                        Haptics.selection()
-                        color = on ? nil : option
-                    } label: {
-                        Circle()
-                            .fill(option.hue)
-                            .frame(width: ColorRowMetric.circle, height: ColorRowMetric.circle)
-                            .overlay {
-                                Circle()
-                                    .strokeBorder(Hue.ink.opacity(on ? 1 : 0), lineWidth: ColorRowMetric.ring)
-                                    .padding(-(ColorRowMetric.ring + ColorRowMetric.ringGap))
-                            }
-                            .animation(.easeOut(duration: 0.2), value: on)
-                            .frame(maxWidth: .infinity, minHeight: PageMetric.tapMin)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.press(.squish))
-                    .accessibilityLabel(option.label)
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
+    /// Your links, one box a site (BP app you-tab 19): typed or pasted, and an emptied box takes that link off. The logo
+    /// stands alone (Meta's and LinkedIn's rules); VoiceOver says the name.
+    private var linksSection: some View {
+        VStack(spacing: 0) {
+            SettingsTitle("Links").padding(.top, -LinkMetric.titleLift)
+            VStack(spacing: LinkMetric.between) {
+                ForEach(ProfileSite.allCases, id: \.self) { linkField($0) }
             }
-            // Out past the sheet's 24 pt sides: nine columns of a 402 pt screen are 44.7 pt each.
-            .padding(.horizontal, -ColorRowMetric.sheetSide)
         }
     }
 
-    /// Your LinkedIn link, to add or change through Connect LinkedIn's paste, or remove (friends 10).
-    private var linkedinField: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("LinkedIn").font(.mono(11)).tracking(1.5).foregroundStyle(Hue.inkSecondary)
-            HStack(spacing: 10) {
-                Button { Haptics.selection(); connectingLinkedIn = true } label: {
-                    HStack(spacing: 10) {
-                        Image("LinkedInBug").resizable().scaledToFit().frame(width: 20, height: 20)
-                            .accessibilityHidden(true)
-                        Text(model.linkedin.map { $0.replacingOccurrences(of: "https://www.", with: "") } ?? "Add your LinkedIn")
-                            .font(.sans(17))
-                            .foregroundStyle(model.linkedin == nil ? Hue.inkSecondary : Hue.ink)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(minHeight: PageMetric.tapMin)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.press(.dim))
-                .accessibilityLabel(model.linkedin == nil ? "Add your LinkedIn" : "Change your LinkedIn")
-                if model.linkedin != nil {
-                    Button(action: removeLinkedIn) {
-                        Text("Remove").font(.sans(15)).foregroundStyle(Hue.inkSecondary)
-                            .frame(minWidth: PageMetric.tapMin, minHeight: PageMetric.tapMin)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.press(.dim))
-                        .disabled(removingLinkedIn)
-                }
-            }
-            .padding(.horizontal, StartGroupSheet.Metric.aboutPad.leading)
-            .background(Hue.groupedFill, in: RoundedRectangle(cornerRadius: StartGroupSheet.Metric.corner, style: .continuous))
-            .modifier(HingeShake(trigger: removeFailures, way: (-7, 6, -4, 2), seconds: 0.32))
+    private func linkField(_ site: ProfileSite) -> some View {
+        HStack(spacing: LinkMetric.gap) {
+            Image(site.logo).resizable().scaledToFit().frame(width: LinkMetric.logo, height: LinkMetric.logo)
+                .accessibilityHidden(true)
+            TextField("Add link", text: Binding { links[site] ?? "" } set: { links[site] = $0 })
+                .font(.sans(17)).foregroundStyle(Hue.ink)
+                .keyboardType(.URL)
+                .textContentType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .focused($linkFocused, equals: site)
+                .accessibilityLabel(site.word)
         }
+        .frame(minHeight: StartGroupSheet.Metric.row)
+        .padding(.horizontal, StartGroupSheet.Metric.side)
+        .background(Hue.groupedFill, in: RoundedRectangle(cornerRadius: StartGroupSheet.Metric.corner, style: .continuous))
+        .contentShape(Rectangle())
+        // The whole box takes the tap, as the name's does.
+        .onTapGesture { linkFocused = site }
+        .modifier(HingeShake(trigger: refused[site] ?? 0, way: (-7, 6, -4, 2), seconds: 0.32))
     }
 
-    private func removeLinkedIn() {
-        Haptics.light()
-        removingLinkedIn = true
-        Task {
-            defer { removingLinkedIn = false }
-            guard (try? await ProfileAPI(.app).setLinkedIn(nil)) != nil else {
-                Haptics.error()
-                removeFailures += 1
-                return
-            }
-            withAnimation(.smooth(duration: 0.25)) { model.linkedin = nil }
-        }
-    }
-
-    private var interestsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if interestLabels.isEmpty {
-                Text("Choose a few to see events, groups, and trails that match.")
-                    .font(.sans(14)).foregroundStyle(Hue.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+    /// Only the boxes that changed, each in its site's shape; one that isn't a profile link shakes and says so.
+    private func typedLinks() throws -> [ProfileSite: URL?] {
+        var out: [ProfileSite: URL?] = [:]
+        for site in ProfileSite.allCases where linkChanged(site) {
+            let typed = (links[site] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if typed.isEmpty {
+                out[site] = .some(nil)
+            } else if let link = site.link(typed) {
+                out[site] = link
             } else {
-                FlowLayout(spacing: 8) {
-                    ForEach(interestLabels, id: \.self) { interestChip($0) }
+                // Once the keyboard is down and the line is in, so the shake isn't lost in the slide.
+                Task {
+                    try? await Task.sleep(for: .seconds(0.4))
+                    refused[site, default: 0] += 1
                 }
+                throw EditSheetRefused(reason: site.refusal)
             }
-            // Start a group's Kind capsule (break-it 48, pick A: "Interests ›").
-            Button { Haptics.selection(); showInterests = true } label: {
-                HStack(spacing: 8) {
-                    Text("Interests").foregroundStyle(Hue.ink)
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.right")
-                        .font(.glyph(14, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .font(.sans(17))
-                .padding(.horizontal, StartGroupSheet.Metric.side)
-                .frame(height: StartGroupSheet.Metric.row)
-                .background(Hue.groupedFill)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.press(.row))
-            .clipShape(RoundedRectangle(cornerRadius: StartGroupSheet.Metric.corner, style: .continuous))
-            .accessibilityValue(chosen == 0 ? "None" : "\(chosen) chosen")
         }
+        return out
     }
+
+    private func linkChanged(_ site: ProfileSite) -> Bool { (links[site] ?? "") != Self.shown(model.links[site]) }
+
+    /// A link as its box shows it, as Edit page's do: "instagram.com/averylund".
+    private static func shown(_ link: URL?) -> String { link.map { EditPlaceDraft.shown($0.absoluteString) } ?? "" }
 }
 
-/// Edit Profile's interests: onboarding's rows, keeping at least one thing picked or followed.
-private struct InterestsSheet: View {
-    @Binding var picked: [String]
-    let schools: [FollowSuggestion]?
-    let isFollowing: (FollowTarget) -> Bool
-    let toggleFollow: (FollowTarget) -> Void
-    let schoolsOpened: () -> Void
-    let retrySchools: () async -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    private var count: Int {
-        Interests.count(picked) + FollowSuggestions.schoolTargets(in: schools ?? []).filter(isFollowing).count
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Interests")
-                .font(.apple(17, weight: .semibold))
-                .foregroundStyle(Hue.ink)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 18)
-            // Onboarding's white card on its grey canvas, one look for both (Jesse, 2026-11-09).
-            InterestRows(picked: $picked, schools: schools, retrySchools: retrySchools,
-                         isFollowing: isFollowing, toggleFollow: toggleFollow,
-                         schoolsOpened: schoolsOpened, bottomInset: 120) {
-                EmptyView()
-            }
-        }
-        // Picks no longer on the rows go when you come to change them.
-        .onAppear { picked = Interests.onRows(picked) }
-        .overlay(alignment: .bottom) {
-            // Onboarding's Next pill: grey and shaking until one thing is picked or followed.
-            OnboardingNextBar(title: count == 0 ? "Pick 1" : "Done", allowed: count > 0) {
-                Haptics.selection(); dismiss()
-            }
-            .padding(.horizontal, FollowGridMetric.gutter)
-            .padding(.top, 32)
-            .padding(.bottom, 8)
-            // The rows scroll away under the canvas, as onboarding's do under its Next pill.
-            .background(LinearGradient(colors: [Hue.paper.opacity(0), Hue.paper], startPoint: .top, endPoint: .center)
-                .ignoresSafeArea())
-        }
-        // The app's white, as Edit profile and You (BP app backlog 44), not onboarding's grey.
-        .background(Hue.paper.ignoresSafeArea())
-        .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(count == 0)
-    }
-}
-
-/// Edit profile's color row (BP app backlog 133), picked: nine circles across the screen, each column 44 pt or more,
-/// its ring 2 pt clear of the circle.
-private enum ColorRowMetric {
-    /// The sheet's own side padding, which the row runs past.
-    static let sheetSide: CGFloat = 24
-    static let circle: CGFloat = 30
-    static let ring: CGFloat = 2
-    static let ringGap: CGFloat = 2
+/// The mock's link boxes: a 22 pt logo 12 pt from the words, the boxes 12 pt apart.
+private enum LinkMetric {
+    static let logo: CGFloat = 22
+    static let gap: CGFloat = 12
+    static let between: CGFloat = 12
+    /// The title sits nearer the bio's count than the boxes sit apart (mock `.links`).
+    static let titleLift: CGFloat = 17
 }
 
 /// Start a group's About box: grey on white, 26 pt corners (break-it 48, pick A: Edit profile's text boxes).
@@ -444,5 +252,24 @@ private struct GreyCapsule: ViewModifier {
             .padding(StartGroupSheet.Metric.aboutPad)
             .background(Hue.groupedFill, in: shape)
             .contentShape(shape)
+    }
+}
+
+/// Why the last save didn't land, at the top of its sheet, where it's seen from anywhere on it.
+struct SaveProblemLine: View {
+    let line: String?
+
+    var body: some View {
+        if let line {
+            Text(line)
+                .font(.sansBold(13))
+                .foregroundStyle(Hue.ink)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 10)
+                .background(Hue.paper)
+                .transition(.opacity)
+        }
     }
 }

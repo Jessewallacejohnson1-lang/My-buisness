@@ -374,7 +374,7 @@ nonisolated enum LaunchFlags {
         case openPage = "-open-page"
         /// `-open-profile` pushes your Profile over Town (BP app five-tabs 03, you-tab 17), as `-open-tab you` does. Add
         /// `-profile-settings` (Settings), `-profile-bottom` (Settings scrolled to Log out), `-profile-edit`,
-        /// `-profile-edit-interests` or `-profile-moderation`. Under `-town-samples` its Calendar and Agenda show the
+        /// or `-profile-moderation`. Under `-town-samples` its Calendar and Agenda show the
         /// sample plans, your counts show 24 friends and 9 following, the share circle, Edit profile and the round map
         /// beside the picture (no "+ Add bio": the sample run has no account), and a sample neighbour's page shows a bio
         /// ("Dad of two. Coach at the rink in winter."), 12 friends, its sample mutual count, 6 following and the
@@ -424,15 +424,20 @@ nonisolated enum LaunchFlags {
         /// a run with no account or a samples run, so without one there is nothing to scroll to.
         case profileBottom = "-profile-bottom"
         /// `-profile-edit` (with `-open-tab you` or `-open-profile`) opens the Edit profile sheet over your Profile at
-        /// launch. `-profile-adjust` and `-profile-edit-interests` need it.
+        /// launch. `-profile-adjust` needs it.
         case profileEdit = "-profile-edit"
         /// `-profile-adjust photo` (with `-profile-edit`) opens Adjust over Edit profile on a bundled photo
         /// (`millstream-arts-festival.jpg`) as if just picked, since AXe can't reach Apple's picker (BP app backlog
         /// 32).
         case profileAdjust = "-profile-adjust"
-        /// `-profile-edit-interests` (with `-profile-edit`) opens Edit profile's interest picker at launch, so its
-        /// chrome outside onboarding can be screenshotted.
-        case profileEditInterests = "-profile-edit-interests"
+        /// `-profile-interests` (with `-profile-settings`) opens Settings' Interests sheet at launch, so its chrome
+        /// outside onboarding can be screenshotted.
+        case profileInterests = "-profile-interests"
+        /// `-profile-appearance` (with `-profile-settings`) opens Settings' Appearance page over it at launch.
+        case profileAppearance = "-profile-appearance"
+        /// `-profile-links none|one|all` (with `-town-samples`) counts the samples' account as a real one, with a name, a bio
+        /// and no link, Instagram's or all three, so Edit profile and your Profile show them (BP app you-tab 19).
+        case profileLinks = "-profile-links"
         /// `-linkedin-row` (with `-town-samples`) counts the samples' account as a real one for your Profile's Add your
         /// LinkedIn, which the samples' two Business & networking Going offer (BP app onboarding-fixes 08).
         case linkedinRow = "-linkedin-row"
@@ -598,7 +603,8 @@ nonisolated enum LaunchFlags {
         /// that shares your interests), the City of St. Joseph's, White Peony Boutique's, Neighbors Route 75's and
         /// Stearns County's, the places' logos read from the network (JoeTown and Stearns County have none, so they
         /// show their first letter). You've hearted The Wandering Cow's (inside-cards 22): its heart is red, and You's
-        /// Liked lists it after the sample Events under `-town-samples` with or without this flag.
+        /// Liked lists it after the sample Events under `-town-samples` with or without this flag. Past "You're all
+        /// caught up", Bo-Diddley's ad comes after 7 Events in each round (town-feed 108).
         case townNews = "-town-news"
         /// `-town-news-flyer` (with `-town-samples`) puts WELL & Company's Black Friday News ("Black Friday Glow
         /// Offers") first, as the photo step saved it (town-feed 77): its post's own graphic on the card, so the card
@@ -678,7 +684,7 @@ nonisolated enum LaunchFlags {
         case townFriendsEvent = "-town-friends-event"
         /// `-town-offline` shows the same samples as the list kept from a last visit, with every call failing before it
         /// is sent, so the Town bar's offline pill can be photographed. Edit profile's Save fails the same way, sending
-        /// nothing, so its "Couldn't save your profile" shows; every Join, heart and save gets no answer, so it stays
+        /// nothing, so its "Couldn't save" line shows; every Join, heart and save gets no answer, so it stays
         /// tapped and keeps trying, with no shake (town-feed 24); Friends' searches and friends reads fail, and so do
         /// You's Liked and every Profile's counts. Like `-town-samples`, it makes no account, offers Join and the heart
         /// with no account, and Your code shows the sample owner. It beats `-town-samples` on every screen when both

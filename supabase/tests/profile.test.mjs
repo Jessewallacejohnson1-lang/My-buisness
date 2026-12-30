@@ -175,19 +175,66 @@ test('my_followers lists only your own followers, newest first, as the count cou
   await assert.rejects(as(ANON, 'select * from public.my_followers()', [], { anonymous: true }));
 });
 
-// LinkedIn for networking (BP app friends 10): a pasted link, seen only by those who also picked it.
-test('a LinkedIn link shows only to its owner and neighbours who also picked Business & networking', async () => {
+// Your links (BP app you-tab 19): one rule for all three.
+const LINKS = {
+  instagram_url: 'https://www.instagram.com/ben.ortiz/',
+  facebook_url: 'https://www.facebook.com/ben.ortiz/',
+  linkedin_url: 'https://www.linkedin.com/in/ben-ortiz/',
+};
+const NONE = { instagram_url: null, facebook_url: null, linkedin_url: null };
+const setLink = (who, column, link, opts) =>
+  as(who, `update public.town_profiles set ${column} = $1 where user_id = $2`, [link, who], opts);
+const setLinks = async (who) => { for (const [column, link] of Object.entries(LINKS)) await setLink(who, column, link); };
+const linksOf = async (who, of) => {
+  const { instagram_url, facebook_url, linkedin_url } = await profile(who, of);
+  return { instagram_url, facebook_url, linkedin_url };
+};
+// A birthday sets once, so each story starts from a fresh row.
+const born = (who, age) => db.query(
+  `update public.town_profiles set birthday = ((now() at time zone 'America/Chicago')::date - make_interval(years => $2))::date
+   where user_id = $1`, [who, age]);
+
+test('anyone who can open a grown-up\'s Profile sees their three links, whatever either picked', async () => {
   await reset();
-  const LINK = 'https://www.linkedin.com/in/ben-ortiz/';
-  await db.query(`update public.town_profiles set interests = '{networking}' where user_id = any($1)`, [[ANA, BEN]]);
-  await db.query(`update public.town_profiles set interests = '{music}' where user_id = $1`, [CAL]);
-  await as(BEN, 'update public.town_profiles set linkedin_url = $1 where user_id = $2', [LINK, BEN]);
-  assert.equal((await profile(BEN, BEN)).linkedin_url, LINK, 'yours to you');
-  assert.equal((await profile(ANA, BEN)).linkedin_url, LINK, 'both picked it');
-  assert.equal((await profile(CAL, BEN)).linkedin_url, null, 'the reader did not pick it');
-  await db.query(`update public.town_profiles set interests = '{music}' where user_id = $1`, [BEN]);
-  assert.equal((await profile(ANA, BEN)).linkedin_url, null, 'the owner took it off');
-  assert.equal((await profile(BEN, BEN)).linkedin_url, LINK, 'still theirs to see and change');
+  await born(BEN, 18);
+  await setLinks(BEN);
+  assert.deepEqual(await linksOf(BEN, BEN), LINKS, 'yours to you');
+  assert.deepEqual(await linksOf(ANA, BEN), LINKS, 'a stranger, on his 18th birthday');
+});
+
+test('under 18, or with no birthday, only friends and you see your links', async () => {
+  for (const age of [17, null]) {
+    await reset();
+    if (age) await born(BEN, age);
+    await setLinks(BEN);
+    await makeFriends(ANA, BEN);
+    assert.deepEqual(await linksOf(BEN, BEN), LINKS, `yours to you, age ${age}`);
+    assert.deepEqual(await linksOf(ANA, BEN), LINKS, `a friend, age ${age}`);
+    assert.deepEqual(await linksOf(CAL, BEN), NONE, `a stranger, age ${age}`);
+    await one(CAL, 'send_friend_request', BEN);
+    assert.deepEqual(await linksOf(CAL, BEN), NONE, `asking is not a friend yet, age ${age}`);
+  }
+});
+
+test('an Instagram or Facebook link is a profile link in its own shape, set only by a real account', async () => {
+  await reset();
+  for (const bad of ['https://instagram.com/ben/', 'http://www.instagram.com/ben/', 'https://www.instagram.com/ben',
+                     'https://www.instagram.com/p/DezQTP/', 'https://evil.com/ben/', '']) {
+    await assert.rejects(setLink(BEN, 'instagram_url', bad), bad);
+  }
+  for (const bad of ['https://facebook.com/ben/', 'https://www.facebook.com/groups/12345/',
+                     'https://www.facebook.com/profile.php?id=ben', 'https://www.facebook.com/share/p/1AbCdEf/',
+                     'https://www.facebook.com.evil.com/ben/', 'https://evil.com/ben/']) {
+    await assert.rejects(setLink(BEN, 'facebook_url', bad), bad);
+  }
+  for (const good of ['https://www.facebook.com/profile.php?id=61550000000000', 'https://www.facebook.com/share/1AbCdEf9/',
+                      LINKS.facebook_url, null]) {
+    await setLink(BEN, 'facebook_url', good);
+  }
+  await setLink(BEN, 'instagram_url', LINKS.instagram_url);
+  await setLink(BEN, 'instagram_url', null);
+  await assert.rejects(setLink(ANON, 'instagram_url', 'https://www.instagram.com/anon/', { anonymous: true }));
+  await assert.rejects(setLink(ANON, 'facebook_url', 'https://www.facebook.com/anon/', { anonymous: true }));
 });
 
 test('a LinkedIn link is one profile link in one shape, set only by a real account', async () => {
