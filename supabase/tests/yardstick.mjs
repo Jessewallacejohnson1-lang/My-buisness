@@ -5,10 +5,11 @@
 export const YARDSTICK = `select count(*) from (select md5(g::text) h, g % 977 k from generate_series(1, 60000) g) x
   group by k order by count(*) desc, min(h)`;
 
-// Nine pairs, each a yardstick and the read back to back; the median of each is kept.
-export async function inYardsticks(db, read) {
+// Nine pairs, each a yardstick and the read back to back; the median of each is kept. A read that takes seconds asks
+// for fewer pairs (`times`, an odd number).
+export async function inYardsticks(db, read, times = 9) {
   const pairs = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < times; i++) {
     let t0 = performance.now();
     await db.query(YARDSTICK);
     const yard = performance.now() - t0;
@@ -16,6 +17,6 @@ export async function inYardsticks(db, read) {
     await read();
     pairs.push({ ms: performance.now() - t0, yard });
   }
-  const mid = (xs) => xs.sort((a, b) => a - b)[4];
+  const mid = (xs) => xs.sort((a, b) => a - b)[(times - 1) / 2];
   return { ms: mid(pairs.map((p) => p.ms)), yard: mid(pairs.map((p) => p.yard)), ratio: mid(pairs.map((p) => p.ms / p.yard)) };
 }

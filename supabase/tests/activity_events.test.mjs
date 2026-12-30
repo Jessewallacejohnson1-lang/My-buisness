@@ -2,8 +2,10 @@
 // pairs up and never asks activity_has_event of every Event in the Town. Run: `npm test` here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { migrations, realDatabase } from './fixture.mjs';
 import { inYardsticks } from './yardstick.mjs';
 
@@ -242,4 +244,36 @@ test('a Team page\'s season is read in under 2 yardsticks with 4,000 Events in t
   } finally {
     await db.exec('reset role');
   }
+});
+
+// The nightly Promise check reads "the kept pairs are right" on the live database, where a read is stopped at 10 s
+// (sources/scripts/promise_check.py; BP app fast-reads 02). Nearly all of its time is activity_events_checked, the
+// check asked of likely pairs: 33 yardsticks here alone (1,652 ms against 40 ms, M4 Air, 2026-12-30) and 61 beside a
+// full `npm test` (3,555 against 58). Asked of every activity with every Event it would be 4.4 million checks, not
+// the few thousand likely ones.
+const PROMISE_YARDSTICKS = 150;
+
+test('the Promise that the kept pairs are right lists nothing with 4,000 Events, in under 150 yardsticks', async () => {
+  const script = fileURLToPath(new URL('../../sources/scripts/promise_check.py', import.meta.url));
+  const promise = JSON.parse(execFileSync('python3', [script, '--promises'], { encoding: 'utf8' }))
+    .find((p) => p.key === 'schools-and-teams|kept-pairs');
+  const { rows: [town] } = await db.query(`select (select count(*)::int from public.club_events) as events,
+    (select count(*)::int from public.team_activities) as activities, (select count(*)::int from private.activity_events) as pairs`);
+  assert.ok(town.events >= 4000 && town.pairs >= 4000, `the Town of the story above: ${JSON.stringify(town)}`);
+  // As the nightly check sends it: the same text, as the dashboard's read role, in a transaction that may not write.
+  const read = async () => {
+    await db.exec('begin');
+    try {
+      await db.exec('set local role supabase_read_only_user; set local transaction_read_only = on');
+      return (await db.exec(promise.sql)).at(-1).rows[0];
+    } finally {
+      await db.exec('rollback');
+    }
+  };
+  assert.deepEqual(await read(), { n: 0, ids: [] }, 'every pair the triggers kept is right'); // and the warm-up
+  const { ms, yard, ratio } = await inYardsticks(db, read, 3); // seconds each: three pairs, not nine
+  console.log(`  the kept-pairs Promise with ${town.events} Events, ${town.activities} activities and ${town.pairs} pairs: ` +
+              `median ${ms.toFixed(1)} ms, yardstick ${yard.toFixed(1)} ms, ${ratio.toFixed(2)} yardsticks`);
+  assert.ok(ratio < PROMISE_YARDSTICKS, `median ${ratio.toFixed(2)} yardsticks (${ms.toFixed(1)} ms against ` +
+            `${yard.toFixed(1)} ms), budget ${PROMISE_YARDSTICKS}`);
 });
