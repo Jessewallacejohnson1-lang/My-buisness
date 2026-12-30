@@ -16,7 +16,7 @@
 --   public.team_page                `hits` is each activity's kept Events from yesterday on; `evs` and `pairs` are
 --                                   gone, and `acts` no longer works out each activity's name. Everything after
 --                                   `hits` is word for word as it was.
--- Neither calls activity_has_event, private.activity_may_have, sport_base or sport_gender any more.
+-- Neither calls the slow check, private.activity_may_have, sport_base or sport_gender any more.
 --
 -- Measured on the story database (PGlite, M4 Air, 2026-12-30), 4,600 Events and 1,077 activities of 39 schools, each
 -- function as it was and as it is side by side in one database, the median of 15 rounds (BP app
