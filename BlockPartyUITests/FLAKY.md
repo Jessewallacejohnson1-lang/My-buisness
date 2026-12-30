@@ -10,6 +10,10 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-30 · `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush` ("a double tap on the photo pushed the
+  event page") and `StartGroupSwipeTests.testTheEdgeSwipeGoesBackToStartAGroup` ("the swipe didn't go back to Start a
+  group") · each red, then green on its second try in one `xc.sh test` on the Mac at load 30 to 58, the database stories
+  running beside it (BP app town-feed 108, which touches neither) · cause not found; a guess: the load
 - 2026-12-29 · `SmallCardsTests.testALogoThatFailedIsReadAgainWhenTheCardComesBack` ("the circle asks for nothing": 3
   asks, not 0) · red, then green on its second try in one `xc.sh test` on the Mac (BP app area-news 11, which adds a
   list to a Newsroom's page, no logo code); green first time in the full run an hour before · cause not found

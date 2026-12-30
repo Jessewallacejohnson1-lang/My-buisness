@@ -319,6 +319,14 @@ enum TownFixtures {
         }
     }
 
+    /// Bo-Diddley's ad past "You're all caught up" (town-feed 108), as `get_town_feed` sent it on 2026-12-29.
+    private static func adRow(now: Date) -> [String: Any] {
+        ["id": "ad1", "kind": "news", "source_name": "Bo-Diddley's", "title": "Online pickup ordering open",
+         "description": "Order ahead and skip the line.", "source_url": "https://orders.cake.net/11158111",
+         "leaves_at": stamp(now.addingTimeInterval(7 * 86_400)), "created_at": stamp(now.addingTimeInterval(-10 * 3600)),
+         "place_picture": ["url": logos + "ChIJxSjlws9ZtFIR91vPZw-Cw2s/logo-09b361dc.webp", "kind": "logo"]]
+    }
+
     /// `-town-news-flyer`: WELL & Company's Black Friday post as the photo step saved it (town-feed 77): its own
     /// graphic first, so the card drops our headline, and the post's three pictures for the News page to swipe.
     static func flyerRow(now: Date) -> [String: Any] {
@@ -536,9 +544,10 @@ enum TownFixtures {
 
     /// The sample answer to `get_town_feed`'s later Events (`p_later`, town-feed 92): two to four weeks out, not yet at
     /// their show-from day, which the mix past "You're all caught up" draws with the list's. With the list's six still on
-    /// they make 13, so the mix goes round after round, as a town of 12 or more does.
+    /// they make 13, so the mix goes round after round, as a town of 12 or more does. With `-town-news`, an ad of a
+    /// place you don't follow comes with them (town-feed 108).
     static func laterRows(now: Date) -> [[String: Any]] {
-        [
+        (LaunchFlags.has(.townNews) ? [adRow(now: now)] : []) + [
             event(id: "e8", title: "Holiday lights walk", host: "St. Joseph Parks & Rec", hostAvatar: true,
                   time: "6 PM", place: "Millstream Park", photo: true, days: 12, going: 18,
                   category: .families, now: now),

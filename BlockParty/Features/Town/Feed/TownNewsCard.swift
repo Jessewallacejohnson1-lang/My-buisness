@@ -30,6 +30,8 @@
 //  measures; BP app post-card 03): the place's logo and name, "News · 2h", its words cut at two lines with "… more",
 //  then the row. The logo and name open the place's page; nothing else opens a page.
 //
+//  Past "You're all caught up", an ad of a place you don't follow is the small Event card's row (BP app town-feed 108).
+//
 
 import SwiftUI
 
@@ -44,6 +46,8 @@ struct TownNewsCard: View {
     /// A tap goes straight to its post: the Town feed no longer holds this News, so its page would show no hearts and no
     /// comments it may have.
     var opensPost = false
+    /// An ad past "You're all caught up" (BP app town-feed 108): `SmallEventCard`'s row, no heart and no age.
+    var adRow = false
 
     /// The headline keeps 26 pt clear on its right for the heart: 242 pt of a 402 pt phone's 268 (BP app
     /// inside-cards SPEC.md, "The Town cards").
@@ -72,7 +76,7 @@ struct TownNewsCard: View {
 
     var body: some View {
         Group {
-            if pageRow { row } else if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
+            if pageRow { row } else if adRow { smallRow } else if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
             else if nextdoor { newsroomCard } else { classic }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -159,6 +163,48 @@ struct TownNewsCard: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open() }
         .accessibilityIdentifier("latest-news-row")
+    }
+
+    /// The ad's row (mock `references/ads-after-caught-up/`, version A): its flyer or photo, else its place's logo, else
+    /// its initials; its place, its headline and its short line. A tap opens it as its card's does.
+    private var smallRow: some View {
+        let logo = news.picture?.kind == .logo ? news.picture : nil
+        return SmallCardLayout {
+            SmallCardPicture(photo: news.photo, flyer: news.photoIsFlyer, logo: logo?.url, name: news.place)
+        } words: {
+            HStack(spacing: SmallCardMetric.faceGap) {
+                HostMarkDisc(picture: logo, name: news.place, size: SmallCardMetric.face, ringColor: .clear,
+                             corner: Radius.hostSquare)
+                Text(news.place)
+                    .font(.sansSemibold(13))
+                    .foregroundStyle(Hue.inkSecondary)
+                    .lineLimit(1)
+            }
+            Text(news.headline)
+                .font(.sansBold(17))
+                .foregroundStyle(Hue.ink)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .padding(.top, SmallCardMetric.titleTop)
+                .padding(.bottom, SmallCardMetric.titleBottom)
+            if let facts = news.facts {
+                Text(facts)
+                    .font(.sansSemibold(15))
+                    .foregroundStyle(Hue.inkSecondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+        // A tap, not a button, as `SmallEventCard`'s: a sideways drag across the row must not open it.
+        .onTapGesture(perform: open)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(["News from \(news.place)", news.headline, news.facts].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityHint(opensPage ? "Opens the story" : "Opens the post")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open() }
+        .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
+                               story: { Self.story(news) }))
+        .accessibilityIdentifier("news-ad-row")
     }
 
     private var spoken: String {

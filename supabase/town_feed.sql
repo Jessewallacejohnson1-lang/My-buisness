@@ -750,6 +750,8 @@ as $$
   -- Town news (ticket 35): a place's specials, deals and new things, and town news, road work and closures too. Its
   -- card, the time it shows and when it leaves are the News card's (private.news_cards, codebase-health-3 02), as
   -- Following and Liked read them. Only for an app that asks (p_news): an older one can't read a row without a date.
+  -- Later Events (p_later) with p_news bring the ads for past "You're all caught up" (town-feed 108; Jesse, 2026-12-29):
+  -- a business's level 1 News with no last day, from a place you don't follow; get_town_more spreads them.
   news as (
     select n.id, n.title, n.blurb, n.category, n.source_name, n.source_url, n.shows_at as published_at, n.place_entry_id,
            n.leaves_at, n.importance, n.image_url, n.poster, n.place_picture, n.heart_count, n.hearted,
@@ -761,7 +763,9 @@ as $$
            coalesce((select b.big_news_on >= t.today - 1 from public.board_items b where b.id = n.id), false) as big,
            (select array_agg(x order by x) from unnest(n.interests) x where x = any(me.interests)) as matched
     from private.news_cards(array(select b.id from public.board_items b
-                                  where p_news and not p_later and b.status = 'published'
+                                  where p_news and b.status = 'published'
+                                    and (not p_later or (b.importance = 1 and b.category = 'business' and b.starts_at is null
+                                                         and b.ends_on is null and b.team_ids is null))
                                     and b.published_at > p_now - interval '30 days' and b.published_at <= p_now), p_now) n
     cross join weights
     cross join me
@@ -772,10 +776,10 @@ as $$
       and not exists (select 1 from public.news_hides h where h.user_id = auth.uid() and h.item_id = n.id)
       and (me.adult or not private.adults_only(n.place_entry_id, null, n.title || ' ' || coalesce(n.blurb, '')))
       -- Routine business (importance 1, feed-learns 05; Jesse, 2026-11-22) reaches only those who follow its place or page,
-      -- as a level 1 Event does.
+      -- as a level 1 Event does; the later read has the ads of the rest.
       and (coalesce(n.importance, 3) <> 1 or n.must_know
            or exists (select 1 from my_places pl where pl.entry_id = n.place_entry_id)
-           or exists (select 1 from my_pages pg where pg.source = lower(n.source_name)))
+           or exists (select 1 from my_pages pg where pg.source = lower(n.source_name))) <> p_later
       -- An outlet's game story (BP app area-news 05; Jesse, 2026-12-22): a story with its teams (`board_items.team_ids`,
       -- teams with a page) reaches their followers at any level, as their games do (`my_teams`), and everyone at level 4
       -- or 5, or when one of its teams played a Big game in the 3 days before it went up.
@@ -866,7 +870,8 @@ as $$
                 cross join weights
                 left join learned_rest ln on ln.item_id = n.id
                 left join public.news_views v on v.item_id = n.id and v.user_id = auth.uid()
-                where v.item_id is null or (n.big and v.times < 3) or (n.must_know and v.times < 2)) n) n
+                -- An ad past the line comes round again and again, as the Events there do.
+                where p_later or v.item_id is null or (n.big and v.times < 3) or (n.must_know and v.times < 2)) n) n
     cross join weights
   ),
   -- The posts that are open polls you haven't voted on (backlog 114).
@@ -1038,7 +1043,7 @@ as $$
     from (select w.*, c.every * w.i + max(w.want - c.every * w.i) over (order by w.i) as spot
           from news_want w cross join first_cards c) w
     cross join first_cards c
-    where w.spot - w.i <= c.events or c.events - c.k < c.every - 1
+    where p_later or w.spot - w.i <= c.events or c.events - c.k < c.every - 1
   ),
   -- Events and posts, each after the stories placed above it. A must-know no longer goes first (news 02).
   spots as (
