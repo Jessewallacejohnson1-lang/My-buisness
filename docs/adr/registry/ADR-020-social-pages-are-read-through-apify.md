@@ -152,6 +152,9 @@ Events tabs, the town's events page and a try at each page set aside. A page is 
 not three reads, and the rule for quiet pages (once a month) is gone, `monthly` marks included. Each `busy` check also goes
 over every live News for what is over or told twice (`sources/models/live-news.md`). Past $15 a month on Apify, the reads go
 back to the 2026-11-15 times.
+**Amended 2026-12-30 (Jesse, "yes", BP app sourcing-costs 07):** Monday's read of the town's events page goes to 100
+events (it came back full at 50 on Nov 30, Dec 7 and Dec 28); Saturday's stays at 50, so the rise is $2.50 a month at
+most. A page's Events tab is read to 25 events, not 10 (the Sisters of Saint Benedict's came back full four weeks running).
 **Date:** 2026-10-05
 **Decided by:** Jesse, 2026-10-05, in a grilling session on how to use Apify. His reason:
 live posts from businesses are Block Party's essential feature, and taking them straight
