@@ -90,7 +90,18 @@ final class NewsPostPillUITests: XCTestCase {
         XCTAssertTrue(url.waitForExistence(timeout: 10), "a tap on the web address didn't open it")
         let asked = url.value as? String ?? ""
         XCTAssertTrue(asked.contains("example.com"), "the browser was asked for \(asked), not the address")
-        app.buttons["Done"].firstMatch.tap()
+        // Apple's browser names its close button Done, or Close since its round X (iOS 26).
+        let close = app.buttons.matching(NSPredicate(format: "label IN %@ OR identifier IN %@", ["Done", "Close"],
+                                                     ["Done", "Close"])).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "the browser has no close button: \(app.buttons.debugDescription)")
+        // The browser's X belongs to Apple's browser process, so the element's own tap lands nowhere: tap its spot, again
+        // if the first came while the browser still slid up.
+        for _ in 0..<3 where url.exists {
+            Thread.sleep(forTimeInterval: 1)
+            close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = url.waitForNonExistence(timeout: 3)
+        }
+        XCTAssertFalse(url.exists, "the browser didn't close")
         XCTAssertTrue(address.waitForExistence(timeout: 5), "the words folded when the address was tapped")
         XCTAssertFalse(app.buttons["More"].firstMatch.exists, "the words folded when the address was tapped")
     }
