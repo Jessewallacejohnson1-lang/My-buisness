@@ -1,8 +1,8 @@
 //
 //  PostLines.swift
 //  Block Party — what the pill says once your post is up (BP app backlog 72, `references/post-lines/SPEC.md`): the
-//  kind of post that matches first (a first or milestone, a holiday, the weather, a game or town day, several photos,
-//  the hour, the weekend, else the plain lines), and a line from that kind's own shuffled deck, every line used before
+//  kind of post that matches first (a first or milestone, a poll, a holiday, the weather, several photos, the hour, the
+//  weekend, else the plain lines), and a line from that kind's own shuffled deck, every line used before
 //  one comes back and never the same line twice in a row. Jesse, 2026-12-17: "make sure to use all if neccisary and
 //  just shuffle for each type of post use BlockParty. and Joetown."
 //
@@ -18,10 +18,10 @@ enum PostLines {
         case thanks, birthday, newBaby, graduation, movedHere, newHome, newBusiness
         case sky, nature, pet, food, aroundTown
         case firstPost, firstPhoto, firstPlace, tenth, hundredth, year
+        case poll
         case newYear, valentines, stPatricks, easter, mothersDay, fathersDay, memorialDay, fourth, summer, school
         case halloween, thanksgiving, christmasEve, christmas, newYearsEve
         case firstSnow, bigSnow, belowZero, thunder, firstWarm, hot, rain
-        case homecoming, gameDay, townDay
         case severalPhotos
         case earlyMorning, lateNight
         case friday, saturday, sunday
@@ -71,6 +71,7 @@ enum PostLines {
         case .tenth: ["Your tenth post, {n}!", "You're a regular, {n}!"]
         case .hundredth: ["One hundred posts, {n}!", "Look at you, {n}! 100 posts"]
         case .year: ["Happy anniversary, {n}!", "{n}, a year on BlockParty."]
+        case .poll: ["Your poll is up, {n}!", "Let's see the votes, {n}!"]
         case .newYear: ["Happy New Year, {n}!"]
         case .valentines: ["Happy Valentine's Day, {n}!"]
         case .stPatricks: ["Happy St. Patrick's Day, {n}!"]
@@ -93,10 +94,6 @@ enum PostLines {
         case .firstWarm: ["First warm day, {n}. Finally!", "Spring's showing up, {n}!"]
         case .hot: ["Hot enough for you, {n}?", "Stay cool out there, {n}!"]
         case .rain: ["Rainy day, good post, {n}!"]
-        case .homecoming: ["Happy homecoming, {n}!"]
-        case .gameDay: ["Big game, big post, {n}!", "Love a game day, {n}!", "Enjoy the game, {n}!", "It's game day, {n}!"]
-        case .townDay: ["Big day in {town}, {n}!", "{n}, what a town day!", "Town day fun, {n}!", "{n}, enjoy the day!",
-                        "A fine town day, {n}!"]
         case .severalPhotos: ["Lots to look at, {n}!", "Picture after picture, {n}!"]
         case .earlyMorning: ["Early bird, {n}!", "Up before everyone, {n}!", "Nice and early, {n}!", "Good morning, {n}!",
                              "Rise and shine, {n}!", "Nice start to the day, {n}!", "Morning post is up, {n}!",
@@ -151,14 +148,14 @@ enum PostLines {
     struct Context {
         var now: Date
         var photos = 0
+        /// It asks a poll (backlog 158).
+        var poll = false
         /// Posting as a Place or page: its id and name.
         var place: (id: String, name: String)? = nil
         /// Your first name.
         var name: String? = nil
         var own: [Own]? = nil
         var weather: [WeatherDay]? = nil
-        /// The Town feed's Events as the screen shows them.
-        var town: [DailyEvent] = []
         /// The post's own kind, as the post check named it (backlog 74); nil when it named none.
         var read: Kind? = nil
     }
@@ -168,19 +165,10 @@ enum PostLines {
         let read = c.read
         if let read, Kind.lastWords.contains(read) { return [(read, nil)] }
         var out: [(Kind, String?)] = firsts(c)
+        if c.poll { out.append((.poll, nil)) }
         if let read, Kind.help.contains(read) || Kind.lifeNews.contains(read) { out.append((read, nil)) }
         if let holiday = holiday(c.now) { out.append((holiday, nil)) }
         out += weather(c.weather ?? [], now: c.now).map { ($0, nil) }
-        let today = Town.day(c.now)
-        let games = c.town.filter { Town.day($0.starts) == today && !$0.isOver(c.now)
-            && $0.item.game?.sides(followed: $0.item.followed) != nil }
-        if games.contains(where: { $0.item.game?.occasion?.localizedCaseInsensitiveContains("homecoming") == true }) {
-            out.append((.homecoming, nil))
-        }
-        if !games.isEmpty { out.append((.gameDay, nil)) }
-        if c.town.contains(where: { Town.day($0.starts) == today && !$0.isOver(c.now) && festive($0.item) }) {
-            out.append((.townDay, nil))
-        }
         if let read, Kind.photo.contains(read), c.photos > 0 { out.append((read, nil)) }
         if c.photos > 1 { out.append((.severalPhotos, nil)) }
         let calendar = Town.gregorian
@@ -216,12 +204,6 @@ enum PostLines {
             out.append((.year, "year:\(key)"))
         }
         return out
-    }
-
-    /// A town day: an Event today whose name or kind says festival, fair or parade (the Festivals interest).
-    static func festive(_ item: FeedCardItem) -> Bool {
-        let words = "\(item.title) \(item.what ?? "")".lowercased()
-        return words.contains("fest") || words.split { !$0.isLetter }.contains { $0 == "fair" || $0 == "parade" }
     }
 
     /// The holiday today is, in the Town's calendar.
@@ -357,7 +339,6 @@ extension PostLines {
         /// Your posts already up, all but this one (its id): approved meanwhile, it would count twice.
         var own: @MainActor (_ leaving: String) async -> [Own]? = { _ in nil }
         var weather: @MainActor () async -> [WeatherDay]? = { nil }
-        var town: @MainActor () -> [DailyEvent] = { [] }
         var name: @MainActor () -> String? = { nil }
         var now: @MainActor () -> Date = { Date() }
         var phone: UserDefaults = .standard

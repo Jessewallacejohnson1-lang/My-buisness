@@ -117,6 +117,9 @@ struct HelloItem: Codable, Hashable, Identifiable {
         /// Its words and photos as they went up, kept while it waits, so one Review turns down opens New post with them.
         var words: String? = nil
         var photos: [URL]? = nil
+        /// Its poll's choices and length, and only for Friends, kept the same way (backlog 158). nil in one saved before.
+        var poll: PollDraft? = nil
+        var friendsOnly: Bool? = nil
 
         /// Not up: New post again. Turned down in Review, with its words and photos (BP app break-it 55); by the instant
         /// check, with why while the phone still holds it (backlog 64).
@@ -131,9 +134,11 @@ struct HelloItem: Codable, Hashable, Identifiable {
             /// The post itself, what a face in the people row sends (backlog 73); nil in one saved before.
             var postID: String? = nil
             var friendsOnly: Bool? = nil
+            /// Its poll's choices (backlog 158); nil for a plain post, and in one saved before.
+            var choices: [String]? = nil
 
             var payload: SharePayload {
-                .post(words: words, name: name, photo: photo, face: face,
+                .post(words: words, name: name, photo: photo, face: face, choices: choices ?? [],
                       sends: postID.map { .init(id: $0, friendsOnly: friendsOnly ?? false, mine: true) })
             }
         }
@@ -895,11 +900,13 @@ extension HelloItem.Post {
             self.waiting = true
             words = sent.draft.words
             photos = sent.photoURLs
+            poll = sent.draft.poll
+            friendsOnly = sent.draft.friendsOnly
         }
         if up {
             share = Share(words: sent.draft.words, name: sent.name, photo: sent.photoURL,
                           face: sent.asPlace ? sent.mark?.url : sent.picture, postID: sent.id,
-                          friendsOnly: sent.draft.friendsOnly)
+                          friendsOnly: sent.draft.friendsOnly, choices: sent.draft.poll?.kept)
         }
         if sent.asPlace {
             picture = sent.mark?.url

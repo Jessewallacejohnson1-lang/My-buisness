@@ -188,6 +188,13 @@ nonisolated enum ChatMetric {
     static let postInsetX: CGFloat = 14
     static let postWordsTop: CGFloat = 10
     static let postWordsBottom: CGFloat = 14
+    /// A sent poll's choices (BP app `references/poll-share/`).
+    static let pollTop: CGFloat = 9
+    static let pollGap: CGFloat = 6
+    static let pollInset: CGFloat = 11
+    static let pollWrap: CGFloat = 6
+    static let pollBox: CGFloat = 34
+    static let pollCorner: CGFloat = 11
     static let eventPhoto: CGFloat = 150
     /// A place with no photo on the Event card: its logo bare, at Search's old row size (search-logo-size 01).
     static let eventLogo: CGFloat = 80
