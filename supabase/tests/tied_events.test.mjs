@@ -48,6 +48,27 @@ for (const [id, letter] of [[301, 'D'], [302, 'C'], [399, 'B'], [303, 'A'], [304
 await db.query(
   `insert into public.club_events (id, status, title, event_date, start_time, activity_name, activity_team)
    values ($1, 'approved', 'Winter concert', $2, '7 PM', 'Band/Choir', 'tie-high')`, [E(401), townDay(5)]);
+// A second Event of two activities at one place in the list, the other way round: Art Club goes in before Yearbook
+// and has the lower id. Whichever of the two a read met first, one of the two Events was named by the wrong one.
+const [ART, YEARBOOK] = [A(7), A(8)];
+await db.exec(`insert into public.team_activities (id, team_id, name, kind, sort) values
+  ('${ART}', 'tie-high', 'Art Club', 'club', 7), ('${YEARBOOK}', 'tie-high', 'Yearbook', 'club', 7)`);
+await db.query(
+  `insert into public.club_events (id, status, title, event_date, start_time, activity_name, activity_team)
+   values ($1, 'approved', 'Open studio', $2, '7 PM', 'Yearbook/Art Club', 'tie-high')`, [E(402), townDay(5)]);
+// Wrestling: one meet the league lists, and three Events on its day that name no meet. "at A gym" twice (the higher id
+// goes in first), "at B gym" between them.
+const WRESTLING = A(6);
+await db.query(`insert into public.team_activities (id, team_id, name, kind, sort) values ($1, 'tie-high', 'Wrestling', 'sport', 6)`,
+  [WRESTLING]);
+await db.query(`insert into public.team_seasons (team_id, activity_id, season, games, scoring, live, source_url)
+  values ('tie-high', $1, '2026-27', $2, 'points', false, 'x')`, [WRESTLING, JSON.stringify([
+  { kind: 'meet', date: townDay(7), name: 'Tie Invite', round: null, place: null, of: null, score: null, check: 'coming', time: '9 AM' }])]);
+for (const [id, gym] of [[503, 'A'], [501, 'B'], [502, 'A']]) {
+  await db.query(
+    `insert into public.club_events (id, status, title, event_date, start_time, sport, activity_team)
+     values ($1, 'approved', $2, $3, '9 AM', 'Wrestling', 'tie-high')`, [E(id), `Wrestling at ${gym} gym`, townDay(7)]);
+}
 const { rows: [school] } = await db.query(`select uuid from public.teams where id = 'tie-high'`);
 
 const girlsInOrder = [E(1), E(900), ...Array.from({ length: 20 }, (_, i) => E(100 + 19 - i))]; // 01, 01, 02 … 21
@@ -84,4 +105,41 @@ test("a school's feed names an Event of two activities at one place in the schoo
   const concert = f.coming.find((c) => c.id === E(401));
   // A school has one activity of a name (the table's key), so the id after the name never decides here.
   assert.equal(concert.activity, BAND, 'Band before Choir, though Choir went in first and has the lower id');
+});
+
+// The same rule for what fast-reads 08 left out (its fix pass): the rest of a school's page, and a Team page's season.
+test("a school's page lists Events that share a day, a time and a place in the list by title, then id", async () => {
+  const [{ p }] = await as(null, 'select public.team_page($1) p', [school.uuid]);
+  assert.deepEqual(p.events.map((e) => e.id),
+    [...girlsInOrder, E(202), E(201), E(401), E(402), E(502), E(503), E(501)],
+    'the 22 girls games by title then id, the boys game before its JV twin, the concert, the studio, then wrestling: A, A, B');
+});
+
+test("a school's page keeps the first 5 games by title, then id, when more share the day and the time", async () => {
+  const [{ p }] = await as(null, 'select public.team_page($1) p', [school.uuid]);
+  assert.deepEqual(p.games.map((g) => g.id), [E(202), E(201), ...girlsInOrder.slice(0, 3)],
+    'the boys game, its JV twin, then girls "vs Away 01" twice (the lower id first) and "02"');
+});
+
+test("a school's page names an Event of two activities at one place in the list by the activity's name, then id", async () => {
+  const [{ p }] = await as(null, 'select public.team_page($1) p', [school.uuid]);
+  const named = (id) => p.events.find((e) => e.id === id).activity;
+  assert.deepEqual([named(E(401)), named(E(402))], [BAND, ART],
+    'Band before Choir, as the school feed names it, and Art Club before Yearbook');
+});
+
+test("a Team page's season names the next game by title, then id, when two share its day and time", async () => {
+  const [{ s }] = await as(null, 'select public.team_season($1) s', [GIRLS]);
+  assert.equal(s.next.id, E(1), 'the first title of the 22, and of its two the lower id');
+});
+
+test("a Team page's schedule lists games that share a day and a time by title, then id", async () => {
+  const [{ s }] = await as(null, 'select public.team_season($1) s', [GIRLS]);
+  assert.deepEqual(s.schedule.map((r) => r.id), girlsInOrder);
+});
+
+test("a Team page's meet takes the Event first by title, then id, when several on its day name no meet", async () => {
+  const [{ s }] = await as(null, 'select public.team_season($1) s', [WRESTLING]);
+  assert.deepEqual(s.schedule.map((r) => [r.kind, r.name, r.id]), [['meet', 'Tie Invite', E(502)]],
+    '"at A gym" before "at B gym", and of the two "at A gym" the lower id');
 });
