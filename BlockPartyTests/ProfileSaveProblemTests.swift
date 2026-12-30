@@ -28,6 +28,6 @@ final class ProfileSaveProblemTests: XCTestCase {
             XCTAssertEqual(ProfileModel.SaveProblem.of(error), .other, "\(error)")
         }
         XCTAssertEqual(ProfileModel.SaveProblem.other.line,
-                       "Couldn't save your profile. Check your connection and try again.")
+                       "Couldn't save. Check your connection and try again.")
     }
 }
