@@ -131,15 +131,6 @@ test("each reader's seen Events, kept school games and calendar points are the s
   }
 });
 
-// fast-reads 08 lists every function that may still ask the check; until it lands this holds these three.
-test('none of the three asks the slow check', async () => {
-  const { rows } = await db.query(
-    `select p.proname from pg_proc p
-     where p.pronamespace = 'private'::regnamespace and p.proname in ('events_shown_to', 'calendar_games_out', 'event_care')
-       and p.prosrc like '%activity_has_event%' order by 1`);
-  assert.deepEqual(rows.map((r) => r.proname), [], 'read the kept pairs (private.activity_events_of) and not the check');
-});
-
 // The Town as the live database had it on 2026-12-30: about 4,000 Events, 2,300 of them games between 20 schools with
 // 27 activities each, dated from the 1st of this month so the calendar holds every one. Each game is a school game
 // below Big, high school and middle school by turns: the calendar leaves it out unless its reader follows it, and a

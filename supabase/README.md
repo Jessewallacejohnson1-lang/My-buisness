@@ -60,6 +60,17 @@ your lines: keeping one side of a conflict drops the other chat's change, and th
 that. When that newest migration is your own and not applied yet, replace its copy instead of
 making another: `apply_migration.py` reads the newest file as what is live.
 
+## Which Events are an activity's
+
+A read asks the kept pairs, never the check (`public.activity_has_event`) one Event at a time: no index can answer
+the check, and a Team page's season read 2.2 s on 2026-12-30 while it asked it of all 4,023 Events (BP app
+`docs/plans/fast-reads`). The pairs are `private.activity_events` (one row for each activity and each Event of it,
+kept right as rows change): read the table from a function that runs as its owner, or
+`private.activity_events_of(<activities>)` from one that runs as its caller. `tests/activity_events.test.mjs` fails
+when anything but the pairs' own fill names the check. A migration that remakes `activity_has_event`, `sport_base`,
+`sport_gender`, `activity_may_have` or `slash_bases` must contain `select private.activity_events_keep();`: no row
+changes, so no trigger works the pairs out again.
+
 ## Town feed rules (Jesse)
 
 Jesse's standing rules for what the feed shows, to whom and in what order, moved from `MEMORY.md`

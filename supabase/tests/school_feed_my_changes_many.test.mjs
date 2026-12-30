@@ -53,15 +53,6 @@ const { rows: [town] } = await db.query(`
                (now() at time zone 'America/Chicago')::date as today
         from public.club_events e) e`);
 
-// fast-reads 08 lists every function that may still ask the check; until it lands this holds these two.
-test('neither the school feed nor "what changed for me" asks the slow check', async () => {
-  const { rows } = await db.query(
-    `select p.proname from pg_proc p
-     where p.pronamespace = 'public'::regnamespace and p.proname in ('school_feed', 'get_my_changes')
-       and p.prosrc like '%activity_has_event%' order by 1`);
-  assert.deepEqual(rows.map((r) => r.proname), [], 'read the kept pairs and not the check');
-});
-
 // The bell is read on every app open (102 reads on 2026-12-29, 187 ms each in the database). For each changed Event
 // to come that names a team, get_my_changes asked activity_has_event of every activity its reader follows, likely or
 // not: 104 Events by 25 activities here, 13.1 to 13.6 yardsticks (350 ms against 26 alone, M4 Air, 2026-12-30). From

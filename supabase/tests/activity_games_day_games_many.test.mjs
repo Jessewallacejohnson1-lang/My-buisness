@@ -64,15 +64,6 @@ const mine = `e.status = 'approved' and e.cancelled_at is null and e.team_ids @>
 const TODAY = `(now() at time zone 'America/Chicago')::date`;
 const whens = (rows) => rows.map((r) => `${r.date} ${r.time}`);
 
-// fast-reads 08 lists every function that may still ask the check; until it lands this holds these three.
-test("none of an activity's games, an activity's Events and a day's games asks the slow check", async () => {
-  const { rows } = await db.query(
-    `select p.proname from pg_proc p
-     where p.pronamespace = 'public'::regnamespace and p.proname in ('activity_games', 'activity_events', 'get_day_games')
-       and p.prosrc like '%activity_has_event%' order by 1`);
-  assert.deepEqual(rows.map((r) => r.proname), [], 'read the kept pairs and not the check');
-});
-
 // No story held this before: day_games.test.mjs follows whole schools only.
 test("a starred activity's game comes first in a day's games; its school's other games keep their place", async () => {
   const titles = async (who) =>
