@@ -164,9 +164,11 @@ picked color rising from the bottom (BP yellow until one is picked), white Inter
 32 pt in and 262 pt down (110 on a phone under 700 pt tall). The question types itself a letter at a time
 (`TypedScript`'s timings, drawn by one `TextRenderer` so the lines never reflow) with a soft tick for each letter;
 a tap finishes it. Then the answer, the keyboard or wheel and the pill come in. Next fades the page out over 0.25 s
-and the next starts typing 0.7 s later. The welcome is two pages (BP app onboarding 78, Jesse, 2026-12-26): "Hey!
-Welcome to BlockParty. Connecting socially is a human need." holds 1.4 s, fades by itself, and the study types in its
-place; a tap on the whole greeting goes on at once. Reduce Motion and VoiceOver show both as one page, whole, at once and silent.
+and the next starts typing 0.7 s later. The welcome is three pages (BP app onboarding 81, Jesse, 2026-12-30): "A
+17-year-old from St. Joseph, MN had an idea to make a positive impact on his community. And decided to bring it to
+fruition." holds 1.4 s and fades by itself; after 1.0 s of black BlockParty. fades in alone in the middle, 179 pt wide as
+on the Splash screen, holds 1.4 s and fades; and the study types in its place. A tap shows the story or the name at once,
+and a tap on either whole goes on. Reduce Motion and VoiceOver show all three as one page, whole, at once and silent.
 Nothing typed here leaves the phone before Birthday has passed, so nothing an under-13 answers is sent. The gender
 (four answers) and the color go up with the finishing stamp, private as the birthday is.
 
