@@ -730,11 +730,11 @@ final class YouCalendarTests: XCTestCase {
         }
     }
 
-    /// The Post button sits beside the bar on Town only (you-tab 15); your Profile, where it also sat, is a page over the
+    /// The Post button sits beside the bar on Town and Search (BP app backlog 163); your Profile, where it also sat, is a page over the
     /// bar since you-tab 17.
-    func testThePostButtonShowsOnTownOnly() {
-        XCTAssertTrue(PostButton.shows(on: .town))
-        for tab in [Tab.insights, .friends, .search] { XCTAssertFalse(PostButton.shows(on: tab), "\(tab)") }
+    func testThePostButtonShowsOnTownAndSearch() {
+        for tab in [Tab.town, .search] { XCTAssertTrue(PostButton.shows(on: tab), "\(tab)") }
+        for tab in [Tab.insights, .friends] { XCTAssertFalse(PostButton.shows(on: tab), "\(tab)") }
     }
 
     /// `get_profile` before it said how many they follow still reads, bio and friends with it;
