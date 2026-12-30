@@ -6837,8 +6837,9 @@ status: proposed
 tier: listed
 newsroom: yes
 place_type: "Business"
-address: "31802 County Road 159"
+address: "31802 County Road 159, Collegeville, MN 56321"
 phone: "(320) 363-7702"
+at: [45.579313, -94.394573]  # the Census geocoder's point for the address, 40 m from Wimmer Hall, where its studio is (Jesse's yes 2026-12-30, BP app area-news 13)
 added_by: agent:town-verify
 sources:
   - url: TODO
@@ -6846,7 +6847,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now.. Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now.. Unreviewed — tier `listed`, so it publishes nothing until promoted. 2026-12-30 (BP app area-news 13; Jesse: "yes to all"): a Place in the app at its St. John's studio, so its News show its logo and its name opens its page. About and links: two separate readers found them on mpr.org.
 
 ## MinnWebb
 ```yaml
