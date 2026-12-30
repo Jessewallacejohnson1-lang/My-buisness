@@ -174,7 +174,7 @@ nonisolated enum PostWords {
     /// "finkens.com/deals" (BP app post-card 13). An email or a phone number stays plain words.
     static func web(_ words: String) -> AttributedString {
         var text = AttributedString(words)
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return text }
+        guard let detector = webFinder else { return text }
         for match in detector.matches(in: words, range: NSRange(words.startIndex..., in: words)) {
             guard let url = match.url, ["http", "https"].contains(url.scheme?.lowercased()),
                   let range = Range(match.range, in: words), let run = Range(range, in: text) else { continue }
@@ -182,6 +182,11 @@ nonisolated enum PostWords {
         }
         return text
     }
+
+    /// One finder for every post: making one costs more than the search itself. Kept as its parent type, which Apple
+    /// marks safe to share across threads; the search is still the detector's.
+    private static let webFinder: NSRegularExpression? =
+        try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
     /// What VoiceOver's actions on the words say: "Open Sam Rivera", "Open #JoeTownNights".
     static func label(_ target: Target) -> String {
