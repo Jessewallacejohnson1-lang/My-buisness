@@ -479,7 +479,7 @@ struct ChatCard: View {
         if let card {
             ChatEventFace(card: card, size: side)
         } else if let club = chat?.clubId {
-            ChatGroupFace(group: townGroups?.group(club), size: side)
+            ChatGroupFace(group: townGroups?.group(club), name: chat?.name, size: side)
         }
     }
 
@@ -500,7 +500,7 @@ struct ChatCard: View {
                 FaceCrowd(faces: going.faces, more: going.more, ring: ring)
             }
         } else if let chat, let club = chat.clubId {
-            OneFace { ChatGroupFace(group: townGroups?.group(club), size: m.oneFace) }
+            OneFace { ChatGroupFace(group: townGroups?.group(club), name: chat.name, size: m.oneFace) }
         } else if let chat, chat.kind == .direct || chat.others.count < 2 {
             OneFace {
                 Avatar(avatarUrl: chat.others.first?.avatarUrl, size: m.oneFace)

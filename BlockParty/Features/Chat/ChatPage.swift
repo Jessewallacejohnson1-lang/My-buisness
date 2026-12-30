@@ -392,7 +392,7 @@ struct ChatPage: View {
             if let card = goingCard {
                 ChatEventFace(card: card, size: ChatMetric.barSquare)
             } else if clubID != nil {
-                ChatGroupFace(group: townGroup, size: ChatMetric.barSquare)
+                ChatGroupFace(group: townGroup, name: current?.name ?? groupName, size: ChatMetric.barSquare)
             } else if isGroup, others.count > 1 {
                 ChatDuoFace(first: others[0], second: others[1], size: ChatMetric.barSquare)
             } else {
