@@ -245,13 +245,16 @@ struct TownNewsCard: View {
                 .accessibilityLabel(spoken)
                 .accessibilityHint("Opens the photos")
                 .overlay(alignment: .topTrailing) { placePill(photo) }
+                // The photo alone takes the card's top corners: the Strip stays unclipped, so a like's floating
+                // hearts can rise past the card's edge (BP app backlog 150).
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.postCard, topTrailingRadius: Radius.postCard,
+                                                  style: .continuous))
                 .matchedTransitionSource(id: "photos", in: zoom)
                 .onChange(of: photo.url) { photoShown = false }
             }
             strip
         }
-        .background(Hue.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
+        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous)
                 .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
