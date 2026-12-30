@@ -590,6 +590,10 @@ status: active
 tier: watched
 category: gov
 newsroom: yes
+place_type: Government
+address: "705 Courthouse Square, St. Cloud, MN 56303"
+phone: "+13206563600"
+at: [45.561176, -94.162171]  # Overture's point for Stearns County MN Government; the Census geocoder's is 35 m off (two checks, BP app area-news 13)
 added_by: agent:claude
 sources:
   - url: https://content.civicplus.com/api/content/mn-stearnscounty/
