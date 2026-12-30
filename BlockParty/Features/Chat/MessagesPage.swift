@@ -643,16 +643,18 @@ struct ChatEventFace: View {
 }
 
 /// A Group in a Group chat's row and bar: its logo or its photo in the Going chat's rounded square, else its initials
-/// circle in the square's place (BP app town-feed 107). nil: the Group isn't read yet (or never is), so the chat's own
-/// name gives the initials; with no name either, a plain grey circle.
+/// circle in the square's place (BP app town-feed 107). nil while the Groups aren't read yet: a plain grey circle, so
+/// no wrong letters show first; read, and still not among them: the chat's own name gives the initials.
 struct ChatGroupFace: View {
     let group: TownGroup?
     var name: String? = nil
     var size = ChatMetric.face
+    @Environment(GroupsModel.self) private var townGroups: GroupsModel?
 
     var body: some View {
         let scale = size / ChatMetric.face
-        YouGroupPicture(group: group ?? name.map { TownGroup(id: "", name: $0) }, side: size,
+        let missing = townGroups?.all == nil ? nil : name.map { TownGroup(id: "", name: $0) }
+        YouGroupPicture(group: group ?? missing, side: size,
                         logoSide: YouMetric.groupLogo * scale)
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: ChatMetric.eventFaceCorner * scale, style: .continuous))
