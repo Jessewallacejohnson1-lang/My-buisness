@@ -82,9 +82,7 @@ final class ProfileSiteTests: XCTestCase {
             [{"user_id":"a","display_name":"Avery","interests":["coffee"],"onboarded_at":"2026-12-24T12:00:00Z","color":"blue",
               "instagram_url":"https://www.instagram.com/avery/","facebook_url":"https://www.facebook.com/avery.l/"}]
             """)
-        let auth = FakeTokenProvider(userId: "a")
-        auth.hasAccount = true
-        let profile = ProfileModel(supabase: Supabase(auth: auth, send: server.send), phone: phone, signOut: {})
+        let profile = ProfileModel(supabase: Supabase(auth: FakeTokenProvider(userId: "a"), send: server.send), phone: phone, signOut: {})
         await profile.read()
         XCTAssertEqual(profile.links.mapValues(\.absoluteString),
                        [.instagram: "https://www.instagram.com/avery/", .facebook: "https://www.facebook.com/avery.l/"])
