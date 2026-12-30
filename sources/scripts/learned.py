@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 LOCAL = ZoneInfo("America/Chicago")
 CAP = 25  # all loops together, % of the week's Claude limit (learning-loops map, Q4)
-LOOPS = {"town_data": "Town data", "departments": "Department loop", "agents": "Agents", "app_health": "App health",
+LOOPS = {"town_data": "Town data", "hunt": "Hunt", "departments": "Department loop", "agents": "Agents", "app_health": "App health",
          "feedback": "Neighbour feedback", "search": "Search"}  # the nightly job's order (learning-loops 04, 33)
 
 
@@ -64,6 +64,8 @@ def block(got, since, now=None):
     runs = [r for r in got.get("runs") or [] if at(r["started_at"]) > since]
     for loop in sorted(loops, key=lambda x: (list(LOOPS).index(x) if x in LOOPS else len(LOOPS), x)):
         mine = [r for r in runs if r["loop"] == loop]
+        if not mine and loop == "hunt":  # its own block, on Jesse's Mac, knows if it is turned on (BP app watch-every-place 82)
+            continue
         if not mine:
             lines.append(f"- {LOOPS.get(loop, loop)}: did not run")
             continue
@@ -300,6 +302,14 @@ def selftest():
         "Not yet specified))"],
         f"the Department loop's line comes after Town data's; a Department opened since the last report is said once, "
         f"after the Departments lines; one that waits says why ({block(opened, since, now)[1:]})")
+    # The Hunt (BP app watch-every-place 82): its own block says whether it ran, and Jesse turns it on.
+    hunted = {"learned": [miss("fixed", loop="hunt", key="part|sjprep.net", quote="Alice by Heart")],
+              "runs": [run("town_data", misses=0, fixed=0), run("departments", misses=0, fixed=0)], "loops": ["departments", "hunt", "town_data"]}
+    check(block(hunted, since, now)[1:] == ["- Town data: 0 in, 0 fixed, 0 waiting, 0 Repeats", "- Department loop: 0 in, 0 fixed, 0 waiting, 0 Repeats"],
+          f"the Hunt turned off, or not run: no line here, whatever Misses it filed by hand ({block(hunted, since, now)[1:]})")
+    hunted["runs"].append(run("hunt", misses=2, fixed=1))
+    check(block(hunted, since, now)[2] == "- Hunt: 2 in, 1 fixed, 0 waiting, 0 Repeats",
+          f"it ran: its line, after the Town data loop's as the Nightly job runs it ({block(hunted, since, now)[2]})")
     from morning_run import FakeDb
     db = FakeDb(answers={"morning_reports": [{"saved_at": since}], "rpc/learned_since": night})
     lines = report_lines(db, date(2026, 12, 12), now)

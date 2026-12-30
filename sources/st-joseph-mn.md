@@ -436,6 +436,11 @@ tier: watched
 category: college
 added_by: agent:claude
 sources:
+  - url: https://www.csbsju.edu/literary-arts-institute/upcoming-events/
+    kind: website
+    method: fetch
+    trust: official
+    added_by: agent:hunt 2026-12-29
   - url: https://my.csbsju.edu/api/v2/events/unauthenticated/?calendar=2,193,212,224
     method: api
     trust: official
@@ -671,6 +676,11 @@ place_type: School / college
 added_by: agent:claude
 aka: ["Saint John's Preparatory School"]
 sources:
+  - url: https://sjprep.net/theatre/
+    kind: website
+    method: fetch
+    trust: official
+    added_by: agent:hunt 2026-12-29
   - url: https://www.mshsl.org/group/542/full-schedule
     method: api
     trust: official
