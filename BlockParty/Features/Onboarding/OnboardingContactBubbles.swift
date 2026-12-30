@@ -288,11 +288,9 @@ private struct ContactBubble: View {
     let tap: () -> Void
 
     @State private var arrived = false
-    @State private var drifting = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let drift = BubbleMetric.drift(index)
         Button(action: tap) {
             ContactBubbleFace(bubble: bubble, side: side, rim: Hue.contactRims[index % Hue.contactRims.count])
                 .equatable()
@@ -329,13 +327,9 @@ private struct ContactBubble: View {
         .scaleEffect(arrived ? 1 : BubbleMetric.arriveFrom)
         .opacity(arrived ? 1 : 0)
         .animation(reduceMotion ? nil : BubbleMetric.arrive.delay(BubbleMetric.arriveDelay(index)), value: arrived)
-        .offset(x: drifting ? drift.by.width : -drift.by.width, y: drifting ? drift.by.height : -drift.by.height)
-        .animation(reduceMotion ? nil : .easeInOut(duration: drift.over).repeatForever(autoreverses: true), value: drifting)
+        .modifier(BubbleDrift(index: index))
         .offset(lean)
-        .onAppear {
-            arrived = show
-            drifting = !reduceMotion
-        }
+        .onAppear { arrived = show }
         .onChange(of: show) { _, now in arrived = now }
         .accessibilityLabel(bubble.neighbor == nil ? "Invite \(bubble.name)" : "\(bubble.name), on BlockParty")
         .accessibilityValue(bubble.neighbor == nil ? (on ? "Invited" : "") : (on ? "Picked" : "Not picked"))
@@ -343,6 +337,30 @@ private struct ContactBubble: View {
                            : "Sends a friend request when you tap the button below")
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("contact-bubble")
+    }
+}
+
+/// A bubble's slow drift, there and back for as long as the page shows. Apple's keyframes run it by the clock: as a
+/// repeating animation it stopped for good at the first drag, whose spring carried it to its end.
+private struct BubbleDrift: ViewModifier {
+    let index: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let drift = BubbleMetric.drift(index)
+        let from = CGSize(width: -drift.by.width, height: -drift.by.height)
+        if reduceMotion {
+            content
+        } else {
+            content.keyframeAnimator(initialValue: from, repeating: true) { bubble, by in
+                bubble.offset(by)
+            } keyframes: { _ in
+                KeyframeTrack {
+                    CubicKeyframe(drift.by, duration: drift.over, startVelocity: .zero, endVelocity: .zero)
+                    CubicKeyframe(from, duration: drift.over, startVelocity: .zero, endVelocity: .zero)
+                }
+            }
+        }
     }
 }
 
