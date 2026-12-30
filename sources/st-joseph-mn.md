@@ -616,7 +616,7 @@ Jesse said yes on 2026-10-14; the reader takes it fresh from the home page each 
 stores it. stearnscountymn.gov's robots.txt asks for `Crawl-delay: 20`; content.civicplus.com
 disallows nothing. The old `/rss.aspx` answers 404. Kept: news and notices from the last 7
 days, and events only in St. Joseph's ZIP code (most county meetings are in Waite Park and
-St. Cloud). 2026-12-23 (BP app news 04): its parks department's Facebook, facebook.com/StearnsCountyParks, is filed here in the social watch's list, moved from `kraemer-lake-wildwood-county-park`; two separate checks agreed the county runs it.
+St. Cloud). 2026-12-23 (BP app news 04): its parks department's Facebook, facebook.com/StearnsCountyParks, is filed here in the social watch's list, moved from `kraemer-lake-wildwood-county-park`; two separate checks agreed the county runs it. 2026-12-30 (BP app area-news 13; Jesse: "yes add to buildlist and merge"): a Place in the app at its Administration Center, so its News show its logo and its name opens its page. Address, phone and links: two separate readers found them on stearnscountymn.gov.
 
 ## JoeTown
 ```yaml
