@@ -32,20 +32,20 @@ extension Opener {
 
 extension View {
     /// A Town card, or a small one's picture, as its page's zoom source, cut to its corner even at rest; nothing
-    /// outside the shell, or with no key.
-    func cardZoomSource(_ key: UUID?, corner: CGFloat) -> some View {
+    /// outside the shell.
+    func cardZoomSource(_ key: UUID, corner: CGFloat) -> some View {
         modifier(CardZoomSource(key: key, corner: corner))
     }
 }
 
 private struct CardZoomSource: ViewModifier {
-    let key: UUID?
+    let key: UUID
     let corner: CGFloat
     @Environment(\.eventZoom) private var space
 
     func body(content: Content) -> some View {
-        // Neither changes under a card, so the branch never flips.
-        if let key, let space {
+        // The space never changes under a card, so the branch never flips.
+        if let space {
             content.matchedTransitionSource(id: key, in: space) {
                 $0.clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
             }
