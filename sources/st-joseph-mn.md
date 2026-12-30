@@ -436,11 +436,6 @@ tier: watched
 category: college
 added_by: agent:claude
 sources:
-  - url: https://www.csbsju.edu/literary-arts-institute/upcoming-events/
-    kind: website
-    method: fetch
-    trust: official
-    added_by: agent:hunt 2026-12-29
   - url: https://my.csbsju.edu/api/v2/events/unauthenticated/?calendar=2,193,212,224
     method: api
     trust: official
@@ -512,6 +507,25 @@ sources:
 Notes: The app's College page "CSB SJU Libraries" (BP app business-accounts 12, Jesse's yes 2026-12-06). Its events
 come through `csbsju-events` (campus calendar 224), so nothing here is read. Website and Instagram found by two
 separate agent checks.
+
+## CSB SJU Literary Arts Institute
+```yaml
+id: csbsju-literary-arts-institute
+aka: ["Literary Arts Institute"]
+status: active
+tier: watched
+category: college
+added_by: agent:claude
+sources:
+  - url: https://www.csbsju.edu/literary-arts-institute/upcoming-events/
+    kind: website
+    method: fetch
+    trust: official
+    added_by: agent:hunt 2026-12-29
+```
+Notes: The app's College page "CSB SJU Literary Arts Institute" (BP app backlog 161, Jesse's yes 2026-12-30). Its events page
+was found by the Hunt on 2026-12-29 and first sat under `csbsju-events`; it is here since the page. Website and Facebook found
+by two separate agent checks; its site links no Instagram of its own, only the colleges'.
 
 ## CSB SJU Outdoor U
 ```yaml
@@ -6837,8 +6851,9 @@ status: proposed
 tier: listed
 newsroom: yes
 place_type: "Business"
-address: "31802 County Road 159"
+address: "31802 County Road 159, Collegeville, MN 56321"
 phone: "(320) 363-7702"
+at: [45.579313, -94.394573]  # the Census geocoder's point for the address, 40 m from Wimmer Hall, where its studio is (Jesse's yes 2026-12-30, BP app area-news 13)
 added_by: agent:town-verify
 sources:
   - url: TODO
@@ -6846,7 +6861,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now.. Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now.. Unreviewed — tier `listed`, so it publishes nothing until promoted. 2026-12-30 (BP app area-news 13; Jesse: "yes to all"): a Place in the app at its St. John's studio, so its News show its logo and its name opens its page. About and links: two separate readers found them on mpr.org.
 
 ## MinnWebb
 ```yaml

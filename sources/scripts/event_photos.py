@@ -1193,7 +1193,9 @@ def to_judge(db, now):
     days (newest first)."""
     today = now.astimezone(LOCAL).date()
     mine = f"&status=eq.live&judged=is.null&proposed_by=in.{in_list({OWN, DIG})}&position=eq.0"
-    rows = db.rest("GET", "place_photos?select=id,url,kind,source_url,club_events!inner(title,event_date,location,description,status)"
+    # The key is named (`!event_id`): event_photo_fit links the two tables as well, and a bare club_events is refused as
+    # unclear (HTTP 300), which stopped the whole judge on 2026-12-30.
+    rows = db.rest("GET", "place_photos?select=id,url,kind,source_url,club_events!event_id!inner(title,event_date,location,description,status)"
                           f"{mine}&kind=in.(event,flyer)&club_events.status=eq.approved"
                           f"&club_events.or={quote(f'(event_date.gte.{today},end_at.gte.{today})')}") or []
     news = db.rest("GET", "place_photos?select=id,url,kind,source_url,board_items!inner(title,blurb,source_name,status,created_at)"
@@ -2327,6 +2329,7 @@ def selftest():
             ev = lambda t, d, where, about: {"title": t, "event_date": d, "location": where, "description": about,
                                              "status": "approved"}
             if "club_events" in path:
+                assert "club_events!event_id!inner(" in path  # a bare embed is refused: two links (event_photo_fit)
                 return [{"id": 1, "url": "u1", "kind": "event", "source_url": "https://facebook.com/parish/posts/1",
                          "club_events": ev("Fish Fry", "2026-12-04", "Parish hall", "Lent")},
                         {"id": 2, "url": "u1", "kind": "event", "club_events": ev("Fish Fry", "2026-12-11", "Parish hall", "Lent")},
