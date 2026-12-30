@@ -595,6 +595,10 @@ status: active
 tier: watched
 category: gov
 newsroom: yes
+place_type: Government
+address: "705 Courthouse Square, St. Cloud, MN 56303"
+phone: "+13206563600"
+at: [45.561176, -94.162171]  # Overture's point for Stearns County MN Government; the Census geocoder's is 35 m off (two checks, BP app area-news 13)
 added_by: agent:claude
 sources:
   - url: https://content.civicplus.com/api/content/mn-stearnscounty/
@@ -612,7 +616,7 @@ Jesse said yes on 2026-10-14; the reader takes it fresh from the home page each 
 stores it. stearnscountymn.gov's robots.txt asks for `Crawl-delay: 20`; content.civicplus.com
 disallows nothing. The old `/rss.aspx` answers 404. Kept: news and notices from the last 7
 days, and events only in St. Joseph's ZIP code (most county meetings are in Waite Park and
-St. Cloud). 2026-12-23 (BP app news 04): its parks department's Facebook, facebook.com/StearnsCountyParks, is filed here in the social watch's list, moved from `kraemer-lake-wildwood-county-park`; two separate checks agreed the county runs it.
+St. Cloud). 2026-12-23 (BP app news 04): its parks department's Facebook, facebook.com/StearnsCountyParks, is filed here in the social watch's list, moved from `kraemer-lake-wildwood-county-park`; two separate checks agreed the county runs it. 2026-12-30 (BP app area-news 13; Jesse: "yes add to buildlist and merge"): a Place in the app at its Administration Center, so its News show its logo and its name opens its page. Address, phone and links: two separate readers found them on stearnscountymn.gov.
 
 ## JoeTown
 ```yaml
@@ -676,6 +680,11 @@ place_type: School / college
 added_by: agent:claude
 aka: ["Saint John's Preparatory School"]
 sources:
+  - url: https://sjprep.net/events/list/
+    kind: website
+    method: fetch
+    trust: official
+    added_by: agent:hunt 2026-12-30
   - url: https://sjprep.net/theatre/
     kind: website
     method: fetch
@@ -10686,3 +10695,19 @@ sources:
     trust: official
 ```
 Notes: Organizer, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed.
+
+## Pacesetter Sports
+```yaml
+id: pacesetter-sports
+status: active
+tier: listed
+place_type: "Business"
+category: youth-sports
+added_by: agent:claude
+sources:
+  - url: https://www.pacesettersports.net/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Organizer, added 2026-12-30: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed. Organizer: its only address is P.O. Box 222, Paynesville, MN 56362 (its home page); it holds region playoffs at St. Ben's (CSB) in February and March 2027. No Facebook page in our saved reads.

@@ -59,10 +59,13 @@ struct TownNewsCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The shell's stack, where its News page goes; nil where nothing can push.
     @Environment(\.hostOpener) private var opener
+    @Environment(\.openURL) private var openURL
     private var words: NewsPostWords { .shared }
     @State private var link: SafariLink?
     @State private var tap = NewsTap()
     @State private var commentsOpen = false
+    /// When a web address in the words was tapped, so the same tap doesn't also open or fold them.
+    @State private var linkTappedAt = Date.distantPast
     /// The post card's photos, full screen (post-card 02), and the one on show.
     @State private var photosOpen = false
     @State private var photoPage: Int?
@@ -291,13 +294,16 @@ struct TownNewsCard: View {
                 .accessibilityLabel(spoken)
                 .accessibilityHint("Opens the photos")
                 .overlay(alignment: .topTrailing) { placePill(photo) }
+                // The photo alone takes the card's top corners: the Strip stays unclipped, so a like's floating
+                // hearts can rise past the card's edge (BP app backlog 150).
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.postCard, topTrailingRadius: Radius.postCard,
+                                                  style: .continuous))
                 .matchedTransitionSource(id: "photos", in: zoom)
                 .onChange(of: photo.url) { photoShown = false }
             }
             strip
         }
-        .background(Hue.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
+        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous)
                 .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
@@ -342,15 +348,22 @@ struct TownNewsCard: View {
     }
 
     /// The place's name in semibold (`named`), then its post's own words (else its short line), two lines and "… more",
-    /// which opens the rest in place.
+    /// which opens the rest in place. A web address in them is a link in Instagram's blue, as a neighbour's `@` names are
+    /// (post-card 13): the shell opens it, as any website.
     private func postWords(named: Bool = true) -> some View {
-        StripWords(text: wordsText(named: named))
+        StripWords(text: wordsText(named: named), opens: { Date().timeIntervalSince(linkTappedAt) > 0.4 })
+            .environment(\.openURL, OpenURLAction { url in
+                linkTappedAt = Date()
+                taps?.tapped(news.id, .link, news: true)
+                openURL(url)
+                return .handled
+            })
     }
 
     private func wordsText(named: Bool) -> Text {
-        let said = words.words[news.id]?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let rest = said.isEmpty ? (news.facts ?? news.words) : said
-        return named ? Text("\(Text(news.place).fontWeight(.semibold)) \(rest)") : Text(rest)
+        // The store keeps only News with words of their own.
+        let rest = Text(words.words[news.id]?.linked ?? AttributedString(news.facts ?? news.words))
+        return named ? Text("\(Text(news.place).fontWeight(.semibold)) \(rest)") : rest
     }
 
     // MARK: - With no photo (post-card 03)
