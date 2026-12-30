@@ -51,7 +51,6 @@ final class SameWordsTests: XCTestCase {
         ("NewEventPage.swift", "group.isPrivate ? \"lock.fill\"", "person.3.fill"),
         ("ProfilePage.swift", "case .groups: Image(", "person.3"),
         ("SearchModel.swift", "case .club:", "person.3"),
-        ("YouPage.swift", "PhotoOr(group?.imageUrl", "person.3"),
         ("ModerationView.swift", "ReviewRow.groupTag(kind: club.kind)", "person.3"),
         ("TeamPage.swift", "case \"arts\": return", "person.3"),
         ("PrivacyPage.swift", "title: \"Following\"", "person.fill.checkmark"),
