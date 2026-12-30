@@ -3,7 +3,9 @@
 //  Block Party — "Follow places around town." (BP app onboarding 76; "Follow 3 or more places you like." before), onboarding's step 8 (BP app onboarding 22, 26, 50): Spotify's
 //  "Choose 3 or more artists" grid of the Town's Places and pages in rows of 3, on a night sky (measures in
 //  BP app `references/follow-spotify/SPEC.md`). The ones with a spot in line (`follow_spot`) lead, further up when they
-//  fit the interests just picked; then the rest that fit, busiest first. Following one pulls places like it up to just below the screen, so nothing in sight moves (BP app backlog 63). The picks wait on the phone (`OnboardingStore.follows`) and go up once a signed-up account can
+//  fit the interests just picked; then the rest that fit, busiest first. Only a Place or page with a picture and an Event or News in the app has a circle, a logo before a photo, and a
+//  college's parts wait for its follow (BP app onboarding 79). Following one grows places like it out right beside it, as Spotify's
+//  artists; a circle takes no tap while it slides (BP app backlog 63). The picks wait on the phone (`OnboardingStore.follows`) and go up once a signed-up account can
 //  take them (`RealLifeActions.followOn`), as following needs one (follows spec).
 //
 
@@ -22,7 +24,8 @@ struct FollowSuggestion: Identifiable, Equatable {
     var logo: SearchLogo? = nil
     /// With no cut-out logo: a logo inset on white or a photo filling the circle.
     let picture: URL?
-    /// A photo that fills Follow 3's circle ahead of any logo: its spot's, or its saved photo when it has no logo.
+    /// A photo that fills Follow 3's circle, only when it has no logo (Jesse, 2026-12-30: "only do logos unless the
+    /// place doesnt have a logog"): its spot's while that is live, else its first.
     var photo: URL? = nil
     /// Where it stands in line; nil for many.
     var line: FollowSpot? = nil
@@ -38,13 +41,20 @@ struct FollowSuggestion: Identifiable, Equatable {
     var events = 0
     /// Somebody under 18 never sees it in Follow 3: its row says so (`places.for_adults`), and nothing here decides it.
     var forAdults = false
-    /// A Thin place taken out (`POI.thinAt`, BP app thin-places 03): no circle of its own, but the search box finds it.
+    /// No circle of its own, but the search box finds it: a Thin place taken out (`POI.thinAt`, BP app thin-places 03),
+    /// one with no picture, and one with no Event or News in the app, coming or past (BP app onboarding 79).
     var takenOut = false
+    /// The whole it is a part of (`town_pages.part_of`): the college's Music is a part of CSB SJU. A part has no circle
+    /// until its whole is followed, then stands beside it, still its own follow.
+    var partOf: FollowTarget? = nil
 
     var id: FollowTarget { target }
     var isSchool: Bool { categories.contains("school") }
-    /// On the Schools step rather than Follow 3 (onboarding 61): a school, or a team the step names.
-    var schoolLike: Bool { isSchool || Town.schoolsStep.contains { $0.key == key } }
+    /// On the Schools step rather than Follow 3 (onboarding 61): a school, or a team the step names. A school or a
+    /// district that is a Place alone is on neither (Jesse, 2026-12-30: "schools are not on this page").
+    var schoolLike: Bool {
+        isSchool || !categories.isDisjoint(with: FollowSuggestions.schoolKinds) || Town.schoolsStep.contains { $0.key == key }
+    }
     /// "CS" of "City of St. Joseph": the first two capitals that start a word, so "of" is skipped.
     var initials: String {
         String(name.split(separator: " ").compactMap { $0.first }.filter(\.isUppercase).prefix(2))
@@ -84,10 +94,11 @@ enum FollowSuggestions {
     /// How many places like it a follow pulls up, as Spotify adds about three artists.
     static let likeIt = 3
     /// The rows under the one followed that a phone can show (about 3.7 rows fit between the search and Next on any
-    /// phone, so 4 leaves a margin):
-    /// places like it go in after them, so a follow never moves a tile in sight and the next tap lands on the
-    /// tile tapped (BP app backlog 63).
+    /// phone, so 4 leaves a margin): places like it come from below them, so no circle in sight vanishes to grow
+    /// again beside the one followed (BP app onboarding 79).
     static let rowsInSight = 4
+    /// A Place that is a school by its kind alone: never on Follow places.
+    static let schoolKinds: Set = ["type:school_district", "type:school", "type:place_of_learning"]
 
     static func interests(ofKind type: String?) -> [String] {
         guard let type else { return [] }
@@ -108,9 +119,11 @@ enum FollowSuggestions {
 
     /// Every Place, school and page (a school that is a Place too is one, the school's), each with the interests its kind fits and its upcoming Events
     /// bring (an Event is a Place's by its registry entry, a school's by its games and activities, a
-    /// page's by the source it names), and how many Events it has.
+    /// page's by the source it names), and how many Events it has. `items` says which have an Event or News in the app,
+    /// coming or past: one without is taken out of the circles, as one with no picture is; nil when that read failed, and
+    /// then nobody is taken out for it. A whole counts what its parts have.
     static func build(places: [POI], photos: [String: [PlacePicture]] = [:], schools: [LocalSchool],
-                      pages: [TownPageRow], events: [UpcomingTags]) -> [FollowSuggestion] {
+                      pages: [TownPageRow], events: [UpcomingTags], items: FollowItems? = nil) -> [FollowSuggestion] {
         var byPlace: [String: [UpcomingTags]] = [:], byTeam: [String: [UpcomingTags]] = [:],
             bySource: [String: [UpcomingTags]] = [:]
         for event in events {
@@ -125,17 +138,22 @@ enum FollowSuggestions {
             s.events = mine.count
             return s
         }
+        let bare = { (s: FollowSuggestion) in s.photo == nil && s.logo == nil && s.picture == nil && !s.isTown }
         var fromPlaces = places.map { poi in
-            let fit = interests(ofKind: poi.primaryType)
-            return with(FollowSuggestion(target: .init(type: .place, id: poi.id), name: placeName(poi.name),
-                                         kind: poi.primaryType.flatMap(SearchModel.label),
-                                         logo: poi.searchLogo.map { SearchLogo(placeId: poi.placeId ?? poi.id, row: $0) },
-                                         picture: poi.logoURL,
-                                         photo: photo(of: poi, live: poi.entryId.flatMap { photos[$0] } ?? []),
-                                         line: poi.followSpot,
-                                         categories: Set(fit + (poi.primaryType.map { ["type:\($0)"] } ?? [])),
-                                         forAdults: poi.forAdults == true, takenOut: poi.thinAt != nil),
-                        fit, poi.entryId.flatMap { byPlace[$0] } ?? [])
+            let fit = interests(ofKind: poi.primaryType), live = poi.entryId.flatMap { photos[$0] } ?? []
+            var s = with(FollowSuggestion(target: .init(type: .place, id: poi.id), name: placeName(poi.name),
+                                          kind: poi.primaryType.flatMap(SearchModel.label),
+                                          logo: poi.searchLogo.map { SearchLogo(placeId: poi.placeId ?? poi.id, row: $0) },
+                                          // Its plain logo, else a photo: what the circle shows when the cut-out logo won't load.
+                                          picture: poi.logoURL ?? live.first?.url,
+                                          photo: photo(of: poi, live: live),
+                                          line: poi.followSpot, isLogo: poi.logoURL != nil,
+                                          categories: Set(fit + (poi.primaryType.map { ["type:\($0)"] } ?? [])),
+                                          forAdults: poi.forAdults == true, takenOut: poi.thinAt != nil),
+                         fit, poi.entryId.flatMap { byPlace[$0] } ?? [])
+            let item = items.map { known in poi.entryId.map { known.entries.contains($0) } ?? false } ?? true
+            s.takenOut = s.takenOut || bare(s) || !item
+            return s
         }
         let fromSchools = schools.map { school in
             let crest = school.logoUrl.flatMap(URL.init(string:)), name = school.schoolName ?? school.name
@@ -148,24 +166,32 @@ enum FollowSuggestions {
                                          categories: (place?.categories ?? []).union(["school"])),
                         [], byTeam[school.id] ?? [])
         }
-        let fromPages = pages.map { page in
+        var fromPages = pages.map { page in
             let picture = page.picture.flatMap(URL.init(string:))
             let logo = page.pictureKind == "logo" ? picture : nil
             return with(FollowSuggestion(target: .init(type: .page, id: page.id), name: page.name, key: page.slug, kind: page.kind,
                                          // A page's logo (the City's) bare with its shadow, as a place's.
                                          logo: logo.map { SearchLogo(placeId: "page-\(page.id)", row: .init(url: $0, hue: 0, chroma: false)) },
                                          picture: picture, line: page.followSpot, isLogo: logo != nil, isTown: page.slug == "town",
-                                         categories: [page.kind == "College" ? "campus" : page.kind == "School" ? "school" : "town"]),
+                                         categories: [page.kind == "College" ? "campus" : page.kind == "School" ? "school" : "town"],
+                                         partOf: page.partOf.map { .init(type: .page, id: $0) }),
                         interests(ofPage: page), page.sourceName.flatMap { bySource[$0] } ?? [])
+        }
+        // A whole stands for its parts until it is followed, so what they have is its own too. A part has no parts.
+        let has = { (page: TownPageRow) in items.map { known in page.sourceName.map { known.sources.contains($0) } ?? false } ?? true }
+        for (i, page) in pages.enumerated() {
+            let parts = pages.indices.filter { pages[$0].partOf == page.id }
+            fromPages[i].events += parts.reduce(0) { $0 + fromPages[$1].events }
+            fromPages[i].takenOut = bare(fromPages[i]) || !(has(page) || parts.contains { has(pages[$0]) })
         }
         return fromPlaces + fromSchools + fromPages
     }
 
-    /// The photo that fills a place's circle: its spot's, while it is still one of the place's live photos (one taken
-    /// down on request goes from here too), else the first of a place with no logo.
+    /// The photo that fills a place's circle, for a place with no logo alone: its spot's, while it is still one of the
+    /// place's live photos (one taken down on request goes from here too), else its first.
     static func photo(of poi: POI, live: [PlacePicture]) -> URL? {
-        if let chosen = live.first(where: { $0.url == poi.followSpot?.photo }) { return chosen.url }
-        return poi.searchLogo == nil && poi.logoURL == nil ? live.first?.url : nil
+        guard poi.searchLogo == nil, poi.logoURL == nil else { return nil }
+        return (live.first { $0.url == poi.followSpot?.photo } ?? live.first)?.url
     }
 
     /// A place's name as its tile says it: Search's, without a trailing "Inc".
@@ -225,15 +251,21 @@ enum FollowSuggestions {
         return first + rest
     }
 
-    /// Following `target` pulls up to `likeIt` places like it (sharing a category, most in common first,
-    /// then busiest) from further down to the top of the first row out of sight, as Spotify adds artists after
-    /// the one you pick. Places above it, in sight and already followed stay put. `moved` is what was
-    /// pulled.
-    static func pull(_ order: [FollowSuggestion], after target: FollowTarget,
-                     follows: Set<FollowTarget>) -> (order: [FollowSuggestion], moved: [FollowTarget]) {
+    /// Following `target` brings up to `likeIt` places like it (sharing a category, most in common first,
+    /// then busiest) from out of sight further down to right after it, as Spotify adds artists beside the one you
+    /// pick. A whole brings its `parts` instead, every one not yet in the grid (a college's Music, Libraries and the
+    /// rest). Places above it and already followed stay put. `moved` is what came.
+    static func pull(_ order: [FollowSuggestion], after target: FollowTarget, follows: Set<FollowTarget>,
+                     parts: [FollowSuggestion] = []) -> (order: [FollowSuggestion], moved: [FollowTarget]) {
         guard let i = order.firstIndex(where: { $0.target == target }) else { return (order, []) }
+        let here = Set(order.map(\.target)), coming = parts.filter { !here.contains($0.target) }
+        guard coming.isEmpty else {
+            var next = order
+            next.insert(contentsOf: coming, at: i + 1)
+            return (next, coming.map(\.target))
+        }
         let tapped = order[i].categories
-        // From the row after the rows in sight under the followed one's row (3 to a row), and back to its top.
+        // From the row after the rows in sight under the followed one's row (3 to a row).
         let start = (i / 3 + 1 + rowsInSight) * 3
         let picks = order.indices.dropFirst(start)
             .filter { !follows.contains(order[$0].target) && !order[$0].categories.isDisjoint(with: tapped) }
@@ -247,12 +279,23 @@ enum FollowSuggestions {
         let pulled = picks.map { order[$0] }
         let ids = Set(pulled.map(\.target))
         var next = order.filter { !ids.contains($0.target) }
-        next.insert(contentsOf: pulled, at: min(start, next.count))  // a grid shorter than the rows in sight
+        next.insert(contentsOf: pulled, at: i + 1)  // every one pulled stood after it
         return (next, pulled.map(\.target))
     }
 
-    /// The circles before a search: the order without a Thin place taken out, which only the search box finds.
-    static func circles(_ order: [FollowSuggestion]) -> [FollowSuggestion] { order.filter { !$0.takenOut } }
+    /// The circles before a search, from everything read: only what has a circle (`takenOut`), in `ordered`'s order, so
+    /// the first circles' mix is made of those. A whole's parts stand right after it once it is followed, and are in
+    /// no grid before.
+    static func grid(_ all: [FollowSuggestion], picked: [String], under18: Bool = false,
+                     follows: Set<FollowTarget> = []) -> [FollowSuggestion] {
+        let byWhole = Dictionary(grouping: ordered(all.filter { !$0.takenOut }, picked: picked, under18: under18), by: \.partOf)
+        return (byWhole[.none] ?? []).flatMap { [$0] + (follows.contains($0.target) ? byWhole[$0.target] ?? [] : []) }
+    }
+
+    /// A whole's parts that have a circle, in the order they were read: what following it brings out.
+    static func parts(of target: FollowTarget, in all: [FollowSuggestion]) -> [FollowSuggestion] {
+        all.filter { $0.partOf == target && !$0.takenOut }
+    }
 
     /// A search: every name or kind that has the words, busiest first.
     static func search(_ all: [FollowSuggestion], _ query: String) -> [FollowSuggestion] {
@@ -286,14 +329,17 @@ enum FollowSuggestions {
         async let places = api.getPlaces()
         // Without them a place shows its logo, or its letters.
         async let photos = try? api.getPlacePhotos()
+        // Without them nobody is left out for having nothing in the app: the grid is never empty for a failed read.
+        async let items = try? api.followItems()
         let (s, p) = try await api.followableSchoolsAndPages()
-        return build(places: try await places, photos: await photos ?? [:], schools: s, pages: p, events: events)
+        return build(places: try await places, photos: await photos ?? [:], schools: s, pages: p, events: events,
+                     items: await items)
     }
 
     /// The first three rows' pictures, read while the steps before are up so the circles come with theirs.
     static func readAhead(_ all: [FollowSuggestion], picked: [String], under18: Bool, width: CGFloat, scale: CGFloat) {
         let side = FollowCircleMetric.side(width)
-        let first = circles(ordered(all, picked: picked, under18: under18)).prefix(9)
+        let first = grid(all, picked: picked, under18: under18).prefix(9)
         for url in first.compactMap(\.photo) {
             FeedCardImageLoader.shared.readAhead(url, box: CGSize(width: side, height: side), scale: scale)
         }
@@ -326,17 +372,32 @@ struct OnboardingFollowGrid: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
     @State private var scroll = ScrollPosition()
-    /// The grid's order once read, which follows rearrange out of sight: its circles, so no Thin place taken out is pulled up.
+    /// The grid's order once read, which follows rearrange: its circles, so nothing taken out is pulled up.
     @State private var order: [FollowSuggestion]?
+    /// Bumped for a place a follow brings, so it arrives as a new tile growing out of the one followed instead of
+    /// sliding up from far down the grid.
+    @State private var showing: [FollowTarget: Int] = [:]
+    @State private var arrivals: [FollowTarget: Arrival] = [:]
+    /// The circles a follow is moving, each under that follow's number: one takes no tap until it has landed, so a quick
+    /// next tap never follows a place that slid under the finger (BP app backlog 63).
+    @State private var sliding: [FollowTarget: Int] = [:]
+    @State private var moves = 0
     /// The search field's top in the scroll, read only down to just past the pin line (`scrollTop`), so
     /// scrolling further doesn't redraw the grid every frame.
     @State private var searchTop: CGFloat = FollowGridMetric.scrollTop + FollowCircleMetric.heading
 
     private static let space = "follow-grid"
+    /// One spring for every move (the follow-grid Ship's, 2026-11-02: 0.42 s, a little bounce), 44 ms between arrivals
+    /// (Search's logo stagger).
+    private static let spring = Animation.spring(response: 0.42, dampingFraction: 0.72)
+    private static let stagger = 0.044
 
     private func reorder() {
+        showing = [:]
+        arrivals = [:]
+        sliding = [:]
         order = suggestions.map {
-            FollowSuggestions.circles(FollowSuggestions.ordered($0, picked: interests, under18: under18))
+            FollowSuggestions.grid($0, picked: interests, under18: under18, follows: Set(follows))
         }
     }
 
@@ -398,6 +459,8 @@ struct OnboardingFollowGrid: View {
         .onChange(of: query) { old, new in
             // The first letter takes the field up under the dashes, so the results have the room. A point short of
             // the pin: the field being typed in stays the one in sight, with its caret.
+            // A tile a search hid and brought back doesn't grow out of an old follow again.
+            arrivals = [:]
             if old.isEmpty, !new.isEmpty, searchTop > FollowGridMetric.scrollTop {
                 withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { scroll.scrollTo(y: FollowCircleMetric.heading - 1) }
             }
@@ -416,7 +479,7 @@ struct OnboardingFollowGrid: View {
     @ViewBuilder private func tiles(_ side: CGFloat) -> some View {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if let order, !order.isEmpty {
-            // The search box finds a Thin place taken out too: every place the order was made from.
+            // The search box finds what was taken out too, and a part before its whole is followed: everything read.
             let shown = q.isEmpty ? order
                 : FollowSuggestions.search(FollowSuggestions.ordered(suggestions ?? [], picked: interests, under18: under18), q)
             if shown.isEmpty {
@@ -426,9 +489,12 @@ struct OnboardingFollowGrid: View {
                     .padding(.top, 4)
             }
             LazyVGrid(columns: FollowCircleMetric.columns(side), alignment: .leading, spacing: FollowCircleMetric.rowGap) {
-                ForEach(Array(shown.enumerated()), id: \.element.id) { index, s in
-                    FollowCircle(suggestion: s, on: follows.contains(s.target), side: side) { follow(s) }
-                        .typedEntrance(typed, index: index)
+                ForEach(shown.enumerated().map { Tile(suggestion: $1, index: $0, showing: showing[$1.target, default: 0]) }) { tile in
+                    let s = tile.suggestion
+                    FollowCircle(suggestion: s, on: follows.contains(s.target), side: side) { follow(s, side: side) }
+                        .typedEntrance(typed, index: tile.index)
+                        .allowsHitTesting(sliding[s.target] == nil)
+                        .transition(arrival(s.target))
                 }
             }
         } else if suggestions != nil {
@@ -442,13 +508,70 @@ struct OnboardingFollowGrid: View {
         }
     }
 
-    /// A tap on a tile: follow or unfollow; a follow pulls places like it in just out of sight, so the tile under
-    /// the next tap is the one the person sees (BP app backlog 63).
-    private func follow(_ s: FollowSuggestion) {
+    /// A tap on a tile: follow or unfollow. A follow brings places like it, or its own parts, out right beside it,
+    /// each growing out of the tile followed; the circles that make room take no tap until they have landed.
+    private func follow(_ s: FollowSuggestion, side: CGFloat) {
         let following = follows.contains(s.target)
         toggle(s.target)
         guard !following, let order else { return }
-        self.order = FollowSuggestions.pull(order, after: s.target, follows: Set(follows + [s.target])).order
+        let (next, moved) = FollowSuggestions.pull(order, after: s.target, follows: Set(follows + [s.target]),
+                                                   parts: FollowSuggestions.parts(of: s.target, in: suggestions ?? []))
+        guard !moved.isEmpty, let at = next.firstIndex(where: { $0.target == s.target }) else { return }
+        // Followed from a search: the grid behind it reorders unseen, and the results stay as they are.
+        guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { self.order = next; return }
+        // Each grows out of the tile followed: from its own new spot, how far that tile is.
+        let pitch = CGSize(width: side + FollowCircleMetric.gap, height: FollowCircleMetric.tile(side) + FollowCircleMetric.rowGap)
+        var arriving: [FollowTarget: Arrival] = [:]
+        for (k, target) in moved.enumerated() {
+            guard let i = next.firstIndex(where: { $0.target == target }) else { continue }
+            arriving[target] = Arrival(offset: CGSize(width: CGFloat(at % 3 - i % 3) * pitch.width,
+                                                      height: CGFloat(at / 3 - i / 3) * pitch.height),
+                                       delay: Self.stagger * Double(k))
+        }
+        arrivals = arriving
+        // Whatever changes its spot, and what arrives: every circle after the one followed down to the last one pulled.
+        moves += 1
+        let move = moves
+        for (i, tile) in next.enumerated() where i >= order.count || order[i].target != tile.target { sliding[tile.target] = move }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.spring) {
+            for target in moved { showing[target, default: 0] += 1 }
+            self.order = next
+        } completion: {
+            // The move's own end, not a timer; a later follow's circles wait for theirs.
+            sliding = sliding.filter { $0.value != move }
+        }
+    }
+
+    /// A pulled place grows out of the tile followed; anything else fades. Reduce Motion: only fades.
+    private func arrival(_ target: FollowTarget) -> AnyTransition {
+        guard let a = arrivals[target], !reduceMotion else { return .opacity }
+        return .asymmetric(
+            insertion: .modifier(active: Arrive(offset: a.offset, scale: 0.35, opacity: 0),
+                                 identity: Arrive(offset: .zero, scale: 1, opacity: 1))
+                .animation(Self.spring.delay(a.delay)),
+            removal: .opacity)
+    }
+
+    private struct Tile: Identifiable {
+        let suggestion: FollowSuggestion
+        let index: Int
+        let showing: Int
+        var id: String { "\(suggestion.target.type.rawValue)|\(suggestion.target.id)|\(showing)" }
+    }
+
+    private struct Arrival {
+        let offset: CGSize
+        let delay: Double
+    }
+}
+
+private struct Arrive: ViewModifier {
+    let offset: CGSize
+    let scale: CGFloat
+    let opacity: Double
+
+    func body(content: Content) -> some View {
+        content.scaleEffect(scale).offset(offset).opacity(opacity)
     }
 }
 
@@ -595,7 +718,8 @@ private struct FollowCircleArt: View {
                 } else if suggestion.isTown {
                     Image(Town.logo).resizable().interpolation(.high).scaledToFit().frame(width: logoSide, height: logoSide)
                 } else {
-                    PhotoOr(suggestion.logo == nil ? suggestion.picture : nil) { url, failed in
+                    // A cut-out logo that won't load: the place's other picture before its letters.
+                    PhotoOr(suggestion.picture) { url, failed in
                         FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: .clear)
                             .padding(suggestion.isLogo ? side * 0.16 : 0)
                     } fallback: {

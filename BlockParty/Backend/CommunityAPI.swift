@@ -1028,9 +1028,18 @@ struct CommunityAPI {
         // Schools only: a town team is no school (BP app school-search 12).
         async let schools = db.rest("teams", [("select", "id,uuid,name,school_name,logo_url"), ("local", "eq.true"),
                                               ("town", "is.null")], anon: true)
-        async let pages = db.rest("town_pages", [("select", "id,slug,name,kind,source_name,picture,picture_kind,follow_spot"),
+        async let pages = db.rest("town_pages", [("select", "id,slug,name,kind,source_name,picture,picture_kind,follow_spot,part_of"),
                                                  ("town", "eq.\(Town.slug)")], anon: true)
         return (try Supabase.decode(await schools), try Supabase.decode(await pages))
+    }
+
+    /// Which Places and sources have an Event or News in the app, coming or past (`follow_items`, BP app onboarding 79):
+    /// Follow places gives a circle only to those. Read with the public key. Two empty lists is a failed read, as the
+    /// Town always has some: the caller then leaves nobody out for it.
+    func followItems() async throws -> FollowItems {
+        let items: FollowItems = try Supabase.decode(await db.rpc("follow_items", anon: true))
+        guard !items.entries.isEmpty || !items.sources.isEmpty else { throw URLError(.badServerResponse) }
+        return items
     }
 
     /// The Town's own schools and town teams with their names, crests and colours, and every activity they list in each

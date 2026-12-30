@@ -787,6 +787,15 @@ struct TownPageRow: Decodable, Equatable {
     let pictureKind: String?
     /// Its spot in line in Follow 3 (`town_pages.follow_spot`); nil for most.
     var followSpot: FollowSpot? = nil
+    /// The page it is a part of (`town_pages.part_of`): the college's Music is a part of CSB SJU. nil for most.
+    var partOf: String? = nil
+}
+
+/// What has an Event or News in the app, coming or past (`follow_items`, BP app onboarding 79): a Place by its
+/// registry entry, a Town page by the source it names.
+struct FollowItems: Decodable, Equatable {
+    var entries: Set<String> = []
+    var sources: Set<String> = []
 }
 
 /// A local team's page (`team_page`, hello-drop 03).

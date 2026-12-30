@@ -895,7 +895,7 @@ final class OnboardingStoreTests: XCTestCase {
         for odd in ["{}", #"{"photo": ""}"#, #"{"spot": 1.5}"#, "[]", "7"] { XCTAssertNil(try read(odd).spot, odd) }
     }
 
-    /// A place with no logo shows its saved photo; one with a logo keeps the logo unless its spot names a photo.
+    /// A place with no logo shows its saved photo; one with a logo keeps the logo.
     func testAPlaceWithNoLogoShowsItsPhoto() {
         let photo = PlacePicture(url: URL(string: "https://x.co/p.webp")!, kind: .photo)
         let bare = poi("p1", "Ball Park", "park", entry: "park")
@@ -1097,42 +1097,109 @@ final class OnboardingStoreTests: XCTestCase {
             pages: [], events: [UpcomingTags(interests: [], place: "five")])
     }
 
-    func testFollowingAPlacePullsPlacesOfItsKindUpToJustOutOfSight() {
+    func testFollowingAPlaceBringsPlacesOfItsKindRightBesideIt() {
         let grid = pullGrid
         let names = { (order: [FollowSuggestion]) in order.map(\.name) }
         let id = { (name: String) in grid.first { $0.name == name }!.target }
 
-        // From below what's in sight: coffee shops first (two in common), the busiest first; 3 at most, to the top of
-        // the first row out of sight.
+        // From below what's in sight: coffee shops first (two in common), the busiest first; 3 at most, right after it.
         let (once, moved) = FollowSuggestions.pull(grid, after: id("Local Blend"), follows: [id("Local Blend")])
         XCTAssertEqual(moved, [id("Brew Five"), id("Brew Three"), id("Brew Six")])
-        XCTAssertEqual(Array(names(once)[15...18]), ["Brew Five", "Brew Three", "Brew Six", "Bakery Two"])
-        XCTAssertEqual(Array(names(once).prefix(15)), Array(names(grid).prefix(15)), "what was in sight keeps its spot, Brew Two too")
+        XCTAssertEqual(Array(names(once).prefix(5)), ["Local Blend", "Brew Five", "Brew Three", "Brew Six", "Krewe"])
+        XCTAssertEqual(Array(names(once).dropFirst(4)), names(grid).dropFirst().filter { !["Brew Five", "Brew Three", "Brew Six"].contains($0) },
+                       "the rest keep their order, Brew Two in sight too")
         XCTAssertEqual(Set(names(once)), Set(names(grid)), "pulled, never added or lost")
 
-        // Places above it and followed ones stay put; one in common still counts once two run out.
-        let (twice, again) = FollowSuggestions.pull(once, after: id("Brew Near"), follows: [id("Local Blend"), id("Brew Near"), id("Brew Two")])
-        XCTAssertEqual(again, [id("Bakery Two")], "Brew Two is followed and Brew Five in sight: they stay")
-        XCTAssertEqual(Array(names(twice).prefix(19)), Array(names(once).prefix(19)))
+        // A followed one and one in sight stay put; one in common still counts.
+        let (twice, again) = FollowSuggestions.pull(grid, after: id("Flour"), follows: [id("Flour"), id("Brew Six")])
+        XCTAssertEqual(again, [id("Grill Two")], "Brew Six is followed and Bakery Two in sight: they stay")
+        XCTAssertEqual(Array(names(twice)[3...4]), ["Flour", "Grill Two"])
 
         // Nothing of its kind further down: nothing moves.
         XCTAssertTrue(FollowSuggestions.pull(grid, after: id("Vet"), follows: [id("Vet")]).moved.isEmpty)
         XCTAssertTrue(FollowSuggestions.pull(grid, after: id("SJU"), follows: [id("SJU")]).moved.isEmpty, "CSB is in sight")
     }
 
-    /// BP app backlog 63: three quick Follows, each on the tile tapped. Fails if a Follow moves a tile in sight.
-    func testThreeFollowsInARowMoveNothingInSight() {
-        let grid = pullGrid
-        var order = grid, follows = Set<FollowTarget>()
-        for spot in [0, 4, 8] {
-            let tapped = order[spot]
-            follows.insert(tapped.target)
-            let (next, moved) = FollowSuggestions.pull(order, after: tapped.target, follows: follows)
-            XCTAssertFalse(moved.isEmpty, "\(tapped.name) still pulls places like it")
+    /// BP app onboarding 79: what a follow brings stands right after the tile tapped, taken from out of sight, and
+    /// nothing at or above that tile moves. (A circle that makes room takes no tap while it slides: the grid's guard.)
+    func testThreeFollowsEachBringPlacesBesideTheTileTapped() {
+        var order = pullGrid, follows = Set<FollowTarget>()
+        for name in ["Local Blend", "Krewe", "Middy"] {
+            let i = order.firstIndex { $0.name == name }!
+            follows.insert(order[i].target)
+            let (next, moved) = FollowSuggestions.pull(order, after: order[i].target, follows: follows)
+            XCTAssertFalse(moved.isEmpty, "\(name) still brings places like it")
+            XCTAssertEqual(next.prefix(i + 1).map(\.name), order.prefix(i + 1).map(\.name), "nothing at or above \(name) moves")
+            XCTAssertEqual(next.dropFirst(i + 1).prefix(moved.count).map(\.target), moved, "they stand right after \(name)")
+            XCTAssertTrue(moved.allSatisfy { m in order.firstIndex { $0.target == m }! >= (i / 3 + 1 + FollowSuggestions.rowsInSight) * 3 },
+                          "each from out of sight, so no circle in sight vanishes to grow again")
             order = next
-            XCTAssertEqual(order.prefix(15).map(\.name), grid.prefix(15).map(\.name), "after following \(tapped.name)")
         }
-        XCTAssertEqual([0, 4, 8].map { order[$0].name }, ["Local Blend", "Brew Near", "Kay's"])
+    }
+
+    // MARK: Follow places with something to see (BP app onboarding 79)
+
+    private func pictured(_ id: String, _ name: String, _ type: String, entry: String? = nil) -> POI {
+        POI(id: id, placeId: nil, name: name, lat: 0, lon: 0, family: .business, primaryType: type, types: [],
+            address: nil, logoUrl: "https://x.co/\(id).png", entryId: entry)
+    }
+
+    /// A circle needs a picture and an Event or News in the app, coming or past; the search box still finds the rest.
+    func testOnlyAPlaceWithAPictureAndSomethingInTheAppHasACircle() {
+        let places = [pictured("p1", "Bakery", "bakery", entry: "bakery"), pictured("p2", "Quiet Shop", "gift_shop", entry: "quiet"),
+                      poi("p3", "No Face", "bar", entry: "noface"), pictured("p4", "No Entry", "cafe")]
+        let pages = [TownPageRow(id: "g1", slug: "band", name: "The Band", kind: "Organizer", sourceName: "The Band",
+                                 picture: nil, pictureKind: nil),
+                     TownPageRow(id: "g2", slug: "paper", name: "The Paper", kind: "Organizer", sourceName: "The Paper",
+                                 picture: "https://x.co/paper.png", pictureKind: "logo")]
+        let items = FollowItems(entries: ["bakery", "noface"], sources: ["The Band", "The Paper"])
+        let all = FollowSuggestions.build(places: places, schools: [], pages: pages, events: [], items: items)
+        XCTAssertEqual(FollowSuggestions.grid(all, picked: []).map(\.name), ["Bakery", "The Paper"])
+        XCTAssertEqual(FollowSuggestions.search(FollowSuggestions.ordered(all, picked: []), "no face").map(\.name), ["No Face"])
+        // The items read failed: nobody leaves for it; the ones with no picture still do, so the grid is never empty for it.
+        let unread = FollowSuggestions.build(places: places, schools: [], pages: pages, events: [])
+        XCTAssertEqual(Set(FollowSuggestions.grid(unread, picked: []).map(\.name)), ["Bakery", "Quiet Shop", "No Entry", "The Paper"])
+    }
+
+    /// Jesse, 2026-12-30: "only do logos unless the place doesnt have a logog", and "schools are not on this page".
+    func testALogoLeadsAndNoSchoolIsOnThePage() {
+        let photo = PlacePicture(url: URL(string: "https://x.co/p.webp")!, kind: .photo)
+        var krewe = pictured("p1", "Krewe", "restaurant", entry: "krewe")
+        krewe.followSpot = FollowSpot(spot: 1, photo: photo.url)
+        let all = FollowSuggestions.build(places: [krewe, poi("p2", "Ball Park", "park", entry: "park"),
+                                                   pictured("p3", "District 742", "school_district", entry: "742")],
+                                          photos: ["krewe": [photo], "park": [photo]], schools: [], pages: [], events: [])
+        XCTAssertNil(all[0].photo, "its logo, though its spot names a photo")
+        XCTAssertEqual(all[1].photo, photo.url, "no logo: its photo")
+        XCTAssertEqual(FollowSuggestions.grid(all, picked: []).map(\.name), ["Krewe", "Ball Park"])
+        XCTAssertTrue(FollowSuggestions.search(FollowSuggestions.ordered(all, picked: []), "742").isEmpty, "nor in its search")
+    }
+
+    /// Jesse, 2026-12-30: "have the college first and if they follow that then the sub actagories show".
+    func testACollegesPartsComeOutBesideItOnceItIsFollowed() {
+        let page = { (id: String, name: String, whole: String?) in
+            TownPageRow(id: id, slug: id, name: name, kind: "College", sourceName: name, picture: "https://x.co/\(id).webp",
+                        pictureKind: "photo", partOf: whole)
+        }
+        let all = FollowSuggestions.build(
+            places: [pictured("p1", "Bakery", "bakery", entry: "bakery")], schools: [],
+            pages: [page("c0", "CSB SJU", nil), page("c1", "Music", "c0"), page("c2", "Libraries", "c0"),
+                    page("c3", "Quiet Institute", "c0")],
+            events: [UpcomingTags(interests: [], source: "Music"), UpcomingTags(interests: [], source: "Music")],
+            items: FollowItems(entries: ["bakery"], sources: ["Music", "Libraries"]))
+        let college = FollowTarget(type: .page, id: "c0")
+        let grid = FollowSuggestions.grid(all, picked: [])
+        XCTAssertEqual(grid.map(\.name), ["CSB SJU", "Bakery"], "one circle for the college, which has what its parts have")
+        XCTAssertEqual(grid[0].events, 2)
+        let (next, moved) = FollowSuggestions.pull(grid, after: college, follows: [college],
+                                                   parts: FollowSuggestions.parts(of: college, in: all))
+        XCTAssertEqual(next.map(\.name), ["CSB SJU", "Music", "Libraries", "Bakery"], "every part with a circle, right beside it")
+        XCTAssertEqual(moved.count, 2)
+        XCTAssertTrue(FollowSuggestions.pull(next, after: college, follows: [college],
+                                             parts: FollowSuggestions.parts(of: college, in: all)).moved.isEmpty, "once")
+        XCTAssertEqual(FollowSuggestions.grid(all, picked: [], follows: [college]).map(\.name), ["CSB SJU", "Music", "Libraries", "Bakery"],
+                       "and they are there when the page comes back")
+        XCTAssertEqual(FollowSuggestions.search(FollowSuggestions.ordered(all, picked: []), "quiet").map(\.name), ["Quiet Institute"])
     }
 
     func testFollowsWaitOnThePhoneUntilTheFlowIsDoneAndAreTakenOnce() {
