@@ -1436,17 +1436,23 @@ def news_end(it, today):
     return None
 
 
+def news_last_day(row):
+    """Its last day, else the day it is about when that isn't before the day it went up; None with neither."""
+    if row.get("ends_on"):
+        return date.fromisoformat(row["ends_on"][:10])
+    if not row.get("starts_at"):
+        return None
+    day = local(row["starts_at"]).date()
+    return day if day >= local(row.get("published_at") or row["created_at"]).date() else None
+
+
 def news_times(row):
     """(the time a News shows, when it leaves), as the database's News card works them out (private.news_cards; the
     Town feed, Following and Liked read it). supabase/tests/news_cases.json holds the two to the same answers."""
     up = local(row.get("published_at") or row["created_at"])  # a closing that waits counts from when it goes up
     # Else from when the place posted it (town-feed 70).
     shows = min(up, local(row["posted_at"])) if row.get("posted_at") and up <= local(row["created_at"]) + timedelta(hours=1) else up
-    # Its last day, else the day it is about when that isn't before the day it went up.
-    last = date.fromisoformat(row["ends_on"][:10]) if row.get("ends_on") else None
-    if not last and row.get("starts_at"):
-        day = local(row["starts_at"]).date()
-        last = day if day >= up.date() else None
+    last = news_last_day(row)
     # Days of 24 hours, as the database adds them, across a clock change too.
     after = lambda days: (shows.astimezone(timezone.utc) + timedelta(days)).astimezone(LOCAL)
     return shows, min(after(NEWS_MOST), datetime.combine(last + timedelta(1), time(), LOCAL)) if last else after(NEWS_DAYS)

@@ -7,7 +7,7 @@ same News on its own: the lower level counts, and a must-know needs both of you.
 
 Each line of the batch is one News item as JSON: `id`, `title`, `host` (who posted it), `about` (the start of its words,
 often short), `category` (`business` a place's own news, `announcement` town news, `campus`, `school`, `road`),
-`city: true` when the City posted it, and `town` when it is Area news (below).
+`city: true` when the City posted it, `ends` its last day or the day it is about, when it has one, and `town` when it is Area news (below).
 
 ## The levels
 
@@ -20,9 +20,22 @@ often short), `category` (`business` a place's own news, `announcement` town new
   result, a team going to state), a campus talk announced, a place's new hours, a city notice for one street, a
   fundraiser's result.
 - **2: a place's own small news.** A special, a deal, a new menu item or flavour, a sale, a giveaway, a store's new
-  stock, a "come see us" post, a hiring post.
+  stock, its holiday hours or a day it is closed, a hiring post.
 - **1: routine business most people skip.** A board's minutes or agenda posted, a church's own round (this week's Mass
-  times, a ministry's meeting), staff or members-only news, a place's thank-you post with nothing new in it.
+  times, a ministry's meeting), staff or members-only news, a place's thank-you post with nothing new in it, and an
+  **ad that is true on any day** (below).
+
+## An ad that is true on any day
+
+A business telling people about something it always offers is a 1, so only its followers see it (Jesse, 2026-12-29):
+"Order ahead and skip the line", "Book our taproom for your meeting", "Your first class is free", a "come see us" post,
+a photo of something always on the menu. Ask: would this line be just as true last month and next month? If yes, it is a 1.
+
+A line with `ends` is never this. It stays a 2 or higher when something in it is new or has a day: a new item or flavour, a deal or special with a day or
+an end, a seasonal thing here for a short time, holiday hours, a closing, a sign-up that opens or ends. A line that says
+"new", "now open", "today", "this week" or "until" about the thing itself is that, but a website's standing banner
+("online ordering is now available") is not: with no day and nothing else new, it is a 1. A City's, a school's or a
+charity's notice is never an ad.
 
 ## Must-know
 
