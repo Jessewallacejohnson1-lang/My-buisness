@@ -41,8 +41,12 @@ struct FeedCommentSheet: View {
         static let photoGap: CGFloat = 8
         static let rowLeading: CGFloat = 12
         static let rowTrailing: CGFloat = 16
-        static let rowBottom: CGFloat = 16
-        static let listTop: CGFloat = 10
+        /// Half the 16 pt between two comments on each side of a row, so a held one lifts even.
+        static let rowSide: CGFloat = 8
+        static let listTop: CGFloat = 2
+        static let listBottom: CGFloat = 20
+        /// "No comments yet" and the failed note, under the list's top.
+        static let noteTop: CGFloat = 88
         static let me: CGFloat = 44
         static let field: CGFloat = 42
         static let send = CGSize(width: 50, height: 31)
@@ -96,7 +100,7 @@ struct FeedCommentSheet: View {
                         CommentListSkeleton()
                     } else if thread.failed {
                         PageNote.failed { await thread.load() }
-                            .padding(.top, 80)
+                            .padding(.top, Metric.noteTop)
                     } else if thread.comments.isEmpty {
                         empty
                     } else {
@@ -106,7 +110,7 @@ struct FeedCommentSheet: View {
                     }
                 }
                 .padding(.top, Metric.listTop)
-                .padding(.bottom, 12)
+                .padding(.bottom, Metric.listBottom)
                 .animation(reduceMotion ? nil : Motion.smooth, value: thread.comments)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -127,7 +131,7 @@ struct FeedCommentSheet: View {
                 .foregroundStyle(Hue.inkSecondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 80)
+        .padding(.top, Metric.noteTop)
         .accessibilityElement(children: .combine)
     }
 
@@ -167,7 +171,7 @@ struct FeedCommentSheet: View {
         }
         .padding(.leading, Metric.rowLeading)
         .padding(.trailing, Metric.rowTrailing)
-        .padding(.bottom, Metric.rowBottom)
+        .padding(.vertical, Metric.rowSide)
         .opacity(comment.posting ? 0.5 : 1)
         .background(Hue.surface)
         .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -377,7 +381,7 @@ struct CommentListSkeleton: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 12)
                 .padding(.trailing, 16)
-                .padding(.bottom, 16)
+                .padding(.vertical, 8)
             }
         }
         .shimmering()

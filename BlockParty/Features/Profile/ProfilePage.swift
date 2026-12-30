@@ -596,7 +596,10 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         .disabled(face.avatarUrl == nil)
         // No photo to open: the blank picture says nothing, so VoiceOver skips it, never "dimmed".
         .accessibilityHidden(face.avatarUrl == nil)
-        .matchedTransitionSource(id: "photo", in: zoom)
+        // Round as it leaves and lands: with no shape Apple's zoom takes the picture's square.
+        .matchedTransitionSource(id: "photo", in: zoom) {
+            $0.clipShape(RoundedRectangle(cornerRadius: ProfileMetric.picture / 2, style: .circular))
+        }
         .accessibilityLabel("\(face.name)'s photo")
         .accessibilityHint(face.avatarUrl == nil ? "" : "Opens it larger")
     }

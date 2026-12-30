@@ -692,7 +692,14 @@ private struct OwnPostHold<Own: View>: ViewModifier {
     @ViewBuilder let own: () -> Own
 
     func body(content: Content) -> some View {
-        if mine { content.contextMenu { own() } } else { content }
+        if mine {
+            // It lifts in its own round corners.
+            content
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
+                .contextMenu { own() }
+        } else {
+            content
+        }
     }
 }
 

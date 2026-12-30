@@ -557,6 +557,11 @@ private struct GroupCardMenu: ViewModifier {
     let takeOff: AgendaCards.TakeOff?
 
     func body(content: Content) -> some View {
+        // It lifts in its own round corners.
+        menu(content.contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)))
+    }
+
+    @ViewBuilder private func menu(_ content: some View) -> some View {
         if let group = event.group, let meeting = event.meeting {
             content.contextMenu {
                 // A working line.
