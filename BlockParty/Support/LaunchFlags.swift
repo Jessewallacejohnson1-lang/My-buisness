@@ -724,6 +724,10 @@ nonisolated enum LaunchFlags {
         /// tab, and New post's @ row lists the sample friends. Pair it with `-feed-scrolled`, since the real feed may
         /// be too short to scroll that far.
         case townSamples = "-town-samples"
+        /// `-town-first-visit` (with `-skip-onboarding`) owes Town's first-visit page as a sign-up finished on this
+        /// phone does, so it comes up over Town once the Event of the day holds still (BP app intro-sheets 02). No
+        /// Done island follows its Got it: no sign-up finished.
+        case townFirstVisit = "-town-first-visit"
         /// `-town-shootout` (with `-town-games`) puts Saint Ben's 1-1 Macalester, won 5-4 on penalty kicks, in SJU vs
         /// Gustavus's place: the line under Final on its page and in Final's place on its card, Macalester faded
         /// (game-card 15); with `-town-live` it plays the end of overtime to that final, the line and the fade coming

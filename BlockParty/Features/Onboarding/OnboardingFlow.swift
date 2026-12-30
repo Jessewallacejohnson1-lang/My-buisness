@@ -204,9 +204,16 @@ final class OnboardingStore {
     private(set) var finishedHere = false
     /// The Done island is up: from a finish here until it closes. Never saved.
     var welcoming = false
-    /// A business sign-up's Done waits for its setup to close, so the welcome drops last (BP app business-accounts 27).
-    /// Never saved.
+    /// The Done island waits, so the welcome drops last: for Town's first-visit page (BP app intro-sheets 02) and, on a
+    /// business sign-up, for its setup to close first (BP app business-accounts 27). Never saved.
     private(set) var welcomeOwed = false
+    /// A business sign-up's setup has still to close. Never saved.
+    private var setupOwed = false
+    /// Town's first-visit page has still to show, or to give up: owed by every sign-up finished here, once. Never
+    /// saved, so a relaunch before it showed goes without.
+    private(set) var firstVisitOwed = false
+    /// Town's first-visit page is next: never over the business setup.
+    var firstVisitNext: Bool { firstVisitOwed && !setupOwed }
     /// Had the app before onboarding was switched on: in without it, so nothing to stamp (24).
     private(set) var arrivedBefore = false
     /// The way the last move went, so the next question slides in from the right side.
@@ -368,6 +375,7 @@ final class OnboardingStore {
         let before = !defaults.bool(forKey: Self.finishedKey)
             && defaults.double(forKey: HelloDrop.lastSeenKey) > 0 && !LaunchFlags.has(.onboarding)
         finished = defaults.bool(forKey: Self.finishedKey) || before
+        firstVisitOwed = LaunchFlags.has(.townFirstVisit)
         firstName = defaults.string(forKey: Self.firstKey) ?? ""
         lastName = defaults.string(forKey: Self.lastKey) ?? ""
         name = defaults.string(forKey: Self.nameKey) ?? ""
@@ -780,6 +788,8 @@ final class OnboardingStore {
         if account != .logIn && account?.takesCode != true { account = nil }
         welcoming = false
         welcomeOwed = false
+        setupOwed = false
+        firstVisitOwed = false
         finished = false
         finishedHere = false
         arrivedBefore = false
@@ -845,15 +855,31 @@ final class OnboardingStore {
 
     func finish() {
         finishedHere = true
-        // A business's yes: the setup opens first, and its close plays the welcome (`setupClosed`).
-        welcomeOwed = defaults.bool(forKey: Self.setupKey)
-        welcoming = !welcomeOwed
+        // A business's yes: the setup opens first (`setupClosed`). Then Town's first-visit page, and its Got it plays
+        // the welcome (`firstVisitSeen`).
+        setupOwed = defaults.bool(forKey: Self.setupKey)
+        firstVisitOwed = true
+        welcomeOwed = true
         markFinished()
     }
 
-    /// The business setup closed, a page found, sent or not: the welcome it held back drops now.
+    /// The business setup closed, a page found, sent or not.
     func setupClosed() {
-        guard welcomeOwed else { return }
+        guard setupOwed else { return }
+        setupOwed = false
+        dropWelcome()
+    }
+
+    /// Town's first-visit page went down on Got it, or gave up (no Event of the day, Town not on screen).
+    func firstVisitSeen() {
+        guard firstVisitOwed else { return }
+        firstVisitOwed = false
+        dropWelcome()
+    }
+
+    /// The welcome drops once nothing holds it back.
+    private func dropWelcome() {
+        guard welcomeOwed, !setupOwed, !firstVisitOwed else { return }
         welcomeOwed = false
         welcoming = true
     }

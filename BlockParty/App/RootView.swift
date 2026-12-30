@@ -193,7 +193,11 @@ struct RootView: View {
                     .transition(.opacity)
             } else {
                 MainTabsView(profile: profile, waiting: $waiting, welcoming: onboarding.welcoming,
-                             welcomeOwed: onboarding.welcomeOwed, setupClosed: onboarding.setupClosed).transition(.opacity)
+                             welcomeOwed: onboarding.welcomeOwed, setupClosed: onboarding.setupClosed,
+                             firstVisit: FirstVisitAsk(owed: onboarding.firstVisitOwed, next: onboarding.firstVisitNext,
+                                                       color: onboarding.color.flatMap(OnboardingColor.init(rawValue:)),
+                                                       seen: onboarding.firstVisitSeen))
+                    .transition(.opacity)
             }
         }
         .animation(.smooth(duration: 0.35), value: flowUp)
@@ -265,14 +269,20 @@ struct MainTabsView: View {
     private let welcomeOwed: Bool
     /// The setup's cover went down.
     private let setupClosed: () -> Void
+    /// Town's first-visit page, as onboarding owes it (BP app intro-sheets 02).
+    private let firstVisit: FirstVisitAsk
+    /// What its page and the Event of the day's poster share.
+    @State private var townVisit: TownFirstVisit
     private let launch = LaunchStage.shared
 
     init(profile: ProfileModel, waiting: Binding<Opener.Waiting>, welcoming: Bool, welcomeOwed: Bool,
-         setupClosed: @escaping () -> Void) {
+         setupClosed: @escaping () -> Void, firstVisit: FirstVisitAsk) {
         _waiting = waiting
         self.welcoming = welcoming
         self.welcomeOwed = welcomeOwed
         self.setupClosed = setupClosed
+        self.firstVisit = firstVisit
+        _townVisit = State(initialValue: TownFirstVisit(watching: firstVisit.owed))
         // Town, or a DEBUG screenshot run's first tab (`Opener.launchTab`).
         _tabs = State(initialValue: TabSelection(MainTabsView.firstTab))
         let session = AppSession(profile: profile)
@@ -473,6 +483,14 @@ struct MainTabsView: View {
         .reports()
         // Send to went: "Sent" drops from the top as the share sheet goes down (backlog 48).
         .overlay(alignment: .top) { SentPill() }
+        // Town's first-visit page, over the tabs and their bar: after a business's setup, before the welcome.
+        .overlay {
+            if firstVisit.next {
+                TownFirstVisitPage(visit: townVisit, ready: { [self] in townBare }, color: firstVisit.color,
+                                   done: firstVisit.seen)
+            }
+        }
+        .environment(townVisit)
         // The iPhone Calendar follows the Going (ticket 05).
         .background { CalendarFollower(sync: calendarSync) }
         // Outside the stack, so pushed pages and sheets read the same one.
@@ -593,6 +611,12 @@ struct MainTabsView: View {
     }
 
     private var codeReady: Bool { launch.finished && !welcoming }
+
+    /// Town at its root with nothing over it, the launch over: Town's first-visit page may come up. Asked by that
+    /// page as it waits, never read in `body`, so a tab switch still redraws only the tab stack and the bar.
+    private var townBare: Bool {
+        codeReady && tab == .town && opener.path.isEmpty && session.owner.setup == nil && !Self.sheetUp
+    }
 
     private var shell: some View {
         ZStack(alignment: .bottom) {
