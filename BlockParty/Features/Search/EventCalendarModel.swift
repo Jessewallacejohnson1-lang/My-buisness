@@ -18,7 +18,12 @@ final class EventCalendarModel {
     private(set) var days: [Date: [DailyEvent]]?
     /// The reader's order for the next 14 days' day cards (BP app feed-learns 24), read with the year; nil until it
     /// lands or when it can't be read, and those days keep the calendar's order.
-    private(set) var order: CalendarOrder? { didSet { if let order { keepFits(order) } } }
+    private(set) var order: CalendarOrder? {
+        didSet {
+            if let order { keepFits(order) }
+            walkPhotos()
+        }
+    }
     /// The Events that Fit the reader (GLOSSARY), for Town's Today section: the order's, or the last session's until
     /// one lands (BP app backlog 138).
     private(set) var fits: Set<String> = []
@@ -189,8 +194,13 @@ final class EventCalendarModel {
         days = YouCalendar.byDay(ordered)
         shownDay = EventCalendar.calendar.startOfDay(for: now)
         stillOn = EventCalendar.stillOn(ordered, from: EventCalendar.month(of: now))
-        dayPhotos = EventCalendar.dayPhotos(days ?? [:], today: EventCalendar.calendar.startOfDay(for: now))
+        walkPhotos(now)
         onShow(now)
+    }
+
+    /// Each day's photo again, from a new read or a new order (the picked day wears its list's top row's photo).
+    private func walkPhotos(_ now: Date = .now) {
+        dayPhotos = EventCalendar.dayPhotos(days ?? [:], today: EventCalendar.calendar.startOfDay(for: now), order: order)
     }
 
     // MARK: Hides

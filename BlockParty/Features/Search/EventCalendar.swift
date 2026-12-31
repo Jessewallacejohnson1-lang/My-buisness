@@ -272,15 +272,16 @@ enum EventCalendar {
     static func comingUp(_ count: Int) -> String { "\(count) coming up" }
 
     /// The photo each day from `today` wears (BP app backlog 166; Jesse, 2026-12-30: "pictures show for every date"):
-    /// the day's first Event, in the calendar's order, with a photo no earlier day of that month shows, so a photo
-    /// repeats only on a day with no other (Jesse, five-tabs 15: "i dont want reapeting photos on calender unless its
-    /// our only option"). Each month walks from today and starts fresh. A day before today, or with no photo, has none.
-    static func dayPhotos(_ byDay: [Date: [DailyEvent]], today: Date) -> [Date: URL] {
+    /// the day's first Event, in its list's order (`forYou`, so the picked day wears its top row's photo), with a photo
+    /// no earlier day of that month shows, so a photo repeats only on a day with no other (Jesse, five-tabs 15: "i dont
+    /// want reapeting photos on calender unless its our only option"). Each month walks from today and starts fresh. A
+    /// day before today, or with no photo, has none.
+    static func dayPhotos(_ byDay: [Date: [DailyEvent]], today: Date, order: CalendarOrder? = nil) -> [Date: URL] {
         var shown: [Date: Set<String>] = [:]
         var photos: [Date: URL] = [:]
         for day in byDay.keys.filter({ $0 >= today }).sorted() {
             let month = self.month(of: day)
-            let own = (byDay[day] ?? []).compactMap(\.photo)
+            let own = forYou(byDay[day] ?? [], order: order, now: order?.at ?? today).compactMap(\.photo)
             guard let photo = own.first(where: { !shown[month, default: []].contains(photoKey($0)) }) ?? own.first
             else { continue }
             shown[month, default: []].insert(photoKey(photo))
@@ -290,9 +291,11 @@ enum EventCalendar {
     }
 
     /// A photo's own name, the hash our storage ends each file with, so one photo copied into an Event's folder counts
-    /// once: Mass's "events/event-cdd9893be1.webp" is the church's "photo-cdd9893be1.webp".
+    /// once: Mass's "events/event-cdd9893be1.webp" is the church's "photo-cdd9893be1.webp". A name without such a hash
+    /// (8 or more hex letters after its last "-") is its whole address, so "a/cover.webp" and "b/cover.webp" stay two.
     static func photoKey(_ url: URL) -> String {
-        url.deletingPathExtension().lastPathComponent.split(separator: "-").last.map(String.init) ?? url.absoluteString
+        let hash = url.deletingPathExtension().lastPathComponent.split(separator: "-").last.map(String.init) ?? ""
+        return hash.count >= 8 && hash.allSatisfy(\.isHexDigit) ? hash : url.absoluteString
     }
 
     /// Whether `page` is the month shown or the one before or after it: the months whose days ask for their photos

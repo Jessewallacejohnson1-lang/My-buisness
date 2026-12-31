@@ -325,6 +325,26 @@ final class EventCalendarTests: XCTestCase {
 
     /// Apple's date picker offers today to the last day of the year shown, and only the month shown and the one
     /// before or after it ask for their days' photos.
+    func testADayWearsItsListsTopPhoto() throws {
+        func event(_ id: String, _ time: String, _ photo: String) throws -> DailyEvent {
+            var item = row(id, "2026-12-31", time)
+            item.imageUrl = "https://example.com/places/st-joseph/\(photo).webp"
+            return try XCTUnwrap(YouCalendar.event(from: item))
+        }
+        let byDay = [day("2026-12-31"): [try event("mass", "8:30 AM", "church/photo-cdd9893be1"),
+                                         try event("party", "10 PM", "events/event-ab12cd34ef")]]
+        let order = CalendarOrder(ranks: ["mass": .init(points: 1, fits: false), "party": .init(points: 9, fits: true)],
+                                  at: town("2026-12-31 08:00"))
+        func name(_ order: CalendarOrder?) -> String? {
+            EventCalendar.dayPhotos(byDay, today: day("2026-12-31"), order: order)[day("2026-12-31")]?
+                .deletingPathExtension().lastPathComponent
+        }
+        XCTAssertEqual(name(nil), "photo-cdd9893be1", "no order: the calendar's first")
+        XCTAssertEqual(name(order), "event-ab12cd34ef", "the reader's order puts the party on top: its photo")
+        let a = try XCTUnwrap(URL(string: "https://x.com/a/cover.webp")), b = try XCTUnwrap(URL(string: "https://x.com/b/cover.webp"))
+        XCTAssertNotEqual(EventCalendar.photoKey(a), EventCalendar.photoKey(b), "a name with no hash is its whole address")
+    }
+
     func testThePickerRunsFromTodayToTheYearsEnd() {
         let months = EventCalendar.months(now: town("2026-12-30 12:00"))
         let range = EventCalendar.pickable(months, today: day("2026-12-30"))
