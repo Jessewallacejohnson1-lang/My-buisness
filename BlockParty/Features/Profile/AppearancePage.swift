@@ -161,7 +161,7 @@ private enum ModeMetric {
     static let barSide: CGFloat = 12
     static let barTop: CGFloat = 16
     static let barInk: Double = 0.33
-    static let systemBarInk: Double = 0.55
+    static let systemBarInk: Double = 0.62   // the mock's #888 at 60%: #B8B8B8 on the white half
     static let ring: CGFloat = 2.5
     static let ringGap: CGFloat = 2
     static let wordGap: CGFloat = 10
