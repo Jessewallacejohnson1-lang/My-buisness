@@ -48,12 +48,13 @@ enum PlaceEvents {
 
     /// The list's rows: the place's Events not over by `now`, in the calendar's order. A repeat, the same title
     /// (letter case aside) at the same start time, shows once at its next date; its dates on later days are its
-    /// `more`, one a day (profile-left 06). A second one on a day the repeat already has is a row of its own.
-    static func rows(_ events: [DailyEvent], now: Date) -> [PlaceEventRow] {
+    /// `more`, one a day (profile-left 06). A second one on a day the repeat already has is a row of its own. `byHost`,
+    /// for a list of the whole town: only one host's are a repeat, never two schools' meets of one name.
+    static func rows(_ events: [DailyEvent], now: Date, byHost: Bool = false) -> [PlaceEventRow] {
         var rows: [PlaceEventRow] = []
         var index: [String: Int] = [:]
         for event in events where !event.isOver(now) {
-            let key = repeatKey(event)
+            let key = repeatKey(event) + (byHost ? "|" + event.item.hostName : "")
             let day = calendar.startOfDay(for: event.starts)
             if let at = index[key], calendar.startOfDay(for: (rows[at].more.last ?? rows[at].event).starts) < day {
                 rows[at].more.append(event)
@@ -125,8 +126,8 @@ enum PlaceEvents {
     }
 }
 
-/// Where "+24 more dates" sits in its row, so its own button can be laid over that spot.
-private struct MoreSpot: PreferenceKey {
+/// Where "+24 more dates" sits in its card, so its own button can be laid over that spot.
+struct MoreSpot: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
@@ -143,6 +144,8 @@ struct PlaceEventRow: Identifiable {
 struct PlaceEventDay: Identifiable {
     let day: Date
     var rows: [PlaceEventRow]
+    /// Its title's place in the whole list, counting titles and rows: the Events page's cards pop up in that order.
+    var at = 0
     var id: Date { day }
 }
 
@@ -429,12 +432,20 @@ struct SeeAllButton: View {
 }
 
 /// Each day's title and its Events, the next ten and then "See all" (profile-left 05): a place's page under
-/// "Events".
+/// "Events". With `big`, Search's Events page (backlog 168): every row, those as big cards first in their day.
 struct PlaceEventList: View {
     let rows: [PlaceEventRow]
     let now: Date
+    /// The rows with a big card, by id (`EventsPage.big`); nil on a place's page.
+    var big: Set<String>? = nil
+    /// The list just took another's place: its first cards pop up (`PopIn`).
+    var popping = false
+    /// Told the Event a tap opens.
+    var onOpen: (String) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
+    @State private var width: CGFloat = 0
     @State private var all = false
     /// The repeats whose more dates are open, by row id.
     @State private var opened: Set<String> = []
@@ -443,12 +454,48 @@ struct PlaceEventList: View {
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(PlaceEvents.days(rows, now: now, limit: all ? .max : PlaceEvents.shown)) { day in
-                dayTitle(day.day, now: now)
-                    .padding(.top, Size.dayTop)
-                ForEach(day.rows) { row($0, now: now).padding(.top, Size.listRowTop) }
+            if let big {
+                let days = EventsPage.days(rows, big: big, now: now)
+                let cards = EventsPage.cards(days)
+                ForEach(days) { mixed($0, big: big, cards: cards) }
+            } else {
+                ForEach(PlaceEvents.days(rows, now: now, limit: all ? .max : PlaceEvents.shown)) { day in
+                    dayTitle(day.day, now: now)
+                        .padding(.top, Size.dayTop)
+                    ForEach(day.rows) { row($0, now: now).padding(.top, Size.listRowTop) }
+                }
+                if PlaceEvents.seeAll(rows) { SeeAllButton(all: $all) }
             }
-            if PlaceEvents.seeAll(rows) { SeeAllButton(all: $all) }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    /// The Events page's day: its title, its big cards, then its small ones.
+    /// Each card that comes on asks for the photos of the two screens below it, as the Town feed's do.
+    @ViewBuilder private func mixed(_ day: PlaceEventDay, big: Set<String>, cards: [PlaceEventRow?]) -> some View {
+        let bigs = day.rows.count { big.contains($0.id) }
+        dayTitle(day.day, now: now)
+            .modifier(PopIn(at: day.at, popping: popping))
+            .padding(.top, EventsMetric.dayTop)
+        ForEach(Array(day.rows.enumerated()), id: \.element.id) { at, item in
+            Group {
+                if at < bigs {
+                    dated(item, now: now, inset: 0, more: { BigEventCard.when($0) }) {
+                        BigEventCard(row: item, now: now) { onOpen(item.event.id) }
+                    }
+                } else {
+                    row(item, now: now)
+                }
+            }
+            .modifier(PopIn(at: day.at + 1 + at, popping: popping))
+            .onAppear {
+                let page = width + 2 * SearchMetric.side
+                FeedReadAhead.read(count: cards.count, after: day.at + 1 + at, width: width > 0 ? page : 0, scale: displayScale) {
+                    EventsPage.pictures(cards[$0], big: big, width: page)
+                }
+            }
+            .padding(.top, at < bigs ? (at == 0 ? EventsMetric.bigTop : EventsMetric.bigGap)
+                                     : (at == bigs && bigs > 0 ? EventsMetric.bigToSmall : Size.listRowTop))
         }
     }
 
@@ -467,13 +514,9 @@ struct PlaceEventList: View {
     /// month's rows do. "+24 more dates" is its own button laid over its spot in the row, never inside the row's.
     private func row(_ row: PlaceEventRow, now: Date) -> some View {
         let event = row.event
-        let isOpen = opened.contains(row.id)
         let more = PlaceEvents.moreDates(row.more.count)
         let tag = PlaceEvents.priceTag(event.item.price)
-        let toggle = {
-            Haptics.selection()
-            withAnimation(reduceMotion ? nil : Motion.bentoExpand) { opened.formSymmetricDifference([row.id]) }
-        }
+        let time = big == nil ? PlaceEvents.time(event, now: now) : EventsPage.time(event, now: now)
         let label = HStack(alignment: .top, spacing: Size.listPhotoGap) {
             EventSquare(event: event, size: Size.listPhoto, corner: Radius.button)
             VStack(alignment: .leading, spacing: 0) {
@@ -495,25 +538,41 @@ struct PlaceEventList: View {
                             .fixedSize()
                     }
                 }
-                line("clock", PlaceEvents.time(event, now: now).text)
+                line("clock", time.text)
                 if let more {
                     // Holds the button's room; the button itself is laid over it, outside the row's.
                     moreText(more)
                         .hidden()
                         .anchorPreference(key: MoreSpot.self, value: .bounds) { $0 }
+                        .padding(.top, Size.moreTop)
                 }
             }
             .padding(.top, Size.listTextTop)
         }
         .contentShape(Rectangle())
 
-        return VStack(alignment: .leading, spacing: 0) {
+        return dated(row, now: now, inset: Size.listPhoto + Size.listPhotoGap, more: moreText) {
             opener(event.item, press: .softRow()) { label }
-                // Seen on a Place page counts for its Insights (business-accounts 10).
+                // Seen on a Place page or the Events page counts for its Insights (business-accounts 10).
                 .countsSeen(event.item.id, .event)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel([event.item.title, PlaceEvents.time(event, now: now).spoken, tag, more]
+                // The town's list says where; a place's page is the place.
+                .accessibilityLabel([event.item.title, time.spoken, big == nil ? nil : event.item.whereLine, tag, more]
                     .compactMap { $0 }.joined(separator: ", "))
+        }
+    }
+
+    /// A card whose "+24 more dates", drawn by `more`, opens those dates under it, `inset` from its left.
+    private func dated(_ row: PlaceEventRow, now: Date, inset: CGFloat, more words: @escaping @MainActor (String) -> Text,
+                       @ViewBuilder card: () -> some View) -> some View {
+        let isOpen = opened.contains(row.id)
+        let more = PlaceEvents.moreDates(row.more.count)
+        let toggle = {
+            Haptics.selection()
+            withAnimation(reduceMotion ? nil : Motion.bentoExpand) { opened.formSymmetricDifference([row.id]) }
+        }
+        return VStack(alignment: .leading, spacing: 0) {
+            card()
                 .accessibilityActions {
                     if more != nil { Button(isOpen ? "Hide more dates" : "Show more dates", action: toggle) }
                 }
@@ -522,7 +581,7 @@ struct PlaceEventList: View {
                         GeometryReader { proxy in
                             let frame = proxy[spot]
                             Button(action: toggle) {
-                                moreText(more)
+                                words(more)
                                     // Its tap reaches past the line to the 44 pt minimum.
                                     .contentShape(TapArea())
                             }
@@ -538,18 +597,17 @@ struct PlaceEventList: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(row.more) { date(of: $0, now: now) }
                 }
-                .padding(.leading, Size.listPhoto + Size.listPhotoGap)
+                .padding(.leading, inset)
                 // Fades in place as the list grows under it, as the hours' week does.
                 .transition(.opacity)
             }
         }
     }
 
-    private func moreText(_ more: String) -> some View {
+    private func moreText(_ more: String) -> Text {
         Text(more)
             .font(.sansSemibold(15))
             .foregroundStyle(Hue.ink)
-            .padding(.top, Size.moreTop)
     }
 
     /// One of a repeat's more dates, "Nov 28 / Saturday" with a chevron, opening that date's Event page.
@@ -576,6 +634,7 @@ struct PlaceEventList: View {
     private func opener(_ item: FeedCardItem, press: Press, @ViewBuilder label: () -> some View) -> some View {
         NavigationLink(value: item) { label() }
             .buttonStyle(.press(press))
+            .simultaneousGesture(TapGesture().onEnded { onOpen(item.id) })
     }
 
     private func line(_ glyph: String, _ text: String) -> some View {

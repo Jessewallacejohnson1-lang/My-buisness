@@ -180,7 +180,8 @@ def judge(event, a, b, existing=(), record=None):
 
 # --- Which Events, and their pages ------------------------------------------------------------------------------
 
-SHOW = re.compile(r"\b(concerts?|plays?|musicals?|recitals?|tours?|films?|movies?|showings?|theat(er|re)|ballet|opera)\b", re.I)
+SHOW = re.compile(r"\b(concerts?|plays?|musicals?|recitals?|tours?|films?|movies?|showings?|theat(er|re)|ballet|opera"
+                  r"|(?<!\bart )(?<!\bcraft )(?<!\btrade )shows?)\b", re.I)  # an art, craft or trade show runs all day
 POSTS_READ = 5              # newest posts a paid read takes a host page
 POSTS_CAP = 0.50            # USD a paid run of each kind, the least Apify takes; alfalfa bills $0.0018 a Facebook post,
                             # topapi $0.0004 an Instagram one, nothing for a page with no new post
@@ -1167,6 +1168,9 @@ def selftest():
     site = {"https://sjprep.net/concert": "Christmas Concert, December 7 at 7:00pm", "https://legion.example/": "Bingo 6 PM, 8 PM"}
     ok(is_show(prep) and not is_show(bingo) and not is_show({"what": "Playgroup"}) and is_show({"title": "Fall Play"}),
        "a concert and a play are shows; bingo and a playgroup are not")
+    ok(all(is_show({"what": w}) for w in ("Show", "Comedy show", "Drumline show"))
+       and not any(is_show({"what": w}) for w in ("Showcase", "Art show opening", "Craft show", "Trade show")),
+       "a kind that only says show is one; an art, craft or trade show, on all day, is not")
     quote = "Christmas Concert on December 7 at 1:30pm 7:00pm."
     afternoon = {"event": "p1", "title": "Afternoon show", "day": "2026-12-07", "start": "1:30 PM", "end": "",
                  "page": post["url"], "quote": quote}

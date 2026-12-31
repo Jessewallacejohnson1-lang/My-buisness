@@ -418,6 +418,22 @@ test('sign-ups: the job marks an Event closed, sees it in the writer\'s list, an
   assert.deepEqual(await asJob('read back', 'select signups_closed_by from public.club_events where id = $1', [id]), [{ signups_closed_by: null }]);
 });
 
+// Its own host takes an Event over (write_judged.take_over): the job gives it that host's name, link and id, and the
+// paper's listing stays its mention, so the paper's next read still finds it.
+test('hosts: the job gives an Event the host whose calendar lists it', async () => {
+  const { rows: [{ id }] } = await db.query(`insert into public.club_events (status, title, event_date, all_day,
+    location, source_name, source_uid, source_url) values ('approved', 'Theology Day', $1, true, 'Emmaus Hall', 'The paper', 'p1', 'https://paper.test/e') returning id`, [day(3)]);
+  await db.query(`insert into public.event_mentions (event_id, source_name, source_url, source_uid, trust, sure)
+    values ($1, 'The paper', 'https://paper.test/e', 'p1', 'squishy', true)`, [id]);
+  await asJob('hosts: taken over', `update public.club_events set source_name = 'School of Theology', source_uid = '5007485',
+    source_url = 'https://school.test/5007485' where id = $1 and source_name = 'The paper'`, [id]);
+  const [{ l }] = await asJob('the writer\'s list', 'select public.listed_for_writer() as l');
+  const e = l.find((x) => x.id === id);
+  assert.deepEqual([e.source_name, e.source_uid, e.mentions.map((m) => m.source_uid)], ['School of Theology', '5007485', ['p1']]);
+  const { rows: [{ moved_at }] } = await db.query('select moved_at from public.club_events where id = $1', [id]);
+  assert.equal(moved_at, null, 'a new host is no move: nobody is told');
+});
+
 // The finish's team logos step (team_logos.keep, BP app game-card 17): a team's logo, saved once, and the team
 // takes it, which shows its waiting games (private.team_logo_changed, run as the job).
 test("team logos: a new team's logo and colors", async () => {

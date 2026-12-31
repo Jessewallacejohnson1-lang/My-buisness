@@ -238,6 +238,8 @@ struct PickCheck: View {
     let on: Bool
     let side: CGFloat
     let glyph: CGFloat
+    /// The 2 pt round it: white, or the ground's own colour where the check is cut out of it (a contact bubble's).
+    var ring = Color.white
 
     @State private var pop: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -245,7 +247,7 @@ struct PickCheck: View {
     var body: some View {
         ZStack {
             Circle().fill(Hue.pickCheck)
-            Circle().strokeBorder(Color.white, lineWidth: 2)
+            Circle().strokeBorder(ring, lineWidth: 2)
             Image(systemName: "checkmark")
                 .font(.glyph(glyph, weight: .bold))
                 .foregroundStyle(Color.white)

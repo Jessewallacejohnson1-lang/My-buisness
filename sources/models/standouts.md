@@ -22,9 +22,9 @@ game; any other is a plain one, and so is a game or meet whose line lacks the ma
 - A plain game or meet goes on the list only after its part of the day's community standouts, and it is
   never your first line. A Big game ranks where it belongs, first included. A part of the day with a
   game also gets a community standout whenever one is worth going to.
-- When games are all a part of the day has worth going to, list the best one and add nothing to fill the
-  part: its followers get it and everyone else gets no card there. On a day with nothing but games, a
-  plain game may be your first line.
+- When games are all a part of the day has worth going to, list the best one that has a reason (Answer,
+  below) and add nothing to fill the part: its followers get it and everyone else gets no card there. On
+  a day with nothing but games, a plain game may be your first line.
 - At most two plain games or meets a day. Never below varsity (JV, B- or C-squad, a grade's team, middle
   school).
 - Popularity counts once there is some (Going, hearts). Until then your judgment carries it; read
@@ -49,6 +49,7 @@ game; any other is a plain one, and so is a game or meet whose line lacks the ma
 One JSON line per standout, best first, nothing else. Your first line is the Town's top pick: where
 someone who told us nothing should go today. `why` is one plain sentence a neighbour would say, under
 120 characters, with no hype. A game's `why` says what makes this game the one (a rival, first place on
-the line, senior night), not that it is played.
+the line, senior night), not that it is played, who plays or where. A game whose line in today.txt gives
+no such reason is left out, even if the day then has fewer picks or none.
 
 {"id": "<the Event's id from today.txt>", "why": "<why it stands out>"}
