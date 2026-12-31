@@ -37,28 +37,11 @@ struct TodaySection: View {
             .accessibilityLabel("Today, \(Self.weekday(now)), near \(Town.townPage), see all")
             .accessibilityAddTraits(.isHeader)
             ForEach(events) { item in
-                TodayRow(item: item, now: cardNow)
+                SmallRow(item: item, now: cardNow, timeOnly: true)
                     .onScrollVisibilityChange(threshold: 0.5) { onCardOnScreen?(item.id, $0) }
             }
         }
     }
-}
-
-/// One Event under Today, its time alone: a game with both teams' logos and names, never its host's logo (Jesse,
-/// 2026-12-29: ROCORI vs St. Croix Prep showed St. John's Prep; BP app watch-every-place 83), any other the small card.
-private struct TodayRow: View {
-    let item: FeedCardItem
-    let now: Date
-
-    var body: some View {
-        if let game = item.game {
-            SmallGameCard(item: item, game: game, onShare: share, timeOnly: true)
-        } else {
-            SmallEventCard(item: item, now: now, onShare: share, timeOnly: true)
-        }
-    }
-
-    private func share() { ShareCenter.shared.present(.event(item)) }
 }
 
 /// "Today / Sunday ›" over "Near Joetown", as Luma sets its day line: Going ›'s type, Apple's SF Semibold 18, the
@@ -162,7 +145,7 @@ struct TodayPage: View {
                             .padding(.top, 72)
                     }
                     ForEach(events ?? []) { event in
-                        TodayRow(item: event.item, now: context.date)
+                        SmallRow(item: event.item, now: context.date, timeOnly: true)
                     }
                 }
                 .padding(.bottom, 96)

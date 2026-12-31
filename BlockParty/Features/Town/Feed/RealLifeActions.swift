@@ -210,7 +210,7 @@ final class RealLifeActions {
     /// isn't live: accepted showing samples (refused under `-town-refuse`, so the hold, the turn back and the shake
     /// can be recorded on the card and the pages), failing offline.
     convenience init(supabase: Supabase) {
-        let api = CommunityAPI(supabase), social = SocialAPI(supabase)
+        let api = CommunityAPI(supabase)
         // Only live needs an account: sample cards always offered Join, and the Eyes pass must not hang on the live
         // anonymous sign-in, limited per network. Waiting taps are kept only for real ones: never a sample's, and
         // never in a test run, which could otherwise send a tap left on the simulator.
@@ -219,18 +219,10 @@ final class RealLifeActions {
         self.init(signedIn: auth.isSignedIn, needsAccount: live,
                   realAccount: { auth.hasAccount }, hold: Self.hold, flip: .seconds(Self.flip),
                   keep: live && !AuthStore.isTestRun ? .standard : nil, owner: { auth.userId },
-                  setGoing: { eventID, going in
-                      if going { try await api.rsvpEvent(eventID) } else { try await api.unRsvpEvent(eventID) }
-                  },
-                  setHeart: { eventID, hearted in
-                      if hearted { try await social.likeEvent(eventID) } else { try await social.unlikeEvent(eventID) }
-                  },
-                  setNewsHeart: { newsID, hearted in
-                      if hearted { try await social.likeNews(newsID) } else { try await social.unlikeNews(newsID) }
-                  },
-                  setMember: { groupID, member in
-                      if member { try await api.joinClub(groupID) } else { try await api.leaveClub(groupID) }
-                  },
+                  setGoing: { try await api.setPresence(.going, $0, $1) },
+                  setHeart: { try await api.setPresence(.heart, $0, $1) },
+                  setNewsHeart: { try await api.setPresence(.newsHeart, $0, $1) },
+                  setMember: { try await api.setPresence(.member, $0, $1) },
                   setFollow: { try await api.followWrite($0, $1) },
                   readFollow: { try await api.followCard($0) })
     }

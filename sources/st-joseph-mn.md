@@ -10749,8 +10749,12 @@ sources:
     kind: ical
     method: fetch
     trust: official
+  - url: https://paramountarts.org/feed/
+    kind: rss
+    method: fetch
+    trust: official
 ```
-Notes: Added 2026-12-30 (Jesse: "add these three places to the app the paramount in st. cloud avon folk school and ledge aplatheater"). Downtown St. Cloud's theatre and visual arts centre, a nonprofit by its own site, 6.7 miles from St. Joseph. Its own site gives the address and phone. Its calendar feed listed 27 coming shows on 2026-12-30 (through August 2027); its news feed (`/feed/`: gallery exhibitions and community calls, about 6 a month) is not read. Its own site names Facebook and Instagram `paramountartsmn`. Watched since 2026-12-30 on Jesse's yes ("yes to all": the push, the Place, its Events pages).
+Notes: Added 2026-12-30 (Jesse: "add these three places to the app the paramount in st. cloud avon folk school and ledge aplatheater"). Downtown St. Cloud's theatre and visual arts centre, a nonprofit by its own site, 6.7 miles from St. Joseph. Its own site gives the address and phone. Its calendar feed listed 27 coming shows on 2026-12-30 (through August 2027); its news feed (`/feed/`: gallery exhibitions and community calls, about 6 a month) is read since 2026-12-31 (Jesse, told "The Paramount's news feed is not read. Tell me if you want it.": "yes"). Its own site names Facebook and Instagram `paramountartsmn`; the social watch reads its Facebook since 2026-12-30 (Jesse: one social each, the one that posts more). Watched since 2026-12-30 on Jesse's yes ("yes to all": the push, the Place, its Events pages).
 
 ## The Ledge Amphitheater
 ```yaml
