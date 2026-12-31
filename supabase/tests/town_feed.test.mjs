@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { realDatabase, migrations, people, adminClaims } from './fixture.mjs';
 import { townDay } from './town_day.mjs';
 import { CARD_KEYS } from './event_card.mjs';
+import { inYardsticks } from './yardstick.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const db = await realDatabase();
@@ -1062,13 +1063,11 @@ test('the nightly clean-up deletes only views older than 90 days (Insights reach
   assert.deepEqual(rows, [{ action: 'open', recent: false }, { action: 'view', recent: true }]);
 });
 
-// The feed's speed is measured in yardsticks: one yardstick is the time this fixed query takes on the
+// The feed's speed is measured in yardsticks: one yardstick is the time a fixed query (yardstick.mjs) takes on the
 // same machine, hashing, grouping and sorting 60,000 rows on no table. The feed reads 3.8 to 4.9
 // yardsticks (Linux cloud box, 2026-11-01, idle or at a load of 11, while its milliseconds swung from
 // 156 to 565). 10 keeps the headroom the old 100 ms budget gave the Mac's 40 ms; a feed with its
 // indexes gone reads 32.
-const YARDSTICK = `select count(*) from (select md5(g::text) h, g % 977 k from generate_series(1, 60000) g) x
-  group by k order by count(*) desc, min(h)`;
 const FEED_YARDSTICKS = 10;
 
 // A busy Town for the speed stories: about eight weeks, 200 events, 5,000 people, the reader's friends,
@@ -1164,26 +1163,14 @@ test('the feed is read in under 10 yardsticks with 5,000 people', async () => {
   await fiveThousand();
   await signIn('00000000-0000-0000-0001-000000000042');
   await feed('2026-10-08 12:00'); // warm up
-  await db.query(YARDSTICK);
   // The time is judged against a yardstick read on the same machine in the same seconds: a fixed
   // query that touches none of the feed's tables or functions, so only the machine's speed moves
   // it. A slow or busy machine slows both alike (run 41157284060 read 250.2 ms on a Swift-only
   // change; a building Mac read 489 ms at a load of 90 and 782 at 68, 2026-11-01), so a busy Mac is
   // timed too; a slower feed moves only the feed. Each pair is read back to back, and the median of
   // nine pairs is kept.
-  const pairs = [];
-  for (let i = 0; i < 9; i++) {
-    let t0 = performance.now();
-    await db.query(YARDSTICK);
-    const yard = performance.now() - t0;
-    t0 = performance.now();
-    await db.query(`select * from public.get_town_feed(('2026-10-08 12:00'::timestamp at time zone 'America/Chicago'))`);
-    pairs.push({ feed: performance.now() - t0, yard });
-  }
-  const mid = (xs) => xs.sort((a, b) => a - b)[4];
-  const ms = mid(pairs.map((p) => p.feed));
-  const yard = mid(pairs.map((p) => p.yard));
-  const ratio = mid(pairs.map((p) => p.feed / p.yard));
+  const { ms, yard, ratio } = await inYardsticks(db, () =>
+    db.query(`select * from public.get_town_feed(('2026-10-08 12:00'::timestamp at time zone 'America/Chicago'))`));
   console.log(`  get_town_feed with 5,000 people: median ${ms.toFixed(1)} ms, yardstick ${yard.toFixed(1)} ms, ` +
               `${ratio.toFixed(2)} yardsticks`);
   assert.ok(ratio < FEED_YARDSTICKS, `median ${ratio.toFixed(2)} yardsticks (${ms.toFixed(1)} ms against ` +

@@ -1,135 +1,92 @@
 // The Event calendar and who may see a school Event read each activity's kept Events (BP app docs/plans/fast-reads,
-// ticket 04): private.events_shown_to, private.calendar_games_out and private.event_care look the pairs up and no
-// longer work out, on each read, whether an Event is a followed activity's. No answer may change: each reader's seen
-// Events, kept school games and calendar points are the same as the functions they replaced (made again here from
-// their migrations, as `*_was`). Run: `npm test` in this folder.
+// ticket 04): private.events_shown_to, private.calendar_games_out and private.event_care look the pairs up and do not
+// work out, on each read, whether an Event is a followed activity's. The first story says what each reader sees, keeps
+// and is given points for; the second holds the speed. (The move itself was proved against the bodies it replaced,
+// side by side, 2026-12-30: ticket 04.) Run: `npm test` in this folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { realDatabase, people, migrations } from './fixture.mjs';
+import { realDatabase, people } from './fixture.mjs';
+import { signedIn } from './as.mjs';
 import { inYardsticks } from './yardstick.mjs';
 
 const db = await realDatabase();
+const as = signedIn(db);
 const FAN = '00000000-0000-0000-0000-0000000004a1';
-const SCHOOLS = '00000000-0000-0000-0000-0000000004a2';
+const SCHOOL = '00000000-0000-0000-0000-0000000004a2';
 const NEW = '00000000-0000-0000-0000-0000000004a3';
 const NOW = `('2026-12-05 09:00'::timestamp at time zone 'America/Chicago')`;
 
-// The replaced functions, renamed, from the migrations that last made them before this ticket.
-const read = (file, from, to) => {
-  const s = readFileSync(join(migrations, file), 'utf8');
-  const start = s.indexOf(from);
-  assert.ok(start >= 0, `${file} makes ${from}`);
-  return s.slice(start, s.indexOf(to, start) + to.length);
-};
-const was = (file, name, from, to) =>
-  db.exec(read(file, `${from} private.${name}(`, to).replace(`private.${name}(`, `private.${name}_was(`));
-await was('20261219030451_meets_every_school.sql', 'events_shown_to', 'CREATE OR REPLACE FUNCTION', '\n$function$;');
-await was('20261219030451_meets_every_school.sql', 'event_care', 'CREATE OR REPLACE FUNCTION', '\n$function$;');
-await was('20261214033356_calendar_follower_reads_less.sql', 'calendar_games_out', 'create or replace function', '\n$$;');
-await db.exec(`grant execute on function private.events_shown_to_was(uuid[], timestamptz, boolean, boolean) to anon, authenticated;
-               grant execute on function private.event_care_was(uuid[], timestamptz) to anon, authenticated;
-               grant execute on function private.calendar_games_out_was(uuid[]) to anon, authenticated`);
+// Cal High plays basketball itself; its hockey is Lakes and its soccer is Crush, each a co-op, a team of its own.
+const [BASKETBALL, HOCKEY, SOCCER] = [1, 2, 3].map((n) => `00000000-0000-0000-0000-0000000004b${n}`);
+await db.exec(`
+  insert into public.teams (id, name, short_name, local) values
+    ('cal-high', 'Cal High', 'Cal High', true), ('lakes', 'Lakes', 'Lakes', true), ('crush', 'Crush', 'Crush', true),
+    ('cal-other', 'Other', 'Other', true), ('cal-guest', 'Guest', 'Guest', true);
+  insert into public.team_activities (id, team_id, name, kind, sort, coop) values
+    ('${BASKETBALL}', 'cal-high', 'Basketball - Boys', 'sport', 1, null),
+    ('${HOCKEY}', 'cal-high', 'Hockey - Boys', 'sport', 2, 'lakes'),
+    ('${SOCCER}', 'cal-high', 'Soccer - Girls', 'sport', 3, 'crush')`);
+await people(db, FAN, SCHOOL, NEW);
+for (const who of [FAN, SCHOOL, NEW])
+  await db.query(`insert into public.town_profiles (user_id, interests, birthday) values ($1, '{watch_sports}', '1985-03-02')`, [who]);
+await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
+  select $1::uuid, 'activity', unnest($2::uuid[]) union all
+  select $3::uuid, 'team', uuid from public.teams where id = 'cal-high'`, [FAN, [BASKETBALL, HOCKEY], SCHOOL]);
 
-// Every read of the three functions, the replaced one and this one, as one reader.
-async function both(who) {
-  await db.exec('reset role');
-  if (who) await db.exec(`set role authenticated; set request.jwt.claim.sub = '${who}';
-                          set request.jwt.claims = '${JSON.stringify({ sub: who })}'`);
-  else await db.exec('set role anon');
-  const ids = 'array(select id from public.club_events)';
-  const reads = {
-    shown: (v) => `select id from private.events_shown_to${v}(${ids}, ${NOW}) id order by id`,
-    // As a Town's page and the Town feed ask: without the reach rules, without the dated ones.
-    'shown, no reach': (v) => `select id from private.events_shown_to${v}(${ids}, ${NOW}, false) id order by id`,
-    'shown, not dated': (v) => `select id from private.events_shown_to${v}(${ids}, ${NOW}, true, false) id order by id`,
-    games: (v) => `select id from private.calendar_games_out${v}(${ids}) id order by id`,
-    care: (v) => `select c.event_id, c.points, c.fits from private.event_care${v}(${ids}, ${NOW}) c order by c.event_id`,
-  };
-  const out = {};
-  for (const [name, sql] of Object.entries(reads))
-    out[name] = { now: (await db.query(sql(''))).rows, was: (await db.query(sql('_was'))).rows };
-  await db.exec('reset role; reset request.jwt.claim.sub; reset request.jwt.claims');
-  return out;
-}
-
-async function add(title, e) {
+// Each Event by a short name. "young" is middle school, which only its followers see.
+const title = {};
+async function add(name, { young = false, team_ids = null, sport = null, activity_team = null, activity_name = null, meet_teams = null }) {
   const { rows: [{ id }] } = await db.query(
     `insert into public.club_events (kind, title, event_date, start_time, status, interests_tagged_at, source_name,
                                      interests, importance, team_ids, sport, activity_team, activity_name, meet_teams)
-     values ('event', $1, '2026-12-08', '7 PM', 'approved', now(), $2, $3, 3, $4, $5, $6, $7, $8) returning id`,
-    [title, e.host, ['watch_sports', e.young ? 'middle_school' : 'high_school'], e.team_ids ?? null, e.sport ?? null,
-     e.activity_team ?? null, e.activity_name ?? null, e.meet_teams ?? null]);
-  return id;
+     values ('event', $1, '2026-12-08', '7 PM', 'approved', now(), 'Host of ' || $1, $2, 3, $3, $4, $5, $6, $7) returning id`,
+    [name, ['watch_sports', young ? 'middle_school' : 'high_school'], team_ids, sport, activity_team, activity_name, meet_teams]);
+  title[id] = name;
 }
+await add('own basketball', { team_ids: ['cal-high', 'cal-other'], sport: 'Boys Basketball' });
+await add('own volleyball', { team_ids: ['cal-high', 'cal-other'], sport: 'Volleyball' });
+await add('others basketball', { team_ids: ['cal-other', 'cal-guest'], sport: 'Boys Basketball' });
+await add('co-op hockey', { young: true, team_ids: ['lakes', 'cal-guest'], sport: 'Boys Hockey' });
+await add('co-op soccer', { young: true, team_ids: ['crush', 'cal-guest'], sport: 'Girls Soccer' });
+await add('co-op volleyball', { young: true, team_ids: ['lakes', 'cal-guest'], sport: 'Volleyball' });
+// Named only by its activity, as a school's calendar writes them (launch-ready 37); a meet, its school only among
+// the meet's (town-feed 95); and a game between two others that lists the co-op as a meet does, which no reader
+// writes today: its followers see it, and the calendar leaves it out, as it counts a game's two teams only.
+await add('hockey by name', { young: true, team_ids: ['lakes', 'cal-guest'], activity_team: 'lakes', activity_name: 'Hockey - Boys' });
+await add('hockey meet', { young: true, sport: 'Boys Hockey', meet_teams: ['lakes', 'cal-guest'] });
+await add('hockey, lists the co-op', { young: true, team_ids: ['cal-other', 'cal-guest'], sport: 'Boys Hockey', meet_teams: ['lakes'] });
 
-test("each reader's seen Events, kept school games and calendar points are the same as before", async () => {
-  await db.exec('reset role');
-  await people(db, FAN, SCHOOLS, NEW);
-  for (const who of [FAN, SCHOOLS, NEW])
-    await db.query(`insert into public.town_profiles (user_id, interests, birthday) values ($1, '{watch_sports}', '1985-03-02')`, [who]);
-
-  // The schools whose activities play as a co-op, which the migrations name but don't make.
-  await db.exec(`insert into public.teams (id, name, short_name, local)
-                 select distinct team_id, team_id, team_id, false from public.team_activities on conflict (id) do nothing`);
-  // A game for each of 90 real activities (every co-op one, then the rest by name): its team (the co-op's or its own)
-  // against another local school, high school or middle school by turns, named by its sport; every third middle
-  // school one named only by its activity, as a school's calendar writes them (launch-ready 37's Town).
-  const { rows: acts } = await db.query(
-    `select a.id, a.name, a.team_id, coalesce(a.coop, a.fielded_by, a.team_id) as side,
-            (select t.id from public.teams t where t.local and t.id <> coalesce(a.coop, a.fielded_by, a.team_id)
-             order by t.id limit 1) as other
-     from public.team_activities a order by (a.fielded_by is null and a.coop is null), a.team_id, a.name limit 90`);
-  let n = 0;
-  for (const a of acts) {
-    const young = n % 2 === 1, byName = young && n % 3 === 0;
-    await add(`${a.side} ${a.name} vs ${a.other}`, {
-      host: a.side, young, team_ids: [a.side, a.other], sport: byName ? null : a.name,
-      activity_team: byName ? a.side : null, activity_name: byName ? a.name : null });
-    n++;
-  }
-  // FAN stars 25 of them, co-ops among them; SCHOOLS follows the three whole schools with the fewest activities that
-  // play under another team's name.
-  const starred = acts.filter((_, i) => i % 3 === 0).slice(0, 25);
-  await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
-                  select $1, 'activity', id from public.team_activities where id = any($2)`, [FAN, starred.map((a) => a.id)]);
-  await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
-                  select $1, 'team', uuid from public.teams where id in (
-                    select team_id from public.team_activities where fielded_by is not null or coop is not null
-                    group by team_id order by count(*), team_id limit 3)`, [SCHOOLS]);
-
-  // A middle school meet of a starred activity: no two teams, its school only among the meet's (town-feed 95).
-  const star = starred[0];
-  const meet = await add(`${star.name} league meet`, { host: 'League', young: true, sport: star.name, meet_teams: [star.side, 'meet-guest'] });
-  // A middle school game between two other schools that lists the starred activity's school as a meet does. No
-  // reader writes a game this way today; the calendar's school games never counted a meet's teams, and still don't.
-  const others = (await db.query(`select id from public.teams where local and id <> $1 order by id limit 2`, [star.side])).rows.map((r) => r.id);
-  const odd = await add(`${others[0]} vs ${others[1]} ${star.name}`, { host: others[0], young: true, team_ids: others, sport: star.name, meet_teams: [star.side] });
-
-  const none = await both(NEW);
-  for (const [who, label] of [[FAN, 'a fan of 25 activities'], [SCHOOLS, 'a follower of three schools'],
-                              [NEW, 'a new account'], [null, 'signed out']]) {
-    const r = await both(who);
-    for (const [name, { now, was }] of Object.entries(r)) assert.deepEqual(now, was, `${label}: ${name}`);
-    assert.ok(r.games.was.length >= 20, `${label}: ${r.games.was.length} games left out`);
-    assert.equal(r.care.was.length, acts.length + 2, `${label}: points for every Event`);
-    // The story reaches the parts it guards: each follower keeps games, sees middle school Events and gets a follow's
-    // points where a new account doesn't.
-    if (who === FAN || who === SCHOOLS) {
-      const points = (x) => x.care.was.reduce((sum, c) => sum + c.points, 0);
-      assert.ok(r.games.was.length < none.games.was.length, `${label} keeps games`);
-      assert.ok(r.shown.was.length > none.shown.was.length, `${label} sees middle school Events`);
-      assert.ok(points(r) > points(none), `${label} gets a follow's points`);
-    }
-    if (who === FAN) {
-      const seen = r.shown.now.map((x) => x.id), out = r.games.now.map((x) => x.id);
-      assert.ok(seen.includes(meet) && !none.shown.now.some((x) => x.id === meet), 'the fan sees the meet of a starred activity');
-      assert.ok(seen.includes(odd), 'the game that lists the school as a meet does is the starred activity\'s');
-      assert.ok(out.includes(odd), 'and the calendar still leaves it out, as it counts a game\'s two teams only');
-    }
-  }
-});
+const all = Object.values(title).sort();
+const mine = () => `array(select id from public.club_events where id = any('{${Object.keys(title).join()}}'))`;
+const names = async (who, sql) => (await as(who, sql)).map((r) => title[r.id]).sort();
+const highSchool = ['own basketball', 'own volleyball', 'others basketball'];
+const games = all.filter((t) => !['hockey by name', 'hockey meet'].includes(t));
+const readers = {
+  'a fan of the basketball and the hockey': {
+    who: FAN, follows: ['own basketball', 'co-op hockey', 'hockey by name', 'hockey meet', 'hockey, lists the co-op'] },
+  'a follower of the whole school': {
+    who: SCHOOL, follows: ['own basketball', 'own volleyball', 'co-op hockey', 'co-op soccer', 'hockey by name', 'hockey meet',
+                           'hockey, lists the co-op'] },
+  'a new account': { who: NEW, follows: [] },
+  'signed out': { who: null, follows: [] },
+};
+for (const [reader, { who, follows }] of Object.entries(readers)) {
+  test(`${reader}: the school Events they see, the games the calendar leaves out, and the points a follow gives`, async () => {
+    const shown = (rest) => names(who, `select id from private.events_shown_to(${mine()}, ${NOW}${rest}) id`);
+    assert.deepEqual(await shown(''), all.filter((t) => highSchool.includes(t) || follows.includes(t)),
+      "high school's for everyone, middle school's for its followers");
+    // As a Town's page and the Town feed ask: without the reach rules, without the dated ones.
+    assert.deepEqual(await shown(', false'), all);
+    assert.deepEqual(await shown(', true, false'), all);
+    assert.deepEqual(await names(who, `select id from private.calendar_games_out(${mine()}) id`),
+      games.filter((t) => !follows.includes(t) || t === 'hockey, lists the co-op'));
+    const care = async (x) => Object.fromEntries((await as(x, `select event_id, points from private.event_care(${mine()}, ${NOW})`))
+      .map((r) => [title[r.event_id], r.points]));
+    const [theirs, plain] = [await care(who), await care(NEW)];
+    assert.deepEqual(Object.keys(theirs).sort(), all, 'points for every Event');
+    if (who) assert.deepEqual(all.filter((t) => theirs[t] > plain[t]), all.filter((t) => follows.includes(t)));
+  });
+}
 
 // The Town as the live database had it on 2026-12-30: about 4,000 Events, 2,300 of them games between 20 schools with
 // 27 activities each, dated from the 1st of this month so the calendar holds every one. Each game is a school game
