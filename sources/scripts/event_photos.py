@@ -178,14 +178,15 @@ def showing(db, events):
 def todo_news(db, now):
     """News never looked at, found within LOOKBACK: published ones found in a Facebook or Instagram post (the runs that
     can still be read again for free, town-feed 53), and a Newsroom's from its own story page, whose share picture is
-    the one its link shows in Messages (BP app area-news 03). An Area news waiting for its level (staging, with its
-    town) is looked at the morning it is found, so its picture is ready the day it shows; looked at once, shown or not."""
+    the one its link shows in Messages (BP app area-news 03), one on Community alone (friends 34) too. An Area news
+    waiting for its level (staging, with its town) is looked at the morning it is found, so its picture is ready the day
+    it shows; looked at once, shown or not."""
     since, cols = (now - LOOKBACK).isoformat(), "id,title,blurb,source_name,source_url,place_entry_id"
     posts = db.rest("GET", f"board_items?select={cols}"
                            f"&status=eq.published&photo_checked_at=is.null&created_at=gte.{quote(since)}"
                            f"&source_url=match.{quote('(facebook|instagram)[.]com/')}&order=created_at&limit=300")
     pages = db.rest("GET", f"board_items?select={cols}&newsroom=is.true&source_url=like.http*"
-                           f"&or=(status.eq.published,and(status.eq.staging,town.not.is.null))"
+                           f"&or=(status.in.(published,community),and(status.eq.staging,town.not.is.null))"
                            f"&photo_checked_at=is.null&created_at=gte.{quote(since)}&order=created_at&limit=300")
     # A News whose link is a site's home page (Stearns County's) has the site's share picture, never the story's.
     seen = {n["id"] for n in posts}
@@ -1199,7 +1200,7 @@ def to_judge(db, now):
                           f"{mine}&kind=in.(event,flyer)&club_events.status=eq.approved"
                           f"&club_events.or={quote(f'(event_date.gte.{today},end_at.gte.{today})')}") or []
     news = db.rest("GET", "place_photos?select=id,url,kind,source_url,board_items!inner(title,blurb,source_name,status,created_at)"
-                          f"{mine}&kind=eq.news&board_items.status=eq.published"
+                          f"{mine}&kind=eq.news&board_items.status=in.(published,community)"
                           f"&board_items.created_at=gte.{quote((now - timedelta(days=30)).isoformat())}") or []
     blocks = {}
     for r in rows:
@@ -1752,7 +1753,7 @@ def selftest():
     check(paths[0].startswith("board_items?") and "status=eq.published" in paths[0] and "photo_checked_at=is.null" in paths[0]
           and "source_url=match." in paths[0] and "created_at=gte.2026-10-31" in paths[0],
           "News asked for: published, found in a post, never looked at, within the 8 days Apify's runs can be read again")
-    check("newsroom=is.true" in paths[1] and "or=(status.eq.published,and(status.eq.staging,town.not.is.null))" in paths[1]
+    check("newsroom=is.true" in paths[1] and "or=(status.in.(published,community),and(status.eq.staging,town.not.is.null))" in paths[1]
           and "photo_checked_at=is.null" in paths[1],
           "area-news 03: a Newsroom's story page too, an Area news waiting for its level included")
     answers = iter([[{"id": "p1", "source_url": "https://www.facebook.com/cityofstjoseph/posts/1"}],

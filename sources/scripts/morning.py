@@ -460,7 +460,7 @@ def summary_lines(prep, result, written):
     added = written["added"] if answered else {"events": [i for i, g in enumerate(g for g in result["events"] if g["row"])
                                                           if not g["old"]], "news": range(len(sent["p_news"]))}
     events, news = [sent["p_events"][i] for i in added["events"]], [sent["p_news"][i] for i in added["news"]]
-    # Area news is written unseen and shown only at level 4 or 5 (importance.py says which; BP app area-news 02).
+    # Area news is written unseen; importance.py puts it in the Town feed at level 4 or 5, else on Community (BP app area-news 02, friends 34).
     area, news = [n for n in news if n.get("town")], [n for n in news if not n.get("town")]
     lines = [f"Social watch ({prep['run']}), {prep['today']}" if prep.get("run") else f"Morning watch, {prep['today']}",
              f"- Pages: {prep['fetched']} fetched, {prep['changed']} changed, {prep['to_read']} read by the cheap model"
@@ -468,7 +468,7 @@ def summary_lines(prep, result, written):
              f"- Events: {len(events)} new, {count.get('published', 0) + count.get('merged', 0) - len(events)} already listed",
              f"- News: {len(news)} new, {count.get('news', 0) + count.get('repeat', 0) - len(news) - len(area)} repeats left out"
              + (f", {count['folded']} folded into the News of the post they came in" if count.get("folded") else ""),
-             *([f"- Area news: {len(area)} stories from the outlets wait for their level (shown at 4 or 5)"] if area else []),
+             *([f"- Area news: {len(area)} stories from the outlets wait for their level (Town feed at 4 or 5, else Community)"] if area else []),
              f"- Skipped: {count.get('skipped', 0)} (past, outside the area or unreadable)"]
     away = sorted({d.removeprefix(write_judged.FROM_AWAY) for what, d in result["outcomes"]
                    if what == "skipped" and d.startswith(write_judged.FROM_AWAY)})
