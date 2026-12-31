@@ -157,6 +157,8 @@ struct EventsPageList: View {
     var body: some View {
         // A category's list is the calendar's: it doesn't wait for the Town feed.
         let loading = shown == nil && model.isLoading(.event)
+        // A failed first read gives Search no Events (`SearchPage.cards`): that isn't a town with nothing planned.
+        let failed = shown == nil && townFeed.failed && townFeed.entries == nil
         VStack(alignment: .leading, spacing: 0) {
             if let bars {
                 if !bars.isEmpty {
@@ -167,8 +169,8 @@ struct EventsPageList: View {
                 BrowseSkeleton()
                     .padding(.top, EventsMetric.barsTop)
             }
-            if loading, townFeed.failed {
-                failed
+            if failed {
+                notRead
                     .transition(.opacity)
             } else if loading {
                 EventsSkeleton()
@@ -182,6 +184,7 @@ struct EventsPageList: View {
             }
         }
         .animation(Motion.smooth, value: loading)
+        .animation(Motion.smooth, value: failed)
         .onChange(of: model.calendar.events != nil, initial: true) { _, isIn in
             guard isIn, bars == nil else { return }
             bars = BrowseByCategory.shown((model.calendar.events ?? []).filter(\.item.image.isPhoto),
@@ -197,7 +200,7 @@ struct EventsPageList: View {
             let now = DailyClock.now(context.date)
             let rows = EventsPage.rows(events(shown), now: now)
             if rows.isEmpty {
-                PageNote(title: PageNoteCopy.nothingPlanned).fillsPage()
+                fills(PageNote(title: PageNoteCopy.nothingPlanned))
             } else {
                 PlaceEventList(rows: rows, now: now, big: EventsPage.big(rows, rank: model.feedRank, now: now), popping: popping,
                                onOpen: { model.remember("e:\($0)") })
@@ -207,16 +210,22 @@ struct EventsPageList: View {
     }
 
     /// Neither read came: the page's note. With the bars there, only the list failed: its line (taste.md 2026-12-26).
-    @ViewBuilder private var failed: some View {
+    @ViewBuilder private var notRead: some View {
         if model.calendar.failed, bars == nil {
-            PageNote.failed {
+            fills(.failed {
                 await model.calendar.load()
                 await townFeed.refresh()
-            }
-            .fillsPage()
+            })
         } else {
             SectionFailedLine(side: SearchMetric.side) { await townFeed.refresh() }
                 .padding(.top, EventsMetric.dayTop)
+        }
+    }
+
+    /// The note mid-way between the field and the tab bar, `fillsPage` less the room the page keeps for both.
+    private func fills(_ note: PageNote) -> some View {
+        note.containerRelativeFrame(.vertical) { height, _ in
+            max(0, height - SearchMetric.fieldFoot - SearchMetric.tabBarClearance)
         }
     }
 
