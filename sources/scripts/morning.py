@@ -59,7 +59,8 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             step can skip it (Oct 29's run did), and Firecrawl's credits left (BP app backlog 12). One line names the
             places busy with Events in the last 60 days that have no watched page of their own, a `venue_only` entry
             aside (busy_lines; BP app watch-every-place 28). The own page of each Event showing in the
-            Town feed is read for sign-ups that filled, closed or opened again (signups.py; BP app watch-every-place 49), and
+            Town feed is read for sign-ups that filled, closed or opened again (signups.py; BP app watch-every-place 49),
+            a date its church took off its calendar this week is called off (signups.gone; BP app backlog 152), and
             each tournament's own page for its games' starts and places, and an Event for each of its sites in town
             (tournaments.py; watch-every-place 68, 74). Each final that
             differs from a school's own schedule is a line, no score changed (team_seasons.final_lines; BP app team-pages 12). On Sundays it reads each school's club
@@ -1706,6 +1707,7 @@ def finish(run, dry_run):
                        ("card tags", lambda: card_tags.keep(run, dry_run)),
                        ("event parts", lambda: event_parts.keep(run, dry_run)),
                        ("sign-ups", lambda: signups.keep(run, dry_run)),
+                       ("dates taken down", lambda: signups.gone(run, dry_run)),
                        ("tournaments", lambda: tournaments.keep(run, dry_run)),
                        ("away finals", lambda: away_finals(run, dry_run)),
                        ("league finals", lambda: league_finals(run, dry_run)),
