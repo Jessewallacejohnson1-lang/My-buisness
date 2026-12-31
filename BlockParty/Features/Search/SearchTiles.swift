@@ -326,35 +326,8 @@ private struct SearchFieldPage: View {
         case .businesses: LogoWall(items: model.row(.business), head: SearchMetric.fieldFoot, foot: foot)
         case .sports: SportsGrid()
         case .schools: SchoolsGrid()
-        case .events: KindShelves(kind: .event)
+        case .events: EventsPageList()
         case .all, .calendar: EmptyView()
-        }
-    }
-}
-
-/// A kind's rows, one per group its items name (the Events pill's), each titled, as the pill showed them in place.
-private struct KindShelves: View {
-    let kind: SearchItem.Kind
-    @Environment(SearchModel.self) private var model
-
-    var body: some View {
-        let items = model.row(kind)
-        let title = SearchPage.sectionTitle(kind)
-        let groups = items.reduce(into: [String]()) { if !$0.contains($1.group ?? title) { $0.append($1.group ?? title) } }
-        // Opened before any is read: a row's shapes, never a blank page (design.md, Loading).
-        if groups.isEmpty && model.isLoading(kind) {
-            ShelfSkeleton(kind: kind)
-                .padding(.top, SearchMetric.titleTop)
-        }
-        ForEach(groups, id: \.self) { group in
-            let shelf = items.filter { ($0.group ?? title) == group }
-            if model.isLoading(kind) {
-                ShelfTitle(title: group, shelf: nil)
-                ShelfSkeleton(kind: kind)
-            } else {
-                ShelfTitle(title: group, shelf: SearchShelf(kind: kind, title: group, items: shelf))
-                Shelf(kind: kind, items: shelf)
-            }
         }
     }
 }
