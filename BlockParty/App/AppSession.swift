@@ -204,6 +204,7 @@ final class AppSession {
             // Views made before the first quiet account go up under it; another account's never do.
             if old != nil { townFeed.accountChanged() }
             if old != nil { calendar.accountChanged() }
+            PollVotes.shared.accountChanged()
             you.accountChanged()
             groups.accountChanged()
             likes.accountChanged()

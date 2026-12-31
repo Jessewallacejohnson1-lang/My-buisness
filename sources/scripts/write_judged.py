@@ -148,6 +148,9 @@ THE RULES
     out, and their times agree (an all-day copy agrees with a timed one). A copy joins that way
     only when it matches every copy already in the Event (joins). The same day, a place both lines name and the time, with names
     sharing only a word, are named for Jesse ("kept apart", the morning report's "Maybe the same"), and both stay.
+  Its host takes it over (host_listing; Jesse, 2026-12-30): an Event listed first from someone else's list (the diocese's
+    paper) takes its host's name, link and id once that host's own calendar lists it at the host's own place. The first
+    listing stays its Mention. Never a game, whose host is a team, and never over another official listing.
   One Facebook event (one_facebook_event): the same host's same event number on the same day, at agreeing times, is one
     Event whatever its titles.
   One show (same_show, BP app loopholes 21): two runs over days that overlap, at one place, one name inside the other,
@@ -611,6 +614,36 @@ def listed_as(by_uid, games, source, uid):
     own = by_uid.get((source, uid))
     hidden = lambda g: g["old"]["status"] != "approved" or bool(g["old"].get("cancelled_at"))
     return min(games.get(uid, ()), key=lambda g: (hidden(g), g["old"]["source_name"] != source, g is not own), default=own)
+
+
+SITTING = re.compile(r"\d{4}-\d\d-\d\d/?$")  # a link's own day: ".../event/taize-prayer/2027-01-15/"
+
+
+def same_sitting(groups, source, uid, url):
+    """The listed Event a source's dated link already is, when either id is a run's. The diocese's paper gives a sitting
+    its own id while its page has others in the feed, and the page's `run:` id while it is the only one, so the same
+    listing changes ids from morning to morning, and a run is matched by its id alone. Once its host takes the Event over
+    (host_listing) the row no longer holds the other id, and the paper's copy would come back as a second card."""
+    page = SITTING.sub("", url or "")
+    if not page or page == url:
+        return None
+    return next((g for g in groups for m in g["mentions"] if (m["source_name"], m.get("source_url")) == (source, url)
+                 and f"run:{page}" in (uid, m.get("source_uid"))), None)
+
+
+def host_listing(g):
+    """The read that takes a listed Event over: its host's own calendar's, when the Event was listed first from someone
+    else's list (Jesse, 2026-12-30). The School of Theology's talk of 2027-01-15 came from the diocese's paper ten days
+    before the School's calendar; the paper has no page in the app, so the Event page showed no host. Only a calendar's
+    own id, and only at a place the host's own line names: the City's calendar listing a church's supper takes nothing."""
+    old = g["old"]
+    trust = lambda source: {m.get("trust") for m in g["mentions"] if m["source_name"] == source and m.get("sure") is not False}
+    if old["status"] != "approved" or not old.get("found", True) or old.get("cancelled_at") or trust(old["source_name"]) != {"squishy"}:
+        return None
+    return next((ev["row"] for _, ev in g["items"] if ev["row"]["source_name"] != old["source_name"]
+                 and "official" in trust(ev["row"]["source_name"]) and real_uid(ev["row"]["source_uid"])
+                 and not ev["show"] and not ev["facts"]["game"] and ev["facts"]["host"] in ev["facts"]["spots"]
+                 and same_event(g["facts"], ev["facts"])), None)
 
 
 def own_ids_differ(g, source, uid, facts):
@@ -2051,7 +2084,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
     home = town["label"]
     out = {"events": [], "news": [], "outcomes": [None] * len(items), "notes": [], "cancelled": [], "restored": [],
            "checks": [], "teams_checked": teams is not None, "ask": [], "ask_events": [], "closed": [], "opened": [],
-           "hide_news": [], "held": {},
+           "hide_news": [], "hosts": [], "held": {},
            # writer_wins needs each listed Event's About and stamps: a listed_for_writer from before it has none.
            "listed_whole": all("about_written_at" in r and "judge_was" in r for r in existing)}
     asked, asked_events, said_same = asked or {}, asked_events or {}, set()
@@ -2164,7 +2197,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             # A show open for days (read_events.show_runs) is known by its run id alone: its Event started
             # weeks ago, outside the listed days, and a day's old copy must not take it (town-feed 62).
             run = key[1].startswith("run:")
-            g = listed_as(by_uid, games, *key) or (None if run else min((g for g in groups if (joins(g, ev["facts"])
+            g = listed_as(by_uid, games, *key) or same_sitting(groups, *key, ev["row"]["source_url"]) or (None if run else min((g for g in groups if (joins(g, ev["facts"])
                                                               or one_start and one_facebook_event(g, ev["row"], ev["facts"])
                                                               or same_show(g["facts"], ev["facts"]))
                                         and not own_ids_differ(g, *key, ev["facts"])),
@@ -2335,6 +2368,8 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             if schools != sorted(old.get("meet_teams") or []):
                 g["row"] = {"source_name": old["source_name"], "source_uid": old["source_uid"]}
                 g["change"] = {"meet_teams": schools, **({"status": g["status"]} if g["status"] != old["status"] else {})}
+        if old and (theirs := host_listing(g)):
+            out["hosts"].append((old, theirs))
         for i, ev in g["items"]:
             if old:
                 detail = f"into {old['title']!r} {str(old['event_date'])[:10]} (already listed" + \
@@ -2459,6 +2494,23 @@ def hide_news(result, db=None, dry_run=False):
                                         prefer="return=minimal")
             except DbError as e:
                 said = f"[morning] News take-out failed for {n['title']}: {' '.join(str(e).split())[:200]}"
+        lines.append(said)
+    return lines
+
+
+def take_over(result, db=None, dry_run=False):
+    """Gives each Event its own host's calendar lists that host's name, link and id (plan's hosts), after apply, which
+    finds a listed row by the name and id it had. The host's next read is the row's own, and brings the rest: its place and
+    its words. One the database refuses is a line, never a reason to read the pages again: tomorrow's read tries it again."""
+    lines = []
+    for old, row in result.get("hosts", []):
+        said = f"- Its own host now: {str(old['event_date'])[:10]} {old['title']} ({row['source_name']}, was {old['source_name']})"
+        if not dry_run:
+            try:
+                (db or Supabase()).rest("PATCH", f"club_events?id=eq.{old['id']}&source_name=eq.{quote(old['source_name'])}",
+                                        {k: row[k] for k in ("source_name", "source_uid", "source_url")}, prefer="return=minimal")
+            except DbError as e:
+                said = f"[hosts] {old['title']} stays under {old['source_name']}: {' '.join(str(e).split())[:200]}"
         lines.append(said)
     return lines
 
@@ -3673,6 +3725,54 @@ def t_listed_event_fills_and_opens():
     def refuse(*a):
         raise DbError("PATCH", "club_events", 403, "permission denied")
     assert mark_signups(r, FakeDb(answers={"club_events": refuse}))[0].startswith("[morning] sign-ups mark failed"), "a line"
+
+
+def t_its_own_host_takes_it_over():
+    """The School of Theology's talk, listed first from the diocese's paper (live rows of 2026-12-30): the School's own
+    calendar takes it over, the paper's copy stays its Mention under either of its ids, and nobody else takes one."""
+    paper, page = "The Central Minnesota Catholic events", "https://thecentralminnesotacatholic.org/event/magnifica-humanitas/"
+    school = "Saint John's School of Theology"
+    talk = dict(title="Magnifica Humanitas", start="2026-11-13T09:00:00-06:00", end="2026-11-13T13:00:00-06:00",
+                town="Collegeville", area="campus", interest="faith", blurb="Noreen Herzfeld on faith and AI.")
+    theirs = item(**talk, place="Emmaus Hall, St John's Rd, Collegeville, MN, USA", source_name=school, source_uid="5007485",
+                  source_url="https://my.csbsju.edu/public/events/5007485")
+    papers = lambda uid: item(**talk, place="Emmaus Hall", source_name=paper, source_uid=uid, trust="squishy",
+                              source_url=f"{page}2026-11-13/")
+    said = lambda source, url, uid, trust, sure=True: dict(source_name=source, source_url=url, source_uid=uid, trust=trust, sure=sure)
+    first = said(paper, f"{page}2026-11-13/", "10009234-1@paper", "squishy")
+    old = dict(title="Magnifica Humanitas", event_date="2026-11-13", start_time="9 AM", end_at="2026-11-13T13:00:00-06:00",
+               location="Emmaus Hall", place_entry_id="central-minnesota-catholic-events", source_name=paper,
+               source_uid=f"run:{page}", source_url=f"{page}2026-11-13/", shows_from="2026-10-30", mentions=[first])
+    r = run([theirs], [listed(**old)])
+    assert outcome(r, 0) == "merged" and [(o["source_name"], n["source_name"]) for o, n in r["hosts"]] == [(paper, school)], r["hosts"]
+    from morning_run import FakeDb
+    db = FakeDb()
+    lines = [f"- Its own host now: 2026-11-13 Magnifica Humanitas ({school}, was {paper})"]
+    assert take_over(r, db, dry_run=True) == lines and not db.writes(), "a dry run writes nothing"
+    assert take_over(r, db) == lines, "one line for the report"
+    (method, path, body), = db.writes()
+    assert method == "PATCH" and path.startswith("club_events?id=eq.11111111") and body == {
+        "source_name": school, "source_uid": "5007485", "source_url": "https://my.csbsju.edu/public/events/5007485"}, db.writes()
+
+    def refuse(*a):
+        raise DbError("PATCH", "club_events", 409, "duplicate key")
+    assert take_over(r, FakeDb(answers={"club_events": refuse}))[0].startswith("[hosts] Magnifica Humanitas stays under"), "a line"
+    # The next mornings: the row is the School's own, and the paper's copy joins it under the id it gives that day.
+    mine = said(school, body["source_url"], "5007485", "official")
+    now = listed(**{**old, **body, "mentions": [first, mine]})
+    for uid in ("10009234-1@paper", f"run:{page}"):
+        r = run([theirs, papers(uid)], [now])
+        assert len(r["events"]) == 1 and [outcome(r, i) for i in (0, 1)] == ["merged"] * 2 and not r["hosts"], (uid, r["outcomes"])
+        assert r["events"][0]["change"]["place_entry_id"] == "sju", r["events"][0]["change"]
+    # Nobody else's listing takes one: a calendar at someone else's place, an unsure read, a Facebook event, a paper; and
+    # an Event under an official source, taken out or a neighbour's own stays as it is.
+    took = lambda read, **kw: run([read], [listed(**{**old, **kw})])["hosts"]
+    assert took(theirs), "the control"
+    assert not took(dict(theirs, source_name="City of St. Joseph")), "the City only lists it"
+    assert not took(dict(theirs, sure=False)) and not took(dict(theirs, trust="squishy"))
+    assert not took(dict(theirs, source_uid=None, source_url="https://www.facebook.com/events/1086138507163713/"))
+    assert not took(theirs, mentions=[dict(first, trust="official")]) and not took(theirs, mentions=[]), "only over a squishy listing"
+    assert not took(theirs, status="rejected") and not took(theirs, found=False) and not took(theirs, cancelled_at="2026-10-01T00:00:00Z")
 
 
 def t_left_the_catalog():
@@ -5209,7 +5309,7 @@ def t_college_page_game():
     assert rows["SJU Hockey vs Bethel"]["team_ids"] is None and "bethel" not in teams, "a page's name makes no team"
 
 
-TESTS = [t_school_only_event_goes_to_its_followers, t_a_news_still_showing_is_asked_about, t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_an_event_read_again_in_other_words, t_two_new_copies_one_read,
+TESTS = [t_its_own_host_takes_it_over, t_school_only_event_goes_to_its_followers, t_a_news_still_showing_is_asked_about, t_college_page_game, t_news_cases_are_the_databases, t_website_opens_a_page_for_people, t_price_kept_whole, t_another_hosts_facebook_event_is_asked, t_same_event_asked_only_when_it_may_be, t_post_about_a_listed_game_is_asked, t_an_event_read_again_in_other_words, t_two_new_copies_one_read,
          t_same_event_question_and_answer, t_an_event_that_is_its_hosts_news_is_asked, t_repeat_questions_saved_and_answered, t_news_repeats_an_event, t_a_title_names_its_own_day, t_facebook_event_read_again, t_made_with_other_businesses, t_a_weekly_repost_past_the_feed_is_a_repeat, t_a_repeat_is_asked_about, t_a_news_is_held_back_only_when_two_helpers_agree, t_gender_only_as_a_page_says, t_ages_only_as_a_source_says, t_read_with_no_time_keeps_the_listed_time, t_one_facebook_event_is_one, t_news_state_initials_tell_nothing, t_one_host_no_place_is_one, t_real_copies, t_one_host_two_names, t_two_hosts_one_place_inside_another, t_two_hosts_an_address_names_its_shops, t_two_hosts_copy_kept,
          t_two_hosts_maybe_the_same, t_title_names_other_host, t_two_hosts_no_place_asked, t_two_hosts_kept_apart, t_one_place_two_names, t_followers_only, t_place_entry, t_wording, t_interest_list_is_the_apps, t_event_or_news, t_official_one_mention, t_everything_kept_goes_live, t_news_repeat_left_out,
          t_one_news_one_link, t_newsroom_marked_from_the_registry, t_area_news, t_game_story_teams, t_news_same_link_this_week, t_news_says_when_it_ends, t_closings_wait, t_a_dated_news_blocks_its_repeat_until_its_day, t_one_post_is_one_news, t_news_look_back_is_the_feeds_week, t_news_shouted_or_hyphened_is_one,
@@ -5286,6 +5386,7 @@ def main():
     if args.apply:
         print(f"[judged] written: {json.dumps(apply(r))}")
         print("\n".join(mark_signups(r)) or "[judged] no sign-ups closed or opened")
+        print("\n".join(take_over(r)) or "[judged] no Event changed hosts")
 
 
 if __name__ == "__main__":
