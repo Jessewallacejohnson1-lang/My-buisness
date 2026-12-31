@@ -229,7 +229,7 @@ EXISTING (--existing): the events already in the list, from yesterday on (cancel
   `select public.listed_for_writer()` returns.
 """
 
-import argparse, json, re, secrets, sys
+import argparse, copy, json, re, secrets, sys
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
 from itertools import groupby
@@ -2110,6 +2110,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
     shown_before = [r for r in history or () if not r.get("event_date") and r.get("status") == "published" and still_told(r, today)]
     events = [r for r in history or () if r.get("event_date")] + events_read(items, town)
     made = {}  # this run's new teams, by id: their one name
+    teams = copy.copy(teams)  # a new team joins this run's names alone: a save plans twice (morning.write)
     schedules, catalogs, called_off = [], [], set()
     read_uids = {str(j.get("source_uid")) for it in items if isinstance(it, dict)
                  for j in (it, *it.get("joined", ())) if j.get("source_uid")}
@@ -4375,6 +4376,7 @@ def t_teams_from_their_names():
     assert rows["Sartell Girls Basketball vs Breck"]["team_ids"] == ["sartell", "breck"], "the next spelling finds it"
     assert rows["Sartell Girls Basketball vs Breck School"]["team_names"] == ["Sartell", "Breck"], "one name each run"
     assert sum(n.startswith("new team: 'Breck'") for n in r["notes"]) == 1, "reported once"
+    assert "breck" not in teams, "a plan leaves its caller's teams as they were, so the next plan of the same save says the same"
     assert rows["Kennedy Girls Basketball vs Willmar"]["team_ids"] == ["kennedy", "willmar"], "a school's kind folds"
     assert rows["Kennedy Girls Basketball vs North"]["team_ids"] == ["kennedy", "north-junior-high"], "its own name wins"
     assert rows["Kennedy Girls Basketball vs West"]["team_ids"] == ["kennedy", "west-junior-high"], "a direction keeps its kind"
