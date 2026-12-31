@@ -13,6 +13,8 @@ struct NewEventPage: View {
     @Bindable var model: NewEventModel
     /// Opened on its own (a Group's New event, or one shared again): its back closes, asking first.
     let root: Bool
+    /// Swipes from the edge held back while it is the root (`NewPostSheet.tries`).
+    let tries: Int
     /// A Group's Event: its pill names the Group, which hosts it, in place of Public or Friends.
     let group: TownGroup?
     /// Your Place's Event is the Town's: no Public or Friends.
@@ -68,6 +70,15 @@ struct NewEventPage: View {
             Button(NewPostCopy.discardButton, role: .destructive, action: back)
             Button(NewPostCopy.keepEditing, role: .cancel) {}
         } message: { Text(NewEventPageCopy.discardWhy) }
+        .onChange(of: tries) { close() }
+        // A Group's sheet held on a change asks on a swipe down too, as every edit sheet.
+        .background { if root { EditSheetSwipeAsk(ask: close) } }
+    }
+
+    /// The X, a swipe down on its sheet and a swipe off its cover: a change asks first, and mid-share nothing.
+    private func close() {
+        guard !model.sharing else { return }
+        if model.edited { discarding = true } else { back() }
     }
 
     // MARK: Top
@@ -76,7 +87,7 @@ struct NewEventPage: View {
         HStack(spacing: 0) {
             Group {
                 if root {
-                    RoundGlyphButton(systemName: "xmark", label: "Close") { if model.edited { discarding = true } else { back() } }
+                    RoundGlyphButton(systemName: "xmark", label: "Close", action: close)
                 } else {
                     // Bare on a page with a title, in the X's 44 pt (break-it 39).
                     BackButton(action: back)
