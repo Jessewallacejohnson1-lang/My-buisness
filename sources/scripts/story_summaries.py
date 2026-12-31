@@ -35,9 +35,12 @@ LOOKBACK = 8     # days, as the photo step's: a morning that failed is made up t
 BATCH = 8        # stories to a helper
 PAGE_MOST = 8000  # characters of a page: the longest of 24 stories read 8,966, its foot being other stories' links
 SHORTEST, LONGEST = 40, 600
-COPIED = 10      # this many words in a row as the page has them is the page's sentence, not ours
+COPIED = 10      # this many words in a row as the page has them is the page's sentence, not ours,
+PLAIN = 6        # when this many of them are no name or number: "May 28 against the Bismarck Larks at Joe Faber Field" isn't
 SOCIAL = re.compile(r"//([\w-]+\.)*(facebook|instagram|youtube)\.com/", re.I)
-SAID = {w: str(i) for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+SAID = {w: i for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+                                   "sixteen seventeen eighteen nineteen".split(), 1)} \
+    | {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
 
 
 def due(db, days=LOOKBACK, now=None):
@@ -90,19 +93,29 @@ def words(text):
     return re.findall(r"[a-z0-9]+", str(text).lower().replace("’", "").replace("'", ""))
 
 
+def figure(digits):
+    return digits.lstrip("0") or "0"
+
+
+def numbers(tokens):
+    """Every number a text gives, in figures: "1st" is 1, "sixteen" 16, "twenty-nine" 29."""
+    has = {figure(n) for w in tokens for n in re.findall(r"\d+", w)} | {str(SAID[w]) for w in tokens if w in SAID}
+    return has | {str(SAID[a] + SAID[b]) for a, b in zip(tokens, tokens[1:]) if SAID.get(a, 0) >= 20 and 0 < SAID.get(b, 0) < 10}
+
+
 def wrong(summary, story):
     """Why a summary can't go to the second helper, or None: its length, a number its story doesn't have, or the page's
     own sentence."""
     if not SHORTEST <= len(summary) <= LONGEST:
         return f"{len(summary)} characters"
     known = words(" ".join((story["page"], story["headline"], story["line"])))
-    has = {SAID.get(w, w.lstrip("0") or "0") for w in known for w in (w, *re.findall(r"\d+", w))}
-    said = words(summary)
-    if new := [n for w in said for n in re.findall(r"\d+", w) if (n.lstrip("0") or "0") not in has]:
+    has, said = numbers(known), words(summary)
+    if new := [n for w in said for n in re.findall(r"\d+", w) if figure(n) not in has]:
         return f"{', '.join(new)} isn't on its page"
     page = " " + " ".join(known) + " "
+    plain = [w[0].islower() for w in re.findall(r"[A-Za-z0-9]+", summary.replace("’", "").replace("'", ""))]
     for i in range(len(said) - COPIED + 1):
-        if f" {' '.join(said[i:i + COPIED])} " in page:
+        if sum(plain[i:i + COPIED]) >= PLAIN and f" {' '.join(said[i:i + COPIED])} " in page:
             return f"the page's own words: {' '.join(said[i:i + COPIED])}"
     return None
 
@@ -190,6 +203,11 @@ def selftest():
     ok(wrong(ours.replace("January 8", "January 9"), story) == "9 isn't on its page", "a number the page doesn't have is turned away")
     ok(wrong("Residents may place one tree beside their garbage cart by 6:00 a.m. on their pickup day at no charge.", story)
        .startswith("the page's own words: "), "the page's own sentence is turned away")
+    ok(numbers(words("Sixteen shows, twenty-nine percent, the 07th, forty and three")) == {"16", "20", "9", "29", "7", "40", "3"},
+       "a number the page spells out is there in figures")
+    ok(wrong("The St. Cloud Rox open May 28 against the Bismarck Larks at Joe Faber Field.",
+             {**story, "page": "The Rox open May 28 against the Bismarck Larks at Joe Faber Field in 2027."}) is None,
+       "names and a date in a row are nobody's sentence")
     ok(wrong("Trees.", story) == "6 characters" and wrong("a" * 601, story) == "601 characters", "too short and too long are turned away")
 
     row = lambda i, url="https://knsiradio.com/2026/12/23/tree/", **more: {"id": i, "title": story["headline"], "blurb": "One free.",

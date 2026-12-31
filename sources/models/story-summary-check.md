@@ -16,10 +16,12 @@ Read the page first, then the summary one claim at a time, and find each claim o
 3. **Fair.** Nothing left out turns it round: the condition, the deadline, the "if approved". It takes no side.
 4. **Ours.** It reads as our own sentences, with no quote and no sentence of the page lightly changed.
 5. **Kind.** No name of anyone hurt, ill, charged or grieving, nor of a child outside a team or an award.
-6. **It stands.** A neighbour who hasn't read the article understands it, and it tells them more than the headline does. Days are dates,
-   not "tomorrow".
+6. **It stands.** A neighbour who hasn't read the article understands it without the headline, and it tells them more than
+   the headline does. Days are dates, not "tomorrow".
+7. **Nothing useful lost.** It takes the place of `line`: a time, a price or a thing to do that `line` gives and the page
+   states is in it.
 
-One that fails any of the six is a no: say which claim, in a few words. Wording you would only have put another way is no
+One that fails any of the seven is a no: say which claim, in a few words. Wording you would only have put another way is no
 reason for a no.
 
 Answer with one JSON line per story, in the order given, and nothing else:
