@@ -106,9 +106,10 @@ THE RULES
     skill's rules before anything else, so a card reads the same whichever source found it.
   Event or News: an Event becomes a found event in public.club_events; News goes to
     public.board_items, the town board's store, with a publish time.
-  Goes live: every kept item is published (events `approved`, news `published`), official or
-    secondhand, on its first mention (Jesse, 2026-10-26: "only hold back if its the exact same").
-    Nothing waits for review; the only thing kept out is a repeat.
+  Goes live: every kept item is written on its first mention, official or secondhand (Jesse, 2026-10-26: "only hold
+    back if its the exact same"); the only thing kept out is a repeat. News is `published`. A new Event is `pending` with
+    no `review_reason`: it waits for its check, and event_check.py puts it live when two helpers agree (Jesse,
+    2026-12-31, BP app watch-every-place 92: "a thorough check before they are posted").
   News repeats, decided here before anything is sent (BP app codebase-health-2 04): one News is one
     link (smooth-mornings 05). News from the same source with the same link of its own (a post's
     address, a feed item's link; own_link) as a published News of the last 7 days is a repeat
@@ -181,8 +182,8 @@ THE RULES
     school's copy updates the listed Event, which keeps its own key and takes the newest read's place and time; of two
     copies already listed, the one showing (listed_as; BP app come-back 07). Its About: the newest when the host's own words changed (source_words; Jesse, 2026-11-14:
     "whichever is the newest"), else a longer one fills a thin one, never one the describe step or the cleaning
-    wrote (writer_wins); a new cover gets the photo picker's look again (event_photos.py). Status only ever goes
-    pending -> approved on a found event the writer left pending; an admin's approve or
+    wrote (writer_wins); a new cover gets the photo picker's look again (event_photos.py). A re-read never
+    puts a waiting Event live, only its check does; an admin's approve or
     decline stands, except a decline for a misread (any review_reason but not_event): when
     the source changes its title, date, time or place, it goes back to pending for another
     look, the same rule as read_events (Jesse, 2026-10-14). A game's title counts only when its teams changed
@@ -441,7 +442,8 @@ def its_nights(show, groups):
     nights = [g for g in groups for f in [g["facts"]] if f["at"] and not f["game"] and show["day"] <= f["day"] < show["last"]
               and f["title"] == show["title"] and f["poster"] == show["poster"] and same_place(f["place"], show["place"])
               and f["followers"] == show["followers"]
-              and (g["old"]["status"] == "approved" and not g["old"].get("cancelled_at") and g["old"].get("found", True) if g["old"] else g["items"])]
+              and ((g["old"]["status"] == "approved" or waits(g["old"])) and not g["old"].get("cancelled_at") and g["old"].get("found", True)
+                   if g["old"] else g["items"])]
     whole = len({g["facts"]["day"] for g in nights}) == (show["last"] - show["day"]).days  # `last` of a read is the midnight after
     return sorted(nights, key=lambda g: g["facts"]["day"]) if whole else []
 
@@ -631,6 +633,11 @@ def same_sitting(groups, source, uid, url):
                  and f"run:{page}" in (uid, m.get("source_uid"))), None)
 
 
+def waits(row):
+    """A found Event waiting for its check (event_check.py): not shown yet, and nobody's decline."""
+    return row.get("status") == "pending" and row.get("review_reason") is None
+
+
 def host_listing(g):
     """The read that takes a listed Event over: its host's own calendar's, when the Event was listed first from someone
     else's list (Jesse, 2026-12-30). The School of Theology's talk of 2027-01-15 came from the diocese's paper ten days
@@ -638,7 +645,8 @@ def host_listing(g):
     own id, and only at a place the host's own line names: the City's calendar listing a church's supper takes nothing."""
     old = g["old"]
     trust = lambda source: {m.get("trust") for m in g["mentions"] if m["source_name"] == source and m.get("sure") is not False}
-    if old["status"] != "approved" or not old.get("found", True) or old.get("cancelled_at") or trust(old["source_name"]) != {"squishy"}:
+    if not (old["status"] == "approved" or waits(old)) or not old.get("found", True) or old.get("cancelled_at") \
+            or trust(old["source_name"]) != {"squishy"}:
         return None
     return next((ev["row"] for _, ev in g["items"] if ev["row"]["source_name"] != old["source_name"]
                  and "official" in trust(ev["row"]["source_name"]) and real_uid(ev["row"]["source_uid"])
@@ -2289,10 +2297,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                 # its own source and title (Jesse, 2026-10-27: "always be looking for updates").
                 primary = next(((i, ev) for i, ev in g["items"] if ev["facts"]["at"] and not ev["show"]), None)
                 filled = primary is not None
-            g["status"] = old["status"]
-            # Every kept item goes live; only a repeat stays out (Jesse, 2026-10-26).
-            if old["status"] == "pending" and old.get("review_reason") is None and old.get("found", True):
-                g["status"] = "approved"
+            g["status"] = old["status"]  # one waiting for its check still waits (event_check.py)
         else:
             # The copy kept (smooth-mornings 08): a game (a post about it is its Mention: watch-every-place 56), official,
             # then the place's own host's, then a timed one, then one with a place; the rest are its Mentions, and a
@@ -2303,7 +2308,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             # Only a time from the kept copy's own day: Nov 1's all-day copy never reads "Nov 1, 4 PM".
             timed = next((ev for _, ev in g["items"]
                           if ev["facts"]["at"] and ev["facts"]["day"] == primary[1]["facts"]["day"]), None)
-            g["status"] = "approved"
+            g["status"] = "pending"  # until its check (event_check.py)
         if old and primary and not filled and old["status"] != "rejected" and back_home(g["facts"], old, primary[1]):
             # Not a move: the calendar's own place, which every listing on it has.
             out["notes"].append(f"kept at {old['location']!r}: {old['title']!r} on {str(old['event_date'])[:10]} now reads as "
@@ -2318,7 +2323,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                                              f"a place its own words don't name; it stays at {old['location']}.", to))
             primary[1]["row"].update(location=old["location"], place_entry_id=g["facts"]["entry"])
         if primary:
-            row = dict(primary[1]["row"], status="approved")
+            row = dict(primary[1]["row"], status="pending")
             # Everyone's when any mention this morning is (a school's own page and Bound's followers-only copy).
             row["followers_only"] = all(ev["row"]["followers_only"] for _, ev in g["items"])
             # A meet's schools from every mention (town-feed 95); writer_wins keeps the listed ones too.
@@ -2925,27 +2930,29 @@ def t_event_or_news():
 def t_official_one_mention():
     r = run([item()])
     g = r["events"][0]
-    assert g["status"] == "approved" and len(g["mentions"]) == 1, g
+    assert g["status"] == g["row"]["status"] == "pending" and len(g["mentions"]) == 1, g
     row = g["row"]
     assert (row["event_date"], row["start_time"], row["all_day"]) == ("2026-10-24", "4 PM", False), row
     assert row["end_at"] == "2026-10-24T18:30:00-05:00" and row["source_uid"].startswith("page:2026-10-24"), row
 
 
 def t_everything_kept_goes_live():
-    """Jesse, 2026-10-26: "only hold back if its the exact same". Secondhand or unsure, it publishes."""
+    """Jesse, 2026-10-26: "only hold back if its the exact same". Secondhand or unsure, it is written; an Event then
+    waits for its check, which alone puts it live (event_check.py; watch-every-place 92)."""
     one = item(source_name="Newsleaders", trust="secondhand", source_url="https://thenewsleaders.com/a")
     r = run([one, item(kind="news", title="Shop hours change", start=None, trust="secondhand", sure=False)])
-    assert r["events"][0]["status"] == "approved" and outcome(r, 0) == "published", r["outcomes"]
+    assert payloads(r)["p_events"][0]["status"] == "pending" and outcome(r, 0) == "published", r["outcomes"]
     assert r["news"][0]["status"] == "published" and outcome(r, 1) == "news", r["outcomes"]
     assert run([dict(one, trust="squishy")])["events"][0]["mentions"][0]["trust"] == "squishy"
-    # One left waiting from before goes live on its next mention.
+    # One still waiting stays so on its next mention, and its source's newer time still lands on it.
     waiting = listed(status="pending", title="Plant Bingo", event_date="2026-10-24", start_time="4 PM",
                      location="Milk & Honey Ciders", source_name="Newsleaders", source_uid="page:x",
                      mentions=[{"source_name": "Newsleaders", "source_uid": "page:x", "trust": "secondhand", "sure": True}])
     r = run([item(title="Plant Bingo night", start="2026-10-24T16:30:00-05:00")], [waiting])
     g = r["events"][0]
-    assert g["id"] == waiting["id"] and g["status"] == "approved", g
-    assert outcome(r, 0) == "merged" and "publishes" in r["outcomes"][0][1], r["outcomes"]
+    assert g["id"] == waiting["id"] and g["status"] == "pending" and payloads(r)["p_upgrades"] == [], g
+    assert outcome(r, 0) == "merged" and "stays pending" in r["outcomes"][0][1], r["outcomes"]
+    assert all("status" not in e for e in payloads(r)["p_events"]), "a re-read never sends a status"
 
 
 def t_news_repeat_left_out():
@@ -3767,7 +3774,7 @@ def t_its_own_host_takes_it_over():
     # Nobody else's listing takes one: a calendar at someone else's place, an unsure read, a Facebook event, a paper; and
     # an Event under an official source, taken out or a neighbour's own stays as it is.
     took = lambda read, **kw: run([read], [listed(**{**old, **kw})])["hosts"]
-    assert took(theirs), "the control"
+    assert took(theirs) and took(theirs, status="pending"), "the control, and one still waiting for its check"
     assert not took(dict(theirs, source_name="City of St. Joseph")), "the City only lists it"
     assert not took(dict(theirs, sure=False)) and not took(dict(theirs, trust="squishy"))
     assert not took(dict(theirs, source_uid=None, source_url="https://www.facebook.com/events/1086138507163713/"))
@@ -4750,13 +4757,13 @@ def t_one_school_meet_from_league_and_own_calendar():
     part = run([dict(meet, meet_teams=["cathedral"])], [dict(kept, meet_teams=["cathedral", "sauk-rapids-rice"])])["events"]
     assert "meet_teams" not in (payloads({"events": part, "news": []})["p_events"] or [{}])[0], "a part read drops no school"
     # The league's copy under another school, the host's, already a Mention of the row kept (the Quad at Eden
-    # Valley-Watkins, kept as Apollo's own): its schools still land; a pending row it publishes goes live with them, and
-    # nothing else is written.
+    # Valley-Watkins, kept as Apollo's own): its schools still land, on a row waiting for its check too, and nothing
+    # else is written.
     evw = dict(meet, source_name="Eden Valley-Watkins High School", activity_team="eden-valley-watkins")
     quad = dict(kept, mentions=kept["mentions"] + [{"source_name": evw["source_name"], "source_url": meet["source_url"],
                                                     "source_uid": meet["source_uid"], "trust": "official", "sure": True}])
     for status, sent in (("approved", {"meet_teams": ["cathedral", "sauk-rapids-rice"]}),
-                         ("pending", {"meet_teams": ["cathedral", "sauk-rapids-rice"], "status": "approved"})):
+                         ("pending", {"meet_teams": ["cathedral", "sauk-rapids-rice"]})):
         r = run([evw], [dict(quad, status=status)])
         assert r["outcomes"][0][0] == "merged", r["outcomes"]
         got = payloads(r)

@@ -47,10 +47,19 @@ command's output and your answer.
   call it a repeat (Two-checks; BP app area-news 07): never answer for them yourself. It makes each new Event the
   first helper calls one already listed that one's Mention.
 
-**Save.** Run `python3 sources/scripts/morning.py save`. It writes the items and lays out the
-helpers' batches in `.runs/morning/tag/` and `.runs/morning/describe/`. A `save stopped` line
+**Save.** Run `python3 sources/scripts/morning.py save`. It writes the items, each new Event hidden until it is
+checked, and lays out that check in `.runs/morning/event-check/`. A `save stopped` line
 names judged lines the writer can't use: fix each in `.runs/morning/judged.jsonl` and run save
 again. A `save refused` line ends the morning: answer with it.
+
+**Check.** No new Event is seen before two helpers call it right (BP app watch-every-place 92; Jesse, 2026-12-31: "a
+thorough check before they are posted"). For each `.runs/morning/event-check/batch-N.txt`, start two helpers on your own
+model, at most 10 running at once as above, each on its own and with the same words: "Read `sources/models/event-check.md`
+and follow it for `.runs/morning/event-check/batch-N.txt`. Answer with the JSON lines only." The first's lines go to
+`.runs/morning/event-check.jsonl`, the second's to `.runs/morning/event-check-2.jsonl`. The script settles their two answers
+(Two-checks): never answer for them yourself, and never put an Event live that waits. Then run
+`python3 sources/scripts/morning.py checked`, also when there was no batch or the check failed: it puts live what both
+called right, and lays out the helpers' batches in `.runs/morning/tag/` and `.runs/morning/describe/`.
 
 **Helpers.** First run `python3 sources/scripts/event_photos.py prepare`: it lays out each new Event's
 pictures, games aside, and each new News's own post pictures or its Newsroom story's share picture, on sheets in
@@ -195,8 +204,8 @@ dropped that a neighbour might have wanted, and why. Nothing else.
   A command the cloud moved to the background is still running: never start it again meanwhile, and never end your turn
   to wait for it. Do what doesn't need it, then run `until ! pgrep -f '^python3 sources/scripts' >/dev/null; do sleep 5; done`
   and read what it printed (Nov 24's hand run chained seven commands and outran the cloud's 10 minutes: BP app smooth-mornings 19).
-- Pages are fetched only by `morning.py`, `event_photos.py`, `team_logos.py`, `game_photos.py`, `place_logos.py`, `event_parts.py` and `signups.py` (the registry's fetcher obeys robots
+- Pages are fetched only by `morning.py`, `event_check.py`, `event_photos.py`, `team_logos.py`, `game_photos.py`, `place_logos.py`, `event_parts.py` and `signups.py` (the registry's fetcher obeys robots
   rules and Crawl-delay). WebFetch, curl and the like stay unused: some sites refuse them.
-- The database is written only by `morning.py save` and `finish` (which includes `game_photos.py keep`, `venue_spots.py keep`, `audience.py keep`, `card_tags.py keep`, `importance.py keep`, `event_parts.py keep`, `logo_check.py keep` and `place_logos.py keep`, and on Sundays its `check`), and `event_photos.py keep`, `dig-keep` and `judge-keep`. SQL by
+- The database is written only by `morning.py save` and `finish` (which includes `game_photos.py keep`, `venue_spots.py keep`, `audience.py keep`, `card_tags.py keep`, `importance.py keep`, `event_parts.py keep`, `logo_check.py keep` and `place_logos.py keep`, and on Sundays its `check`), `morning.py checked`, and `event_photos.py keep`, `dig-keep` and `judge-keep`. SQL by
   hand stays unused.
 - Nothing is committed or pushed; `.runs/` is scratch.
