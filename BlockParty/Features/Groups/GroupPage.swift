@@ -5,7 +5,8 @@
 //  2026-12-16) it is Messages' group details in Block Party's look: Apple's glass back and ••• on white; the Group's
 //  picture in an 80 pt circle over a soft wash of it, its name in Apple's bold, the town, Private and its Kinds; for those
 //  inside, the round Chat, yellow Invite and Event buttons and Details | Group chat; then grey cards for Coming up, About,
-//  Members and Join requests (Coming up first and the name's font: start-a-group 15, Jesse, 2026-12-31). The Group chat is a tab (start-a-group 14, mock 6): the head shrinks to the small
+//  Members and Join requests (Coming up first and the name's font: start-a-group 15, Jesse, 2026-12-31).
+//  The Group chat is a tab (start-a-group 14, mock 6): the head shrinks to the small
 //  picture, the name in a glass capsule and the tabs, and the thread scrolls under it; Messages keeps the full chat. Anyone outside keeps Meetup's charcoal Join group (or Ask to join) at the bottom,
 //  which joins in one tap (`RealLifeActions`).
 //
@@ -216,14 +217,14 @@ struct GroupPage: View {
         static let joinRequestsTop: CGFloat = 26
         static let bottom: CGFloat = 40
         /// The Group chat tab's small head (mock 6, from messages-4): the picture 56 pt, its top 4 pt over the circles',
-        /// the name in Dubai 18 in a 34 pt glass capsule 16 pt in, over the picture's foot by 6 pt, the tabs 14 pt
+        /// the name in Apple's Bold 17 in a 34 pt glass capsule 16 pt in, over the picture's foot by 6 pt, the tabs 14 pt
         /// under. Scrolled to its oldest, the thread's first stamp has its letters 24 pt under the tabs, as messages-4's
         /// under its capsule (71 px at 3x): about 3 pt of the stamp's line over them, then its own 22 pt and the thread's
         /// 8 pt, so the bar ends 9 pt over the tabs' foot. The wash behind it at 16%.
         static let smallPicture: CGFloat = 56
         static let smallTop: CGFloat = barTop - 4
         static let capsule: CGFloat = 34
-        static let capsuleName: CGFloat = 18
+        static let capsuleName: CGFloat = 17
         static let capsulePad: CGFloat = 16
         static let capsuleOverlap: CGFloat = 6
         static let smallTabsTop: CGFloat = 14
@@ -395,7 +396,7 @@ struct GroupPage: View {
                     pictureCircle(Metric.smallPicture)
                         .matchedGeometryEffect(id: "picture", in: heads, isSource: onChat)
                     Text(group.name)
-                        .font(.display(Metric.capsuleName))
+                        .font(.sansBold(Metric.capsuleName))
                         .foregroundStyle(Hue.ink)
                         .lineLimit(1)
                         .padding(.horizontal, Metric.capsulePad)
