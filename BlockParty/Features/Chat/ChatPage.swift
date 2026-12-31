@@ -1724,8 +1724,8 @@ private struct ChatPhotoView: View {
     }
 }
 
-/// An Event in the chat (the mock's card): its photo, what and when and where, and friends going. It opens
-/// the Event page, where Attend is (BP app event-card 07).
+/// An Event in the chat (the mock's card): its photo whole in its own shape (BP app event-photos 39), what and when and
+/// where, and friends going. It opens the Event page, where Attend is (BP app event-card 07).
 private struct ChatEventCard: View {
     let card: FeedCardItem
     @State private var pressed = false
@@ -1735,9 +1735,9 @@ private struct ChatEventCard: View {
             NavigationLink(value: card) {
                 VStack(alignment: .leading, spacing: 0) {
                     Hue.chatFill
-                        .frame(height: ChatMetric.eventPhoto)
+                        .frame(height: ChatMetric.eventPhotoHeight(card.image))
                         .overlay {
-                            PhotoOr(card.image.url, loadingFill: Hue.chatFill) {
+                            PhotoOr(card.image.url, loadingFill: Hue.chatFill, whole: 0) {
                                 // A place we have no photo of: its logo bare, as Search shows it.
                                 if let logo = card.image.logo { CastLogo(logo: logo, side: ChatMetric.eventLogo) }
                             }

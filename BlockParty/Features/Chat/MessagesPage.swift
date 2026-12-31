@@ -195,7 +195,12 @@ nonisolated enum ChatMetric {
     static let pollWrap: CGFloat = 6
     static let pollBox: CGFloat = 34
     static let pollCorner: CGFloat = 11
+    /// The Event card's picture with no photo, only a logo.
     static let eventPhoto: CGFloat = 150
+    /// Its photo's: the photo's own shape across the card, at most 4:5 tall.
+    @MainActor static func eventPhotoHeight(_ image: FeedCardImageSource) -> CGFloat {
+        image.isPhoto ? eventWidth / CGFloat(image.flyerAspect) : eventPhoto
+    }
     /// A place with no photo on the Event card: its logo bare, at Search's old row size (search-logo-size 01).
     static let eventLogo: CGFloat = 80
     static let eventInsetX: CGFloat = 12
@@ -632,7 +637,8 @@ private struct FriendToChatRow: View {
     }
 }
 
-/// An Event in a Going chat's row and bar: its photo, else its place's logo, in a rounded square.
+/// An Event in a Going chat's row and bar: its photo whole over its own blur (BP app event-photos 39), else its place's
+/// logo, in a rounded square.
 struct ChatEventFace: View {
     let card: FeedCardItem
     var size = ChatMetric.face
@@ -641,7 +647,7 @@ struct ChatEventFace: View {
         Hue.chatFill
             .frame(width: size, height: size)
             .overlay {
-                PhotoOr(card.image.url, loadingFill: Hue.chatFill) {
+                PhotoOr(card.image.url, loadingFill: Hue.chatFill, whole: 0) {
                     if let logo = card.image.logo { CastLogo(logo: logo, side: size) }
                 }
             }
