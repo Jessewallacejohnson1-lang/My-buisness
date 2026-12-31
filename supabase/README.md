@@ -117,7 +117,13 @@ when Jesse changes it.
   02). A news outlet's story about St. Joseph comes in as any News. One from another town within the town file's
   `area_miles`, or about an area that holds the Town, is written `staging` with its `board_items.town`, which no feed
   shows; the two importance helpers rate it for a St. Joseph neighbour and `sources/scripts/importance.py` publishes it at
-  level 4 or 5. A lower one stays `staging` for good. Once published it is News like any other: no section, no pin, no cap.
+  level 4 or 5. A lower one goes on Community alone (the 2026-12-31 line). Once published it is News like any other: no section, no pin, no cap.
+- 2026-12-31 — **Community shows every local news story** (Jesse: "I want it to show like all the new news stories", then "yes"; BP app friends 34, `public.get_community_stories`):
+  beside the Community stories (90 days), the Newsrooms' News, Area news at any level and school closings, each until News's
+  own day to leave, newest first. A story for Community alone is `board_items.status` `community`: every read that asks for
+  `published` (the Town feed, Following, a Newsroom's page) leaves it out, so a new read must choose. Local politics (who
+  runs, who wins, a ballot question; `politics` in `sources/models/judge.md`) is always one, St. Joseph's too. A game
+  story never is: it keeps its teams' followers, or stays `staging`.
 - 2026-12-22 — **An outlet's game story reaches its teams' followers** (Jesse: "yes" to the plan; BP app area-news 05, `board_items.team_ids`, `supabase/town_feed.sql`): the judge names a game story's teams; one with a team that has a page (`teams.local`) goes up at once, at home or in the area, and shows to those teams' and schools' followers at any level, to everyone at level 4 or 5 or when one of its teams played a Big game in the 3 days before. St. Joseph's own teams go by the same rule. A story with no such team stays under the Area bar.
 - 2026-11-29 — **News carries importance 1 to 5 too, and a real alert is must-know** (Jesse; BP app feed-learns 05): the same two
   Sonnet helpers rate it (`sources/models/news-importance.md`), the lower level wins; level 1 News reaches only its place's
