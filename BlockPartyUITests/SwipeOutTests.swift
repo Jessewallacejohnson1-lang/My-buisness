@@ -206,4 +206,22 @@ final class SwipeOutTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(name.exists, "a swipe on the first question signed out")
     }
+
+    /// Contacts' bubbles and Find your friends' picture have a drag of their own; the edge is still the step's.
+    func testPagesWithTheirOwnDragGoBack() {
+        launch("-onboarding", "-onboarding.step", "contacts", "-onboarding.finished", "NO", "-town-samples")
+        let all = app.buttons["See all contacts"].firstMatch
+        see(all, "not on Contacts")
+        sleep(3)
+        swipe(to: 0.35)
+        sleep(1)
+        XCTAssertTrue(all.isHittable, "let go before halfway, it left")
+        swipe()
+        gone(all, "the swipe didn't leave Contacts")
+        let friends = app.buttons["Not now"].firstMatch
+        see(friends, "not on Find your friends")
+        sleep(3)
+        swipe()
+        gone(friends, "the swipe didn't leave Find your friends")
+    }
 }

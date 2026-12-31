@@ -93,6 +93,13 @@ private struct EdgePan: UIViewControllerRepresentable {
                                shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
             other is UIPanGestureRecognizer && !(other is UIScreenEdgePanGestureRecognizer)
         }
+
+        /// SwiftUI's own drags are no UIKit pan, so they don't wait: they and the swipe go together. Else the first to
+        /// move stops the other, and Contacts' bubbles kept the edge to themselves.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            !(other is UIPanGestureRecognizer)
+        }
     }
 }
 
