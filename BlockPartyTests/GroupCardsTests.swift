@@ -49,6 +49,24 @@ final class GroupCardsTests: XCTestCase {
         XCTAssertEqual(GroupPage.comingUp([], now: now).count, 0)
     }
 
+    func testTheWeekDotsOnlyTheDaysWithSomethingStillToCome() {
+        let now = Town.midnight("2026-12-15")!.addingTimeInterval(20 * 3600)  // Tue 8 PM
+        let group = TownGroup(id: "g", name: "Run Club")
+        let meetings = ["2026-12-15", "2026-12-17", "2026-12-21", "2026-12-22"]
+            .map { TownGroup.Meeting(what: "Run", day: $0, time: "09:00") }
+        let plans = GroupCalendar.plans(group, meetings: meetings, events: [])
+        XCTAssertEqual(GroupPage.busy(plans, now: now).map { Town.day($0) }.sorted(), ["2026-12-17", "2026-12-21"],
+                       "this morning's is over, and the 22nd is past the week")
+        XCTAssertEqual(GroupPage.busy([], now: now), [])
+    }
+
+    func testAPullDownStretchesTheWashAndNeverMovesItOffTheTop() {
+        XCTAssertEqual(GroupPage.wash(at: -121).offset, 0, "pulled down 121 pt, it stays at the top edge")
+        XCTAssertEqual(GroupPage.wash(at: -121).stretch * GroupPage.Metric.wash, GroupPage.Metric.wash + 121, accuracy: 0.01)
+        XCTAssertEqual(GroupPage.wash(at: 50).offset, -50, "scrolled, it goes up with the page")
+        XCTAssertEqual(GroupPage.wash(at: 50).stretch, 1)
+    }
+
     func testStartedIsLeftOutWithoutCreated() {
         XCTAssertNil(GroupPage.startedLine(nil))
         XCTAssertNil(GroupPage.startedLine("not a date"))

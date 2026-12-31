@@ -111,7 +111,7 @@ survives the monochrome system, because the map is content rather than chrome.
 
 | Helper | Maps to | Use |
 |---|---|---|
-| `Font.display(_)` | **Font Dubai** `FontDubai-Black` | Titles and headers: Event, News and game card titles, the Event page's, page titles, section headers, questions, page names. Not the Town feed's small Event row (SF Medium 17, BP app town-feed 87) nor its News card (SF Semibold 17, Jesse 2026-12-14, BP app news 02). Card titles take `.lineHeight(Font.cardTitleLine)` (1.08 em); a negative `lineSpacing` does nothing |
+| `Font.display(_)` | **Font Dubai** `FontDubai-Black` | Titles and headers: Event, News and game card titles, the Event page's, page titles, section headers, questions, page names. Not the Town feed's small Event row (SF Medium 17, BP app town-feed 87) nor its News card (SF Semibold 17, Jesse 2026-12-14, BP app news 02), nor a Group page's name (SF Bold 28, Jesse 2026-12-31, BP app start-a-group 15). Card titles take `.lineHeight(Font.cardTitleLine)` (1.08 em); a negative `lineSpacing` does nothing |
 | `Font.displaySemi(_)` | **Inter Tight** `InterTight-SemiBold` | Button words (Attend, Follow, Continue) and smaller headers |
 | `Font.shareTitle(_)` / `Font.shareLine(_)` | **Google Sans** `GoogleSans-SemiBold` / `GoogleSans-Medium` | The share card's words and nothing else: Luma's card (Jesse, 2026-12-26, BP app framed-card 09) |
 | `Font.sans(_)` | system regular | Body |
