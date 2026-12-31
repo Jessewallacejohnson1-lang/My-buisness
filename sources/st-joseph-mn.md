@@ -6855,6 +6855,7 @@ category: radio
 newsroom: yes
 outlet: yes
 names_area: yes
+shows: https://www.mprnews.org/api/sitemap/year/{year}/1
 place_type: "Business"
 address: "31802 County Road 159, Collegeville, MN 56321"
 phone: "(320) 363-7702"
@@ -6866,7 +6867,7 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: Proposed on 2026-10-05 from lakesnwoods.com. Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now. 2026-12-30 (BP app area-news 13; Jesse: "yes to all"): a Place in the app at its St. John's studio, so its News show its logo and its name opens its page. About and links: two separate readers found them on mpr.org. 2026-12-30 (BP app area-news 14; Jesse: "yes that should be automated", "yes to both ship on its own"): read every morning by the judge's outlet rules, as KNSI. Its homepage feed (about 30 stories, a day and a half, the whole state, each with its full text) is the only one it has: `mprnews.org/st-cloud` is dead and its feed empty. `names_area: yes`: only the stories naming the town, CSB, SJU, the Monastery, Stearns or Benton County or an area town reach the judge (Dec 2026: about 2 or 3 of its 600 stories a month are ours). Its radio shows (`/episode/` links) aren't in the feed. Its Facebook stays as it is.
+Notes: Proposed on 2026-10-05 from lakesnwoods.com. Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now. 2026-12-30 (BP app area-news 13; Jesse: "yes to all"): a Place in the app at its St. John's studio, so its News show its logo and its name opens its page. About and links: two separate readers found them on mpr.org. 2026-12-30 (BP app area-news 14; Jesse: "yes that should be automated", "yes to both ship on its own"): read every morning by the judge's outlet rules, as KNSI. Its homepage feed (about 30 stories, a day and a half, the whole state, each with its full text) is the only one it has: `mprnews.org/st-cloud` is dead and its feed empty. `names_area: yes`: only the stories naming the town, CSB, SJU, the Monastery, Stearns or Benton County or an area town reach the judge (Dec 2026: about 2 or 3 of its 600 stories a month are ours). Its radio shows (`/episode/` links, about 5 a day) aren't in the feed, so `shows` reads them from its site map (BP app area-news 15; Jesse, 2026-12-31: "yes to both"); its robots.txt allows both. Its Facebook stays as it is.
 
 ## MinnWebb
 ```yaml
