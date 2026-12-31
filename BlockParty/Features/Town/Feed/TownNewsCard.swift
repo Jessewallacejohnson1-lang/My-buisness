@@ -272,7 +272,7 @@ struct TownNewsCard: View {
         .padding(.horizontal, NewsCardMetric.side)
         .padding(.top, NewsCardMetric.top)
         .padding(.bottom, NewsCardMetric.bottom)
-        .background(Hue.surface)
+        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
                 .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
