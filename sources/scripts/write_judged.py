@@ -1421,13 +1421,16 @@ _GOES_ON = re.compile(r"\b(?:start\w*|beg[iu]n\w*|launch\w*|after|from|since|as 
 # "New Year's classes") keeps its week, and so do hours that run longer than the day (_LONGER).
 _HOLIDAY = r"(?:thanksgiving(?:\s+day)?|(?:(?:christ|x)mas|new year['’]?s?['’]?)(?:\s+day|\s+eve(?:\s*(?:,|and|&)\s*day)?)?)(?![\w'’])"
 _IS_HOLIDAY = re.compile(r"\b" + _HOLIDAY, re.I)
-_TO_HOLIDAY = re.compile(r"\b(through|thru|(?<!days )(?<!weeks )(?:until|till))\s+(" + _HOLIDAY + r")(?!\s+(?:week|break|season))", re.I)
+_TO_HOLIDAY = re.compile(r"\b(through|thru|(?<!days )(?<!weeks )(?<!left )(?:until|till))\s+(" + _HOLIDAY + r")(?!\s+(?:week|break|season))", re.I)
 _LAST_MINUTE = re.compile(r"\blast[- ]minute (?:christ|x)mas\b", re.I)
-_HOLIDAY_HOURS = re.compile(_HOLIDAY + r"\s+hours\b|\b(?:closed|open)\s+(?:for\s+|on\s+)?" + _HOLIDAY
+_HOLIDAY_HOURS = re.compile(_HOLIDAY + r"\s+hours\b|\b(?<!to )(?:closed|open)\s+(?:for\s+|on\s+)?" + _HOLIDAY
                             + r"(?!\s+(?!(?:and|at|from|until|till|noon)\b)[a-z])", re.I)
 _LONGER = re.compile(r"\b(?:week|weekend|break|season|vacation|extended|winter|new hours|daily|every|next year|in january)\b", re.I)
 _BACK = re.compile(r"\b(?:back|normal|regular|reopen\w*|return\w*|resum\w*)\b", re.I)
 _WEEKDAY = re.compile(r"\b(mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs?|ur)?(?:day)?s?\b(?:,?\s+(\d{1,2})/(\d{1,2})\b)?", re.I)
+# A day _holiday_hours can't place ("closed 12/24", "back the 28th", "NYE", "see you after the holidays")
+_UNREAD = re.compile(r"\b\d{1,2}/\d{1,2}\b|\b\d{1,2}(?:st|nd|rd|th)\b|\bny[ed]\b", re.I)
+_SEE_YOU = re.compile(r"\b(?:see you|open again|back)\b", re.I)
 ROAD_DAYS = 2  # a road News with no day of its own: a storm's crashes are over long before a week is (BP app news 06)
 
 
@@ -1468,14 +1471,18 @@ def _holiday(name, near):
 def _holiday_hours(title, words, base):
     """[the last day] of a News whose title gives a holiday's hours: the last holiday it names, or a later day its words
     give ("Thanksgiving hours: Fri 6-2, Sun 9-2"), the day before a "back Monday". "Holiday hours" run from Thanksgiving
-    on, so only Christmas or New Year's ends them. [] for any other News."""
+    on, so only Christmas or New Year's ends them. [] for any other News, and for hours with a day it can't place."""
     named = [_holiday(m[0], base) for m in _IS_HOLIDAY.finditer(words)]
     if not named or max(named) < base or _GOES_ON.search(words) or _LONGER.search(words) or not (
             _HOLIDAY_HOURS.search(title) or ("holiday hours" in title.lower() and max(named).month != 11)):
         return []
+    if _UNREAD.search(_WEEKDAY.sub("", _A_DAY.sub("", words))):
+        return []
     last = max(named)
     days = [last]
     for clause in re.split(r";|\.\s+(?=\D)", words):
+        if (m := _SEE_YOU.search(clause)) and not (_A_DAY.search(clause, m.end()) or _WEEKDAY.search(clause, m.end())):
+            return []
         for back, part in enumerate(_BACK.split(clause, maxsplit=1)):  # 0 its hours, 1 what comes after "back"
             days += [day - timedelta(back) for m in _A_DAY.finditer(part) if (day := _nearest(_month(m[1]), int(m[2]), base))]
             for m in _WEEKDAY.finditer(part):
@@ -1508,7 +1515,8 @@ def news_end(it, today):
     words = f"{title}. {it.get('blurb') or ''}"
     base = local(it["posted"]).date() if it.get("posted") else today
     hours = _holiday_hours(title, words, base)
-    words = _TO_HOLIDAY.sub(lambda m: f"{m[1]} {_holiday(m[2], base):%b %d}", words)
+    # a holiday already past when the News was posted is a look back ("ran through Christmas Eve"), not its last day
+    words = _TO_HOLIDAY.sub(lambda m: f"{m[1]} {d:%b %d}" if (d := _holiday(m[2], base)) >= base else m[0], words)
     # "before" ends the day before; a day no month has ("through Nov 45") is none
     ends = lambda m, month, near: (day := _nearest(month, int(m[3]), near)) and day - timedelta(m[1].lower() == "before")
     last = ([ends(m, _month(m[2]), today if not m[4] else date(int(m[4]), 7, 1)) for m in _ON_A_DAY.finditer(words)]
@@ -4220,6 +4228,13 @@ def t_news_says_when_it_ends():
             ("Open for Christmas orders", "Cookie trays and quiche.", "2026-12-20"),
             ("New Christmas hours start tonight", "Open until 9.", "2026-12-20"),
             ("10 days until Christmas", "Shop local.", "2026-12-20"),
+            ("5 days left until Christmas", "Shop local.", "2026-12-20"),
+            ("Toy drive filled 300 stockings", "Neighbors gave through Christmas Eve.", "2026-12-28"),
+            ("Bakery to open New Year's Day", "Its first day downtown.", "2026-12-29"),
+            ("Closed Christmas Day", "Also closed 12/28.", "2026-12-23"),
+            ("Closed for Christmas", "Back on the 28th.", "2026-12-23"),
+            ("Christmas hours", "Closed Christmas Day, open late NYE.", "2026-12-23"),
+            ("Closed Christmas Day", "See you after the holidays!", "2026-12-23"),
             ("30% off Holiday Sale", "30% off all, online and in store, code HOHOHO, free shipping", "2026-12-18"),
             ("New gift shop opens downtown", "In time for last-minute Christmas shopping.", "2026-12-19")):
         assert ends(title, blurb, up) is None, (title, ends(title, blurb, up))
