@@ -20,21 +20,28 @@ The same read looks for a series' missed nights (BP app watch-every-place 63): a
 Ticket Tailor, its select-date page too) whose dates include one the app holds no Event for gives a `Missing date` line
 under the report's own heading. Report only; nothing is written.
 
+`gone`, its own step of `morning.py finish`, asks for the pages of one date each that Church Center gives (DATE_PAGE):
+a church that takes one date off its calendar, as in a holiday week, takes that page down (BP app backlog 152). An
+Event of the next SOON days whose every such page answers 404 or 410, twice, is called off (cancelled_at), as one its
+schedule dropped is, so it leaves the Town feed. More than half of a site's pages gone is the site changing: nothing written.
+
   python3 sources/scripts/signups.py look           every own page read, what it would do; nothing written
   python3 sources/scripts/signups.py --selftest
 """
 
-import argparse, json, re, sys, urllib.parse
-from datetime import date, datetime, timedelta
+import argparse, json, re, sys, urllib.error, urllib.parse
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402
-from event_parts import MONTHS, SOCIAL, days_in, polite  # noqa: E402
+from event_parts import MONTHS, SOCIAL, days_in, polite, raw_page  # noqa: E402
 from write_judged import same_host, words  # noqa: E402
 
 # Pages built by script, or a game's: nothing about sign-ups in what the polite fetch reads.
 SKIP = re.compile(r"(gobound\.com|mshsl\.org|churchcenter\.com)/|/public/events/|/api/", re.I)
+DATE_PAGE = re.compile(r"https?://[\w.-]+\.churchcenter\.com/calendar/event/\d+", re.I)
+SOON = timedelta(days=7)  # a date comes off its calendar only days ahead
 LINE = 160  # a longer line is prose, not a notice
 WHAT = r"(?:online\s+)?(?:pre-?)?(?:registrations?|sign[- ]?ups?|enroll?ment|ticket sales)"
 # The notice ends at its state word, a waitlist aside: "This program is filled with music" is none.
@@ -248,6 +255,54 @@ def kept_lines(run_, dry_run, read):
     return part.saved["lines"]
 
 
+def is_gone(url, read):
+    """True: the page is taken down (404 or 410). False: it is there. None: anything else says nothing."""
+    try:
+        read(url)
+        return False
+    except urllib.error.HTTPError as e:
+        return True if e.code in (404, 410) else None
+    except Exception:
+        return None
+
+
+def gone(run_, dry_run=False, read=raw_page):
+    """The report's lines: each Event called off because its host took its page down. Anything that breaks is one line."""
+    try:
+        return gone_lines(run_, dry_run, read)
+    except Exception as e:
+        return [f"[morning] dates taken down failed: {' '.join(str(e).split())[:200]}"]
+
+
+def gone_lines(run_, dry_run, read):
+    part = run_.part(f"gone-dates{'-dry-run' if dry_run else ''}.json", {"asked": {}, "lines": None})
+    if part.saved["lines"] is not None:
+        return part.saved["lines"]
+    rows = run_.db.rest("GET", "club_events?select=id,title,event_date,source_url,event_mentions(source_url)"
+                               "&status=eq.approved&kind=eq.event&cancelled_at=is.null&club_id=is.null&submitted_by=is.null"
+                               f"&event_date=gte.{run_.today}&event_date=lte.{run_.today + SOON}&order=event_date,id&limit=1000") or []
+    # An Event the host listed again under a new page has that page in its Mentions, so one page still up keeps it.
+    own = lambda r: sorted({m[0] for u in (r.get("source_url"), *(x.get("source_url") for x in r.get("event_mentions") or ()))
+                            if (m := DATE_PAGE.match(u or ""))})
+    pages, asked = {r["id"]: own(r) for r in rows}, part.saved["asked"]
+    for url in sorted({u for us in pages.values() for u in us} - set(asked)):
+        if run.late(run_.stop):
+            part.save()
+            return [f"[morning] run again: {len(asked)} pages of one date asked"]
+        asked[url] = is_gone(url, read)
+    site = lambda u: urllib.parse.urlsplit(u).netloc.lower()
+    changed = {s for s in map(site, asked) if 2 * sum(asked[u] is True for u in asked if site(u) == s) > sum(site(u) == s for u in asked)}
+    off = [r for r in rows if pages[r["id"]] and all(asked[u] and site(u) not in changed for u in pages[r["id"]])
+           and all(is_gone(u, read) for u in pages[r["id"]])]
+    if off and not dry_run:
+        run_.db.rest("PATCH", f"club_events?id=in.({','.join(r['id'] for r in off)})&cancelled_at=is.null",
+                     {"cancelled_at": datetime.now(timezone.utc).isoformat()}, prefer="return=minimal")
+    part.saved["lines"] = [line("Its host took it off its calendar, out of the Town feed", [r], "", pages[r["id"]][0]) for r in off] \
+        + [f"- {s}: more than half of its pages are gone, so the site changed; nothing called off" for s in sorted(changed)]
+    part.save()
+    return part.saved["lines"]
+
+
 def selftest():
     import tempfile
     from morning_run import Run, FakeDb
@@ -368,6 +423,41 @@ def selftest():
         got = keep(Run(Path(tmp), today, db), True, trobec.__getitem__)
         ok(got[-2:] == ["Missing dates:", "- Missing date: The Trobec’s Express, Sat Dec 26, on its page, not in the app"],
            "the morning report shows them under their own heading")
+    # BP app backlog 152: New Year's week 2026-27, the church's own pages as they answered on 2026-12-31.
+    page = "https://church-of-st-joseph-470993.churchcenter.com/calendar/event/"
+    lists = "https://church-of-st-joseph-470993.churchcenter.com/calendar?view=list"
+    week = [dict(id=i, title=t, event_date=d, source_url=u, event_mentions=[{"source_url": m} for m in ms]) for i, t, d, u, ms in (
+        ("hands", "Willing Hands", "2027-01-06", page + "175908460", [page + "175908460"]),
+        ("social", "Friday Social", "2027-01-01", lists, [lists, page + "189227434"]),
+        ("mass", "Mass", "2026-12-31", page + "1", [page + "1"]), ("ador", "Adoration", "2026-12-31", page + "2", []),
+        ("again", "Choir", "2027-01-05", page + "3", [page + "3", page + "4"]), ("down", "Fitness", "2027-01-05", page + "5", []),
+        ("blip", "Bible Study", "2027-01-05", page + "6", []), ("list", "OCIA", "2027-01-05", lists, [lists]))]
+    http = lambda code: urllib.error.HTTPError("u", code, "x", {}, None)
+    answers = {"175908460": [404, 404], "189227434": [404, 410], "1": [200], "2": [200], "3": [404], "4": [200], "5": [503], "6": [404, 200]}
+
+    def site_(left):
+        def ask(url):
+            code = left[url.removeprefix(page)].pop(0)
+            if code != 200:
+                raise http(code)
+            return "a page"
+        return ask
+    fresh = lambda: site_({k: list(v) for k, v in answers.items()})
+    with tempfile.TemporaryDirectory() as tmp:
+        db, day = FakeDb(answers={"club_events?select": week}), date(2026, 12, 31)
+        ok(len(gone(Run(Path(tmp), day, db), True, fresh())) == 2 and not db.writes(), "a dry run calls nothing off")
+        got = gone(Run(Path(tmp), day, db), False, fresh())
+        ok([c[1] for c in db.writes()] == ["club_events?id=in.(hands,social)&cancelled_at=is.null"] and set(db.writes()[0][2]) == {"cancelled_at"},
+           "called off: gone twice; not one still up, listed again on a new page, unreadable, back the second time, or on the list only")
+        ok(got == [f"- Its host took it off its calendar, out of the Town feed: Willing Hands, Jan 6 ({page}175908460)",
+                   f"- Its host took it off its calendar, out of the Town feed: Friday Social, Jan 1 ({page}189227434)"], "the report names each")
+        ok(gone(Run(Path(tmp), day, db), False, None) == got and len(db.writes()) == 1, "a finish run again asks and writes nothing more")
+        moved = FakeDb(answers={"club_events?select": week})
+        (Path(tmp) / "moved").mkdir()
+        got = gone(Run(Path(tmp) / "moved", day, moved), False, site_({k: [404, 404] for k in answers}))
+        ok(not moved.writes() and "the site changed" in got[0], "a site whose pages are all gone calls nothing off")
+        ok(gone(Run(Path(tmp) / "x", day, FakeDb(answers={"club_events?select": lambda *a: 1 / 0})))[0].startswith("[morning] dates taken down failed"),
+           "a step that breaks is a line")
     failed = [why for good, why in checks if not good]
     for why in failed:
         print(f"FAIL {why}")
@@ -387,7 +477,8 @@ def main():
         from morning_run import Run
         from read_events import LOCAL
         with tempfile.TemporaryDirectory() as tmp:
-            print("\n".join(keep(Run(Path(tmp), datetime.now(LOCAL).date(), run.Supabase(), minutes=None), True)))
+            now = Run(Path(tmp), datetime.now(LOCAL).date(), run.Supabase(), minutes=None)
+            print("\n".join(gone(now, True) + keep(now, True)))
     else:
         ap.print_help()
 

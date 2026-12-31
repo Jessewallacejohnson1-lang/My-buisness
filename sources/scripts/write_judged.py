@@ -26,7 +26,7 @@ THE JUDGED ITEM: the contract the judge (ticket 05) produces, one JSON object pe
                Chicago's offsets keeps the clock as written (BP app watch-every-place 43)
   end          optional, the same form; a run over days, timed or all day, gives its last day
                alone ("2026-10-25"), and lasts until the midnight after it. A News with none takes it from
-               a dated phrase in its title or blurb ("through Nov 29"; news_end), and the Town feed shows
+               a dated phrase or a holiday in its title or blurb ("through Nov 29"; news_end), and the Town feed shows
                it until then, up to 30 days (BP app town-feed 49)
   shows_from   news, optional: the day a calendar's closing goes up, a week before its day. read_events.py sets
                it (BP app town-feed 50); a judge never does. With none, a News goes up as it's written
@@ -1417,9 +1417,10 @@ _MONTHS = "january february march april may june july august september october n
 _MONTH = r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
 _TO = r"\b(through|thru|until|till|ends?|ending|expires?|by|before)\s+(?:\w+day,?\s+)?(?:the\s+)?"
 _ON_A_DAY = re.compile(_TO + _MONTH + r"\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4}))?", re.I)
-_DAY_TO_DAY = re.compile(r"\b" + _MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?\s*(?:to|-|–|—)\s*" + _MONTH + r"\s+(\d{1,2})\b", re.I)
-# Days of one month listed or run together, the last one ending it: "Nov. 26-27 and 29", "Nov. 19, 21, 22 and 24".
-_DAY_LIST = re.compile(r"\b" + _MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?((?:\s*(?:,|-|–|—|&|and|to)\s*\d{1,2}(?:st|nd|rd|th)?\b(?!:|\s*[ap]\.?m\b))+)", re.I)
+# Days listed or run together, the last one ending it: "Nov. 26-27 and 29", "Nov 3 to Dec 22", "Dec 24, 25, Jan 1".
+_DAYS = re.compile(r"\b" + _MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?(?:\s*(?:,|-|–|—|&|and|to)\s*(?:" + _MONTH
+                   + r"\s+)?\d{1,2}(?:st|nd|rd|th)?\b(?!:|\s*[ap]\.?m\b))+", re.I)
+_ONE_DAY = re.compile(r"(?:\b" + _MONTH + r"\s+)?\b(\d{1,2})", re.I)
 _ON_NUMBERS = re.compile(_TO + r"(\d{1,2})/(\d{1,2})\b(?:/(\d{2,4}))?", re.I)
 _A_MONTH = re.compile(r"\b(?:(?:through|thru|until|till)(?: the end of)?|all(?: of)?|(?:by|before) the end of)\s+(" + "|".join(_MONTHS) + r")\b(?!\.?\s+\d)", re.I)
 _YEAR_END = re.compile(r"\b(?:end of (?:the |this )?year|year[- ]end)\b", re.I)
@@ -1431,6 +1432,21 @@ _A_DAY = re.compile(r"\b" + _MONTH + r"\s+(\d{1,2})(?:st|nd|rd|th)?\b(?!:|\s*[ap
 # Words that say something goes on from that day, or only ask a neighbour to act: neither is a last day
 _GOES_ON = re.compile(r"\b(?:start\w*|beg[iu]n\w*|launch\w*|after|from|since|as of)\b"
                       r"|\b(?:sign(?:ing)? up|enroll?|register|order|book|call|apply|join|donate|stop (?:in|by)|visit|announced?|released?|named)\b[^.;:]{0,20}\btoday\b", re.I)
+# A holiday's name is its day (BP app backlog 140) in "through Christmas Eve", in "last-minute Christmas gifts" (over the day
+# before), and in a News whose title gives the holiday's hours. Any other News that names one ("Christmas concert online",
+# "New Year's classes") keeps its week, and so do hours that run longer than the day (_LONGER).
+_HOLIDAY = r"(?:thanksgiving(?:\s+day)?|(?:(?:christ|x)mas|new year['’]?s?['’]?)(?:\s+day|\s+eve(?:\s*(?:,|and|&)\s*day)?)?)(?![\w'’])"
+_IS_HOLIDAY = re.compile(r"\b" + _HOLIDAY, re.I)
+_TO_HOLIDAY = re.compile(r"\b(through|thru|(?<!days )(?<!weeks )(?<!left )(?:until|till))\s+(" + _HOLIDAY + r")(?!\s+(?:week|break|season))", re.I)
+_LAST_MINUTE = re.compile(r"\blast[- ]minute (?:christ|x)mas\b", re.I)
+_HOLIDAY_HOURS = re.compile(_HOLIDAY + r"\s+hours\b|\b(?<!to )(?:closed|open)\s+(?:for\s+|on\s+)?" + _HOLIDAY
+                            + r"(?!\s+(?!(?:and|at|from|until|till|noon)\b)[a-z])", re.I)
+_LONGER = re.compile(r"\b(?:week|weekend|break|season|vacation|extended|winter|new hours|daily|every|next year|in january)\b", re.I)
+_BACK = re.compile(r"\b(?:back|normal|regular|reopen\w*|return\w*|resum\w*)\b", re.I)
+_WEEKDAY = re.compile(r"\b(mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs?|ur)?(?:day)?s?\b(?:,?\s+(\d{1,2})/(\d{1,2})\b)?", re.I)
+# A day _holiday_hours can't place ("closed 12/24", "back the 28th", "NYE", "see you after the holidays")
+_UNREAD = re.compile(r"\b\d{1,2}/\d{1,2}\b|\b\d{1,2}(?:st|nd|rd|th)\b|\bny[ed]\b", re.I)
+_SEE_YOU = re.compile(r"\b(?:see you|open again|back)\b", re.I)
 ROAD_DAYS = 2  # a road News with no day of its own: a storm's crashes are over long before a week is (BP app news 06)
 
 
@@ -1446,6 +1462,53 @@ def _nearest(month, day, today):
     return min(days, key=lambda d: abs(d - today)) if days else None
 
 
+def _month(name):
+    return next(i + 1 for i, month in enumerate(_MONTHS) if month.startswith(name.lower()[:3]))
+
+
+def _last_listed(words, today):
+    """The last day of a list; a number that doesn't rise is an hour ("Nov 28, 9 to 4")."""
+    month = day = 0
+    for name, number in _ONE_DAY.findall(words):
+        if not name and int(number) <= day:
+            break
+        month, day = _month(name) if name else month, int(number)
+    return _nearest(month, day, today)
+
+
+def _holiday(name, near):
+    """The holiday's day closest to `near`: "Christmas" and "Christmas Eve and Day" are the 25th."""
+    if name.lower().startswith("thanks"):
+        return (first := date(near.year, 11, 22)) + timedelta((3 - first.weekday()) % 7)
+    eve = name.lower().endswith("eve")
+    return _nearest(12, 24 if eve else 25, near) if "mas" in name.lower() else _nearest(*((12, 31) if eve else (1, 1)), near)
+
+
+def _holiday_hours(title, words, base):
+    """[the last day] of a News whose title gives a holiday's hours: the last holiday it names, or a later day its words
+    give ("Thanksgiving hours: Fri 6-2, Sun 9-2"), the day before a "back Monday". "Holiday hours" run from Thanksgiving
+    on, so only Christmas or New Year's ends them. [] for any other News, and for hours with a day it can't place."""
+    named = [_holiday(m[0], base) for m in _IS_HOLIDAY.finditer(words)]
+    if not named or max(named) < base or _GOES_ON.search(words) or _LONGER.search(words) or not (
+            _HOLIDAY_HOURS.search(title) or ("holiday hours" in title.lower() and max(named).month != 11)):
+        return []
+    if _UNREAD.search(_WEEKDAY.sub("", _A_DAY.sub("", words))):
+        return []
+    last = max(named)
+    days = [last]
+    for clause in re.split(r";|\.\s+(?=\D)", words):
+        if (m := _SEE_YOU.search(clause)) and not (_A_DAY.search(clause, m.end()) or _WEEKDAY.search(clause, m.end())):
+            return []
+        for back, part in enumerate(_BACK.split(clause, maxsplit=1)):  # 0 its hours, 1 what comes after "back"
+            days += [day - timedelta(back) for m in _A_DAY.finditer(part) if (day := _nearest(_month(m[1]), int(m[2]), base))]
+            for m in _WEEKDAY.finditer(part):
+                ahead = "mon tue wed thu fri sat sun".split().index(m[1].lower()) - last.weekday()
+                day = _nearest(int(m[2]), int(m[3]), base) if m[2] else last + timedelta(ahead % 7 if back else max(0, ahead))
+                if day and day > last:
+                    days.append(day - timedelta(back))
+    return [max(days)]
+
+
 def _month_end(year, month):
     return (date(year + (month == 12), month % 12 + 1, 1)) - timedelta(1)
 
@@ -1457,25 +1520,26 @@ def news_end(it, today):
     one whose card would read wrong the next day (BP app news 06, Jesse, 2026-12-28): "today" ends on the day it was posted
     (`posted`, else `today`), "tomorrow" the day after, "this weekend" that Sunday, and a day it names within the week
     ("Donuts Sunday, Dec 20") is its last. Not one with a `start`, whose day news_times goes by, nor words that go on from
-    then (_GOES_ON: "hours start Dec 22", "sign up today")."""
+    then (_GOES_ON: "hours start Dec 22", "sign up today"). Of several last days the latest counts ("Closed Dec 25-26 and
+    Jan 1-2"), and a holiday's hours end with the holiday (_holiday_hours; BP app backlog 140)."""
     if isinstance(it.get("end"), str):
         try:
             return when(it["end"], it.get("all_day"))[0]
         except ValueError:
             pass
-    words = f"{it.get('title') or ''}. {it.get('blurb') or ''}"
-    if m := _ON_A_DAY.search(words):
-        month = next(i + 1 for i, name in enumerate(_MONTHS) if name.startswith(m[2].lower()[:3]))
-        day = _nearest(month, int(m[3]), today if not m[4] else date(int(m[4]), 7, 1))
-        return day and (day - timedelta(1) if m[1].lower() == "before" else day)
-    if m := _DAY_TO_DAY.search(words):
-        return _nearest(next(i + 1 for i, name in enumerate(_MONTHS) if name.startswith(m[2].lower()[:3])), int(m[3]), today)
-    if m := _DAY_LIST.search(words):
-        return _nearest(next(i + 1 for i, name in enumerate(_MONTHS) if name.startswith(m[1].lower()[:3])),
-                        int(re.findall(r"\d{1,2}", m[2])[-1]), today)
-    if m := _ON_NUMBERS.search(words):
-        day = _nearest(int(m[2]), int(m[3]), today) if 1 <= int(m[2]) <= 12 else None
-        return day and (day - timedelta(1) if m[1].lower() == "before" else day)
+    title = it.get("title") or ""
+    words = f"{title}. {it.get('blurb') or ''}"
+    base = local(it["posted"]).date() if it.get("posted") else today
+    hours = _holiday_hours(title, words, base)
+    # a holiday already past when the News was posted is a look back ("ran through Christmas Eve"), not its last day
+    words = _TO_HOLIDAY.sub(lambda m: f"{m[1]} {d:%b %d}" if (d := _holiday(m[2], base)) >= base else m[0], words)
+    # "before" ends the day before; a day no month has ("through Nov 45") is none
+    ends = lambda m, month, near: (day := _nearest(month, int(m[3]), near)) and day - timedelta(m[1].lower() == "before")
+    last = ([ends(m, _month(m[2]), today if not m[4] else date(int(m[4]), 7, 1)) for m in _ON_A_DAY.finditer(words)]
+            or [_last_listed(m[0], today) for m in _DAYS.finditer(words)]
+            or [ends(m, int(m[2]), today) for m in _ON_NUMBERS.finditer(words) if 1 <= int(m[2]) <= 12])
+    if last:
+        return max([day for day in last if day] + hours, default=None)
     if m := _A_MONTH.search(words):
         if m[1] != "may":  # "all may come"; "all May" is the month
             month = _MONTHS.index(m[1].lower()) + 1
@@ -1484,11 +1548,13 @@ def news_end(it, today):
         return date(today.year, 12, 31)
     if _MONTH_END.search(words):
         return _month_end(today.year, today.month)
+    named = [d for m in _A_DAY.finditer(words) if (d := _nearest(_month(m[1]), int(m[2]), base))]
+    if hours and hours[0].isoformat() >= str(it.get("start") or "")[:10]:
+        return hours[0]
     if it.get("start") or _GOES_ON.search(words):
         return None
-    base = local(it["posted"]).date() if it.get("posted") else today
-    named = [d for m in _A_DAY.finditer(words) if (d := _nearest(
-        next(i + 1 for i, name in enumerate(_MONTHS) if name.startswith(m[1].lower()[:3])), int(m[2]), base))]
+    if _LAST_MINUTE.search(title):
+        named.append(_nearest(12, 24, base))
     if named and base <= max(named) < base + timedelta(NEWS_DAYS):
         return max(named)
     if named:
@@ -4148,6 +4214,59 @@ def t_news_says_when_it_ends():
     for blurb, more in (("New hours start today", {}), ("Sign up today.", {}), ("Closed for break after Dec 23", {}),
                         ("Closed for good Dec 7.", {}), ("The council could vote Jan 14", {}), ("A sale today", {"start": "2026-12-24"})):
         assert end(blurb, **posted, **more) is None, (blurb, end(blurb, **posted, **more))
+    # The latest of the days its words list, and a holiday's name is its day (BP app backlog 140): live stories' own words,
+    # each read on the day after it was posted.
+    def ends(title, blurb=None, up="2026-12-23", **more):
+        day = date.fromisoformat(up)
+        got = news_end({"title": title, "blurb": blurb, "posted": f"{up}T18:00:00+00:00", **more}, day + timedelta(1))
+        return got and got.isoformat()
+    for title, blurb, up, want in (
+            ("Floral shop holiday closings", "Closed Dec 25-26 and Jan 1-2.", "2026-12-24", "2027-01-02"),
+            ("White Peony holiday hours", "Dec 21 to 23 9 to 8; Dec 24 8 to 11; Dec 31 9 to 4; closed Dec 25 and Jan 1.", "2026-12-16", "2027-01-01"),
+            ("Golden Hour holiday hours", "Closed Dec 24, 25, Jan 1; open Dec 31, 10 AM to 4 PM", "2026-12-21", "2027-01-01"),
+            ("5 Days of Christmas", "Skincare promos Dec 14 to 18; gift card bonus Dec 18 to 24.", "2026-12-11", "2026-12-24"),
+            ("USPS Operation Santa: adopt a letter", "Letters end Dec 5; adopt and ship a gift by Dec 12.", "2026-11-18", "2026-12-12"),
+            ("White Peony opens early Nov 20, 27", "Also Shop Small Saturday Nov 28, 9 to 4", "2026-11-19", "2026-11-28"),
+            ("La Playette holiday hours", "Dec 24 11 AM-4 PM; Dec 25 closed; New Year's Eve and Day noon to close.", "2026-12-23", "2027-01-01"),
+            ("O'Reilly New Year's Hours", "Thu 7:30 AM to 8 PM, Fri 9 AM to 8 PM", "2026-12-30", "2027-01-01"),
+            ("Sal's Christmas hours", None, "2026-12-23", "2026-12-25"),
+            ("Kay\u2019s closed Christmas Day", "Back at 7 am Saturday.", "2026-12-24", "2026-12-25"),
+            ("Closed for Christmas", "Back Monday, Dec 28.", "2026-12-23", "2026-12-27"),
+            ("Closed Christmas and New Year\u2019s", None, "2026-12-23", "2027-01-01"),
+            ("Market closed Thanksgiving", "Bread Sunday 11/22 and Tuesday 11/24; no Backwards Bread Friday.", "2026-11-20", "2026-11-27"),
+            ("Armor Animal Health closed Thanksgiving", "Open Friday with limited shipping; normal hours Nov 30.", "2026-11-20", "2026-11-29"),
+            ("Mission Nutrition Thanksgiving hours", "Mon-Tue 6-2, Wed 6-4, Thu closed, Fri 6-2, Sat 8-2, Sun 9-2", "2026-11-19", "2026-11-29"),
+            ("Subway holiday hours", "Open Thanksgiving, Christmas Eve and Christmas Day.", "2026-11-20", "2026-12-25"),
+            ("Gift card bonus at Neighbors", "Buy $100, get a free $10 card, through Christmas Eve.", "2026-12-01", "2026-12-24"),
+            ("Last-minute Christmas gifts", "Custom gift baskets, hot chocolate gifts, candles", "2026-12-18", "2026-12-24")):
+        assert ends(title, blurb, up) == want, (title, ends(title, blurb, up), want)
+    assert ends("Subway holiday hours", "Open Dec 24 and Christmas Day", "2026-12-02", start="2026-12-24") == "2026-12-25", "past the judge's day"
+    for title, blurb, up in (  # none is over with the holiday it names
+            ("Christmas bird count results", "38 kinds of birds on Christmas Day.", "2026-12-23"),
+            ("New Year's resolutions classes start", None, "2026-12-29"),
+            ("Prep Christmas concert online", "Watch the recorded stream of the Upper School concert.", "2026-12-24"),
+            ("Christmas tree pickup dates", None, "2026-12-23"),
+            ("Don Chon stays open", "A Christmas rally kept the Mexican grill going after plans to close", "2026-12-23"),
+            ("Registration open for spring soccer", "The office is closed Christmas Day.", "2026-12-22"),
+            ("New winter hours, closed Christmas Day", "Weekdays 8 to 4:30.", "2026-12-22"),
+            ("Closed for Christmas", "We reopen in January.", "2026-12-23"),
+            ("Closed for Christmas break", "The library is quiet until classes are back.", "2026-12-22"),
+            ("Bad Habit Thanksgiving week hours", "Wed 2-10, closed Thursday", "2026-11-23"),
+            ("Open for Christmas orders", "Cookie trays and quiche.", "2026-12-20"),
+            ("New Christmas hours start tonight", "Open until 9.", "2026-12-20"),
+            ("10 days until Christmas", "Shop local.", "2026-12-20"),
+            ("5 days left until Christmas", "Shop local.", "2026-12-20"),
+            ("Toy drive filled 300 stockings", "Neighbors gave through Christmas Eve.", "2026-12-28"),
+            ("Bakery to open New Year's Day", "Its first day downtown.", "2026-12-29"),
+            ("Closed Christmas Day", "Also closed 12/28.", "2026-12-23"),
+            ("Closed for Christmas", "Back on the 28th.", "2026-12-23"),
+            ("Christmas hours", "Closed Christmas Day, open late NYE.", "2026-12-23"),
+            ("Closed Christmas Day", "See you after the holidays!", "2026-12-23"),
+            ("30% off Holiday Sale", "30% off all, online and in store, code HOHOHO, free shipping", "2026-12-18"),
+            ("New gift shop opens downtown", "In time for last-minute Christmas shopping.", "2026-12-19")):
+        assert ends(title, blurb, up) is None, (title, ends(title, blurb, up))
+    assert ends("Closing early today", "Our Christmas gift cards are in.", "2026-12-01") == "2026-12-01", "still over today"
+    assert ends("Closed Christmas", "New hours Jan 5.", "2026-12-23", start="2027-01-05") is None, "never before its own day"
     r = plan([item(kind="news", title="KIDSTOP closing early today", start=None, end=None, blurb=None,
                    posted="2026-10-01T12:00:00-05:00")], [], TODAY, INTERESTS)
     assert outcome(r, 0) == "skipped" and not r["news"], "over before it was read"
