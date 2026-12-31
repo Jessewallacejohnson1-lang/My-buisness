@@ -2,7 +2,7 @@
 //  SportsGrid.swift
 //  Block Party — Search's Sports and Schools chips (BP app school-search 04, 10): "BlockParty. Sports" where Apple
 //  Sports has its logo and "Sports", on the app's dark colours. Sports holds the sports in Apple's discs, three to a
-//  row, this season's first; a sport opens its page of teams (`SportPage`). Schools holds every local school's logo in
+//  row, this season's first; a sport opens its own feed (`SportPage`, school-search 15). Schools holds every local school's logo in
 //  the same discs, colleges first, then high schools, then Kennedy; a disc opens the school's page (`TeamPage`). Each is
 //  the page its Search tile pushes (BP app backlog 89).
 //  Mocks: `references/school-search/sports-bp-mock-2.html` (version 8), `references/sports-first/mock.html`.
@@ -155,7 +155,7 @@ struct SchoolsGrid: View {
 
 /// The Sports chip (school-search 10, Jesse 2026-11-16: "i want sports on top then when you click into them you see
 /// teams"): each sport the schools play in Apple Sports' disc, its symbol in the logo's 45 pt box, its name under it,
-/// this season's first. A sport opens its page of teams. Shimmering discs while the schools are read.
+/// this season's first. A sport opens its own feed. Shimmering discs while the schools are read.
 struct SportsGrid: View {
     @Environment(SearchModel.self) private var model
 
@@ -182,29 +182,110 @@ struct SportsGrid: View {
     }
 }
 
-/// A sport's teams from high school up (school-search 10, Jesse 2026-11-16: "any teams highschool and up", "Circles,
-/// like sports"): its school's logo in the same disc, the school's short name under it and what tells its teams apart
-/// (Boys, Girls) under that, or a town team's town (school-search 12), every team A to Z. A disc opens the team's page,
-/// as the activity's row does.
+/// A sport's own feed (BP app school-search 15; Jesse, 2026-12-30: "open up like the town page"), on the app's white
+/// like Town though the Sports page before it is dark: the PageBar and the tabs on its ground, then the feed
+/// (`SportFeed`), then its teams from high school up in Apple Sports' discs (school-search 10, Jesse 2026-11-16: "any
+/// teams highschool and up", "Circles, like sports"), every team A to Z, each opening its team's page. The teams draw at
+/// once; the feed's part shimmers while it reads and says so in one grey line when it fails. Pull to read again.
 struct SportPage: View {
     let sport: SportShelf
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(LiveGames.self) private var live: LiveGames?
+    @State private var model: SportFeedModel
+    @State private var tab = SportFeed.Tab.all
+    /// The tab the feed shows: it follows `tab` once the old cards have faded.
+    @State private var shown = SportFeed.Tab.all
+    @State private var leaving = false
+    @State private var swap: Task<Void, Never>?
+    private static let top = "top"
+
+    init(sport: SportShelf) {
+        self.sport = sport
+        _model = State(initialValue: SportFeedModel(words: LocalSports.words(of: sport.name)))
+    }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            // The dark paper, flat: the bar's own ground over it meets it with no seam.
-            Hue.paper.ignoresSafeArea()
-            ScrollView {
+        let tabs = SportFeed.tabs(model.feed)
+        ScrollViewReader { proxy in
+            ZStack(alignment: .top) {
+                Hue.paper.ignoresSafeArea()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Color.clear.frame(height: 0).id(Self.top)
+                        TimelineView(.everyMinute) { context in
+                            feed(now: context.date)
+                        }
+                        .opacity(leaving ? 0 : 1)
+                    }
+                    .padding(.top, PageMetric.bar + SportFeedMetric.tabs + SportFeedMetric.feedTop)
+                    .padding(.bottom, SearchMetric.tabBarClearance)
+                }
+                // Its own task: SwiftUI cancels a refresh's task as the page it refreshes changes under it (TeamPage).
+                .refreshable { await Task { await model.load() }.value }
+                VStack(spacing: 0) {
+                    PageBar(title: sport.name) { dismiss() }
+                    SportTabs(tabs: tabs, picked: tab) { pick($0, proxy: proxy) }
+                }
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .task { await model.load() }
+        // A picked tab a read emptied goes back to All.
+        .onChange(of: tabs) { _, tabs in
+            if !tabs.contains(tab) { tab = .all; shown = .all }
+        }
+        // Live scores come in for its games while the page shows (`LiveGames`), and stop when it goes.
+        .onAppear { live?.hold("sport", liveCards) }
+        .onChange(of: liveCards) { _, cards in live?.hold("sport", cards) }
+        .onDisappear { live?.hold("sport", []); swap?.cancel() }
+    }
+
+    private var liveCards: [FeedCardItem] { ((model.feed?.games ?? []) + (model.feed?.scores ?? [])).map(\.item) }
+
+    @ViewBuilder
+    private func feed(now: Date) -> some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            if shown != .teams {
+                if let feed = model.feed {
+                    SportFeedRows(rows: feed.rows(shown, now: now) { SportsGames.order($0, live: live, at: now) }, now: now)
+                } else if model.failed {
+                    SectionFailedLine(side: SmallCardMetric.side) { await model.load() }
+                        .padding(.top, SportFeedMetric.dayTop)
+                } else {
+                    SchoolFeedSkeleton(count: 3, onPaper: true)
+                        .transition(.opacity)
+                }
+            }
+            if shown == .all {
+                SportFeedHead(words: SportFeed.Tab.teams.rawValue)
+            }
+            if shown == .all || shown == .teams {
                 DiscGrid(loading: false) {
                     ForEach(sport.teams) { TeamDisc(team: $0) }
                 }
-                .padding(.top, PageMetric.bar)
-                .padding(.bottom, SearchMetric.tabBarClearance)
             }
-            PageBar(title: sport.name) { dismiss() }
         }
-        .environment(\.colorScheme, .dark)
-        .toolbar(.hidden, for: .navigationBar)
+        .animation(Motion.smooth, value: model.feed == nil)
+    }
+
+    /// A tap on another tab fades the old cards out, swaps them and fades the new in at the top; a tap on the picked one
+    /// goes back to the top.
+    private func pick(_ picked: SportFeed.Tab, proxy: ScrollViewProxy) {
+        guard picked != tab else {
+            withAnimation(reduceMotion ? nil : Motion.smooth) { proxy.scrollTo(Self.top, anchor: .top) }
+            return
+        }
+        tab = picked
+        swap?.cancel()
+        withAnimation(.easeOut(duration: SportFeedMetric.swapOut)) { leaving = true }
+        swap = Task {
+            try? await Task.sleep(for: .seconds(SportFeedMetric.swapOut))
+            guard !Task.isCancelled else { return }
+            shown = picked
+            proxy.scrollTo(Self.top, anchor: .top)
+            withAnimation(.easeOut(duration: SportFeedMetric.swapOut)) { leaving = false }
+        }
     }
 }
 

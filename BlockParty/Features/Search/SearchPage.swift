@@ -260,7 +260,8 @@ struct SearchPage: View {
             SearchShelfPage(shelf: shelf).environment(model).picturePressDim(overToasts: true)
         }
         .navigationDestination(for: SportShelf.self) { sport in
-            SportPage(sport: sport).environment(model)
+            // Its own dim, as a shelf's: its photo cards' press (BP app school-search 15).
+            SportPage(sport: sport).environment(model).picturePressDim(overToasts: true)
         }
         .navigationDestination(for: GamesToday.self) { _ in
             GamesTodayPage().environment(model)

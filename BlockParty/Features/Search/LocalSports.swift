@@ -70,6 +70,9 @@ enum LocalSports {
         Sport(name: "Lacrosse", symbol: "figure.lacrosse", season: .spring, words: ["lacrosse"]),
     ]
 
+    /// A sport's words by its name, what its feed asks `sport_feed` for (school-search 15); none for a name that is no sport.
+    static func words(of name: String) -> [String] { all.first { $0.name == name }?.words ?? [] }
+
     /// The sports in the order the pill shows them: this season's first, then the next, then the one after.
     static func ordered(now: Date) -> [Sport] {
         let first = Season.of(now).rawValue, count = Season.allCases.count

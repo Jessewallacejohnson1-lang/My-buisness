@@ -340,7 +340,7 @@ struct TeamPage: View {
     private func card(_ card: SchoolFeed.Card, _ event: UpcomingEvent, now: Date) -> some View {
         let item = FeedCardItem(event)
         if SchoolEvents.big(card, now: now) {
-            FeedEventCard(item: Self.onPhoto(item, event), onShare: { ShareCenter.shared.present(.event(item)) },
+            FeedEventCard(item: item.onPhoto(event), onShare: { ShareCenter.shared.present(.event(item)) },
                           inset: TownFeedMetric.cardInset, schoolGame: true)
         } else {
             SmallEventCard(item: item, now: now, onShare: { ShareCenter.shared.present(.event(item)) },
@@ -350,14 +350,6 @@ struct TeamPage: View {
                                title: SchoolEvents.title(item.title),
                                place: SchoolEvents.place(SmallEventCard.place(item), school: title)))
         }
-    }
-
-    /// A game today always on a photo (Jesse, 2026-12-17: "always choose the image as card background"): its team's
-    /// action photo, else the photo the Town feed picks for it.
-    private static func onPhoto(_ item: FeedCardItem, _ event: UpcomingEvent) -> FeedCardItem {
-        var item = item
-        item.game = item.game?.onPhoto(event.placePicture?.kind == .photo ? event.placePicture : nil)
-        return item
     }
 
     private func quiet(_ words: String) -> some View {
@@ -860,14 +852,15 @@ private struct SchoolFollowChip: View {
 }
 
 /// The feed's small cards in their own shape while it loads, light on the school's colour; one for a row whose card is
-/// on its way.
-private struct SchoolFeedSkeleton: View {
+/// on its way. On the app's paper (a sport's page, BP app school-search 15) in the skeleton's own grey and the hairline.
+struct SchoolFeedSkeleton: View {
     var count = 5
+    var onPaper = false
 
     var body: some View {
         VStack(spacing: TownFeedMetric.cardGap) {
             ForEach(0..<count, id: \.self) { _ in
-                SmallCardLayout(divider: SmallCardSchool.divider) {
+                SmallCardLayout(divider: onPaper ? Hue.hairline : SmallCardSchool.divider) {
                     SkeletonBlock(cornerRadius: SmallCardMetric.corner)
                 } words: {
                     SkeletonLine(widthFraction: 0.7, height: 16)
@@ -877,11 +870,21 @@ private struct SchoolFeedSkeleton: View {
                 }
             }
         }
-        .opacity(0.25)
+        .opacity(onPaper ? 1 : 0.25)
         .shimmering()
         // One on its own is a row further down still on its way: VoiceOver says so rather than skipping it.
         .accessibilityHidden(count > 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading")
+    }
+}
+
+extension FeedCardItem {
+    /// A game always on a photo (Jesse, 2026-12-17: "always choose the image as card background"): its team's action
+    /// photo, else the photo the Town feed picks for it. A school's page and a sport's page (school-search 15) both.
+    func onPhoto(_ event: UpcomingEvent) -> FeedCardItem {
+        var item = self
+        item.game = item.game?.onPhoto(event.placePicture?.kind == .photo ? event.placePicture : nil)
+        return item
     }
 }
