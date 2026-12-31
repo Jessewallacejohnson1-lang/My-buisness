@@ -2426,7 +2426,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56564, -94.32153. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): Instagram @uspostalservice is the national US Postal Service's account, so its row in the social watch's list is named `US Postal Service` and its posts wear that name. It stays under this entry: the Town's office is the Postal Service's own, and its page in the app already goes by that name.
+Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56564, -94.32153. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): Instagram @uspostalservice is the national US Postal Service's account, so its row in the social watch's list is named `US Postal Service` and its posts wear that name. It stays under this entry: the Town's office is the Postal Service's own, and its page in the app already goes by that name. Not read since 2026-12-31 (BP app backlog 142, Jesse's yes): every post there is national ("Find Santa at the Post Office", taken out 2026-12-25), and the St. Joseph office has no account of its own. The row stays on the list with `skip`, so the monthly accounts check never offers it again.
 
 ## Sal's Bar and Grill
 ```yaml
