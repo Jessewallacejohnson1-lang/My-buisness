@@ -227,6 +227,7 @@ struct TownNewsCard: View {
                 Text(news.headline)
                     .font(.sansSemibold(17))
                     .lineHeight(.multiple(factor: NewsCardMetric.headlineLine))
+                    .textRenderer(WholeLetters())
                     .foregroundStyle(Hue.ink)
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
@@ -829,6 +830,16 @@ enum NewsCardMetric {
     static let chip: CGFloat = 26
     static let chipSide: CGFloat = 11
     static let chipBottom: CGFloat = 10
+}
+
+/// Draws a text's letters past its box: at a line height under the font's own, Text cuts the tails of its last line (the p of
+/// "pickup" on a News card's headline, news 07).
+private nonisolated struct WholeLetters: TextRenderer {
+    var displayPadding: EdgeInsets { EdgeInsets(top: 0, leading: 0, bottom: 16, trailing: 0) }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        for line in layout { context.draw(line) }
+    }
 }
 
 /// A large News card's photo (news 02): edge to edge in the card at 16:9, a flyer whole in its own shape over its blur (taste
