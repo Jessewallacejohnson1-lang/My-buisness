@@ -162,6 +162,8 @@ struct TownFeedColumn: View {
         case .news(let news):
             // Nextdoor's local news card: large with its post's own photo, small without (BP app news 02).
             TownNewsCard(news: news, inset: TownFeedMetric.cardInset, nextdoor: true)
+        case .ad(let news, _):
+            TownNewsCard(news: news, adRow: true)
         case .post(let post):
             FeedPostCard(post: post)
         case .caughtUp:

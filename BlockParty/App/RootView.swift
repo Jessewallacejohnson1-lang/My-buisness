@@ -579,7 +579,7 @@ struct MainTabsView: View {
         let api = CommunityAPI(.app)
         let lines = PostLines.Reads(own: { await api.myPosts(leaving: $0) },
                                     weather: { await EventWeather.days(at: NowMapFrame.center) },
-                                    town: { townFeed.events }, name: { YouPage.firstName(Interests.displayName()) })
+                                    name: { YouPage.firstName(Interests.displayName()) })
         PostOutbox.shared.check(sent, button: reveal, lines: lines, ask: { await api.checkNewPost(sent.id) }) {
             async let photo: Void = PostOutbox.photoReady(sent)
             await townFeed.reload(for: sent.id)

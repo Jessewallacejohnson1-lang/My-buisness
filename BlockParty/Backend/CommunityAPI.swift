@@ -459,14 +459,15 @@ struct CommunityAPI {
     }
 
     /// Past the ranked feed, for the mix (town-feed 92): every Event of the next 30 days not yet at its show-from
-    /// day, in the feed's own rows, under the same rules. Never kept on disk.
-    func getTownFeedLater() async throws -> [TownFeedRow] {
-        let data = try await db.rpc("get_town_feed", ["p_news": false, "p_later": true], anon: true)
-        return try Self.townFeedRows(from: data)
+    /// day, in the feed's own rows, under the same rules. With them, the ads of places you don't follow
+    /// (town-feed 108): `p_news` asks for those here, and an app that doesn't gets none. Never kept on disk.
+    func getTownFeedLater() async throws -> [TownFeedLine] {
+        let data = try await db.rpc("get_town_feed", ["p_news": true, "p_later": true], anon: true)
+        return try Self.townFeedLines(from: data)
     }
 
     /// One round of the mix (town-feed 92), as kinds and ids in `get_town_more`'s order. `shown`: the Events the
-    /// phone holds, the list's in its order then the later ones, the only ones a round can be; `last`: the last ones
+    /// phone holds, the list's in its order then the later ones with their ads, the only ones a round can be; `last`: the last Events
     /// the column showed, kept out of the round's first 20. Live, ids that aren't the database's are left out, as a
     /// list of them would be refused; the samples' answer takes their own.
     func getTownMore(round: Int, shown: [String], last: [String]) async throws -> [TownMoreRow] {

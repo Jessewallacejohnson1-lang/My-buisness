@@ -30,6 +30,8 @@
 //  measures; BP app post-card 03): the place's logo and name, "News · 2h", its words cut at two lines with "… more",
 //  then the row. The logo and name open the place's page; nothing else opens a page.
 //
+//  Past "You're all caught up", an ad of a place you don't follow is the small Event card's row (BP app town-feed 108).
+//
 
 import SwiftUI
 
@@ -44,6 +46,8 @@ struct TownNewsCard: View {
     /// A tap goes straight to its post: the Town feed no longer holds this News, so its page would show no hearts and no
     /// comments it may have.
     var opensPost = false
+    /// An ad past "You're all caught up" (BP app town-feed 108): `SmallEventCard`'s row, no heart and no age.
+    var adRow = false
 
     /// The headline keeps 26 pt clear on its right for the heart: 242 pt of a 402 pt phone's 268 (BP app
     /// inside-cards SPEC.md, "The Town cards").
@@ -55,10 +59,13 @@ struct TownNewsCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The shell's stack, where its News page goes; nil where nothing can push.
     @Environment(\.hostOpener) private var opener
+    @Environment(\.openURL) private var openURL
     private var words: NewsPostWords { .shared }
     @State private var link: SafariLink?
     @State private var tap = NewsTap()
     @State private var commentsOpen = false
+    /// When a web address in the words was tapped, so the same tap doesn't also open or fold them.
+    @State private var linkTappedAt = Date.distantPast
     /// The post card's photos, full screen (post-card 02), and the one on show.
     @State private var photosOpen = false
     @State private var photoPage: Int?
@@ -69,7 +76,7 @@ struct TownNewsCard: View {
 
     var body: some View {
         Group {
-            if pageRow { row } else if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
+            if pageRow { row } else if adRow { smallRow } else if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
             else if nextdoor { newsroomCard } else { classic }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,6 +163,48 @@ struct TownNewsCard: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open() }
         .accessibilityIdentifier("latest-news-row")
+    }
+
+    /// The ad's row (mock `references/ads-after-caught-up/`, version A): its flyer or photo, else its place's logo, else
+    /// its initials; its place, its headline and its short line. A tap opens it as its card's does.
+    private var smallRow: some View {
+        let logo = news.picture?.kind == .logo ? news.picture : nil
+        return SmallCardLayout {
+            SmallCardPicture(photo: news.photo, flyer: news.photoIsFlyer, logo: logo?.url, name: news.place)
+        } words: {
+            HStack(spacing: SmallCardMetric.faceGap) {
+                HostMarkDisc(picture: logo, name: news.place, size: SmallCardMetric.face, ringColor: .clear,
+                             corner: Radius.hostSquare)
+                Text(news.place)
+                    .font(.sansSemibold(13))
+                    .foregroundStyle(Hue.inkSecondary)
+                    .lineLimit(1)
+            }
+            Text(news.headline)
+                .font(.sansBold(17))
+                .foregroundStyle(Hue.ink)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .padding(.top, SmallCardMetric.titleTop)
+                .padding(.bottom, SmallCardMetric.titleBottom)
+            if let facts = news.facts {
+                Text(facts)
+                    .font(.sansSemibold(15))
+                    .foregroundStyle(Hue.inkSecondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+        // A tap, not a button, as `SmallEventCard`'s: a sideways drag across the row must not open it.
+        .onTapGesture(perform: open)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(["News from \(news.place)", news.headline, news.facts].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityHint(opensPage ? "Opens the story" : "Opens the post")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open() }
+        .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
+                               story: { Self.story(news) }))
+        .accessibilityIdentifier("news-ad-row")
     }
 
     private var spoken: String {
@@ -245,13 +294,16 @@ struct TownNewsCard: View {
                 .accessibilityLabel(spoken)
                 .accessibilityHint("Opens the photos")
                 .overlay(alignment: .topTrailing) { placePill(photo) }
+                // The photo alone takes the card's top corners: the Strip stays unclipped, so a like's floating
+                // hearts can rise past the card's edge (BP app backlog 150).
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.postCard, topTrailingRadius: Radius.postCard,
+                                                  style: .continuous))
                 .matchedTransitionSource(id: "photos", in: zoom)
                 .onChange(of: photo.url) { photoShown = false }
             }
             strip
         }
-        .background(Hue.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
+        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.postCard, style: .continuous)
                 .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
@@ -296,15 +348,22 @@ struct TownNewsCard: View {
     }
 
     /// The place's name in semibold (`named`), then its post's own words (else its short line), two lines and "… more",
-    /// which opens the rest in place.
+    /// which opens the rest in place. A web address in them is a link in Instagram's blue, as a neighbour's `@` names are
+    /// (post-card 13): the shell opens it, as any website.
     private func postWords(named: Bool = true) -> some View {
-        StripWords(text: wordsText(named: named))
+        StripWords(text: wordsText(named: named), opens: { Date().timeIntervalSince(linkTappedAt) > 0.4 })
+            .environment(\.openURL, OpenURLAction { url in
+                linkTappedAt = Date()
+                taps?.tapped(news.id, .link, news: true)
+                openURL(url)
+                return .handled
+            })
     }
 
     private func wordsText(named: Bool) -> Text {
-        let said = words.words[news.id]?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let rest = said.isEmpty ? (news.facts ?? news.words) : said
-        return named ? Text("\(Text(news.place).fontWeight(.semibold)) \(rest)") : Text(rest)
+        // The store keeps only News with words of their own.
+        let rest = Text(words.words[news.id]?.linked ?? AttributedString(news.facts ?? news.words))
+        return named ? Text("\(Text(news.place).fontWeight(.semibold)) \(rest)") : rest
     }
 
     // MARK: - With no photo (post-card 03)

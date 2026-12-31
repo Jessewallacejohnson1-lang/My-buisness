@@ -7,7 +7,8 @@
 //  game (`Game.big`) keeps the split card.
 //
 //  It holds still under a finger as every Town card does: a tap opens the Event page and a hold opens Apple's menu
-//  (`TownCardHold`), as the small card's do. No heart and no going line.
+//  (`TownCardHold`), as the small card's do. No heart and no going line; the small card's green Going tag once you go,
+//  until its final is in (Jesse, 2026-12-29).
 //
 
 import SwiftUI
@@ -18,9 +19,13 @@ enum SmallGameMetric {
     static let corner: CGFloat = 11
     /// The white line between the colours, across, at the split card's lean.
     static let line: CGFloat = 3.5
+    /// The longest a logo's longer side gets.
     static let logo: CGFloat = 24
-    /// Each logo's centre across the square.
-    static let logoX: [CGFloat] = [0.27, 0.73]
+    /// The home logo sits this far above the middle and the away logo this far below, where each side is wide: the
+    /// most a logo moves before the Going tag covers its foot.
+    static let stagger: CGFloat = 4
+    /// Between a logo and the square's outer edge.
+    static let logoInset: CGFloat = 3.5
     /// Under the picture and under the words, to the divider.
     static let bottom: CGFloat = 9
     /// The mock's 10 between cards and 9 above the row, less the column's own gap.
@@ -32,6 +37,23 @@ enum SmallGameMetric {
     static let scoreGap: CGFloat = 10
     static let dot: CGFloat = 7
     static let dotGap: CGFloat = 5
+
+    /// Where a logo of this shape sits on its side of the square (BP app game-card 49; Jesse, 2026-12-30: "They can
+    /// touch it, they just can't go past"; `references/small-game-logos/mock.html`, A): the home one raised, as wide as
+    /// fits between the outer inset and the white line with its nearest corner on the line's edge, never longer than
+    /// `logo`; the away one is the home one turned through the square's centre.
+    static func seat(_ shape: CGSize, side: Int) -> CGRect {
+        let aspect = shape.width > 0 && shape.height > 0 ? shape.width / shape.height : 1
+        let angle = SplitGameCard.Metric.lean.radians
+        let lean = tan(angle), gap = line / cos(angle) / 2, half = picture / 2
+        var width = (half + lean * stagger - gap - logoInset) / (1 + lean / (2 * aspect))
+        width *= min(1, logo / max(width, width / aspect))
+        let height = width / aspect
+        // The line's edge level with the logo's foot, where its side is narrowest.
+        let edge = half + lean * (stagger - height / 2) - gap
+        let home = CGRect(x: (logoInset + edge - width) / 2, y: half - stagger - height / 2, width: width, height: height)
+        return side == 0 ? home : home.offsetBy(dx: picture - 2 * home.midX, dy: picture - 2 * home.midY)
+    }
 }
 
 struct SmallGameCard: View {
@@ -73,12 +95,26 @@ struct SmallGameCard: View {
         .onDisappear { actions.cardClosed(item.id, group: item.groupID) }
     }
 
+    /// Wears the Going tag: never once its final is in, as "Going" reads wrong on a game that's over.
+    private var going: Bool { game.final == nil && actions.going(item).isGoing }
+
     private func row(at date: Date) -> some View {
         let score = game.final ?? game.live?.score
+        // Room for the hanging tag over the next row, the divider under it too.
+        let bottom = SmallGameMetric.bottom + (going ? SmallCardMetric.tagDrop : 0)
         return HStack(alignment: .top, spacing: SmallCardMetric.gap) {
             SmallGamePicture(game: game)
                 .cardZoomSource(zoomKey, corner: SmallGameMetric.corner)
-                .padding(.bottom, SmallGameMetric.bottom)
+                // Hung from the picture's foot, after the zoom source's clip, as the small card's.
+                .overlay(alignment: .bottom) {
+                    if going {
+                        SmallCardTag(text: "Going", going: true)
+                            // The square stays 56 pt at every text size: past this the tag would run into the words.
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .offset(y: SmallCardMetric.tagDrop)
+                    }
+                }
+                .padding(.bottom, bottom)
             HStack(spacing: SmallGameMetric.scoreGap) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(game.teams[0].short) vs \(game.teams[1].short)")
@@ -100,7 +136,7 @@ struct SmallGameCard: View {
                 }
             }
             .frame(minHeight: SmallGameMetric.picture)
-            .padding(.bottom, SmallGameMetric.bottom)
+            .padding(.bottom, bottom)
             // The mock's divider stops with the score, 20 pt short of the screen's edge.
             .overlay(alignment: .bottom) {
                 Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider)
@@ -155,14 +191,18 @@ struct SmallGameCard: View {
 
     /// The teams and score as the split card says them, then what the row's second line says, then where.
     private func spoken(at date: Date) -> String {
-        [game.spoken, Self.line(game, item, at: date, timeOnly: timeOnly).text, SmallEventCard.place(item).first].compactMap { $0 }
+        [game.spoken, Self.line(game, item, at: date, timeOnly: timeOnly).text, SmallEventCard.place(item).first,
+         going ? "Going" : nil].compactMap { $0 }
             .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 
-/// The 56 pt square: the split card's two colours either side of its white line, each team's logo bare on its side.
+/// The 56 pt square: the split card's two colours either side of its white line, each team's logo bare and whole on its
+/// own side (`SmallGameMetric.seat`).
 struct SmallGamePicture: View {
     let game: Game
+    /// Each logo's shape, once its file is here.
+    @ObservedObject private var logos = POILogoCache.shared
 
     var body: some View {
         let colors = GameMatchup.splitColors(game.teams).map { $0.map { Color(hex: $0) } ?? Hue.poster }
@@ -173,10 +213,15 @@ struct SmallGamePicture: View {
                                endPoint: .bottom)
                     .background(colors[side])
                     .clipShape(SplitSide(side: side, line: SmallGameMetric.line))
-                LogoDisc(logo: game.teams[side].logo, initial: game.teams[side].initial, logoSide: SmallGameMetric.logo,
+                // Until its file is here, and for a letter, a square's seat.
+                let seat = SmallGameMetric.seat(game.teams[side].logo.flatMap(logos.image(for:))?.size ?? .zero, side: side)
+                let longer = max(seat.width, seat.height)
+                LogoDisc(logo: game.teams[side].logo, initial: game.teams[side].initial, logoSide: longer,
                          letter: .display(13), disc: false, lift: .page)
-                    .frame(width: SmallGameMetric.logo, height: SmallGameMetric.logo)
-                    .position(x: SmallGameMetric.picture * SmallGameMetric.logoX[side], y: SmallGameMetric.picture / 2)
+                    .frame(width: longer, height: longer)
+                    .position(x: seat.midX, y: seat.midY)
+                    // Its white edge and cast stop at the line too.
+                    .clipShape(SplitSide(side: side, line: SmallGameMetric.line))
             }
         }
         .frame(width: SmallGameMetric.picture, height: SmallGameMetric.picture)

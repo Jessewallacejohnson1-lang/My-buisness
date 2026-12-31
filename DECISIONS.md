@@ -1101,3 +1101,9 @@ to 1.15 at 200 ms, 0.98 at 340, rests at 1 from 460; ten lines, long `Hue.heartB
 the pump's numbers are the mock's picks he said yes to. An unlike fades back to the outline in
 0.12 s with no pump. Reduce Motion fades both ways in 0.15 s. The photo's double-tap heart
 (`FeedCardLikeBurst`) is unchanged; the small heart under it pumps as its state turns.
+
+2026-12-28 (BP app backlog 150, references/heart-float): the ten lines and `Hue.heartBurst` are gone.
+In their place two or three `Hue.heart` hearts float up from every `HeartPumpGlyph`, on the paths
+read from Jesse's clip (`HeartFloat`, pinned by `HeartFloatTests`): 70 ms after the tap, the last gone
+by 787 ms. A second like starts its own set; an unlike and Reduce Motion send none.
+`Hue.heartBurstPink` stays for onboarding's colour pick.

@@ -1645,6 +1645,12 @@ private struct ChatPhoto: View {
     @State private var open = false
     @Namespace private var zoom
 
+    /// The zoom takes one corner for all four, and cuts the photo at rest too: a run's tight one where it has one.
+    private var corner: CGFloat {
+        let corners = shape.cornerRadii
+        return min(corners.topLeading, corners.bottomLeading, corners.bottomTrailing, corners.topTrailing)
+    }
+
     private var size: CGSize {
         let aspect = CGFloat(max(height, 1)) / CGFloat(max(width, 1))
         let tall = min(ChatMetric.photoWidth * aspect, ChatMetric.photoTallest)
@@ -1654,7 +1660,9 @@ private struct ChatPhoto: View {
     var body: some View {
         Button { open = true } label: { picture.frame(width: size.width, height: size.height).clipShape(shape) }
             .buttonStyle(.press(.squish))
-            .matchedTransitionSource(id: "photo", in: zoom)
+            .matchedTransitionSource(id: "photo", in: zoom) {
+                $0.clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            }
             // Apple's zoom: it grows from the bubble, and a drag down takes it back there.
             .fullScreenCover(isPresented: $open) {
                 ChatPhotoView(image: image, link: link, aspect: size.height / size.width)
@@ -1803,13 +1811,31 @@ private struct ChatPostCard: View {
                 }
                 if !post.words.isEmpty {
                     Text(post.words)
-                        .appleFont(15)
+                        .appleFont(15, weight: post.poll == nil ? .regular : .semibold)
                         .foregroundStyle(Hue.ink)
                         .lineLimit(post.photo == nil ? 4 : 2)
                         .multilineTextAlignment(.leading)
                         .padding(.horizontal, ChatMetric.postInsetX)
                         .padding(.top, post.photo == nil ? 0 : ChatMetric.postWordsTop)
-                        .padding(.bottom, ChatMetric.postWordsBottom)
+                        .padding(.bottom, post.poll == nil ? ChatMetric.postWordsBottom : ChatMetric.pollTop)
+                }
+                // A poll's choices under its question (BP app backlog 158); the vote is on its page.
+                if let poll = post.poll {
+                    VStack(spacing: ChatMetric.pollGap) {
+                        ForEach(Array(poll.choices.enumerated()), id: \.offset) { _, choice in
+                            Text(choice)
+                                .appleFont(14)
+                                .foregroundStyle(Hue.ink)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                                .padding(.horizontal, ChatMetric.pollInset)
+                                .padding(.vertical, ChatMetric.pollWrap)
+                                .frame(maxWidth: .infinity, minHeight: ChatMetric.pollBox, alignment: .leading)
+                                .background(Hue.surface, in: RoundedRectangle(cornerRadius: ChatMetric.pollCorner, style: .continuous))
+                        }
+                    }
+                    .padding(.horizontal, ChatMetric.postInsetX)
+                    .padding(.bottom, ChatMetric.postWordsBottom)
                 }
             }
             .frame(width: ChatMetric.postWidth, alignment: .leading)

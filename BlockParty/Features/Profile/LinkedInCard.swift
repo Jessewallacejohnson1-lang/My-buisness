@@ -56,7 +56,7 @@ struct LinkedInCard: View {
                 .font(.apple(26, weight: .medium))
                 .foregroundStyle(Hue.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text("Neighbors into networking can see your profile.")
+            Text("Neighbors see it on your Profile.")
                 .font(.apple(16))
                 .foregroundStyle(Hue.inkSecondary)
                 .multilineTextAlignment(.center)
@@ -178,7 +178,8 @@ struct LinkedInCard: View {
         saving = true
         defer { saving = false }
         do {
-            try await ProfileAPI(.app).setLinkedIn(link)
+            try await ProfileAPI(.app).upsert(displayName: nil, avatarUrl: nil, interests: nil, onboarded: false,
+                                              links: [.linkedin: link])
         } catch {
             problem = "Couldn't save. Try again."
             wrongs += 1

@@ -1032,7 +1032,8 @@ def write(run, dry_run, get=None):
         written = None if dry_run else write_judged.apply(result, db)
         if not dry_run:
             two_checks.record_rest(db, splits)
-        marks = write_judged.mark_signups(result, db, dry_run) + write_judged.hide_news(result, db, dry_run)
+        marks = write_judged.mark_signups(result, db, dry_run) + write_judged.hide_news(result, db, dry_run) \
+            + write_judged.take_over(result, db, dry_run)
         # Saved before the summary, so a slip in printing it never re-reads these pages tomorrow; not when a sign-ups mark
         # failed, since only the same page read again would make it.
         if not dry_run and not any(m.startswith("[morning]") for m in marks):

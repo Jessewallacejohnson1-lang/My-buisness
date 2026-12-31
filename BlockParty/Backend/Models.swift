@@ -645,6 +645,9 @@ nonisolated struct TownPoll: Hashable, Sendable, Decodable {
     private enum Keys: String, CodingKey { case choices, endsAt, mine, votes }
 
     func ended(_ now: Date) -> Bool { now >= endsAt }
+    /// A tap votes: you haven't, and it still runs. Who posted it sees the counts from the start and votes too (backlog
+    /// 158). One that ended with its counts hidden still takes the tap: the database answers with the final results.
+    func takesVote(_ now: Date) -> Bool { mine == nil && (votes == nil || !ended(now)) }
     var total: Int { votes?.reduce(0, +) ?? 0 }
 
     /// Each choice's share, whole percents; 0 for all with no votes yet.
@@ -681,9 +684,9 @@ nonisolated enum TownFeedLine: Hashable {
 }
 
 /// One line of a round of the mix past the Town feed's line (`get_town_more`, town-feed 92): an Event the phone
-/// holds, the list's or a later one, again. An unknown kind is never drawn.
+/// holds, the list's or a later one, again, or a later ad (`news`, town-feed 108). An unknown kind is never drawn.
 nonisolated struct TownMoreRow: Decodable, Hashable, Sendable {
-    enum Kind: String, Decodable, Sendable { case again, unknown }
+    enum Kind: String, Decodable, Sendable { case again, news, unknown }
     let kind: Kind
     let id: String
 }
@@ -1078,8 +1081,11 @@ struct TownProfile: Decodable {
     var bio: String? = nil
     /// When the row was made: "Neighbor since" for an account that never onboarded.
     var createdAt: String? = nil
-    /// Your LinkedIn profile link (BP app friends 10): nil when you have none, or the read didn't carry it.
+    /// Your links (BP app friends 10, you-tab 19): nil when you have none, or the read didn't carry it.
+    var instagramUrl: String? = nil
+    var facebookUrl: String? = nil
     var linkedinUrl: String? = nil
+    var links: [ProfileSite: URL] { ProfileSite.links(instagram: instagramUrl, facebook: facebookUrl, linkedin: linkedinUrl) }
     /// Your birthday, private to you ("2001-10-24"): nil for none, or when the read didn't carry it.
     var birthday: String? = nil
     /// The color you picked (onboarding 73), by its lowercase name: nil for none, or when the read didn't carry it.
@@ -1100,8 +1106,11 @@ struct ProfileExtras: Decodable, Equatable {
     var following: Int? = nil
     /// People following them whom you may find (BP app backlog 34). Nil from a `get_profile` without it.
     var followers: Int? = nil
-    /// Their LinkedIn (BP app friends 10): yours, or theirs when you both picked Business & networking.
+    /// Their links (BP app friends 10, you-tab 19), as the server lets you see them: under 18, only friends do.
+    var instagramUrl: String? = nil
+    var facebookUrl: String? = nil
     var linkedinUrl: String? = nil
+    var links: [ProfileSite: URL] { ProfileSite.links(instagram: instagramUrl, facebook: facebookUrl, linkedin: linkedinUrl) }
     /// The color they picked (onboarding 73), which their Profile's glass wears (BP app backlog 133): nil for none, or
     /// from a `get_profile` without it.
     var color: String? = nil

@@ -236,6 +236,14 @@ struct BlockPartyTabBar: View {
             )
         }
         .frame(height: TabBarMetric.height)
+        // The Reference's brighter 1pt rim (§1.9: +60–75 over the glass). Opacity
+        // tuned on the eyes sim: 0.6 read +56 over the dark card. Inside the glass, so it swells with the bar under
+        // a finger (BP app backlog 160).
+        .overlay {
+            Capsule(style: .continuous)
+                .strokeBorder(Hue.surface.onLightCanvas.opacity(0.75), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
         // Real Liquid Glass, untinted: near-white over paper, mid-grey over dark
         // photos — the same response the Reference measures (§1.6, §1.13).
         // Interactive, Apple's own pressed look: Instagram's bar lightens under a
@@ -253,17 +261,12 @@ struct BlockPartyTabBar: View {
             Capsule(style: .continuous)
                 .fill(Hue.surface.onLightCanvas.opacity(touch != nil && !reduceMotion
                     ? TabBarMetric.pressedUnderlay : TabBarMetric.glassUnderlay))
+                // The glass swells by itself; what's behind it goes with it.
+                .scaleEffect(touch != nil && !reduceMotion ? TabBarMetric.swell : 1)
                 .animation(reduceMotion ? nil : TabBarMetric.growth, value: touch != nil)
                 .allowsHitTesting(false)
         }
-        // The Reference's brighter 1pt rim (§1.9: +60–75 over the glass). Opacity
-        // tuned on the eyes sim: 0.6 read +56 over the dark card.
-        .overlay {
-            Capsule(style: .continuous)
-                .strokeBorder(Hue.surface.onLightCanvas.opacity(0.75), lineWidth: 1)
-                .allowsHitTesting(false)
-        }
-        // No hand-made swell: the interactive glass swells the bar itself, and the
+        // No hand-made swell on the glass: the interactive glass swells the bar itself, and the
         // two together pressed it to ~1.08x, past Instagram's 1.044x (eyes sim).
         // Instagram's shrink while reading down, around the bar's own centre. A
         // finger on the bar (or its landing) holds it at full size. Under Reduce

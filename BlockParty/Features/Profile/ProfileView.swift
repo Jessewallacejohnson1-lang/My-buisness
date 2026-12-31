@@ -104,7 +104,7 @@ struct ProfileView: View {
         // Your code, Apple's sheet (`YourCodeSheet`).
         .sheet(isPresented: $showingCode) { YourCodeSheet { opener.push($0) } }
         .sheet(isPresented: $addingLinkedIn) {
-            LinkedInCard { model.linkedin = $0.absoluteString }
+            LinkedInCard { model.links[.linkedin] = $0 }
         }
         // The row fades in when your Going offers it, and out on ✕ or a saved link, the tabs gliding with it.
         .animation(Motion.smooth, value: showsLinkedInRow)
@@ -115,7 +115,7 @@ struct ProfileView: View {
     private var showsLinkedInRow: Bool {
         let samples = LaunchFlags.has(.linkedinRow)
         return (model.rowRead || samples)
-            && LinkedIn.showsRow(offered: model.linkedInOffered, link: model.linkedin,
+            && LinkedIn.showsRow(offered: model.linkedInOffered, link: model.links[.linkedin]?.absoluteString,
                                  realAccount: model.canDescribe || samples, hidden: linkedInHidden)
     }
 
@@ -154,8 +154,7 @@ struct ProfileView: View {
             groups: split.mine,
             toJoin: Self.toJoin(split),
             addsBio: bio.isEmpty && model.canDescribe,
-            // Only while it's offered to you (your pick, or two Business & networking Events): Edit profile changes it.
-            linkedin: model.linkedInOffered ? model.linkedin.flatMap(URL.init(string:)) : nil)
+            links: model.links)
     }
 
     /// Until you're in a Group, the Friends tab's first two Groups to join (its order: invited first, then the soonest

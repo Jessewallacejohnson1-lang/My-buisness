@@ -30,7 +30,8 @@ enum SampleAnswers {
         let built: Any? = switch path {
         case "rpc/get_town_feed":
             args["p_later"] as? Bool == true ? TownFixtures.laterRows(now: now) : TownFixtures.feedRows(now: now)
-        // The mix (town-feed 92): every Event the phone holds, each round turned on by three, so rounds differ.
+        // The mix (town-feed 92): every Event the phone holds, each round turned on by three, so rounds differ, and
+        // with `-town-news` an ad after the seventh (town-feed 108).
         case "rpc/get_town_more":
             mixRound(args["p_shown"] as? [String] ?? [], last: args["p_last"] as? [String] ?? [],
                      round: args["p_round"] as? Int ?? 0)
@@ -75,13 +76,15 @@ enum SampleAnswers {
         case "rpc/get_profile": [profile(user, you: you)]
         case "rpc/get_person_posts": personPosts(user, you: you, now: now)
         // Your own row, only to carry a birthday, so the invite's words can be seen for each age (friends 27), or a
-        // color, so your glass wears it (backlog 133).
+        // color, so your glass wears it (backlog 133), or your name, bio and links (you-tab 19).
         case "town_profiles" where LaunchFlags.has(.storeShots):
             [["user_id": you ?? "", "interests": [] as [Any], "avatar_url": TownFixtures.storePicture("me")]]
-        case "town_profiles" where LaunchFlags.value(.birthday) != nil || LaunchFlags.value(.glassColor) != nil:
+        case "town_profiles" where LaunchFlags.value(.birthday) != nil || LaunchFlags.value(.glassColor) != nil
+            || LaunchFlags.value(.profileLinks) != nil:
             [["user_id": you ?? "", "interests": [] as [Any],
               "birthday": LaunchFlags.value(.birthday).map { $0 as Any } ?? NSNull(),
-              "color": LaunchFlags.value(.glassColor).map { $0 as Any } ?? NSNull()]]
+              "color": LaunchFlags.value(.glassColor).map { $0 as Any } ?? NSNull()]
+                .merging(linked(LaunchFlags.value(.profileLinks))) { $1 }]
         // Your Going to Business & networking Events, two of them, so Add your LinkedIn is offered (onboarding-fixes 08).
         case "event_rsvps" where query.contains("club_events"): [["event_id": "you-sample-6"], ["event_id": "you-sample-7"]]
         case "rpc/town_page": TownPageModel.sampleRow(args["p_slug"] as? String == "city" ? .city : .town, now: now)
@@ -129,14 +132,17 @@ enum SampleAnswers {
 
     /// A round of the mix as `get_town_more` sends it, with none of its weights: `ids` turned on by three a round, and
     /// the last of `last` (20, or half the round when smaller) kept out of its first spots of that size, as the server
-    /// keeps them.
-    static func mixRound(_ ids: [String], last: [String], round: Int) -> [[String: Any]] {
+    /// keeps them. The samples' ad ("ad1") comes after 7 Events, as the server's first does.
+    static func mixRound(_ shown: [String], last: [String], round: Int) -> [[String: Any]] {
+        let ids = shown.filter { !$0.hasPrefix("ad") }, ads = shown.filter { $0.hasPrefix("ad") }
         let seam = min(20, ids.count / 2)
         let held = Set(last.suffix(seam))
         let turn = ids.isEmpty ? 0 : round * 3 % ids.count
         let turned = Array(ids[turn...] + ids[..<turn])
         let first = turned.filter { !held.contains($0) }.prefix(seam)
-        return (first + turned.filter { !first.contains($0) }).map { ["kind": "again", "id": $0] as [String: Any] }
+        var rows = (first + turned.filter { !first.contains($0) }).map { ["kind": "again", "id": $0] as [String: Any] }
+        rows.insert(contentsOf: ads.map { ["kind": "news", "id": $0] }, at: min(7, rows.count))
+        return rows
     }
 
     /// The run's Going taps by Event, which the client keeps on the phone: who's Going shows everyone once you are.
@@ -229,8 +235,22 @@ enum SampleAnswers {
             as? [[String: Any]] ?? []).prefix(2).compactMap { $0["id"] }
         return ["bio": "Dad of two. Coach at the rink in winter.", "friends": 12, "group_ids": groups,
                 "both_going": neighbor?.relation == .friends ? ["you-sample-6", "you-sample-7"] : [],
-                "following": 6, "followers": 4, "linkedin_url": "https://www.linkedin.com/in/sample-neighbor/",
+                "following": 6, "followers": 4, "instagram_url": "https://www.instagram.com/sample.neighbor/",
+                "facebook_url": "https://www.facebook.com/sample.neighbor/",
+                "linkedin_url": "https://www.linkedin.com/in/sample-neighbor/",
                 "color": LaunchFlags.value(.glassColor) == nil ? NSNull() as Any : "pink"]
+    }
+
+    /// `-profile-links`: a name and a bio, and no link, Instagram's alone or all three.
+    private static func linked(_ which: String?) -> [String: Any] {
+        guard let which else { return [:] }
+        var row: [String: Any] = ["display_name": "Avery Lund", "bio": "I made this!"]
+        if which != "none" { row["instagram_url"] = "https://www.instagram.com/averylund/" }
+        if which == "all" {
+            row["facebook_url"] = "https://www.facebook.com/avery.lund/"
+            row["linkedin_url"] = "https://www.linkedin.com/in/avery-lund/"
+        }
+        return row
     }
 
     /// A Profile's posts (backlog 71), under `-town-posts`: the two sample posts as that person's own, yours as Jesse's

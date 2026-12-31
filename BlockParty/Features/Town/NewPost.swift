@@ -440,9 +440,10 @@ struct NewPostDraft: Equatable {
 
     /// The first photo's address goes as the post's photo, the rest after it in the order picked (town-feed 46).
     func input(id: String, photos: [String], aspect: Double?) -> NewPostInput {
+        // A poll goes without the place and friends picked on New post, which its page doesn't show (backlog 158).
         NewPostInput(id: id, words: text, imageURL: photos.first, aspect: photos.isEmpty ? nil : aspect,
-                     morePhotos: Array(photos.dropFirst()), place: location,
-                     friendsOnly: friendsOnly, tagged: tagged.map(\.userId), atNames: keptNames)
+                     morePhotos: Array(photos.dropFirst()), place: poll == nil ? location : nil,
+                     friendsOnly: friendsOnly, tagged: poll == nil ? tagged.map(\.userId) : [], atNames: keptNames)
     }
 
     /// A photo's shape inside Instagram's limits: 4:5 tall to 1.91:1 wide.
@@ -554,6 +555,36 @@ final class NewPostModel {
 
     /// One id for every try at one post, so a retry finishes it rather than posting it twice.
     private(set) var id = UUID().uuidString.lowercased()
+    /// What the last failed try sent: its row may be saved all the same, its answer lost or its poll refused.
+    private var tried: (id: String, draft: NewPostDraft, asPlace: PostingAs?, photos: [URL])?
+
+    /// The poll as you left its page, by its x or a swipe back: the Poll tile brings it back (backlog 158).
+    private var setAside: (poll: PollDraft, friendsOnly: Bool)?
+
+    func openPoll() {
+        guard draft.poll == nil else { return }
+        draft.poll = setAside?.poll ?? PollDraft()
+        draft.friendsOnly = asPlace == nil && setAside?.friendsOnly == true
+    }
+
+    /// New post without the poll: a plain post, always Public (Jesse, 2026-12-20).
+    func closePoll() {
+        guard let poll = draft.poll else { return }
+        setAside = (poll, draft.friendsOnly)
+        draft.poll = nil
+        draft.friendsOnly = false
+    }
+
+    /// What was picked on New post and a poll goes without, said on its page; nil when nothing was.
+    var pollLeavesOff: String? {
+        guard draft.poll != nil else { return nil }
+        return switch (photos.isEmpty, draft.location == nil) {
+        case (true, true): nil
+        case (false, true): NewPollCopy.noPhotos
+        case (true, false): NewPollCopy.noPlace
+        case (false, false): NewPollCopy.noPhotosOrPlace
+        }
+    }
 
     /// Your own post being edited (town-feed 44): its words and Place change, nothing else. nil for a new post.
     private(set) var editing: TownPost?
@@ -561,11 +592,11 @@ final class NewPostModel {
     /// doesn't pay for the same no.
     private var refused: PostEditInput?
 
-    /// Something to lose: the X asks first. Editing, a change to the words or the Place.
+    /// Something to lose: the X asks first, a poll set aside included. Editing, a change to the words or the Place.
     var edited: Bool {
         if let editing { return draft.changed(from: editing) }
         return !photos.isEmpty || !draft.text.isEmpty || !draft.tagged.isEmpty || draft.location != nil
-            || draft.poll?.kept.isEmpty == false || eventModel.edited
+            || (draft.poll ?? setAside?.poll)?.kept.isEmpty == false || eventModel.edited
     }
 
     /// Post (or Done) lights. Editing: a change, and still words or the post's photo.
@@ -693,6 +724,8 @@ final class NewPostModel {
     /// up, grey while they load; one that won't load is left out. A new id, as `restore`'s.
     func again(_ post: HelloItem.Post) async {
         draft.words = post.words ?? ""
+        draft.poll = post.poll
+        draft.friendsOnly = post.poll != nil && post.friendsOnly == true
         let urls = post.photos ?? []
         guard !urls.isEmpty else { return }
         loading = urls.count
@@ -733,11 +766,19 @@ final class NewPostModel {
             return nil
         }
         do {
+            // Changed since a try that failed: what that one may have saved goes first, or the old words would go up.
+            let sending = draft.poll == nil ? photos : []
+            if let tried, tried.id != id || tried.draft != draft || tried.asPlace != asPlace || tried.photos != sending.map(\.file) {
+                try await api.deletePost(tried.id, photos: tried.photos.count)
+                if tried.id == id { id = UUID().uuidString.lowercased() }
+                self.tried = nil
+            }
             // Three at a time (the debate round): ten one after another kept the sheet up on a slow line.
             var urls: [String] = []
             let id = id
             // A poll goes without photos (Jesse, 2026-12-22: "yes to all 3").
-            let photos = draft.poll == nil ? photos : []
+            let photos = sending
+            tried = (id, draft, asPlace, photos.map(\.file))
             for start in stride(from: 0, to: photos.count, by: 3) {
                 let batch = photos[start..<min(start + 3, photos.count)].enumerated().map { offset, photo in
                     Task { try await Self.upload(photo, n: start + offset + 1, id: id, api: api) }
@@ -883,8 +924,9 @@ final class PostOutbox {
                 }
                 await button.answer(true) {
                     let context = PostLines.Context(now: lines.now(), photos: sent.photos.count,
+                                                    poll: sent.draft.poll != nil,
                                                     place: sent.placeID.map { ($0, sent.name) }, name: lines.name(),
-                                                    own: found.own, weather: found.weather, town: lines.town(),
+                                                    own: found.own, weather: found.weather,
                                                     read: PostLines.Kind(read: kind))
                     inbox.add(.post(HelloItem.Post(sent, up: true, line: PostLines.pick(context, phone: lines.phone))))
                 }
@@ -1080,10 +1122,6 @@ struct NewPostSheet: View {
     @State private var path: [Step] = []
     /// Swipes from the edge held back by something to lose: each asks "Discard?", as the X does.
     @State private var tries = 0
-    /// The Poll as it was left by going back, for the next tap on its tile.
-    @State private var leftPoll: (poll: PollDraft, friends: Bool)?
-    /// Something to lose, a poll left by going back included.
-    private var edited: Bool { model.edited || leftPoll?.poll.kept.isEmpty == false }
     @FocusState private var focus: Field?
     /// Where the cursor is in the words: the `@` row reads what's typed before it (town-feed 60).
     @State private var selection: TextSelection?
@@ -1124,20 +1162,13 @@ struct NewPostSheet: View {
         }
         .tint(Hue.ink)
         // From the Post button only: as a sheet it swipes down.
-        .swipesAway(when: close != nil, on: path.isEmpty && !model.busy, ask: edited ? { tries += 1 } : nil) {
+        .swipesAway(when: close != nil, on: path.isEmpty && !model.busy, ask: model.edited ? { tries += 1 } : nil) {
             close?(true)
         }
         .onChange(of: model.picks) { Task { await model.load() } }
-        // Back on New post without the poll: a plain post, always Public (Jesse, 2026-12-20).
-        .onChange(of: path) { _, now in
-            if !now.contains(.poll), let poll = model.draft.poll {
-                leftPoll = (poll, model.draft.friendsOnly)
-                model.draft.poll = nil
-                model.draft.friendsOnly = false
-            }
-        }
+        .onChange(of: path) { _, now in if !now.contains(.poll) { model.closePoll() } }
         // A swipe down can't throw away what's typed or picked; the X asks first.
-        .interactiveDismissDisabled(model.busy || edited)
+        .interactiveDismissDisabled(model.busy || model.edited)
         .task { if !me.loaded { await me.read() } }
         .onChange(of: asPlace, initial: true) { _, now in model.asPlace = now }
         .sheet(isPresented: $switching) { OwnerSwitchSheet(me: me) }
@@ -1172,7 +1203,10 @@ struct NewPostSheet: View {
             model.eventModel.draft.again(again)
         } else if let againPost = PostOutbox.shared.again {
             PostOutbox.shared.again = nil
-            Task { await model.again(againPost) }
+            Task {
+                await model.again(againPost)
+                if model.draft.poll != nil { path = [.poll] }
+            }
         }
         #if DEBUG
         // `-new-event-photo <file>`: a bundled photo as if picked; AXe can't reach Apple's picker. Several,
@@ -1268,7 +1302,7 @@ struct NewPostSheet: View {
     /// The edit sheets' X and yellow check (codebase-health-5 10), the check grey until there's something to post;
     /// editing, "Edit post" between them. Mid-save the X does nothing: closing would leave a post going up it said was gone.
     private var header: some View {
-        EditSheetTop(title: model.editing == nil ? nil : PostEditCopy.title, changed: edited, ready: model.ready,
+        EditSheetTop(title: model.editing == nil ? nil : PostEditCopy.title, changed: model.edited, ready: model.ready,
                      saving: model.busy, failures: model.failures,
                      label: model.editing == nil ? NewPostCopy.post : PostEditCopy.done,
                      discard: model.editing == nil ? .post : .changes, tries: tries, leave: leave, save: post)
@@ -1457,11 +1491,7 @@ struct NewPostSheet: View {
 
     private func openPoll() {
         focus = nil
-        if model.draft.poll == nil {
-            model.draft.poll = leftPoll?.poll ?? PollDraft()
-            model.draft.friendsOnly = asPlace == nil && (leftPoll?.friends ?? false)
-            leftPoll = nil
-        }
+        model.openPoll()
         path.append(.poll)
     }
 
@@ -1478,16 +1508,17 @@ struct NewPostSheet: View {
                         .padding(.top, NewPostMetric.whoTop)
                     NewPollCard(question: $model.draft.words,
                                 poll: Binding { model.draft.poll ?? PollDraft() } set: { model.draft.poll = $0 },
-                                // Taken out, not left: the next one starts empty.
-                                remove: {
-                                    guard !model.busy else { return }
-                                    leftPoll = nil
-                                    model.draft.poll = nil
-                                    model.draft.friendsOnly = false
-                                    path.removeAll { $0 == .poll }
-                                })
+                                remove: { if !model.busy { path.removeAll { $0 == .poll } } })
                         .padding(.horizontal, NewPostMetric.side)
                         .padding(.top, NewPostMetric.pollTop)
+                    if let off = model.pollLeavesOff {
+                        Text(off)
+                            .font(.sans(14))
+                            .foregroundStyle(Hue.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, NewPostMetric.side)
+                            .padding(.top, 12)
+                    }
                     if let problem = model.problem {
                         Text(problem)
                             .font(.apple(15))

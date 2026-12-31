@@ -81,7 +81,7 @@ struct EventOfTheDayPoster: View {
     private var picture: FeedCardImageSource { photoFailed ? .fallback : item.image }
 
     var body: some View {
-        NavigationLink(value: item) { face.cardZoomSource(zoomKey, corner: Radius.poster) }
+        NavigationLink(value: item) { face }
             .buttonStyle(FeedCardLinkStyle())
             // Beside the link's own tap, never instead of it, and before the words' buttons, so theirs mark nothing.
             .simultaneousGesture(TapGesture().onEnded { opener?.markZoom(zoomKey, for: item.id) })
@@ -89,6 +89,9 @@ struct EventOfTheDayPoster: View {
             .accessibilityLabel(spoken)
             // Over a flyer, the words wait for their first measure, so they never land on its foot for a frame.
             .overlay(alignment: .bottom) { copy.opacity(item.whole && copyHeight == 0 ? 0 : 1).stepsAside(lifted) }
+            // Its page grows out of the whole poster, words and buttons too: with the face alone they hung over the gap
+            // until it landed (BP app backlog 160).
+            .cardZoomSource(zoomKey, corner: Radius.poster)
             // Two fingers lift the poster's photo where it sits; its words, chip and credit step aside (BP app photo-zoom).
             .pinchToZoom(corner: Radius.poster, slot: Hue.paper, lifted: $lifted)
             // Held: Apple's menu, the poster lifted in its share card's look (framed-card 02).

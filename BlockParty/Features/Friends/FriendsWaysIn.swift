@@ -209,19 +209,22 @@ struct WayFace<Glyph: View>: View {
 /// one. Where the phone can't text, Contacts' Invite opens Apple's share sheet with the same words.
 @MainActor
 enum FriendsInvitePresenter {
-    static func messages(to phone: String? = nil) {
+    /// `sent` runs once the invite went: Messages' Send, or the share sheet's app done; never after Cancel.
+    static func messages(to phone: String? = nil, sent: @escaping () -> Void = {}) {
         guard let top = topController() else { return }
         if MessagesComposer.canSend {
-            MessagesComposer.present(from: top, text: FriendsInvite.message, image: nil, recipients: phone.map { [$0] } ?? [])
+            MessagesComposer.present(from: top, text: FriendsInvite.message, image: nil, recipients: phone.map { [$0] } ?? [],
+                                     sent: sent)
         } else {
-            shareSheet()
+            shareSheet(sent: sent)
         }
     }
 
     /// Apple's share sheet with the invite's words.
-    static func shareSheet() {
+    static func shareSheet(sent: @escaping () -> Void = {}) {
         guard let top = topController() else { return }
         let sheet = UIActivityViewController(activityItems: [FriendsInvite.message], applicationActivities: nil)
+        sheet.completionWithItemsHandler = { _, completed, _, _ in if completed { sent() } }
         sheet.popoverPresentationController?.sourceView = top.view
         top.present(sheet, animated: true)
     }

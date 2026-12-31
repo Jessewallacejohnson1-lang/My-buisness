@@ -113,4 +113,105 @@ final class PollTests: XCTestCase {
         XCTAssertEqual(votes.poll("p1", given: refreshed).votes, [4, 2], "a refresh after your vote wins")
         XCTAssertEqual(votes.poll("p1", given: given).votes, [1, 0], "an older read before your vote doesn't")
     }
+
+    // MARK: Jesse's first poll (BP app backlog 158)
+
+    func testWhoPostedItVotesTooWithTheCountsShowing() {
+        let now = Date(timeIntervalSince1970: 1_000_000), later = now.addingTimeInterval(3_600)
+        XCTAssertTrue(TownPoll(choices: ["A", "B"], endsAt: later, votes: [0, 0]).takesVote(now), "your own, counts from the start")
+        XCTAssertTrue(TownPoll(choices: ["A", "B"], endsAt: later).takesVote(now))
+        XCTAssertFalse(TownPoll(choices: ["A", "B"], endsAt: later, mine: 0, votes: [1, 0]).takesVote(now), "one vote")
+        XCTAssertFalse(TownPoll(choices: ["A", "B"], endsAt: now, votes: [3, 4]).takesVote(now), "final results")
+        XCTAssertTrue(TownPoll(choices: ["A", "B"], endsAt: now).takesVote(now), "just ended: the tap brings the results")
+    }
+
+    func testAnotherAccountStartsWithNoVotes() async {
+        let votes = PollVotes()
+        let given = TownPoll(choices: ["A", "B"], endsAt: .distantFuture)
+        await votes.vote("p1", choice: 1) { _, choice in
+            TownPoll(choices: ["A", "B"], endsAt: .distantFuture, mine: choice, votes: [0, 1])
+        }
+        votes.accountChanged()
+        XCTAssertEqual(votes.poll("p1", given: given), given)
+    }
+
+    func testLeavingThePollPageKeepsItsChoicesForTheTile() {
+        let model = NewPostModel()
+        model.openPoll()
+        model.draft.poll?.choices = ["Pizza", "Burger"]
+        model.draft.friendsOnly = true
+        model.closePoll()
+        XCTAssertNil(model.draft.poll, "a plain post")
+        XCTAssertFalse(model.draft.friendsOnly, "always Public")
+        XCTAssertTrue(model.edited, "leaving New post asks first: the poll is still there to lose")
+        model.openPoll()
+        XCTAssertEqual(model.draft.poll?.choices, ["Pizza", "Burger"])
+        XCTAssertTrue(model.draft.friendsOnly)
+        model.closePoll()
+        model.asPlace = PostingAs(kind: .place, id: "own-cafe", name: "Own Cafe")
+        model.openPoll()
+        XCTAssertFalse(model.draft.friendsOnly, "a Place's poll is the Town's")
+    }
+
+    func testAPollGoesWithoutThePlaceItsPageDoesntShow() {
+        let model = NewPostModel()
+        model.draft.words = "Best pizza?"
+        model.draft.place = "Millstream Park"
+        XCTAssertNil(model.pollLeavesOff, "a plain post keeps its place")
+        XCTAssertEqual(model.draft.input(id: "p1", photos: [], aspect: nil).place, "Millstream Park")
+        model.openPoll()
+        XCTAssertNil(model.draft.input(id: "p1", photos: [], aspect: nil).place)
+        XCTAssertEqual(model.pollLeavesOff, NewPollCopy.noPlace)
+    }
+
+    func testAPollReviewTurnsDownOpensWithItsChoices() async throws {
+        var draft = NewPostDraft()
+        draft.words = "Best pizza?"
+        draft.friendsOnly = true
+        draft.poll = PollDraft(choices: ["Pizza", "Burger"], days: 7)
+        let kept = HelloItem.Post(PostOutbox.Sent(id: "p1", draft: draft, photos: [], name: "Sam", picture: nil), up: false, waiting: true)
+        let post = try JSONDecoder().decode(HelloItem.Post.self, from: JSONEncoder().encode(kept))
+        let model = NewPostModel()
+        await model.again(post)
+        XCTAssertEqual(model.draft.words, "Best pizza?")
+        XCTAssertEqual(model.draft.poll, draft.poll)
+        XCTAssertTrue(model.draft.friendsOnly, "a poll for Friends never comes back Public")
+    }
+
+    /// The post's row saved and its poll refused, then the title changed: the old row goes and the new title goes up.
+    func testATitleChangedAfterAFailedTryIsTheOneThatGoesUp() async throws {
+        let server = FakeServer()
+        let api = CommunityAPI(Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        server.answers["polls"] = .init(status: 500, body: "{}")
+        let model = NewPostModel()
+        model.draft.words = "Best piza?"
+        model.draft.poll = PollDraft(choices: ["A", "B"], days: 3)
+        let failed = await model.save(api: api)
+        XCTAssertNil(failed)
+        let first = model.id
+        server.answers["polls"] = nil
+        model.draft.words = "Best pizza?"
+        let saved = await model.save(api: api)
+        let sent = try XCTUnwrap(saved)
+        XCTAssertNotEqual(sent.id, first)
+        XCTAssertEqual(sent.words, "Best pizza?")
+        let gone = server.requests.firstIndex { $0.httpMethod == "DELETE" && $0.url?.query?.contains(first) == true }
+        let posted = server.requests.lastIndex { $0.httpMethod == "POST" && $0.url?.lastPathComponent == "club_events" }
+        XCTAssertLessThan(try XCTUnwrap(gone), try XCTUnwrap(posted), "the old row first")
+    }
+
+    func testTheSamePollTriedAgainKeepsItsID() async {
+        let server = FakeServer()
+        let api = CommunityAPI(Supabase(auth: FakeTokenProvider(userId: "me"), send: server.send))
+        server.answers["polls"] = .init(status: 500, body: "{}")
+        let model = NewPostModel()
+        model.draft.words = "Best pizza?"
+        model.draft.poll = PollDraft(choices: ["A", "B"], days: 3)
+        _ = await model.save(api: api)
+        let first = model.id
+        server.answers["polls"] = nil
+        let saved = await model.save(api: api)
+        XCTAssertEqual(saved?.id, first)
+        XCTAssertFalse(server.requests.contains { $0.httpMethod == "DELETE" })
+    }
 }

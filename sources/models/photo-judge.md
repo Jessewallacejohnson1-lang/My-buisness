@@ -81,8 +81,14 @@ for one second, knowing nothing of the Event, took it for.
      event than the title says (a football game on a choir concert); it is another place's photo, with none of this Event's
      people or person; a flyer whose words name another show, performer, group or place, or dates that leave this one
      out, though it is the same host's (a "Band Concert" graphic on an Orchestra Concert); an ad, a watermark or
-     another company's name laid over a photograph; a stock photo or a screenshot standing in for the Event; too dark
+     another company's name laid over a photograph (a team's own photo with a sponsor's small mark in its corner stays:
+     below); a stock photo or a screenshot standing in for the Event; too dark
      or small to make anything out.
+
+   A school's or college team's own photo often carries a sponsor's small mark in a corner ("Bennie Feature, Magnifi
+   Financial"). Clear of the people, it is no ad: judge the photo as if the mark weren't there (Jesse, 2026-12-30). An ad
+   over more than a corner, a name across the picture or its people, a stock site's watermark, and another company's name
+   on a photo that isn't a team's are `down` as before.
 
    Between `weak` and `down`, it is `weak`.
 

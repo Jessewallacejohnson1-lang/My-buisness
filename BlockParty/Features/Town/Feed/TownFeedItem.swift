@@ -39,6 +39,8 @@ enum TownFeedItem: Identifiable {
     /// An Event past the line, in the mix's round that brought it (town-feed 92): from the list above or one not yet in
     /// it, the card the feed already holds.
     case again(FeedCardItem, round: Int)
+    /// An ad of a place you don't follow, past the line in the round that brought it (town-feed 108): the small row.
+    case ad(TownNews, round: Int)
 
     var id: String {
         switch self {
@@ -51,6 +53,7 @@ enum TownFeedItem: Identifiable {
         case .today:                    return "today"
         case .caughtUp:                 return "caught-up"
         case .again(let card, let round): return "again:\(round):" + card.id
+        case .ad(let news, let round):  return "ad:\(round):" + news.id
         }
     }
 
@@ -58,7 +61,7 @@ enum TownFeedItem: Identifiable {
     /// Nothing past the line counts a view (town-feed 92): one new to you would come into the list already sunk as seen.
     var eventID: String? {
         switch self {
-        case .posting, .news, .post, .going, .today, .caughtUp, .again: return nil
+        case .posting, .news, .post, .going, .today, .caughtUp, .again, .ad: return nil
         case .event(let item): return item.id
         case .eventOfTheDay(let event): return event.id
         }
@@ -74,15 +77,17 @@ enum TownFeedItem: Identifiable {
 
     /// What a view of it counts against: an Event, a neighbour's post or a news item (town-feed 41).
     var seenID: String? {
-        if case .again = self { return nil }
-        return hideID
+        switch self {
+        case .again, .ad: return nil
+        default: return hideID
+        }
     }
 
     /// The id Not interested and Mute fold it by: the Event's, or the news item's (news-menu). Not
     /// `eventID`, whose ids go to the views table, which takes Events only.
     var hideID: String? {
         switch self {
-        case .news(let news): return news.id
+        case .news(let news), .ad(let news, _): return news.id
         case .post(let post): return post.id
         case .again(let card, _): return card.id
         default: return eventID

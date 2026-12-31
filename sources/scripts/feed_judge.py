@@ -42,7 +42,7 @@ SOCIAL = "or=(source_url.ilike.*facebook.com*,source_url.ilike.*instagram.com*)"
 EVENT = ("id,title,event_date,start_time,end_at,all_day,location,description,price,ages,source_name,source_url,moved_at,"
          "moved_from,place_entry_id,sport,team_ids,submitted_by,club_id,category,source_uid,followers_only,"
          "lat,lng,no_place,as_place")  # category: is_game reads Watch sports; the spot: card_places
-NEWS = "id,title,blurb,category,source_name,source_url,post_words,posted_at,ends_on,starts_at,created_at,published_at,status"
+NEWS = "id,title,blurb,category,source_name,source_url,post_words,posted_at,ends_on,starts_at,created_at,published_at,status,importance,team_ids"
 REASONS = {"copy": "other", "over": "other", "not open": "not_event", "not an event or news": "not_event"}
 CHECK = re.compile(r"^\[check\] (.+) \((\d{4}-\d\d-\d\d)\): (.+)$", re.M)
 

@@ -353,7 +353,7 @@ venues: ["Sexton Arena", "Clemens Stadium", "Warner Palaestra", "Warner Palaestr
   "Alcuin Library", "Learning Commons", "Alcuin Learning Commons", "Saint John's Abbey Arboretum",
   "Outdoor U", "Haws Field", "Stephen B. Humphrey Theater", "New Science Center", "Alice R. Rogers and Target Gallery",
   "Alice R. Rogers and Target Galleries", "SBH Auditorium", "Stephen B. Humphrey Auditorium", "Radio Towers",
-  "Gertken Organ Studio"]
+  "Gertken Organ Studio", "Emmaus Hall"]
 sources:
   - url: https://www.csbsju.edu/outdooru/events/
     kind: website
@@ -370,6 +370,7 @@ venue_at:
   "alcuin librar": [45.58129, -94.39178]
   "learning commons": [45.58129, -94.39178]
   "Sexton Arena": [45.58373, -94.39257]
+  "Emmaus Hall": [45.5786, -94.39502]
   "sexton arena": [45.58373, -94.39257]
   "New Science Center (Outdoor U)": [45.58147, -94.38988]
   "new science center": [45.58147, -94.38988]
@@ -436,11 +437,6 @@ tier: watched
 category: college
 added_by: agent:claude
 sources:
-  - url: https://www.csbsju.edu/literary-arts-institute/upcoming-events/
-    kind: website
-    method: fetch
-    trust: official
-    added_by: agent:hunt 2026-12-29
   - url: https://my.csbsju.edu/api/v2/events/unauthenticated/?calendar=2,193,212,224
     method: api
     trust: official
@@ -512,6 +508,25 @@ sources:
 Notes: The app's College page "CSB SJU Libraries" (BP app business-accounts 12, Jesse's yes 2026-12-06). Its events
 come through `csbsju-events` (campus calendar 224), so nothing here is read. Website and Instagram found by two
 separate agent checks.
+
+## CSB SJU Literary Arts Institute
+```yaml
+id: csbsju-literary-arts-institute
+aka: ["Literary Arts Institute"]
+status: active
+tier: watched
+category: college
+added_by: agent:claude
+sources:
+  - url: https://www.csbsju.edu/literary-arts-institute/upcoming-events/
+    kind: website
+    method: fetch
+    trust: official
+    added_by: agent:hunt 2026-12-29
+```
+Notes: The app's College page "CSB SJU Literary Arts Institute" (BP app backlog 161, Jesse's yes 2026-12-30). Its events page
+was found by the Hunt on 2026-12-29 and first sat under `csbsju-events`; it is here since the page. Website and Facebook found
+by two separate agent checks; its site links no Instagram of its own, only the colleges'.
 
 ## CSB SJU Outdoor U
 ```yaml
@@ -595,6 +610,10 @@ status: active
 tier: watched
 category: gov
 newsroom: yes
+place_type: Government
+address: "705 Courthouse Square, St. Cloud, MN 56303"
+phone: "+13206563600"
+at: [45.561176, -94.162171]  # Overture's point for Stearns County MN Government; the Census geocoder's is 35 m off (two checks, BP app area-news 13)
 added_by: agent:claude
 sources:
   - url: https://content.civicplus.com/api/content/mn-stearnscounty/
@@ -612,7 +631,7 @@ Jesse said yes on 2026-10-14; the reader takes it fresh from the home page each 
 stores it. stearnscountymn.gov's robots.txt asks for `Crawl-delay: 20`; content.civicplus.com
 disallows nothing. The old `/rss.aspx` answers 404. Kept: news and notices from the last 7
 days, and events only in St. Joseph's ZIP code (most county meetings are in Waite Park and
-St. Cloud). 2026-12-23 (BP app news 04): its parks department's Facebook, facebook.com/StearnsCountyParks, is filed here in the social watch's list, moved from `kraemer-lake-wildwood-county-park`; two separate checks agreed the county runs it.
+St. Cloud). 2026-12-23 (BP app news 04): its parks department's Facebook, facebook.com/StearnsCountyParks, is filed here in the social watch's list, moved from `kraemer-lake-wildwood-county-park`; two separate checks agreed the county runs it. 2026-12-30 (BP app area-news 13; Jesse: "yes add to buildlist and merge"): a Place in the app at its Administration Center, so its News show its logo and its name opens its page. Address, phone and links: two separate readers found them on stearnscountymn.gov.
 
 ## JoeTown
 ```yaml
@@ -676,6 +695,11 @@ place_type: School / college
 added_by: agent:claude
 aka: ["Saint John's Preparatory School"]
 sources:
+  - url: https://sjprep.net/events/list/
+    kind: website
+    method: fetch
+    trust: official
+    added_by: agent:hunt 2026-12-30
   - url: https://sjprep.net/theatre/
     kind: website
     method: fetch
@@ -6828,8 +6852,9 @@ status: proposed
 tier: listed
 newsroom: yes
 place_type: "Business"
-address: "31802 County Road 159"
+address: "31802 County Road 159, Collegeville, MN 56321"
 phone: "(320) 363-7702"
+at: [45.579313, -94.394573]  # the Census geocoder's point for the address, 40 m from Wimmer Hall, where its studio is (Jesse's yes 2026-12-30, BP app area-news 13)
 added_by: agent:town-verify
 sources:
   - url: TODO
@@ -6837,7 +6862,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now.. Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now.. Unreviewed — tier `listed`, so it publishes nothing until promoted. 2026-12-30 (BP app area-news 13; Jesse: "yes to all"): a Place in the app at its St. John's studio, so its News show its logo and its name opens its page. About and links: two separate readers found them on mpr.org.
 
 ## MinnWebb
 ```yaml
@@ -10686,3 +10711,82 @@ sources:
     trust: official
 ```
 Notes: Organizer, added 2026-12-28: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed.
+
+## Pacesetter Sports
+```yaml
+id: pacesetter-sports
+status: active
+tier: listed
+place_type: "Business"
+category: youth-sports
+added_by: agent:claude
+sources:
+  - url: https://www.pacesettersports.net/
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Organizer, added 2026-12-30: it puts on Events here and had no page (BP app watch-every-place 73; Jesse, 2026-12-28). Two separate checks agreed. Organizer: its only address is P.O. Box 222, Paynesville, MN 56362 (its home page); it holds region playoffs at St. Ben's (CSB) in February and March 2027. No Facebook page in our saved reads.
+
+## Paramount Center for the Arts
+```yaml
+id: paramount-center-for-the-arts
+aka: ["The Paramount", "Paramount Theatre", "Paramount Theater", "Paramount Arts"]
+status: active
+tier: watched
+place_type: "Community group"
+category: amenity=theatre
+address: "913 W St. Germain St, St. Cloud, MN 56301"
+phone: "+13202595463"
+at: [45.559031, -94.163433]  # Overture's point for Paramount Center for the Arts; the Census geocoder's is 42 m off (two checks)
+added_by: agent:claude
+sources:
+  - url: https://paramountarts.org/events/?ical=1
+    kind: ical
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-30 (Jesse: "add these three places to the app the paramount in st. cloud avon folk school and ledge aplatheater"). Downtown St. Cloud's theatre and visual arts centre, a nonprofit by its own site, 6.7 miles from St. Joseph. Its own site gives the address and phone. Its calendar feed listed 27 coming shows on 2026-12-30 (through August 2027); its news feed (`/feed/`: gallery exhibitions and community calls, about 6 a month) is not read. Its own site names Facebook and Instagram `paramountartsmn`. Watched since 2026-12-30 on Jesse's yes ("yes to all": the push, the Place, its Events pages).
+
+## The Ledge Amphitheater
+```yaml
+id: the-ledge-amphitheater
+aka: ["The Ledge", "Ledge Amphitheater", "The Ledge Waite Park Amphitheater", "Ledge Amp"]
+status: active
+tier: watched
+place_type: "Park / historic"
+category: amphitheater
+address: "1700 Parkway Dr, Waite Park, MN 56387"
+at: [45.544133, -94.238827]  # Overture's point for The Ledge Amphitheater; the Census geocoder's is 160 m off, at the road (two checks)
+added_by: agent:claude
+sources:
+  - url: https://www.theledgeamp.com/ledgeevents
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-30 (Jesse: "add these three places to the app the paramount in st. cloud avon folk school and ledge aplatheater"). The City of Waite Park's outdoor concert venue (its own site's footer names the city), 3.4 miles from St. Joseph. Its own site gives the address. On 2026-12-30 its events page listed no dated show (the 2027 season was not announced); its Updates page (`/updates`, show-day gate times) was an empty template and is left out. Its own site names Facebook `TheLedgeAmp` and Instagram `theledgeamp`. Watched since 2026-12-30 on Jesse's yes ("yes to all": the push, the Place, its Events pages).
+
+## Avon Hills Folk School
+```yaml
+id: avon-hills-folk-school
+aka: ["Avon Folk School"]
+status: active
+tier: watched
+place_type: "Community group"
+category: "place_of_learning"
+address: "31335 Kalla Lake Rd, Avon, MN 56310"
+phone: "+13208448511"
+at: [45.576122, -94.470627]  # Overture's point for Avon Hills Folk School; the Census geocoder's is 288 m off, at the road (two checks)
+added_by: agent:claude
+sources:
+  - url: https://avonhillsfolkschool.org/courses
+    kind: website
+    method: fetch
+    trust: official
+  - url: https://avonhillsfolkschool.org/events
+    kind: website
+    method: fetch
+    trust: official
+```
+Notes: Added 2026-12-30 (Jesse: "add these three places to the app the paramount in st. cloud avon folk school and ledge aplatheater"). A nonprofit that teaches traditional crafts and skills, 8.2 miles from St. Joseph; it holds some classes at Milk & Honey Ciders in St. Joseph, and those reached the app through Facebook events before it had an entry (6 live on 2026-12-30). Its own site (intheavonhills.com forwards to it) gives the address and phone. Its courses page listed 15 dated courses on 2026-12-30 and its events page 2 coming gatherings. Its own site names Facebook and Instagram `avonhillsfolkschool`. Watched since 2026-12-30 on Jesse's yes ("yes to all": the push, the Place, its Events pages).

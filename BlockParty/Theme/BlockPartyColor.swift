@@ -149,13 +149,11 @@ nonisolated enum Hue {
     /// this control (Jesse, 2026-09-19). Same value in both appearances: it is a
     /// small filled glyph, not text, so it does not need the dark ramp's lift.
     ///
-    /// This is the one red in the app, but for the like's lines below. It is state, not chrome:
-    /// never a border, never a background, never an error colour.
+    /// This is the one red in the app, the small hearts a like sends up included (`HeartFloat`). It is
+    /// state, not chrome: never a border, never a background, never an error colour.
     static let heart         = Color(hex: 0xFF3040)
-    /// The lines a heart sends out as it's liked (`HeartPump`): long ones red, short ones pink, by
-    /// turns, the two colours measured from the lines in Jesse's clip (BP app references/heart-pump).
-    /// Only ever those lines.
-    static let heartBurst     = Color(hex: 0xFE002E)
+    /// The pink of onboarding's colour pick (`OnboardingColor.pink`), measured from the short lines a
+    /// liked heart once sent out (BP app references/heart-pump).
     static let heartBurstPink = Color(hex: 0xF62482)
     /// The dot on the Friends tab's paper plane for an unread message, the mock's red (BP app five-tabs 05).
     static let unread        = heart
@@ -321,6 +319,14 @@ nonisolated enum Hue {
     /// the day sky is. Its Next pill while not allowed is solid, white at 26% over the night there, as places scroll under it.
     static let nightTop     = Color(hex: 0x171B30)
     static let nightBottom  = Color(hex: 0x35263A)
+    /// "See who's on BlockParty" on that night (BP app onboarding 52, `references/contact-bubbles/SPEC.md`): the
+    /// coloured crescent under each contact bubble, Partiful's nine in its order of size, the ring that cuts a
+    /// bubble's badge and tick out of the night, the soft light round a bubble, and the grey line over Next.
+    static let contactRims  = ([0x7B6CF6, 0xFF5A4E, 0x4F7DF9, 0x4F9BFF, 0xFF9A3D, 0xE85BE0, 0x6E8BFF, 0xB6E34A, 0xF5C93B] as [UInt32])
+        .map { Color(hex: $0) }
+    static let contactRing  = Color(hex: 0x1B1D33)
+    static let contactGlow  = Color(hex: 0xFFFFFF, alpha: 0.16)
+    static let contactNote  = Color(hex: 0xA1A1A1)
     /// Follow 3's milky glass behind a logo (Jesse's pick B, 2026-12-04, BP app follow3-glass): Apple's glass tinted white.
     static let followGlass  = Color(hex: 0xFFFFFF, alpha: 0.45)
     /// That glass as it shows over the night, measured on BP Build (iOS 26.5): the ground `LogoInk` reads a logo's ink against.
@@ -339,8 +345,8 @@ nonisolated enum Hue {
     static let linkedInClose = Color(hex: 0x78787F, alpha: 0.22)
     /// The paste box on the glass: white at 80% (mock v3 `.cbox`).
     static let linkedInBox   = Color(hex: 0xFFFFFF, alpha: 0.8)
-    /// The profile's LinkedIn pill (mock v3 `.lpill`).
-    static let linkedInPill  = Color(hex: 0xEFEFED)
+    /// A Profile's link pill (mock v3 `.lpill`).
+    static let linkPill      = Color(hex: 0xEFEFED)
 
     // MARK: Onboarding in Luma's look (BP app onboarding 34, mock v8 `--canvas` and friends)
 
