@@ -114,6 +114,10 @@ extension TownNews {
 
     /// Where its post was made, for the page's line and its last row; nil for a website story.
     var via: String? { LinkSite(post)?.app?.word }
+
+    /// A Newsroom's story on its own website: a tap opens its page in the app, its summary and a Read article button,
+    /// never the site at once (BP app news 07; Jesse, 2026-12-31: "grow into the news card … not taking them to the link").
+    var opensStoryPage: Bool { newsroom && via == nil }
 }
 
 struct NewsPage: View {

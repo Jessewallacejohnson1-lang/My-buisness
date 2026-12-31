@@ -60,6 +60,8 @@ struct TownNewsCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The shell's stack, where its News page goes; nil where nothing can push.
     @Environment(\.hostOpener) private var opener
+    /// The shell's own, which the zoom's mark is kept on.
+    @Environment(Opener.self) private var shell: Opener?
     @Environment(\.openURL) private var openURL
     private var words: NewsPostWords { .shared }
     @State private var link: SafariLink?
@@ -573,7 +575,7 @@ struct TownNewsCard: View {
         guard let opener, news.via != nil || opensStory, !opensPost else { return openPost() }
         tap.open(read: opensPage, words: { await words.caption(news.id) != nil }, page: {
             // Marked as it goes, not at the tap: the wait for a post's words can outlast the mark (`zoomFresh`).
-            if nextdoor { opener.markZoom(zoomKey, for: news.id) }
+            if nextdoor { shell?.markZoom(zoomKey, for: news.id) }
             opener.push(NewsRoute(news: news))
         }, post: openPost)
     }
