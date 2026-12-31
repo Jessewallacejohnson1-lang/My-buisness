@@ -229,7 +229,7 @@ EXISTING (--existing): the events already in the list, from yesterday on (cancel
   `select public.listed_for_writer()` returns.
 """
 
-import argparse, json, re, secrets, sys
+import argparse, copy, json, re, secrets, sys
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
 from itertools import groupby
@@ -382,13 +382,24 @@ def one_meet(a, b):
     """One host's one meet under its own two or three ids (BP app Town data loop, ledger row 192): Bound listed Apollo's
     Knowledge Bowl meet on Jan 23 as "Knowledge Bowl Meet" at 9 AM, "Apollo Meet" at 8:30 AM and "TBD Knowledge Bowl vs
     North Branch" with no time, and two showed in the Town feed. The same host, activity, day and place, starts at most
-    30 minutes apart (one with no time: the same day), neither a game nor followers-only. An hour apart stays two, as a
-    choir's 6 PM and 7 PM concerts; another activity too, as Sartell's boys' and girls' Mora meets."""
-    if not (a["activity"] and a["activity"] == b["activity"] and a["poster"] == b["poster"] and a["day"] == b["day"]):
+    30 minutes apart (one with no time: the same day), not a game. An hour apart stays two, as a
+    choir's 6 PM and 7 PM concerts; another activity too, as Sartell's boys' and girls' Mora meets.
+    Two followers-only ones are one only when just one has a time and they go by one name (meet_name): Bound listed "Section
+    8AA Gymnastics Meet", 6:30 PM, again as "Section 8AA Gymnastics Championship" with none (BP app watch-every-place 89),
+    while a school's JV and varsity meets share a day and a gym."""
+    if not (a["activity"] and a["activity"] == b["activity"] and a["poster"] == b["poster"] and a["day"] == b["day"]) \
+            or a["game"] or b["game"] or not (same_place(a["place"], b["place"]) or bool(a["entry"]) and a["entry"] == b["entry"]):
         return False
-    close = a["at"] is None or b["at"] is None or abs(a["at"] - b["at"]) <= timedelta(minutes=30)
-    return close and not (a["game"] or b["game"] or a["followers"] or b["followers"]) \
-        and (same_place(a["place"], b["place"]) or bool(a["entry"]) and a["entry"] == b["entry"])
+    if a["followers"] or b["followers"]:
+        return a["followers"] == b["followers"] and (a["at"] is None) != (b["at"] is None) and bool(meet_name(a)) and meet_name(a) == meet_name(b)
+    return a["at"] is None or b["at"] is None or abs(a["at"] - b["at"]) <= timedelta(minutes=30)
+
+
+def meet_name(f):
+    """A meet's title without its activity's words in any form ("Swimming and Diving", "Swim and Dive") and its kind's
+    ("Meet", "Championship"); its level, its boys or girls and all else stay: "Section 8AA" with "Boys", "JV" or "Finals"."""
+    said = tuple(w.removesuffix("ing")[:4] for w in words(f["activity"]) - TEAM)
+    return {w for w in f["title"] if w in TEAM or not (w.startswith(said) or NOT_A_TEAM.fullmatch(w))}
 
 
 def bare_game(a, b):
@@ -2165,6 +2176,7 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
     shown_before = [r for r in history or () if not r.get("event_date") and r.get("status") == "published" and still_told(r, today)]
     events = [r for r in history or () if r.get("event_date")] + events_read(items, town)
     made = {}  # this run's new teams, by id: their one name
+    teams = copy.copy(teams)  # a new team joins this run's names alone: a save plans twice (morning.write)
     schedules, catalogs, called_off = [], [], set()
     read_uids = {str(j.get("source_uid")) for it in items if isinstance(it, dict)
                  for j in (it, *it.get("joined", ())) if j.get("source_uid")}
@@ -2350,11 +2362,12 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
                              and not real_uid(ev["row"]["source_uid"]))]
             uid = old.get("source_uid")
             # A copy joined only as one meet (one_meet) is a Mention: Apollo's "Apollo Meet" at 8:30 AM never retitles
-            # or retimes its "Knowledge Bowl Meet" at 9 AM.
+            # or retimes its "Knowledge Bowl Meet" at 9 AM, and one with no time never takes the listed one's.
             primary = next(((i, ev) for i, ev in mine if ev["row"]["source_uid"] == uid),
                            next(((i, ev) for i, ev in mine if real_uid(ev["row"]["source_uid"]) == real_uid(uid)
                                  and uid and not (one_meet(g["facts"], ev["facts"])
-                                                  and not same_event(g["facts"], ev["facts"]))
+                                                  and (g["facts"]["at"] and ev["facts"]["at"] is None
+                                                       or not same_event(g["facts"], ev["facts"])))
                                  and not bare_game(g["facts"], ev["facts"])), None))
             filled = False
             if primary is None and g["facts"]["at"] is None:
@@ -4482,6 +4495,7 @@ def t_teams_from_their_names():
     assert rows["Sartell Girls Basketball vs Breck"]["team_ids"] == ["sartell", "breck"], "the next spelling finds it"
     assert rows["Sartell Girls Basketball vs Breck School"]["team_names"] == ["Sartell", "Breck"], "one name each run"
     assert sum(n.startswith("new team: 'Breck'") for n in r["notes"]) == 1, "reported once"
+    assert "breck" not in teams, "a plan leaves its caller's teams as they were, so the next plan of the same save says the same"
     assert rows["Kennedy Girls Basketball vs Willmar"]["team_ids"] == ["kennedy", "willmar"], "a school's kind folds"
     assert rows["Kennedy Girls Basketball vs North"]["team_ids"] == ["kennedy", "north-junior-high"], "its own name wins"
     assert rows["Kennedy Girls Basketball vs West"]["team_ids"] == ["kennedy", "west-junior-high"], "a direction keeps its kind"
@@ -4850,6 +4864,60 @@ def t_one_meet_under_three_bound_ids():
                   dict(apollo, place="Sartell High School"), dict(apollo, start="2026-11-11T09:00:00-06:00"),
                   dict(apollo, followers_only=True), dict(apollo, title="Apollo Knowledge Bowl vs Sartell", interest="watch_sports")):
         assert len(run([kb, other])["events"]) == 2, other
+
+
+def t_a_section_meet_listed_again():
+    """Bound listed four section meets again on Dec 29 and 30, each under a new id, a new title and no time, and a
+    follower of the school got both cards (BP app watch-every-place 89). Each pair is one Event, new or listed, and the
+    listed one keeps its title and time, also once its own id has left Bound: not cancelled, and no second card, a copy
+    already taken out by hand included."""
+    def meet(uid, title, day, at=None, **kw):
+        return item(title=title, start=f"{day}T{at}:00-06:00" if at else day, all_day=not at, end=None, interest="watch_sports",
+                    size="everyday", area="game", blurb=None, followers_only=True, source_uid=f"bound:{uid}",
+                    source_url=f"https://gobound.com/direct/comps/{uid}/show", **kw)
+    def card(it, **kw):
+        at = None if it["all_day"] else datetime.fromisoformat(it["start"])
+        return listed(title=it["title"], event_date=it["start"][:10], all_day=not at, location=it["place"], source_name=it["source_name"],
+                      start_time=at and f"{at:%I:%M %p}".lstrip("0").replace(":00", ""), source_uid=it["source_uid"], followers_only=True,
+                      activity_team=it["activity_team"], activity_name=it["activity_name"],
+                      mentions=[{k: it[k] for k in ("source_name", "source_url", "source_uid", "trust", "sure")}], **kw)
+    sartell, tech, apollo = (dict(source_name=f"{n} High School", activity_team=n.lower(), activity_name=a) for n, a in (
+        ("Sartell", "Dance"), ("Tech", "Gymnastics, Girls"), ("Apollo", "Swimming and Diving, Boys")))
+    gym, pool = "St. Cloud Tech High School Gym", "Brainerd High School Pool"
+    swim, dive = "Section 8AA Boys Swimming and Diving", "Section 8AA Boys Swim and Dive"
+    pairs = [(meet("a1", "Section 4AA Dance Meet", "2027-02-06", "13:00", place="Sartell High School Gym, Main", **sartell),
+              meet("a2", "Dance: Section 4AA", "2027-02-06", place="Sartell High School", **sartell)),
+             (meet("b1", "Section 8AA Gymnastics Meet", "2027-02-19", "18:30", place=gym, **tech),
+              meet("b2", "Section 8AA Gymnastics Championship", "2027-02-19", place=gym, **tech)),
+             (meet("c1", swim, "2027-02-26", "16:30", place=pool, **apollo), meet("c2", dive, "2027-02-26", place=pool, **apollo)),
+             (meet("d1", swim, "2027-02-27", "10:00", place=pool, **apollo), meet("d2", dive, "2027-02-27", place=pool, **apollo))]
+    r = run([it for pair in pairs for it in pair])
+    assert len(r["events"]) == 4 and all(len(g["mentions"]) == 2 for g in r["events"]), r["outcomes"]
+    for old, new in pairs:
+        kept, out_by_hand = card(old, id="k"), card(new, id="x", status="rejected", review_reason="other")
+        schedule = {"kind": "schedule", "uid_prefix": "bound:", "sources": [old["source_name"]], "from": "2026-12-31", "through": "2027-05-31"}
+        for read, existing in (([old, new], [kept]), ([new], [kept]), ([new], [kept, out_by_hand])):
+            r = run([*read, schedule], existing)
+            assert [g["id"] for g in r["events"]] == ["k"] and not r["cancelled"], (new["title"], r["outcomes"], r["cancelled"])
+            row = r["events"][0]["row"]  # None: a Mention only, the listed row as it is
+            assert row is None or (row["title"], row["all_day"]) == (old["title"], False), row
+    # Each stays its own: the school's JV, its girls, another routine or part of the section, another class, gym, school or
+    # activity, a meet for everyone, and two with a time or two with none.
+    timed, bare = pairs[2]
+    quad = meet("q1", "Sartell Wrestling Quad", "2027-02-06", "10:00", place="Sartell High School", **dict(sartell, activity_name="Wrestling"))
+    for one, other in ((timed, dict(bare, title=f"{dive} · JV")), (quad, dict(quad, title="Sartell Wrestling Quad · JV", start="2027-02-06", all_day=True)),
+                       (quad, dict(quad, title="Sartell Girls Wrestling Quad", start="2027-02-06", all_day=True)),
+                       (quad, dict(quad, title="Sartell Wrestling Invite", start="2027-02-06", all_day=True)),
+                       (timed, dict(bare, title="Section 8AA Girls Swim and Dive", activity_name="Swimming and Diving, Girls")),
+                       (dict(timed, title="Section 5A Boys Swim & Dive: Diving"), dict(bare, title="Section 5A Boys Swim & Dive: Swim Finals")),
+                       (timed, dict(bare, title="Section 5A Boys Swim and Dive")),
+                       (timed, dict(bare, place=gym)), (timed, dict(bare, source_name="Tech High School", activity_team="tech")),
+                       (timed, dict(bare, activity_name="Speech")), (timed, dict(bare, followers_only=False)),
+                       (timed, dict(bare, start="2027-02-26T17:00:00-06:00", all_day=False)), (dict(timed, start="2027-02-26", all_day=True), bare)):
+        r = run([one, dict(other, source_uid="bound:z9", source_url="https://gobound.com/direct/comps/z9/show")])
+        assert len(r["events"]) == 2, (one["title"], other["title"], other["start"], r["outcomes"])
+    choir = [meet(f"s{h}", "Choir Concert", "2027-03-04", f"{h}:00", place="Sartell High School", **dict(sartell, activity_name="Choir")) for h in (18, 19)]
+    assert len(run(choir)["events"]) == 2, "a choir's 6 PM and 7 PM concerts"
 
 
 def t_one_school_meet_from_league_and_own_calendar():
@@ -5451,7 +5519,7 @@ TESTS = [t_its_own_host_takes_it_over, t_school_only_event_goes_to_its_followers
          t_interest_checked, t_area, t_past_and_invalid_skipped, t_writes_are_one_safe_call,
          t_description_cut_at_a_word, t_city_meeting_end_and_place, t_game, t_teams_from_their_names, t_all_day_run_keeps_its_last_day, t_show_joins_only_its_run, t_show_under_a_new_name_is_one, t_a_shows_nights_replace_its_run,
          t_long_titles_shortened_and_kept, t_news_titles_fit_their_two_lines, t_short_levels_kept_apart, t_one_host_listed_twice,
-         t_one_meet_under_three_bound_ids, t_one_school_meet_from_league_and_own_calendar, t_moved_meet_from_another_school, t_a_move_needs_its_own_words, t_one_bound_game_one_event, t_college_page_game]
+         t_one_meet_under_three_bound_ids, t_a_section_meet_listed_again, t_one_school_meet_from_league_and_own_calendar, t_moved_meet_from_another_school, t_a_move_needs_its_own_words, t_one_bound_game_one_event, t_college_page_game]
 
 
 def selftest():
