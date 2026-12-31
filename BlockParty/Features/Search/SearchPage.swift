@@ -1308,7 +1308,7 @@ struct SearchShelfPage: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    /// A shelf is only ever a row of Events (`KindShelves`, "This week"); the logo wall is the Businesses tile's page.
+    /// A shelf is only ever a row of Events (the no-match page's "This week"); the logo wall is the Businesses tile's page.
     private var list: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SearchMetric.cardGap), count: 2),
                   spacing: SearchMetric.gridGapY) {

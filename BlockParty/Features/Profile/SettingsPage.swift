@@ -173,6 +173,8 @@ struct SettingsPage: View {
                 changing = nil
                 return nil
             })
+            // The X's own way out: what the server still has out answers nobody.
+            .swipesAway { form.close(); changing = nil }
         }
         .confirmationDialog("Log out of BlockParty?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             // Back to You, which starts over for the account that follows (`AppSession`).

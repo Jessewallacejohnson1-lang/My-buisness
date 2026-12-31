@@ -255,7 +255,7 @@ struct OnboardingHeading<Below: View>: View {
 
     private var block: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Its words fade when they change (Contacts' "You're one of the first here"); what's under it doesn't.
+            // Its words fade when they change; what's under it doesn't.
             OnboardingQuestion(question)
                 .contentTransition(.opacity)
                 .accessibilityFocused($focused)
@@ -719,12 +719,14 @@ struct OnboardingLink: View {
     /// Grey words while it waits: Send code again's minute between codes (BP app onboarding-fixes 07).
     var greyed = false
     var size: CGFloat = 15
+    /// White on a night step (Contacts' "See all contacts", BP app onboarding 52).
+    var ink = Hue.ink
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Text(title)
                 .font(.apple(size, weight: .semibold))
-                .foregroundStyle(greyed ? Hue.inkSecondary : Hue.ink)
+                .foregroundStyle(greyed ? Hue.inkSecondary : ink)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())

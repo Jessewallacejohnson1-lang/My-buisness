@@ -1,0 +1,14 @@
+-- The nightly Promise check may ask which Events belong to each activity (BP app docs/plans/fast-reads, ticket 02).
+--
+-- The Promise supabase/promises/schools-and-teams/kept-pairs.sql lists every pair private.activity_events lacks or
+-- holds wrongly. Its read asks private.activity_events_checked (fast-reads 01), which no role but the owner may run.
+-- The check (sources/scripts/promise_check.py) reads live as the dashboard's read role, supabase_read_only_user: it
+-- reads every table and writes nothing, and runs a function only when the function is granted to it or to everyone.
+-- Until this grant the Promise reads "not checked".
+--
+-- Adds only: one grant. The function reads and writes nothing the role could not already read.
+-- A migration that drops and remakes activity_events_checked must grant it again: supabase/tests/promises.test.mjs
+-- runs each check as this role and fails when it may not.
+--
+-- Roll back: revoke execute on function private.activity_events_checked(uuid[], uuid[]) from supabase_read_only_user;
+grant execute on function private.activity_events_checked(uuid[], uuid[]) to supabase_read_only_user;

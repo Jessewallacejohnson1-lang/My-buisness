@@ -321,6 +321,8 @@ final class SearchModel {
     /// The Town feed's Events still to come, soonest first, and whether the feed has been read.
     private(set) var events: [SearchItem] = []
     private(set) var eventsLoaded = false
+    /// Each of the Town feed's Events at its place in the feed, the best first: what is big on the Events page.
+    private(set) var feedRank: [String: Int] = [:]
     /// The Town's schools in the row's order, then their activities (school-search 01), and whether they have been read.
     private(set) var schools: [SearchItem] = []
     private(set) var schoolsLoaded = false
@@ -472,6 +474,7 @@ final class SearchModel {
         if let last = lastShown, last.cards == cards, now.timeIntervalSince(last.at) < 60 { return }
         lastShown = (cards, now)
         events = Self.events(from: cards, now: now)
+        feedRank = Dictionary(cards.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: min)
         eventsLoaded = true
         findCalendar(now: now)
     }
