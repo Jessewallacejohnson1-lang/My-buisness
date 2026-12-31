@@ -14,7 +14,7 @@ struct ShellPages: ViewModifier {
         content
             // Out of the Town card tapped, its picture growing into the page (card-opens-luma 03).
             .navigationDestination(for: FeedCardItem.self) { item in
-                ZoomedEventPage(id: item.id, opener: session.opener) {
+                ZoomedPage(id: item.id, opener: session.opener) {
                     EventPage(item: item)
                         .timesOpen("event")
                         .onAppear { session.opener.eventPageAppeared(item.id) }
@@ -131,8 +131,13 @@ struct ShellPages: ViewModifier {
                 PostPage(post: $0.post, comments: $0.comments).modifier(ShellPage(session: session))
             }
             .navigationDestination(for: TagRoute.self) { TagPage(tag: $0.tag).modifier(ShellPage(session: session)) }
-            // A News with its post's own words, from its card or the hello pill (town-feed 65).
-            .navigationDestination(for: NewsRoute.self) { NewsPage(news: $0.news, comments: $0.comments).timesOpen("news").modifier(ShellPage(session: session)) }
+            // A News with its post's own words, from its card or the hello pill (town-feed 65); out of a Newsroom's card
+            // it grows as an Event's page does (news 07).
+            .navigationDestination(for: NewsRoute.self) { route in
+                ZoomedPage(id: route.news.id, opener: session.opener) {
+                    NewsPage(news: route.news, comments: route.comments).timesOpen("news").modifier(ShellPage(session: session))
+                }
+            }
             #if DEBUG
             // Apple's bar hidden, as every real page hides it: shown, it came in on a push from Town alone.
             .navigationDestination(for: FrameGapRuns.BlankRoute.self) { _ in

@@ -478,6 +478,10 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     /// The Town feed's large News card, with its photo; else the small one (BP app news 02, Nextdoor's local news).
     var large: Bool { photo != nil && !small }
 
+    /// A Newsroom's story on its own website: a tap opens its page in the app, its summary and a Read article button,
+    /// never the site at once (BP app news 07; Jesse, 2026-12-31: "grow into the news card … not taking them to the link").
+    var opensStoryPage: Bool { newsroom && via == nil }
+
     /// What the Town card sets as its title: the headline, else the facts stand in for it.
     var headline: String {
         let title = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

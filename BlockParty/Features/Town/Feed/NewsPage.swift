@@ -8,6 +8,11 @@
 //  "27m · Facebook", every word they posted, their photo edge to edge, the heart and send, then "View on Facebook". The
 //  logo and name open the place's page. A News with no words of its own still opens its post (`TownNewsCard.open`).
 //
+//  A Newsroom's story on its own website has the page too (BP app news 07; Jesse, 2026-12-31: "grow into the news card …
+//  not taking them to the link"; mock `references/news-card-grows/`, Nextdoor's story page): the headline, what happened
+//  in a few sentences of Block Party's own (`board_items.summary`), a Read article button to the site, then its photo
+//  and the row. With no summary, the card's short line stands in for it.
+//
 
 import SwiftUI
 
@@ -15,13 +20,16 @@ import SwiftUI
 nonisolated struct NewsCaption: Hashable, Sendable {
     let text: String
     let placeID: String?
+    /// Block Party's own summary of a website's story (`board_items.summary`, news 07); nil for a post.
+    let summary: String?
     /// The words with their web addresses as links (BP app post-card 13), found once as they're read: finding them takes
     /// about 0.6 ms, too long for each time a card draws.
     let linked: AttributedString
 
-    init(text: String, placeID: String?) {
+    init(text: String, placeID: String?, summary: String? = nil) {
         self.text = text
         self.placeID = placeID
+        self.summary = summary
         linked = PostWords.web(text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }
@@ -39,6 +47,8 @@ final class NewsPostWords {
     private(set) var none: Set<String> = []
     /// Each read News's place id, words or none: its card's logo and name open the place (BP app news-card-deals).
     private(set) var places: [String: String] = [:]
+    /// Each read website story's summary (news 07).
+    private(set) var summaries: [String: String] = [:]
     /// A read is on its way.
     private(set) var reading = false
     @ObservationIgnored private var waiting: Set<String> = []
@@ -76,6 +86,7 @@ final class NewsPostWords {
                 let said = got.filter { !$0.value.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
                 words.merge(said) { $1 }
                 places.merge(got.compactMapValues(\.placeID)) { $1 }
+                summaries.merge(got.compactMapValues(\.summary)) { $1 }
                 none.formUnion(ids.subtracting(said.keys))
             }
             waiting.subtract(ids)
@@ -121,6 +132,11 @@ struct NewsPage: View {
         /// The heart's ink lines up with the words above, 16 from the edge (post-card 01).
         static let rowSide: CGFloat = 16
         static let row: CGFloat = 44
+        /// A website story's (news 07's mock): the headline 12 under the header, the summary 8 under it, the button and
+        /// the photo 16 under what's above each.
+        static let headlineTop: CGFloat = 12
+        static let summaryTop: CGFloat = 8
+        static let storyGap: CGFloat = 16
     }
 
     @Environment(RealLifeActions.self) private var actions
@@ -144,22 +160,7 @@ struct NewsPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     header
                         .padding(.horizontal, Metric.side)
-                    Text(words)
-                        .font(.sans(16))
-                        .lineSpacing(3)
-                        .foregroundStyle(Hue.ink)
-                        .tint(Hue.link)
-                        // A web address in them (post-card 13): the shell opens it, as any website.
-                        .environment(\.openURL, OpenURLAction { url in
-                            tapped(.link)
-                            openURL(url)
-                            return .handled
-                        })
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Metric.side)
-                        .padding(.top, Metric.wordsTop)
-                        .padding(.bottom, Metric.wordsBottom)
+                    if news.opensStoryPage { story } else { postWords }
                     if let photo = news.photoSource, let url = photo.url {
                         // Every picture of its post, swiped as a neighbour's post's (town-feed 77); one alone as before.
                         // Two fingers lift it where it sits (BP app photo-zoom).
@@ -192,6 +193,8 @@ struct NewsPage: View {
         .onAppear {
             actions.cardOpened(news.id)
             tapped(.open)
+            // From the hello pill or a shared link, no card asked for its summary yet.
+            if news.opensStoryPage { store.want(news.id) }
         }
         .onDisappear { actions.cardClosed(news.id) }
         .sheet(isPresented: $commentsOpen) {
@@ -202,6 +205,59 @@ struct NewsPage: View {
             openedComments = true
             openComments()
         }
+    }
+
+    /// The post's own words, as its place wrote them.
+    private var postWords: some View {
+        Text(words)
+            .font(.sans(16))
+            .lineSpacing(3)
+            .foregroundStyle(Hue.ink)
+            .tint(Hue.link)
+            // A web address in them (post-card 13): the shell opens it, as any website.
+            .environment(\.openURL, OpenURLAction { url in
+                tapped(.link)
+                openURL(url)
+                return .handled
+            })
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Metric.side)
+            .padding(.top, Metric.wordsTop)
+            .padding(.bottom, Metric.wordsBottom)
+    }
+
+    /// A website's story: the headline, what happened, and the button to the site.
+    private var story: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(news.headline)
+                .font(.sansSemibold(22))
+                .foregroundStyle(Hue.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, Metric.headlineTop)
+            if let summary = store.summaries[news.id] ?? news.facts {
+                Text(summary)
+                    .font(.sans(16))
+                    .lineSpacing(3)
+                    .foregroundStyle(Hue.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Metric.summaryTop)
+            }
+            Button(action: openPost) {
+                Text("Read article")
+                    .font(.displaySemi(16))
+                    .foregroundStyle(Hue.paper)
+                    .frame(maxWidth: .infinity, minHeight: Metric.row)
+                    .background(Hue.ink, in: Capsule())
+            }
+            .buttonStyle(.press(.squish))
+            .accessibilityHint(news.place.isEmpty ? "Opens the website" : "Opens \(news.place)'s website")
+            .padding(.top, Metric.storyGap)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Metric.side)
+        .padding(.bottom, news.photo == nil ? 0 : Metric.storyGap)
     }
 
     private func openComments() {
@@ -252,9 +308,10 @@ struct NewsPage: View {
         }
     }
 
-    /// "27m · Facebook": how long ago Block Party found it, and where it was posted.
+    /// "27m · Facebook": how long ago Block Party found it, and where it was posted; a website story's says what its card
+    /// does, "News · 2h" or "Sartell · 2d".
     private var subLine: String {
-        [news.published.map { DateHelpers.ago($0) }, news.via].compactMap { $0 }.joined(separator: " · ")
+        news.opensStoryPage ? news.when() : [news.published.map { DateHelpers.ago($0) }, news.via].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var placeRow: FollowRow? { news.placeRow }
