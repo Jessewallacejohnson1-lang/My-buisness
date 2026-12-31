@@ -46,6 +46,8 @@ real photo first, else its own flyer (Jesse, 2026-11-08: "never a flyer" allow).
 News laid out as looked at (board_items.photo_checked_at). The helper sees a News's first social.PICTURES; `keep` saves
 the pick at position 0 (whole when it is a flyer, so its card drops the headline) and the post's other pictures after it
 in the post's order, up to NEWS_PICTURES, for the News page's swipe (BP app town-feed 77).
+A News the stories job made shows its post's first picture already: that one stays, the pick and the others go after it,
+and a picture it shows is never saved again (event-photos 40).
 
 An Event is looked at again when its host gives it a new cover (writer_wins empties photo_checked_at when its Facebook
 event's cover changes) or a post about it is first seen since its last look (BP app watch-every-place 24; Jesse,
@@ -633,9 +635,18 @@ def entry_of(e):
     return ids[0] if ids else "unplaced"
 
 
-def keep(out, dry_run=False, db=None, now=None):
+def picture_hash(url, dest, grab):
+    """The fingerprint of a picture at an address, downloaded to dest."""
     import place_photos
     from PIL import Image
+    grab(url, dest)
+    return place_photos.dhash(Image.open(dest))
+
+
+def keep(out, dry_run=False, db=None, now=None, grab=None):
+    import place_photos
+    from PIL import Image
+    grab = grab or place_photos.download
     folder = out / "photos"
     groups = json.loads((folder / "events.json").read_text()) if (folder / "events.json").exists() else []
     picks = plan(read_items(out / "event_photos.jsonl"), groups)
@@ -668,12 +679,22 @@ def keep(out, dry_run=False, db=None, now=None):
                 # an earlier run saved skips only itself (town-feed 77).
                 n = g["news"]
                 rest = [o for o in g["cands"] if o["from"] == "post" and o["n"] != c["n"]][:NEWS_PICTURES - 1]
-                for at, pic in enumerate([c] + rest):
+                # One the stories job made shows its post's first picture already (event-photos 40): that one stays the
+                # cover and is not saved again, and the pick and the others go after it.
+                live = db.rest("GET", f"place_photos?select=url,position&status=eq.live&kind=eq.news&news_id=eq.{n['id']}") or []
+                try:
+                    has = [picture_hash(r["url"], folder / f"live-{what}-{i}.png", grab) for i, r in enumerate(live)]
+                except Exception as x:  # it has its cover: no more pictures is better than the same one twice
+                    return print(f"[photos]   {g['title']}: the picture it shows can't be read, no more added ({str(x)[:80]})")
+                first = max((r["position"] for r in live), default=-1) + 1
+                new = [o for o in [c] + rest
+                       if not any(place_photos.same_picture(place_photos.dhash(Image.open(o["file"])), h) for h in has)]
+                for at, pic in enumerate(new, first):
                     try:
                         place_photos.save_picture(db, Image.open(pic["file"]), "news", pic["page"], town=TOWN,
-                                                  events=[(n["id"], entry_of(n))], description=shows if at == 0 else None,
+                                                  events=[(n["id"], entry_of(n))], description=shows if pic is c else None,
                                                   credit=n.get("source_name"),  # its post's place, or its outlet
-                                                  position=at or None, whole=True if at == 0 and flyer else None,
+                                                  position=at or None, whole=True if pic is c and flyer else None,
                                                   proposed_by=OWN)
                     except DbError as e:
                         if e.status != 409:
@@ -1868,6 +1889,31 @@ def selftest():
               == [(None, True, "Tee sale graphic"), (1, None, None)]
               and [m for m, p, b in fake.calls if m == "PATCH"] == ["PATCH"],
               "town-feed 77: a flyer pick leads marked whole, the group shot follows; a 409 skips only itself")
+        # event-photos 40: the stories job saves a News with its post's first picture, so that one shows already (Trey Feeney,
+        # 2026-12-31: the same poster twice): the pick and the others go after it, each picture once.
+        (out / "event_photos.jsonl").write_text('{"event": "n1", "pick": "c2", "shows": "A tee"}\n')
+
+        class Shown(place_photos.Unsent):
+            def rest(self, method, path, body=None, prefer=None):
+                if method == "GET" and path.startswith("place_photos?") and "news_id=eq.news1" in path:
+                    return [{"url": "https://db.example/live.webp", "position": 0}]
+                return super().rest(method, path, body, prefer)
+
+        def live_copy(url, dest):  # the picture it shows, another size than the post's
+            Image.open(ng[0]["cands"][0]["file"]).resize((1200, 1600)).save(dest)
+
+        def rows_kept(grab):
+            fake = Shown("https://db.example")
+            (out / "photos" / "kept.json").unlink()
+            keep(out, db=fake, now=datetime(2026, 12, 31, 11, tzinfo=timezone.utc), grab=grab)
+            return ([(r.get("position"), r.get("description")) for m, p, b in fake.calls if p == "place_photos" for r in b],
+                    [p for m, p, b in fake.calls if m == "PATCH"])
+        got = rows_kept(live_copy)
+        check(got == ([(1, "A tee")], ["board_items?id=eq.news1"]),
+              f"event-photos 40: a picture the News shows already is not added again, and its pick goes after it: {got}")
+        got = rows_kept(lambda url, dest: 1 / 0)
+        check(got == ([], ["board_items?id=eq.news1"]),
+              f"event-photos 40: a News whose shown picture can't be read gets no more, never the same one twice: {got}")
     # town-feed 77: a News reads up to NEWS_PICTURES of its post, an Event still social.PICTURES; its sheet shows the first
     # social.PICTURES only.
     many = [f"https://x.cdninstagram.com/slide{i}.jpg" for i in range(12)]
