@@ -52,7 +52,7 @@ AGAIN = 7       # days until any other held Event is read again
 ALIKE = 8       # other Events that day it may be a copy of
 WAITING = "status=eq.pending&review_reason=is.null&submitted_by=is.null&club_id=is.null&kind=eq.event&cancelled_at=is.null"
 ROW = ("id,title,event_date,start_time,end_at,all_day,location,place_entry_id,source_name,source_url,source_uid,sport,"
-       "team_ids,price,ages,created_at,checked_at")
+       "team_ids,meet_teams,price,ages,created_at,checked_at")
 
 
 def waiting(db, today):
@@ -69,6 +69,11 @@ def due(row, today, social=False):
     ago = lambda stamp: today - datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone(LOCAL).date()
     return not social and (ago(row["created_at"]) <= timedelta(1) or row["starts"].date() <= today + timedelta(SOON)
                            or ago(row["checked_at"]) >= timedelta(AGAIN))
+
+
+def of_a_schedule(row):
+    """Whether it is a game or a school's meet: its school's schedule says it whole, and the card names its teams."""
+    return write_judged.is_game(row) or bool(row.get("meet_teams"))
 
 
 def hosts_of(db, ids):
@@ -122,12 +127,11 @@ def prepare(run_, read=event_parts.polite, fetch=main_source.fetch):
     every = waiting(db, today)
     asked = [r for r in every if due(r, today, social)]
     hosts = hosts_of(db, [r["id"] for r in asked]) if asked else {}
-    game = write_judged.is_game
     # A game is its teams': the seven schools with no page still show their games (game-card, BP app watch-every-place 86).
-    bare = [r for r in asked if hosts and not game(r) and not hosts.get(r["id"], (None,))[0]]
+    bare = [r for r in asked if hosts and not of_a_schedule(r) and not hosts.get(r["id"], (None,))[0]]
     rows = [r for r in asked if r not in bare]
     left, rows = rows[MOST:], rows[:MOST]
-    plays, others = [r for r in rows if game(r)], [r for r in rows if not game(r)]
+    plays, others = [r for r in rows if of_a_schedule(r)], [r for r in rows if not of_a_schedule(r)]
     minutes = max(0.0, (run_.stop - monotonic()) / 60) if run_.stop else event_parts.FETCH_MINUTES
     pages, late = event_parts.pages_of(db, others, read, minutes) if others else ({}, 0)
     feeds = main_source.bound_feeds(db) if plays else []
@@ -146,9 +150,9 @@ def prepare(run_, read=event_parts.polite, fetch=main_source.fetch):
                "day": day_said(r), "start": "all day" if r["all_day"] else r["start_time"] or "", "place": r["location"] or "",
                "ends": f"{r['ends']:%-I:%M %p}" if r.get("end_at") else "", "price": r.get("price") or "", "ages": r.get("ages") or "",
                "link": r["source_url"] or "", "listing": listed or None, "like": alike(r, same_day)}
-        if at_venue and not game(r):
+        if at_venue and not of_a_schedule(r):
             out["host_note"] = "the building it is at: the app knows no page for its source"
-        if not game(r):
+        if not of_a_schedule(r):
             out["pages"] = [{"url": p["url"], "text": p["text"]} for p in pages.get(r["id"], [])[:PAGES]]
             out["pictures"] = pictures(run_.folder, r["source_url"])
         return out
@@ -256,6 +260,9 @@ def selftest():
             row("c", "Sartell vs ROCORI", source_uid="mshsl:1", sport="Boys Hockey", team_ids=["sartell", "rocori"]),
             row("d", "Craft Fair", "2027-02-20", checked_at="2027-01-01T11:00:00+00:00", created_at="2026-12-20T11:00:00+00:00")]
     hosts = {"a" * 8: ("Church of St. Joseph", False), "b" * 8: (None, False), "c" * 8: (None, False), "d" * 8: ("Church of St. Joseph", False)}
+
+    ok(of_a_schedule(rows[2]) and of_a_schedule({**rows[0], "title": "Albany Quad: Wrestling", "meet_teams": ["albany"]}) and not of_a_schedule(rows[0]),
+       "a school's meet is checked as a game is, page or no page")
 
     # Which held Event is read again, and when.
     held = lambda day, checked, created="2026-12-20": {**row("h", "Held", day), "created_at": f"{created}T18:00:00+00:00",
