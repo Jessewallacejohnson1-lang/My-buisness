@@ -50,6 +50,23 @@ final class EventsPageTests: XCTestCase {
         XCTAssertEqual(rows.map(\.more.count), [1, 0])
     }
 
+    // MARK: Which Events (backlog 170)
+
+    /// Every Event of the calendar with no bar on, those that fit with one; the Town feed's only while the calendar can't
+    /// be read. The Town feed still says which are big: one it doesn't have stays small.
+    func testTheFullListIsTheCalendars() throws {
+        let now = town("2026-12-31 11:00")
+        let band = try event("band", "2027-01-02", interest: "live_music"), mass = try event("mass", "2027-01-03", interest: "faith")
+        let yoga = try event("yoga", "2027-03-04", interest: "health")
+        let health = try XCTUnwrap(BrowseByCategory.shown([yoga], now: now).first)
+        XCTAssertEqual(EventsPage.events(nil, calendar: [band, mass, yoga], feed: [band]).map(\.id), ["band", "mass", "yoga"])
+        XCTAssertEqual(EventsPage.events(health, calendar: [band, mass, yoga], feed: [band]).map(\.id), ["yoga"])
+        XCTAssertEqual(EventsPage.events(nil, calendar: nil, feed: [band]).map(\.id), ["band"], "no calendar: the feed's")
+        XCTAssertEqual(EventsPage.events(nil, calendar: [], feed: [band]).map(\.id), [], "a read calendar with nothing is nothing")
+        let rows = EventsPage.rows(EventsPage.events(nil, calendar: [band, mass, yoga], feed: [band]), now: now)
+        XCTAssertEqual(EventsPage.big(rows, rank: rank(["band"]), now: now), [rows[0].id])
+    }
+
     // MARK: Big or small
 
     /// Nine Events: the Town feed's best three are big, wherever they fall in time.

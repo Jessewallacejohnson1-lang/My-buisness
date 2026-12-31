@@ -347,7 +347,8 @@ final class SearchModel {
     private(set) var pages: [SearchItem] = []
     private var pagesLoaded = false
     private var pagesTried = false
-    private var calendarTried = false
+    /// This session's first read of the Event calendar is over, with or without it.
+    private(set) var calendarTried = false
     /// What the tab was showing, kept across tab switches as Instagram keeps it.
     var chip = SearchChip.all
     var words = ""

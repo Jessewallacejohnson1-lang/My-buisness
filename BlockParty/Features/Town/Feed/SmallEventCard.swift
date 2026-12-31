@@ -460,7 +460,7 @@ struct SmallEventCard: View {
     }
 }
 
-private extension VerticalAlignment {
+extension VerticalAlignment {
     /// The middle of a text's first line, and of anything else its own middle: where a line's glyph sits when its
     /// words wrap. One line's is its middle, as `.center`.
     private enum FirstLineMiddle: AlignmentID {
