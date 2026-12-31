@@ -18,12 +18,6 @@ flake moves to Fixed, dated, and stays there.
   the event page") and `PollTitleTapUITests.testATapJustOffTheTitlePutsTheCursorInIt` ("at the finger, not the end:
   First post is up nowV") · each red, then green on its second try in one `xc.sh test` on the Mac that began at load 3
   (BP app watch-every-place 87, which changes the small game rows only) · cause not found
-- 2026-12-30 · `town_feed.test.mjs` "the mix spreads the ads: each once a round, at most 1 card in 15 over the rounds,
-  never by its own host, gone once hidden, muted or taken down (town-feed 108)" ("0 !== 1" at line 4225: 14 Events and
-  4 ads gave no ad, not one) · red once in a full `npm test` on the Mac (BP app fast-reads 05, which changes `team_page`
-  and `activities_next_build`; the mix reads neither), then its file 3 of 3 green alone and the next full run green on
-  the same commit · cause not found; a guess: the 14 Events are a slice of the feed's order, which moves with each
-  run's new ids, so one of Bo's can land beside Bo's ad, which then waits a round
 - 2026-12-30 · `EventCardPhotoTapTests.testDoubleTapOnPhotoLikesAndDoesNotPush` ("a double tap on the photo pushed the
   event page") and `StartGroupSwipeTests.testTheEdgeSwipeGoesBackToStartAGroup` ("the swipe didn't go back to Start a
   group") · each red, then green on its second try in one `xc.sh test` on the Mac at load 30 to 58, the database stories
@@ -165,6 +159,15 @@ flake moves to Fixed, dated, and stays there.
 
 ## Fixed
 
+- 2026-12-31 · `town_feed.test.mjs` "the mix spreads the ads: each once a round, at most 1 card in 15 over the rounds,
+  never by its own host, gone once hidden, muted or taken down (town-feed 108)" ("0 !== 1": 14 Events and 4 ads gave no
+  ad) · red once on the Mac 2026-12-30 and once on GitHub (run 52912882723, iOS main 1630353e) · the 14 Events were a
+  slice of the feed's order, which moves with each run's new ids; beside one of Bo's, Bo's ad waits a round, as it
+  should (10 of 200 draws with one such Event, 27 with three, 0 with none) · the 14 are now none of Bo's · fix in this commit
+- 2026-12-31 · `GroupCardPressTests.testABarOverAPressedPictureDimsWithTheScreen` ("210" is not less than "210" - the
+  bar dims over the picture) · red once on GitHub (run 52917941644, iOS main d7773202, a change to sends) · the test
+  stopped waiting at the page's first grey of 210, with the dim still coming in · it, and the class's other dim test,
+  now wait until the grey holds still · fix in this commit
 - 2026-12-29 · `EventCalendarPageTests.testTheCalendarsButtonsAnswer` ("Failed to determine hittability of "Event
   calendar" Button: Activation point invalid", both tries on GitHub, run 52548605514; once on the Mac 2026-12-25) ·
   Town's copy of the button stands off screen while Search shows, and XCUITest sometimes throws when asked `isHittable`

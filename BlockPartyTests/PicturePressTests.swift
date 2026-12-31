@@ -39,12 +39,7 @@ final class GroupCardPressTests: XCTestCase {
         let window = try show(host, size)
         defer { window.isHidden = true }
 
-        // The dim waits `FeedMotion.dimAfter`, then comes in: poll until the page beside the card has gone grey.
-        var shot = draw(window)
-        for _ in 0..<50 where light(shot, x: 5, y: 5) > 210 {
-            try await Task.sleep(for: .milliseconds(100))
-            shot = draw(window)
-        }
+        let shot = try await dimmed(window, x: 5, y: 5)
         XCTAssertEqual(light(shot, x: 5, y: 5), 204, accuracy: 6, "the screen dims by a fifth")
         XCTAssertGreaterThan(light(shot, x: 196, y: Int(top) + 40), 250, "the photo stays lit")
         XCTAssertLessThan(light(shot, x: Int(m.side) + 1, y: Int(top) + 1), 210, "the photo's corner is round")
@@ -65,11 +60,7 @@ final class GroupCardPressTests: XCTestCase {
         let window = try show(host, CGSize(width: 393, height: 400))
         defer { window.isHidden = true }
 
-        var shot = draw(window)
-        for _ in 0..<50 where light(shot, x: 5, y: 380) > 210 {
-            try await Task.sleep(for: .milliseconds(100))
-            shot = draw(window)
-        }
+        let shot = try await dimmed(window, x: 5, y: 380)
         XCTAssertLessThan(light(shot, x: 196, y: 70), 210, "the bar dims over the picture")
         XCTAssertGreaterThan(light(shot, x: 196, y: 180), 250, "the picture stays lit under it")
         XCTAssertGreaterThan(light(shot, x: 196, y: 255), 245, "the fade starts lit")
@@ -91,6 +82,20 @@ final class GroupCardPressTests: XCTestCase {
         window.rootViewController = host
         window.isHidden = false
         return window
+    }
+
+    /// The window once its dim is all in. The dim waits `FeedMotion.dimAfter`, then comes in: poll until the page at x, y
+    /// is grey and as grey as a tenth of a second before. Its first grey under 210 was once the bar's 210 on GitHub.
+    private func dimmed(_ window: UIWindow, x: Int, y: Int) async throws -> CGImage? {
+        var shot = draw(window), before = 255
+        for _ in 0..<50 {
+            let now = light(shot, x: x, y: y)
+            if now <= 210, now == before { break }
+            before = now
+            try await Task.sleep(for: .milliseconds(100))
+            shot = draw(window)
+        }
+        return shot
     }
 
     private func draw(_ window: UIWindow) -> CGImage? {
