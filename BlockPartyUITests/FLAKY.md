@@ -10,6 +10,10 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-30 · `TownFeedGapsTests.testNotInterestedLeavesNoBlankCard` ("80.0 is not less than 40.0 - a card went blank
+  after the one above it was hidden") · red once on GitHub at iOS main f513f05 (run 52893196586), then green on the second
+  try of the same commit (BP app onboarding 52, an onboarding step, no Town feed code); green in GitHub's 15 main runs
+  before and three full runs on the Mac · cause not found
 - 2026-12-30 · `EventCardPhotoTapTests.testSingleTapOnPhotoPushesTheEventPage` ("a single tap on the photo did not push
   the event page") and `PollTitleTapUITests.testATapJustOffTheTitlePutsTheCursorInIt` ("at the finger, not the end:
   First post is up nowV") · each red, then green on its second try in one `xc.sh test` on the Mac that began at load 3
