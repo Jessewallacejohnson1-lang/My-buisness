@@ -41,8 +41,8 @@ sport's card shows the scene pool (event-photos 07); a special game without logo
 like any Event (event-photos 22).
 
 A News found in a Facebook or Instagram post gets the same look (BP app town-feed 53; Jesse, 2026-11-08: "yes" to News
-showing its post's own photo): its own post's pictures only, never its place's other posts, down to NEWS_MIN_WIDTH, a
-real photo first, else its own flyer (Jesse, 2026-11-08: "never a flyer" allow). `keep` saves the pick as a place_photos row of kind 'news' tied to the News, and marks every
+showing its post's own photo): its own post's pictures only, never its place's other posts, down to NEWS_MIN_WIDTH (a
+Newsroom story's own page picture: STORY_MIN_WIDTH), a real photo first, else its own flyer (Jesse, 2026-11-08: "never a flyer" allow). `keep` saves the pick as a place_photos row of kind 'news' tied to the News, and marks every
 News laid out as looked at (board_items.photo_checked_at). The helper sees a News's first social.PICTURES; `keep` saves
 the pick at position 0 (whole when it is a flyer, so its card drops the headline) and the post's other pictures after it
 in the post's order, up to NEWS_PICTURES, for the News page's swipe (BP app town-feed 77).
@@ -89,6 +89,10 @@ SMALL_MOST = 2                 # small pictures laid out for one Event, beside (
 # A News's own picture: Jesse took JoeTown's 720 px group shot of its new merch over the post's sharp portrait
 # ("the other ones get attention of users more", 2026-11-08, town-feed 53).
 NEWS_MIN_WIDTH = 720
+# A Newsroom story's own picture: KNSI's site has none wider than 630 px and The Record's Girl Scouts was 571, so every
+# KNSI story was a card with no picture (BP app news 07; Jesse, 2026-12-31: "Why do we not have photos with news cards?
+# Especially if they come with them").
+STORY_MIN_WIDTH = 560
 NEWS_PICTURES = 10             # a News keeps every picture of its post, up to Instagram's carousel's 10 (town-feed 77)
 PER_SHEET = 4                  # Events on one sheet, so a helper sees each picture big enough
 TILE = 300
@@ -444,7 +448,8 @@ def download(groups, folder, grab=None, n=0, most=None):
                 failed.append(f"{g['title']}: c{n} would not download ({str(e)[:80]})")
                 continue
             small = not g.get("news") and SMALLEST <= w < MIN_WIDTH
-            if w < (NEWS_MIN_WIDTH if g.get("news") else MIN_WIDTH) and not small:
+            floor = MIN_WIDTH if not g.get("news") else NEWS_MIN_WIDTH if POST.search(c["page"]) else STORY_MIN_WIDTH
+            if w < floor and not small:
                 continue
             hsh = place_photos.dhash(Image.open(dest))
             this = {**c, "n": n, "file": str(dest), "w": w, "h": h, **({"small": True} if small else {})}
@@ -1842,6 +1847,13 @@ def selftest():
             return nsizes[name]
         check(not download(ng, out / "photos", ngrab) and [c["url"].rsplit("/", 1)[1] for c in ng[0]["cands"]] == ["group.jpg", "tee.jpg"],
               f"a News keeps a picture down to {NEWS_MIN_WIDTH} px wide (Jesse's 720 px group shot); an Event's floor stays {MIN_WIDTH}")
+        # news 07: a Newsroom story's own picture runs smaller, as its site has no bigger one; a post's keeps its floor
+        knsi = news_groups([{**merch, "source_url": "https://knsiradio.com/2026/12/31/metro-bus/"}])
+        nsizes |= {"bus": (630, 420), "icon": (300, 200)}
+        knsi[0]["cands"] = [{"url": f"https://knsiradio.com/{n}.jpg", "about": "", "from": "page", "page": knsi[0]["source_url"]}
+                            for n in ("bus", "icon")]
+        check(not download(knsi, out / "story", ngrab) and [c["url"].rsplit("/", 1)[1] for c in knsi[0]["cands"]] == ["bus.jpg"],
+              f"a Newsroom story keeps its own page's picture down to {STORY_MIN_WIDTH} px wide (KNSI's are 630)")
         sheets(ng, out / "photos")
         said = json.loads((out / "photos" / "batch-1.txt").read_text().splitlines()[2])
         check(said["event"] == "n1" and said["news"] is True and said["host"] == "JoeTown" and "date" not in said,
