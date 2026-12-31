@@ -88,6 +88,8 @@ def placed(items, town=TOWNS[DEFAULT]):
         key = link_key(it["source_url"])
         if why:
             out.setdefault(key, f"skipped: {why}")
+        elif it.get("politics") is True:
+            out[key] = "local politics: on Community only"
         elif spot and spot != write_judged.HOME_NEWS and it.get("kind") == "news":
             out[key] = {"id": key, "title": it.get("title") or "", "host": it["source_name"], "town": spot,
                         "about": " ".join((it.get("blurb") or "").split())[:300], "category": it.get("category") or "announcement"}

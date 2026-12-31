@@ -59,7 +59,8 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             step can skip it (Oct 29's run did), and Firecrawl's credits left (BP app backlog 12). One line names the
             places busy with Events in the last 60 days that have no watched page of their own, a `venue_only` entry
             aside (busy_lines; BP app watch-every-place 28). The own page of each Event showing in the
-            Town feed is read for sign-ups that filled, closed or opened again (signups.py; BP app watch-every-place 49), and
+            Town feed is read for sign-ups that filled, closed or opened again (signups.py; BP app watch-every-place 49),
+            a date its church took off its calendar this week is called off (signups.gone; BP app backlog 152), and
             each tournament's own page for its games' starts and places, and an Event for each of its sites in town
             (tournaments.py; watch-every-place 68, 74). Each final that
             differs from a school's own schedule is a line, no score changed (team_seasons.final_lines; BP app team-pages 12). On Sundays it reads each school's club
@@ -350,6 +351,7 @@ def prepare(run):
     summary = {"today": str(today), "fetched": report["fetched"], "changed": len(report["changed"]),
                "first_seen": sum(1 for c in report["changed"] if c.get("first_seen")),
                "to_read": len(pages), "batches": len(list((out / "batches").iterdir())),
+               "outlet_stories": sum(p["text"].count("\n\n") for p in pages if p.get("outlet")),  # after OUTLET_NOTE, one block each
                # a failing page or reader is named only when it starts failing or is back (smooth-mornings 04, 21)
                "aside": aside_lines(report, today, failed) + said,
                "unrecorded": report["unrecorded"],
@@ -454,7 +456,7 @@ def summary_lines(prep, result, written):
     added = written["added"] if answered else {"events": [i for i, g in enumerate(g for g in result["events"] if g["row"])
                                                           if not g["old"]], "news": range(len(sent["p_news"]))}
     events, news = [sent["p_events"][i] for i in added["events"]], [sent["p_news"][i] for i in added["news"]]
-    # Area news is written unseen and shown only at level 4 or 5 (importance.py says which; BP app area-news 02).
+    # Area news is written unseen; importance.py puts it in the Town feed at level 4 or 5, else on Community (BP app area-news 02, friends 34).
     area, news = [n for n in news if n.get("town")], [n for n in news if not n.get("town")]
     lines = [f"Social watch ({prep['run']}), {prep['today']}" if prep.get("run") else f"Morning watch, {prep['today']}",
              f"- Pages: {prep['fetched']} fetched, {prep['changed']} changed, {prep['to_read']} read by the cheap model"
@@ -462,7 +464,7 @@ def summary_lines(prep, result, written):
              f"- Events: {len(events)} new, {count.get('published', 0) + count.get('merged', 0) - len(events)} already listed",
              f"- News: {len(news)} new, {count.get('news', 0) + count.get('repeat', 0) - len(news) - len(area)} repeats left out"
              + (f", {count['folded']} folded into the News of the post they came in" if count.get("folded") else ""),
-             *([f"- Area news: {len(area)} stories from the outlets wait for their level (shown at 4 or 5)"] if area else []),
+             *([f"- Area news: {len(area)} stories from the outlets wait for their level (Town feed at 4 or 5, else Community)"] if area else []),
              f"- Skipped: {count.get('skipped', 0)} (past, outside the area or unreadable)"]
     away = sorted({d.removeprefix(write_judged.FROM_AWAY) for what, d in result["outcomes"]
                    if what == "skipped" and d.startswith(write_judged.FROM_AWAY)})
@@ -964,36 +966,47 @@ STORY_DATE = [re.compile(r'<meta\b(?=[^>]*(?:property|name|itemprop)\s*=\s*["\']
 STORY_OLDEST = timedelta(days=60)  # older is a page's own age, not a story's: Kwik Trip's deals page says 2018
 
 
-def page_date(raw, now):
+BARE_UTC = re.compile(r"//([\w-]+\.)*stcloudlive\.com/", re.I)  # its bare time is UTC: 03:35 for 9:35 PM the day before
+
+
+def page_date(raw, now, url=""):
     """When a story's page says it was published, as ISO, or None: no date, one still to come, or one too old to be a
-    story we just found. A date with no offset is this town's clock (gojohnnies.com)."""
+    story we just found. A date with no offset is this town's clock (gojohnnies.com), but for BARE_UTC's."""
     said = next((m[1] for p in STORY_DATE if (m := p.search(raw))), None)
     try:
         at = datetime.fromisoformat(said.strip()) if said else None
     except ValueError:
         return None
-    at = at and (at if at.tzinfo else at.replace(tzinfo=LOCAL)).astimezone(timezone.utc)
+    at = at and (at if at.tzinfo else at.replace(tzinfo=timezone.utc if BARE_UTC.search(url) else LOCAL)).astimezone(timezone.utc)
     return at.isoformat(timespec="seconds") if at and now - STORY_OLDEST <= at <= now else None
 
 
-def story_dates(items, town, get, now=None, seconds=90):
+STORY_SECONDS = 90
+
+
+def story_dates(items, town, get, now=None, seconds=STORY_SECONDS):
     """Each News from a website's own story page carries when the site published it (`posted`, as made_with gives a
     social post's), so its age counts from the story, not from the morning that found it (BP app area-news 12; Jesse,
     2026-12-29). A home page or a watched page is no story (write_judged.own_link). One polite read each, none started
-    after `seconds`; a page that won't answer leaves its News counting from the day it was found, as before."""
+    after `seconds`, the outlets' first (gojohnnies.com asks 30 seconds between two); a page that won't answer leaves its
+    News counting from the day it was found, as before. Returns how many dates it read, failed to, and left at the limit."""
     stop, now = time.monotonic() + seconds, now or datetime.now(timezone.utc)
-    for it in items:
+    read = failed = left = 0
+    for it in sorted(items, key=lambda it: not (isinstance(it, dict) and write_judged.outlet(it.get("source_name")))):
         url = it.get("source_url") if isinstance(it, dict) and it.get("kind") == "news" and not it.get("posted") else None
         if not isinstance(url, str) or POST_SITE.search(url) or write_judged.skip_reason(it, town) or not write_judged.own_link(url):
             continue
         if time.monotonic() > stop:
-            break
-        try:
-            at = page_date(get(url)[1], now)
-        except Exception:  # a date that only corrects an age must never stop the morning
+            left += 1
             continue
+        try:
+            at = page_date(get(url)[1], now, url)
+        except Exception:  # a date that only corrects an age must never stop the morning
+            at = None
         if at:
             it["posted"] = at
+        read, failed = read + bool(at), failed + (not at)
+    return read, failed, left
 
 
 POST_SITE = re.compile(r"//([\w-]+\.)*(facebook|instagram|youtube)\.com/", re.I)
@@ -1012,15 +1025,23 @@ def write(run, dry_run, get=None):
     pages = judged_pages(out)
     recaps = [it for it in items if isinstance(it, dict) and recap(it, pages)]
     items = [it for it in items if not any(it is r for r in recaps)]
-    if get:
-        story_dates(items, TOWNS[run.town], get)
     existing = write_judged.listed_in_db(db)
     splits = []
     asked, questions, answered = repeat_answers(out, splits.append)
     asked_events, event_questions = event_answers(out)
-    result = write_judged.plan(items, existing, today, write_judged.interest_ids(), TOWNS[run.town], titles=short_titles(out),
-                               teams=write_judged.known_teams(db), recent_news=write_judged.news_in_db(db=db),
-                               history=(history := told_before(items, today, db)), asked=asked, asked_events=asked_events)
+    interests, titles, teams, recent = write_judged.interest_ids(), short_titles(out), write_judged.known_teams(db), write_judged.news_in_db(db=db)
+    history = told_before(items, today, db)
+    plan = lambda: write_judged.plan(items, existing, today, interests, TOWNS[run.town], titles=titles, teams=teams, recent_news=recent,
+                                     history=history, asked=asked, asked_events=asked_events)
+    result, dates = plan(), []
+    if get:  # the News this save adds alone: reading the repeats' dates too took the 90 seconds (BP app area-news 16)
+        read = story_dates([it for it, (what, _) in zip(items, result["outcomes"]) if what == "news"], TOWNS[run.town], get)
+        if read[0]:
+            result = plan()  # "today" in a story is the day it went up (write_judged.news_end)
+        cheap, judge = prep.get("outlet_stories", 0), sum(len(flags) for p, flags in pages.values() if p.get("outlet"))
+        if any(read) or cheap:
+            dates = [f"- Story dates: {read[0]} read, {read[1]} failed, {read[2]} left at the {STORY_SECONDS} s limit; "
+                     f"outlet stories: {cheap} read by the cheap model, {judge} by the judge"]
     result["repeat_check"] = (questions, answered)
     result["event_check"] = (event_questions, len(asked_events))
     if history is None:
@@ -1042,7 +1063,7 @@ def write(run, dry_run, get=None):
         # A move its source's words don't name (write_judged.unsaid_move): the host's own listing answers it, else Jesse.
         lines = summary_lines(prep, result, written) + [f"[check] {settled_check(db, i, c, dry_run, moved_to=to)}"
                                                         for i, c, to in result.get("checks", [])] \
-            + marks + save_words(run, items, dry_run) + save_posted(run, items, dry_run) \
+            + marks + dates + save_words(run, items, dry_run) + save_posted(run, items, dry_run) \
             + save_host_words(run, items, dry_run) + save_hours(run, hours, dry_run) \
             + ([] if prep.get("run") else waiting_lines(db)) + ([] if prep.get("run") else live_lines(db, today - timedelta(days=1)))
         print("\n".join(lines))
@@ -1706,6 +1727,7 @@ def finish(run, dry_run):
                        ("card tags", lambda: card_tags.keep(run, dry_run)),
                        ("event parts", lambda: event_parts.keep(run, dry_run)),
                        ("sign-ups", lambda: signups.keep(run, dry_run)),
+                       ("dates taken down", lambda: signups.gone(run, dry_run)),
                        ("tournaments", lambda: tournaments.keep(run, dry_run)),
                        ("away finals", lambda: away_finals(run, dry_run)),
                        ("league finals", lambda: league_finals(run, dry_run)),
@@ -2877,7 +2899,7 @@ def selftest():
     checks += set_aside_across_days()
     checks += one_town()
     checks += readers_across_days()
-    checks += instructions() + whole_morning() + outlet_feeds()
+    checks += instructions() + whole_morning() + outlet_feeds() + new_story_dates()
     failed = [why for ok, why in checks if not ok]
     for why in failed:
         print(f"FAIL {why}")
@@ -2919,6 +2941,56 @@ def outlet_feeds():
                        [{"id": "wjon", "_name": "WJON", "tier": "watched", "outlet": True, "category": "radio",
                          "sources": [{"url": "a", "kind": "rss", "method": "fetch", "trust": "squishy"}]}])[0].get("outlet") is True,
          "an outlet's page is marked for the judge"),
+    ]
+
+
+def new_story_dates():
+    """A save reads the date of the News it adds alone, and says how many it read (BP app area-news 16)."""
+    import tempfile
+    global live_lines
+    site = {"https://www.stcloudlive.com/sports/prep/sartell-albany": "2026-12-31T03:35:02.984",
+            "https://gojohnnies.com/news/2026/12/30/five.aspx": "2026-12-30T14:03:00"}
+    told = {"title": "Rox name 2027 field staff", "source_name": "St. Cloud LIVE", "source_url": "https://www.stcloudlive.com/sports/rox"}
+    items = [{"kind": "news", "title": t, "source_name": n, "source_url": u, "category": "announcement", "trust": "official",
+              "sure": True, "town": "St. Joseph", "area": "town", "blurb": None, "page": "p1"} for t, n, u in (
+        (told["title"], told["source_name"], told["source_url"]),
+        ("Johnnies win their fifth", "SJU Athletics", "https://gojohnnies.com/news/2026/12/30/five.aspx"),
+        ("Sartell girls beat Albany 71-53", "St. Cloud LIVE", "https://www.stcloudlive.com/sports/prep/sartell-albany"),
+        ("Tax levy goes up", "The Newsleaders", "https://thenewsleaders.com/levy/"))]
+    db = FakeDb(answers={"board_items?select=title": [dict(told, status="published", category="announcement",
+                                                          created_at="2026-12-29T12:20:13+00:00", published_at="2026-12-29T12:20:13+00:00")],
+                         "board_items?source_url": [{"id": "n1"}],
+                         "rpc/apply_judged": lambda method, path, p: {
+                             "events": 0, "news": len(p["p_news"]), "mentions": 0, "published_by_mention": 0, "cancelled": 0,
+                             "restored": 0, "added": {"events": [], "news": list(range(len(p["p_news"])))}}})
+    asked, games = [], live_lines
+
+    def page(url):
+        asked.append(url)
+        return 200, f'<meta property="article:published_time" content="{site[url]}" />'  # The Newsleaders' won't answer
+    try:
+        live_lines = lambda db, day: []
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            out = Path(tmp)
+            (out / "prepare.json").write_text(json.dumps({"today": "2026-12-31", "fetched": 9, "changed": 2, "to_read": 2,
+                                                          "outlet_stories": 40, "failed": [], "readers": []}))
+            (out / "pages.json").write_text(json.dumps([{"file": "stcloudlive--1", "url": "https://www.stcloudlive.com/sports.rss", "outlet": True},
+                                                        {"file": "krewe--1", "url": "https://krewe/"}]))
+            (out / "flags.jsonl").write_text("".join(json.dumps({"page": f, "title": t}) + "\n" for f, t in (
+                ("stcloudlive--1", "Sartell girls beat Albany"), ("stcloudlive--1", "Rox name staff"), ("krewe--1", "Trivia"))))
+            (out / "judged.jsonl").write_text("".join(json.dumps(it) + "\n" for it in items))
+            lines = write(Run(out, date(2026, 12, 31), db), False, page)
+    finally:
+        live_lines = games
+    kept = {path: body["posted_at"] for method, path, body in db.calls if method == "PATCH" and "posted_at" in body}
+    link = lambda it: f"board_items?source_url=eq.{quote(it['source_url'], safe='')}&posted_at=is.null"
+    return [
+        (sorted(asked) == sorted(it["source_url"] for it in items[1:]) and asked[-1] == items[1]["source_url"],
+         f"a story already in the app is not read for its date, and the outlets' come first: {asked}"),
+        (kept == {link(items[2]): "2026-12-31T03:35:02+00:00", link(items[1]): "2026-12-30T20:03:00+00:00"},
+         f"St. Cloud LIVE's bare time is UTC, gojohnnies.com's the town's clock: {kept}"),
+        ("- Story dates: 2 read, 1 failed, 0 left at the 90 s limit; outlet stories: 40 read by the cheap model, 2 by the judge" in lines,
+         f"the run says what it read: {lines}"),
     ]
 
 

@@ -31,6 +31,7 @@ for part in ${*:-rules functions db registry}; do
                     ln -s "$BP_CI_NODE_MODULES" node_modules
                 fi
                 [ -d node_modules ] || npm install --no-audit --no-fund
+                sh run.sh --self-check
                 npm test
             )
             ;;

@@ -1,6 +1,6 @@
 //
 //  PostButton.swift
-//  Block Party — the Post button (GLOSSARY): a BP yellow round button with a black + beside the tab bar, on Town,
+//  Block Party — the Post button (GLOSSARY): a BP yellow round button with a black + beside the tab bar, on Town and Search,
 //  that opens New post the way Cash App's $ opens its keypad: its circle grows over the screen,
 //  turning white, and New post fades in; closing runs it back into the button (BP app backlog 45, Jesse's recording
 //  references/post-button/cash-openup.mp4, mock references/post-button/mock.src.html).
@@ -215,7 +215,7 @@ nonisolated enum PostButtonMetric {
 
 /// The yellow button itself, at the tab bar's bottom right.
 struct PostButton: View {
-    /// On Town (`shows`); elsewhere it shrinks away and the tab bar takes its room.
+    /// On Town and Search (`shows`); elsewhere it shrinks away and the tab bar takes its room.
     let shown: Bool
     /// The feed reads down: it rests small with the tab bar.
     let compact: Bool
@@ -224,9 +224,10 @@ struct PostButton: View {
     @State private var taps = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Beside the bar on Town only: your Profile, where it also sat (you-tab 15), is a page over the bar since you-tab 17.
+    /// Beside the bar on Town and on Search (Jesse, 2026-12-30, BP app backlog 163), not on Friends or an Owner's Insights:
+    /// your Profile, where it also sat (you-tab 15), is a page over the bar since you-tab 17.
     static func shows(on tab: Tab) -> Bool {
-        tab == .town
+        tab == .town || tab == .search
     }
 
     var body: some View {
