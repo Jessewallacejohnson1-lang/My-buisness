@@ -118,6 +118,7 @@ import feed_judge
 import learned
 import main_source
 import signups
+import story_summaries
 import tournaments
 import nothing_scheduled
 import meeting_times
@@ -1725,6 +1726,7 @@ def finish(run, dry_run):
                        # After importance, which publishes Area news (share-sheet 04 review).
                        ("News squares", lambda: share_cards.keep_news(db, dry_run)),
                        ("card tags", lambda: card_tags.keep(run, dry_run)),
+                       ("story summaries", lambda: story_summaries.keep(run, dry_run)),
                        ("event parts", lambda: event_parts.keep(run, dry_run)),
                        ("sign-ups", lambda: signups.keep(run, dry_run)),
                        ("dates taken down", lambda: signups.gone(run, dry_run)),
