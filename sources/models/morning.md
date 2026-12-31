@@ -62,8 +62,8 @@ it reads the website of each place with no logo, at most 8, and lays its logo fi
 `.runs/morning/place-logos/` (BP app logo-cutouts 06; none: nothing to do). Then run `python3 sources/scripts/logo_check.py prepare`:
 it lays the live logos due for a look, at most 24, on sheets in `.runs/morning/logo-check/batch-N.txt` (BP app logo-cutouts 11; none: nothing to do). Then run `python3 sources/scripts/venue_spots.py prepare`: it
 takes the place lines of upcoming Events that have no spot, and Events held elsewhere with no place words, at most 8, into `.runs/morning/venues/batch.txt` (BP app
-inside-cards 20; `skipped` or no batch: nothing to do). Then run `python3 sources/scripts/audience.py prepare`: it lays out the upcoming Events with no age that no helper has judged
-for who they're for, games aside, in `.runs/morning/audience/batch-N.txt` (BP app inside-cards 35; none: nothing to do). Then run
+inside-cards 20; `skipped` or no batch: nothing to do). Then run `python3 sources/scripts/audience.py prepare`: it lays out the upcoming Events no helper has judged
+for who they're for and whether they're a school visit (BP app town-feed 109), games aside, in `.runs/morning/audience/batch-N.txt` (BP app inside-cards 35; none: nothing to do). Then run
 `python3 sources/scripts/card_tags.py prepare`: it lays out the Events and News with no fine tags yet in
 `.runs/morning/card-tags/batch-N.txt` (BP app feed-learns 03; `skipped` or no batch: nothing to do). Then run `python3 sources/scripts/importance.py prepare`: it lays out
 the upcoming Events with no importance in `.runs/morning/importance/batch-N.txt` (BP app feed-learns 04), and the News with
