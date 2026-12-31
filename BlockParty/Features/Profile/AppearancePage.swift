@@ -147,7 +147,7 @@ private struct ModePicture: View {
         .padding(.top, ModeMetric.barTop)
         .frame(width: ModeMetric.width, height: ModeMetric.height)
         .background(ground, in: RoundedRectangle(cornerRadius: Radius.modePicture, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: Radius.modePicture, style: .continuous).strokeBorder(Hue.edge, lineWidth: 1) }
+        .overlay { RoundedRectangle(cornerRadius: Radius.modePicture, style: .continuous).strokeBorder(.black.opacity(ModeMetric.edgeInk), lineWidth: 1) }
     }
 }
 
@@ -161,6 +161,8 @@ private enum ModeMetric {
     static let barSide: CGFloat = 12
     static let barTop: CGFloat = 16
     static let barInk: Double = 0.33
+    /// The mock's edge, black at 13%: on a light card it outlines the Light picture, on a dark card it vanishes.
+    static let edgeInk: Double = 0.13
     static let systemBarInk: Double = 0.62   // the mock's #888 at 60%: #B8B8B8 on the white half
     static let ring: CGFloat = 2.5
     static let ringGap: CGFloat = 2
