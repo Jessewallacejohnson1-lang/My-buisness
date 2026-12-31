@@ -118,7 +118,7 @@ def validate(entries):
             errs.append(f"{where}: bad status {e.get('status')!r}")
         if "tier" in e and e["tier"] not in ENUMS["tier"]:
             errs.append(f"{where}: bad tier {e['tier']!r}")
-        for key in ("venue_only", "outlet", "paywall"):
+        for key in ("venue_only", "outlet", "paywall", "names_area"):
             if key in e and not isinstance(e[key], bool):
                 errs.append(f"{where}: {key} must be true or false, not {e[key]!r}")
         srcs = e.get("sources")

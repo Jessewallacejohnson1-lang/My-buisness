@@ -43,6 +43,11 @@ area_towns: [Waite Park, Sartell, St. Cloud, Rockville, Sauk Rapids, Avon, St. S
 # Areas a story can be about as a whole. The first four hold the town, so the story reaches it (the
 # map: "the county, a central Minnesota storm"); Benton County's towns are all inside the miles.
 area_regions: [Stearns County, Central Minnesota, St. Cloud area, Minnesota, Benton County]
+# The town's own names in a story beside `display` (BP app area-news 14): an outlet marked `names_area: yes` (one
+# that writes for the whole state) brings in only the stories naming one of these or an `area_towns` town
+# (morning.area_words; "Saint" and "St." read alike). "Minnesota" and "Central Minnesota" alone don't.
+news_words: [St. Joe, College of St. Benedict, St. Ben's, St. Benedict's Monastery, St. John's University, CSB, SJU,
+  Stearns County, Benton County]
 # South, west, north, east. Covers the city plus the immediate fringe, because
 # Milk & Honey is out on County Road 51 and still very much St. Joe.
 bbox: [45.54, -94.36, 45.59, -94.28]

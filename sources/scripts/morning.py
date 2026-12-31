@@ -84,7 +84,7 @@ town, part's clock and database). Every command needs SUPABASE_URL and a key in 
 --town names a sources/towns/ file (default st-joseph-mn, towns.DEFAULT).
 """
 
-import argparse, collections, contextlib, io, json, math, os, re, shutil, subprocess, sys, time, unicodedata, urllib.error
+import argparse, collections, contextlib, html, io, json, math, os, re, shutil, subprocess, sys, time, unicodedata, urllib.error
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -125,7 +125,7 @@ import where
 import game_watch
 from game_watch import LIVE_SPORTS, CLOCK_START
 from towns import TOWNS, DEFAULT, lookup
-from run import Supabase, fetch, fetch_watched, firecrawl_credits, to_text, deadline, late, part_state, resume_part, aside_lines, TRY_DAY
+from run import FEED_ITEM as run_feed_item, Supabase, fetch, fetch_watched, firecrawl_credits, to_text, deadline, late, part_state, resume_part, aside_lines, TRY_DAY
 from morning_run import Run, FakeDb
 from db import DbError, every_row
 
@@ -169,7 +169,8 @@ def pages_to_read(changed, entries):
         if e and to_model(e, s) and c.get("snapshot") and not c.get("first_seen"):
             out.append({"file": Path(c["snapshot"]).stem, "url": c["url"], "snapshot": c["snapshot"],
                         "entry_id": e["id"], "name": e["_name"], "category": e.get("category"),
-                        "trust": s.get("trust") or "official", **({"outlet": True} if e.get("outlet") is True else {})})
+                        "trust": s.get("trust") or "official", **({"outlet": True} if e.get("outlet") is True else {}),
+                        **({"names_area": True} if e.get("names_area") is True else {})})
     return out
 
 
@@ -228,6 +229,60 @@ def outlet_pages(pages, db):
         since = datetime.fromisoformat(at.replace("Z", "+00:00")) - OUTLET_OVERLAP if at else None
         p["text"] = new_stories(p["text"], since, seen[p["entry_id"]])
     return [p for p in pages if not p.get("outlet") or p["text"]]
+
+
+# An outlet marked `names_area: yes` writes for the whole state (Minnesota Public Radio, BP app area-news 14): only its
+# stories that name the town, a place of its own (the town file's `news_words`) or an `area_towns` town reach the models.
+AREA_SAID = 3  # sentences naming the area given to the judge with a story, its feed's summary seldom saying where
+
+
+def area_words(town):
+    """One pattern for the names a story about the town or its area uses, written as the town file writes them;
+    "Saint" and "St.", and curly and straight apostrophes, read alike (normal)."""
+    names = [town["display"], *(town.get("news_words") or []), *(town.get("area_towns") or [])]
+    return re.compile(r"(?<![\w.])(?:" + "|".join(re.escape(normal(n)) for n in sorted(set(names), key=len, reverse=True))
+                      + r")(?!\w)")
+
+
+def normal(text):
+    return re.sub(r"\b(?:Saint|St\.?) (?=[A-Z])", "St. ", text.replace("\u2019", "'"))
+
+
+def feed_words(raw):
+    """{a feed's story link: its full text}, from the feed itself (content:encoded), which run.py's copy cuts to its
+    summary."""
+    out = {}
+    for m in run_feed_item.finditer(raw):
+        tag = lambda n: re.sub(r"(?s)<!\[CDATA\[(.*?)\]\]>", r"\1",
+                               (re.search(rf"(?is)<{n}\b[^>]*>(.*?)</{n}>", m.group(0)) or [None, ""])[1]).strip()
+        out[tag("link")] = to_text(html.unescape(tag("content:encoded") or tag("description")))
+    return out
+
+
+def area_stories(pages, town, get=fetch):
+    """The changed pages with each `names_area` outlet's stories cut to those whose headline or full text names the
+    area (area_words), each with up to AREA_SAID of its sentences that do; a feed with none left out. The full text
+    is the feed read again; when that read fails, the headline and summary decide."""
+    words = area_words(town)
+    out = []
+    for p in pages:
+        if not p.get("names_area"):
+            out.append(p)
+            continue
+        try:
+            full = feed_words(get(p["url"])[1])
+        except Exception as e:  # the summary still names some: the morning goes on
+            print(f"[morning] {p['name']}'s full stories couldn't be read, so their summaries decide: {type(e).__name__}: {e}")
+            full = {}
+        kept = []
+        for block in p["text"].split("\n\n")[1:]:
+            link = next((ln.strip() for ln in block.split("\n") if ln.startswith("http")), "")
+            said = [x for x in re.split(r"(?<!\bSt\.)(?<=[.!?])\s+", normal(full.get(link, ""))) if words.search(x)]
+            if said or words.search(normal(block)):
+                kept.append("\n".join([block, *(f"It says: {x[:300]}" for x in said[:AREA_SAID])]))
+        if kept:
+            out.append({**p, "text": "\n\n".join([OUTLET_NOTE, *kept])})
+    return out
 
 
 MONTH = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}\b|\b\d{1,2}/\d{1,2}\b", re.I)
@@ -337,7 +392,7 @@ def prepare(run):
     pages = pages_to_read(report["changed"], entries)
     for p in pages:
         p["text"] = snapshot_text(run_dir / "snapshots" / p["snapshot"])
-    pages = outlet_pages(pages, db)
+    pages = area_stories(outlet_pages(pages, db), TOWNS[town])
     for i, text in enumerate(layout(pages, today, TOWNS[town]["display"]), 1):
         (out / "batches" / f"batch-{i}.txt").write_text(text)
     (out / "pages.json").write_text(json.dumps([{k: v for k, v in p.items() if k != "text"} for p in pages], indent=1))
@@ -2877,7 +2932,7 @@ def selftest():
     checks += set_aside_across_days()
     checks += one_town()
     checks += readers_across_days()
-    checks += instructions() + whole_morning() + outlet_feeds()
+    checks += instructions() + whole_morning() + outlet_feeds() + area_feed()
     failed = [why for ok, why in checks if not ok]
     for why in failed:
         print(f"FAIL {why}")
@@ -2919,6 +2974,41 @@ def outlet_feeds():
                        [{"id": "wjon", "_name": "WJON", "tier": "watched", "outlet": True, "category": "radio",
                          "sources": [{"url": "a", "kind": "rss", "method": "fetch", "trust": "squishy"}]}])[0].get("outlet") is True,
          "an outlet's page is marked for the judge"),
+    ]
+
+
+def area_feed():
+    """A state-wide outlet's stories reach the models only when they name the area (BP app area-news 14): six of
+    Minnesota Public Radio's, the area named only in their full text, never in their summaries."""
+    stories = [("Rituals for a lifetime", "two-nuns", "Cathy Wurzer visits Saint Benedict\u2019s Monastery in St. Joseph."),
+               ("Power Pairs Week", "happy-marriage", "He is the president of the College of Saint Benedict and Saint John\u2019s."),
+               ("Appeals slow diocese plan", "diocese", "The Diocese of St. Cloud wants to merge parishes. Stearns County has most."),
+               ("Snow then rain", "weather", "Sauk Centre got 6 inches."),
+               ("Light rail delays", "minneapolis", "The Blue Line in Minneapolis runs late. St. Josephine is a street."),
+               ("Farm income falls", "farms", "Farms across central Minnesota had a hard year.")]
+    link = lambda slug: f"https://www.mprnews.org/story/2026/12/24/{slug}"
+    raw = "<rss><channel>" + "".join(
+        f"<item><title>{t}</title><link>{link(slug)}</link><description><![CDATA[A summary.]]></description>"
+        f"<content:encoded><![CDATA[<p>Words first. {words}</p><p>More words.</p>]]></content:encoded></item>"
+        for t, slug, words in stories) + "</channel></rss>"
+    feed = {"entry_id": "minnesota-public-radio", "name": "Minnesota Public Radio", "url": "https://www.mprnews.org/feed/homepage",
+            "outlet": True, "names_area": True,
+            "text": "\n\n".join([OUTLET_NOTE, *(f"{t}\nThu, 24 Dec 2026 16:00:00 GMT\n{link(slug)}\nA summary." for t, slug, _ in stories)])}
+    wjon = {"entry_id": "wjon", "url": "a", "outlet": True, "text": f"{OUTLET_NOTE}\n\nCafe opens in Foley\nhttps://wjon.com/cafe/"}
+    got = area_stories([wjon, feed], TOWNS[DEFAULT], get=lambda url: (200, raw))
+    titles = lambda p: [b.split("\n")[0] for b in p["text"].split("\n\n")]
+
+    def down(url):
+        raise OSError("no network")
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        blind = area_stories([feed], TOWNS[DEFAULT], get=down)
+    return [
+        (got[0] is wjon and titles(got[1]) == [OUTLET_NOTE, "Rituals for a lifetime", "Power Pairs Week", "Appeals slow diocese plan"],
+         f"a state-wide outlet's stories naming the town, its colleges, its county or an area town are kept; Sauk Centre (past "
+         f"the miles), Minneapolis and central Minnesota alone are not: {titles(got[1]) if len(got) > 1 else got}"),
+        ("It says: Cathy Wurzer visits St. Benedict's Monastery in St. Joseph." in got[1]["text"]
+         and "Words first" not in got[1]["text"], f"the judge reads the sentences that name the area: {got[1]['text']}"),
+        (blind == [] and "summaries decide" in said.getvalue(), "when the full stories can't be read, the summaries decide"),
     ]
 
 
