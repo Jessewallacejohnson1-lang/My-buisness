@@ -45,6 +45,8 @@ of a site the About names ("to get tickets, visit spirit929.com"), read this mor
 - **A word not everyone knows gets its meaning in the same breath** (a wrestling triangular, OCIA, Adoration, 500, a C-squad).
   Common knowledge may explain the kind of Event when it is true of every one of them, as a reference book would say it: that is how
   a thin Event gets its context. A fact about this Event comes only from a source (Jesse, 2026-12-31, watch-every-place 93).
+  "Usually" said as "always" is wrong: a school *can* send one wrestler per weight class, since some forfeit. A fact about the Event
+  comes from this school year's page: a two-year-old club page proves nothing about today.
 - Nothing likely, usual or nice: no "bring the kids", "great for beginners" or "stay for a drink" unless the host says it. No count of
   teams or people: hosts change it until the day.
 - Never where it was found (Bound, MSHSL, a calendar, a listing, a flyer), what a page lacks ("no details yet"), "check back", or a
