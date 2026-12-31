@@ -31,7 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402
 from event_parts import MONTHS, SOCIAL, days_in, polite  # noqa: E402
-from write_judged import words  # noqa: E402
+from write_judged import same_host, words  # noqa: E402
 
 # Pages built by script, or a game's: nothing about sign-ups in what the polite fetch reads.
 SKIP = re.compile(r"(gobound\.com|mshsl\.org|churchcenter\.com)/|/public/events/|/api/", re.I)
@@ -128,7 +128,9 @@ def missing_dates(text, have, today):
 
 def missing_lines(db, url, events, text, today, read):
     """A series' page (two Events or more): each date it lists that the app has no Event for (watch-every-place 63).
-    Report only: nothing writes a missed night yet (Jesse, 2026-11-30)."""
+    Report only: nothing writes a missed night yet (Jesse, 2026-11-30). A night counts as held when the same host has an
+    Event of the series' name that day, whatever its link: the Trobec's Dec 22 is under its ticket page's other address,
+    and the monastery's Lenten Sacred Pause of Mar 3 under that night's own (watch-every-place 91)."""
     if len(events) < 2 or not text:
         return []
     lines = text.splitlines()
@@ -138,11 +140,16 @@ def missing_lines(db, url, events, text, today, read):
             text += "\n" + (read(more) or "")
         except Exception as e:  # the own page's dates still count
             print(f"[missing dates] {more}: {' '.join(str(e).split())[:120]}")
-    held = db.rest("GET", f"club_events?select=event_date,source_url&source_url=eq.{urllib.parse.quote(url, safe='')}"
+    named = lambda vs: urllib.parse.quote(",".join('"' + v.replace('"', "") + '"' for v in sorted(vs)), safe=',"')
+    who = ",".join(f"{k}.in.({named(vs)})" for k in ("source_url", "source_name", "place_entry_id")
+                   if (vs := {r[k] for r in events if r.get(k)}))
+    held = db.rest("GET", f"club_events?select=event_date,source_url,title,source_name,place_entry_id&or=({who})"
                           f"&event_date=gte.{today}") or []  # any state: a hidden or not-yet-showing night is no missed one
-    have = {date.fromisoformat(str(r["event_date"])[:10]) for r in held + events if r.get("source_url") == url}
     name = min((r["title"] for r in events), key=len)
-    return [f"- Missing date: {name}, {d:%a %b} {d.day}, on its page, not in the app" for d in missing_dates(text, have, today)]
+    days = lambda rows: {date.fromisoformat(str(r["event_date"])[:10]) for r in rows}
+    elsewhere = days(r for r in held if words(name) <= words(r["title"]) and any(same_host(r, e) for e in events))
+    return [f"- Missing date: {name}, {d:%a %b} {d.day}, on its page, not in the app" for d in
+            missing_dates(text, days(r for r in held + events if r.get("source_url") == url), today) if d not in elsewhere]
 
 
 def one_name(rows):
@@ -166,7 +173,7 @@ def own_pages(rows, watched=()):
 def candidates(db, today):
     """Every upcoming found Event in the Town feed (its show-from day is here), or closed by its page; games aside. One
     not showing yet is read the morning it starts to: the City's pages are 20 seconds apart."""
-    return db.rest("GET", "club_events?select=id,title,event_date,source_url,source_name,signups_closed_by"
+    return db.rest("GET", "club_events?select=id,title,event_date,source_url,source_name,place_entry_id,signups_closed_by"
                           "&status=eq.approved&kind=eq.event&cancelled_at=is.null&sport=is.null&club_id=is.null"
                           f"&submitted_by=is.null&event_date=gte.{today}&or=(shows_from.lte.{today},signups_closed_by.eq.page)"
                           "&order=event_date,id&limit=1000") or []
@@ -333,6 +340,20 @@ def selftest():
     ok(lines(nights(13, 17, 22, 23, 26)) == [], "and with it, nothing")
     ok(lines(nights(13, 17, 22, 23), held=nights(26)) == [], "a night the app holds but doesn't show yet is no missed one")
     ok(lines(nights(13)) == [], "one Event is no series")
+    # watch-every-place 91: a night saved under the page's other link, the Trobec's Dec 22 and the monastery's Mar 3.
+    sister = "https://www.tickettailor.com/events/trobecsbusservice/2542539"
+    under = [ev("s22", "Trobec's Express: Sensory-Friendly Night", sister, day="2026-12-22"),
+             ev("s23", "Trobec's Express Christmas Lights", sister, day="2026-12-23")]
+    ok(lines(nights(13, 17, 26), held=under) == [], "a night the app holds under the page's other link is no missed one")
+    ok(lines(nights(13, 17, 26), held=[dict(under[0], source_name="Another host"), dict(under[1], title="Bus garage tour")])
+       == [f"- Missing date: The Trobec’s Express, {d}, on its page, not in the app" for d in ("Tue Dec 22", "Wed Dec 23")],
+       "but another host's Event that day, or the host's under another name, holds nothing")
+    pause = "https://sbm.osb.org/event/lenten-sacred-pause-virtual/2027-%s/"
+    lent = lambda link, *days: [ev(f"l{d}", "Lenten Sacred Pause", pause % link, day=f"2027-{d}") for d in days]
+    ok(missing_lines(FakeDb(answers={"club_events?select": lent("02-24", "02-24") + lent("03-03", "03-03")}), pause % "02-17",
+                     lent("02-17", "03-10", "03-17", "03-24"), "Lenten Sacred Pause • Virtual\n"
+                     "Dates:  Wednesdays, February 17, 24, March 3, 10, 17, 24", date(2027, 2, 24), None) == [],
+       "nor is one whose night has a link of its own")
     quarry = "https://h/free-holiday-movies/"
     movies = [ev(f"q{d}", "Free Holiday Movies at Quarry Cinema", quarry, day=d) for d in
               ("2026-11-27", "2026-12-05", "2026-12-12", "2026-12-19", "2026-12-26")]
