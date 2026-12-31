@@ -261,12 +261,11 @@ final class NewEventModel {
             if !posted {
                 if let photo, photoURL == nil {
                     guard let data = ProfileModel.coverJPEG(photo) else { throw CocoaError(.fileReadCorruptFile) }
-                    photoURL = try await Self.once { try await api.uploadEventPhoto(data, id: id) }?.absoluteString
-                        ?? api.eventPhotoURL(id: id)?.absoluteString
+                    photoURL = try await api.uploadEventPhoto(data, id: id).absoluteString
                 }
                 let others = try await copies(api: api)
                 let first = draft.input(id: id, imageURL: photoURL, series: series?.id)
-                try await Self.once { try await api.addEvents([first] + others, clubId: clubId, asPlace: asPlace) }
+                try await api.addEvents([first] + others, clubId: clubId, asPlace: asPlace)
                 posted = true
             }
         } catch {
@@ -301,14 +300,13 @@ final class NewEventModel {
             try await withThrowingTaskGroup(of: (Int, URL?).self) { group in
                 for (n, other) in series.others.enumerated() {
                     if n >= Self.atOnce, let (k, link) = try await group.next() { links[k] = link }
-                    group.addTask { (n, try await Self.once { try await api.copyEventPhoto(from: first, to: other.id) }) }
+                    group.addTask { (n, try await api.copyEventPhoto(from: first, to: other.id)) }
                 }
                 for try await (k, link) in group { links[k] = link }
             }
         }
         return series.others.enumerated().map { n, other in
-            // A copy already there (a retry) answers nothing: it is where it would be.
-            let photo = photoURL == nil ? nil : (links[n] ?? api.eventPhotoURL(id: other.id))?.absoluteString
+            let photo = links[n]?.absoluteString
             return draft.input(id: other.id, imageURL: photo, at: other.at, series: series.id)
         }
     }
@@ -328,12 +326,6 @@ final class NewEventModel {
 
     /// Calls at once for a series' photo copies and checks.
     nonisolated static let atOnce = 6
-
-    /// A send that may already have landed: an answer lost on the way back leaves the photo or
-    /// the Event saved, and the retry is told it already exists. That counts as sent; nil then.
-    static func once<T>(_ send: () async throws -> T) async throws -> T? {
-        do { return try await send() } catch let error as SupabaseError where error.alreadyThere { return nil }
-    }
 
     private func fail(_ words: String) {
         problem = words
@@ -787,11 +779,11 @@ final class NewPostModel {
             }
             var input = draft.input(id: id, photos: urls, aspect: photos.first?.aspect)
             input.asPlace = asPlace
-            try await NewEventModel.once { try await api.addPost(input) }
+            try await api.addPost(input)
             // Its poll while the post waits for its check, which reads the choices too. A lost answer: Post again
             // finds both already there.
             if let poll = draft.poll {
-                try await NewEventModel.once { try await api.addPoll(post: id, choices: poll.kept, days: poll.days) }
+                try await api.addPoll(post: id, choices: poll.kept, days: poll.days)
             }
             return input
         } catch {
@@ -807,12 +799,9 @@ final class NewPostModel {
         AccessibilityNotification.Announcement(words).post()
     }
 
-    /// Photo `n` up as `<id>-<n>.jpg` (the first `<id>.jpg`). Told it's already there, it was sent: its own address.
+    /// Photo `n` up as `<id>-<n>.jpg` (the first `<id>.jpg`).
     private static func upload(_ photo: PickedPhoto, n: Int, id: String, api: CommunityAPI) async throws -> String {
-        let data = try Data(contentsOf: photo.file)
-        guard let url = try await NewEventModel.once({ try await api.uploadEventPhoto(data, id: id, n: n) })?.absoluteString
-                ?? api.eventPhotoURL(id: id, n: n)?.absoluteString else { throw CocoaError(.fileReadCorruptFile) }
-        return url
+        try await api.uploadEventPhoto(Data(contentsOf: photo.file), id: id, n: n).absoluteString
     }
 }
 

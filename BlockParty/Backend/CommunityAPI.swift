@@ -774,6 +774,7 @@ struct CommunityAPI {
     }
 
     /// New event's rows, every date of a repeating one (backlog 100) in one insert, so a series saves whole or not at all.
+    /// Rows that all carry the phone's own ids, told they're already there, are a retry that landed: sent.
     func addEvents(_ inputs: [NewEventInput], clubId: String? = nil, status: ClubStatus = .pending,
                    asPlace: PostingAs? = nil) async throws {
         let uid = try db.userID
@@ -795,7 +796,9 @@ struct CommunityAPI {
             if let asPlace { b[asPlace.column] = asPlace.id }
             return b
         }
-        try await db.rest("club_events", method: "POST", body: rows, prefer: "return=minimal")
+        do {
+            try await db.rest("club_events", method: "POST", body: rows, prefer: "return=minimal")
+        } catch let error as SupabaseError where error.alreadyThere && inputs.allSatisfy({ $0.id != nil }) {}
     }
 
     /// A repeating Event whose first date the check turned down (backlog 100): its other dates, still waiting, go, and
@@ -843,23 +846,27 @@ struct CommunityAPI {
 
     /// A new Event's photo, in your own folder of `event-images` (BP app town-plus): where it can
     /// be read. A post's photo `n` after the first is `<id>-<n>.jpg` (town-feed 46), the name claim_submit accepts.
+    /// One already there is a retry that landed: its address all the same.
     func uploadEventPhoto(_ jpeg: Data, id: String, n: Int = 1) async throws -> URL {
-        let uid = try db.userID.lowercased()
-        return try await db.upload(bucket: "event-images", path: "\(uid)/\(Self.photoName(id: id, n: n))", jpeg, type: "image/jpeg")
+        let path = "\(try db.userID.lowercased())/\(Self.photoName(id: id, n: n))"
+        try await Self.once { _ = try await self.db.upload(bucket: "event-images", path: path, jpeg, type: "image/jpeg") }
+        return Supabase.publicURL(bucket: "event-images", path: path)
     }
 
     /// The first date's photo copied, in Storage, to another date of a repeating Event (backlog 100), so each date
     /// keeps its own: a date turned down or taken down takes only its own photo with it.
+    /// A copy already there is a retry that landed: its address all the same.
     func copyEventPhoto(from first: String, to id: String) async throws -> URL {
         let uid = try db.userID.lowercased()
-        return try await db.copy(bucket: "event-images", from: "\(uid)/\(Self.photoName(id: first, n: 1))",
-                                 to: "\(uid)/\(Self.photoName(id: id, n: 1))")
+        let path = "\(uid)/\(Self.photoName(id: id, n: 1))"
+        try await Self.once { _ = try await self.db.copy(bucket: "event-images", from: "\(uid)/\(Self.photoName(id: first, n: 1))", to: path) }
+        return Supabase.publicURL(bucket: "event-images", path: path)
     }
 
-    /// Where that photo is, once sent: for a retry told it's already there.
-    func eventPhotoURL(id: String, n: Int = 1) -> URL? {
-        guard let uid = try? db.userID.lowercased() else { return nil }
-        return SupabaseConfig.url.appendingPathComponent("storage/v1/object/public/event-images/\(uid)/\(Self.photoName(id: id, n: n))")
+    /// A send that may already have landed: an answer lost on the way back leaves the row or the file saved, and the
+    /// retry is told it already exists (`alreadyThere`, every 409 included). That counts as sent.
+    private static func once(_ send: () async throws -> Void) async throws {
+        do { try await send() } catch let error as SupabaseError where error.alreadyThere {}
     }
 
     /// Photo `n` of post `id`: the first `<id>.jpg`, as one photo always was; the rest `<id>-2.jpg` to `-10.jpg`.
@@ -879,13 +886,15 @@ struct CommunityAPI {
             "event_date": NSNull(), "start_time": NSNull(),
         ]
         if let asPlace = post.asPlace { b[asPlace.column] = asPlace.id }
-        try await db.rest("club_events", method: "POST", body: b, prefer: "return=minimal")
+        try await Self.once { _ = try await self.db.rest("club_events", method: "POST", body: b, prefer: "return=minimal") }
     }
 
     /// A post's poll (BP app backlog 95): its choices and length, put in while the post waits for its check (the
-    /// database's rule).
+    /// database's rule). One already there, a retry that landed, is sent.
     func addPoll(post id: String, choices: [String], days: Int) async throws {
-        try await db.rest("polls", method: "POST", body: ["post_id": id, "choices": choices, "days": days], prefer: "return=minimal")
+        try await Self.once {
+            _ = try await self.db.rest("polls", method: "POST", body: ["post_id": id, "choices": choices, "days": days], prefer: "return=minimal")
+        }
     }
 
     /// Your vote, then the poll as it is now; a poll that has just ended answers with its final results.

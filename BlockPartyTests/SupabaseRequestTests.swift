@@ -634,6 +634,61 @@ final class SupabaseRequestTests: XCTestCase {
         XCTAssertTrue((server.lastBody as? [String: Any])?["more_photos"] is NSNull)
     }
 
+    /// Deep-modules 25: a send tried again after its answer was lost is told it's already there, and that counts as
+    /// sent, in the send itself: PostgREST's 409 for a row, Storage's 400 for a file. A photo send still answers its address.
+    func testASendTriedAgainIsSentAndAPhotoAnswersItsAddress() async throws {
+        let duplicate = FakeServer.Answer(status: 409, body: #"{"code":"23505","message":"duplicate key value violates unique constraint \"club_events_pkey\""}"#)
+        let exists = FakeServer.Answer(status: 400, body: #"{"statusCode":"409","error":"Duplicate","message":"The resource already exists"}"#)
+        let event = NewEventInput(id: "e1", title: "Porch concert", eventDate: "2026-11-30", startTime: "19:00", location: "Sal's")
+        for answer in [duplicate, exists] {
+            server.answers["club_events"] = answer
+            server.answers["polls"] = answer
+            server.answers["object/event-images"] = answer
+            server.answers["object/copy"] = answer
+            try await community.addPost(NewPostInput(id: "p1", words: "Burger night", imageURL: nil, aspect: nil))
+            try await community.addEvents([event])
+            try await community.addPoll(post: "p1", choices: ["Yes", "No"], days: 1)
+            let first = try await community.uploadEventPhoto(Data([1]), id: "p1")
+            let second = try await community.uploadEventPhoto(Data([1]), id: "p1", n: 2)
+            let copy = try await community.copyEventPhoto(from: "e1", to: "e2")
+            let base = "\(SupabaseConfig.url.absoluteString)/storage/v1/object/public/event-images/test-user"
+            XCTAssertEqual(first.absoluteString, "\(base)/p1.jpg")
+            XCTAssertEqual(second.absoluteString, "\(base)/p1-2.jpg")
+            XCTAssertEqual(copy.absoluteString, "\(base)/e2.jpg")
+        }
+        // The address a retry answers is the one the first send did.
+        server.answers = [:]
+        let sent = try await community.uploadEventPhoto(Data([1]), id: "p1", n: 2)
+        let copied = try await community.copyEventPhoto(from: "e1", to: "e2")
+        server.answers["object/event-images"] = exists
+        server.answers["object/copy"] = exists
+        let again = try await community.uploadEventPhoto(Data([1]), id: "p1", n: 2)
+        let copiedAgain = try await community.copyEventPhoto(from: "e1", to: "e2")
+        XCTAssertEqual(again, sent)
+        XCTAssertEqual(copiedAgain, copied)
+    }
+
+    /// Only "already there" is sent: a refusal still throws from every send, and an Event with no id of its own
+    /// can't be a retry, so its 409 throws too.
+    func testARefusedSendStillThrows() async {
+        let refused = FakeServer.Answer(status: 403, body: #"{"code":"42501","message":"new row violates row-level security policy"}"#)
+        for path in ["club_events", "polls", "object/event-images", "object/copy"] { server.answers[path] = refused }
+        let why = "new row violates row-level security policy"
+        await XCTAssertThrowsStatus(403, message: why) {
+            try await self.community.addPost(NewPostInput(id: "p1", words: "Burger night", imageURL: nil, aspect: nil))
+        }
+        await XCTAssertThrowsStatus(403, message: why) {
+            try await self.community.addEvents([NewEventInput(id: "e1", title: "T", eventDate: "2026-11-30", startTime: "19:00", location: "L")])
+        }
+        await XCTAssertThrowsStatus(403, message: why) { try await self.community.addPoll(post: "p1", choices: ["Yes", "No"], days: 1) }
+        await XCTAssertThrowsStatus(403, message: why) { _ = try await self.community.uploadEventPhoto(Data([1]), id: "p1") }
+        await XCTAssertThrowsStatus(403, message: why) { _ = try await self.community.copyEventPhoto(from: "e1", to: "e2") }
+        server.answers["club_events"] = .init(status: 409, body: #"{"code":"23503","message":"insert or update on table \"club_events\" violates foreign key constraint"}"#)
+        await XCTAssertThrowsStatus(409, message: "insert or update on table \"club_events\" violates foreign key constraint") {
+            try await self.community.addEvents([NewEventInput(title: "T", eventDate: "2026-11-30", startTime: "19:00", location: "L")])
+        }
+    }
+
     /// The first photo keeps the name one photo always had; the rest are numbered, as claim_submit accepts.
     func testAPostsPhotosAreNamedForThePost() {
         XCTAssertEqual(CommunityAPI.photoName(id: "p1", n: 1), "p1.jpg")
