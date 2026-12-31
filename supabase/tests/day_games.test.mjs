@@ -65,3 +65,21 @@ test('each card carries its game, for the chip', async () => {
   const [{ card }] = await as(null, 'select card from public.get_day_games() limit 1');
   assert.equal(card.game.teams.length, 2);
 });
+
+// A school's hockey plays as a co-op, a team of its own shared by schools, so its games never name the school. The Event
+// calendar and who may see an Event counted these as the school's follower's; this list did not (BP app fast-reads 10).
+test("a followed school's co-op games come first too, and the co-op's games of another sport do not", async () => {
+  const NEIGHBOR = '00000000-0000-0000-0000-0000000045a2';
+  await db.exec(`reset role; insert into public.teams (id, name, short_name, local) values
+    ('coop-high', 'Coop High', 'Coop High', true), ('lakes', 'Lakes', 'Lakes', true);
+    insert into public.team_activities (team_id, name, kind, sort, coop) values
+    ('coop-high', 'Hockey - Boys', 'sport', 1, 'lakes')`);
+  await game('Lakes vs Tech hockey', ['lakes', 'tech'], { start: '9 PM', more: `sport = 'Boys Hockey'` });
+  await game('Lakes vs Tech basketball', ['lakes', 'tech'], { start: '10 PM' });
+  await people(db, NEIGHBOR);
+  await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
+                  select $1, 'team', uuid from public.teams where id = 'coop-high'`, [NEIGHBOR]);
+  assert.deepEqual(await titles(NEIGHBOR),
+                   ['SJU vs St. Olaf', 'Lakes vs Tech hockey', 'ROCORI vs Apollo', 'Apollo vs Tech', 'Sartell vs Tech',
+                    'Lakes vs Tech basketball']);
+});
