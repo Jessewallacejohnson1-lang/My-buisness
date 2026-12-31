@@ -297,7 +297,7 @@ final class NewEventModel {
         var links = [URL?](repeating: nil, count: series.others.count)
         if photoURL != nil {
             let first = id
-            try await withThrowingTaskGroup(of: (Int, URL?).self) { group in
+            try await withThrowingTaskGroup(of: (Int, URL).self) { group in
                 for (n, other) in series.others.enumerated() {
                     if n >= Self.atOnce, let (k, link) = try await group.next() { links[k] = link }
                     group.addTask { (n, try await api.copyEventPhoto(from: first, to: other.id)) }
