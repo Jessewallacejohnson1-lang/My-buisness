@@ -128,6 +128,24 @@
   "chars": 1094
  },
  {
+  "id": "true-freedom-physical-therapy",
+  "category": null,
+  "tier": "watched",
+  "url": "https://www.truefreedomphysicaltherapy.com/event-registration",
+  "file": "true-freedom-physical-therapy-1113.txt",
+  "chars": 1035,
+  "note": "The page's text since 2026-11-13 (same fingerprint as the morning job's read): last spring's list, both 2026's Mondays (BP app backlog 162)"
+ },
+ {
+  "id": "school-dates",
+  "category": "school",
+  "tier": "watched",
+  "url": "https://school.example/families",
+  "file": "school-dates-made-up.txt",
+  "chars": 348,
+  "note": "Made up: a school's list with no year whose far dates are next spring's, which backlog 162's rule must keep"
+ },
+ {
   "id": "cow-wandering",
   "category": "amenity=ice_cream",
   "tier": "listed",

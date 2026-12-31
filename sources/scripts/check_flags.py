@@ -6,15 +6,17 @@ ticket 04; the bar is Jesse's, 2026-10-13.)
 
 The fixture is the test run of 2026-10-13 (sources/evals/flag/): 35 pages from 11 watched and
 24 listed places, read through the registry's polite fetch, and the better model's 20
-findings on them. The check sends the pages to the cheap model in batches of 12 (batch.py) with the
-instructions as its system prompt, through Claude Code on Jesse's plan (no API key, no bill),
-then matches its flags to the findings: same page, shared title words, and the same day when
-both give one.
+findings on them. Two more pages give dates with no year (BP app backlog 162): a clinic's list
+left up from last spring, and a made-up school's that runs on to next spring. The check sends
+the pages to the cheap model in batches of 12 (batch.py) with the instructions as its system
+prompt, through Claude Code on Jesse's plan (no API key, no bill), then matches its flags to the
+findings: same page, shared title words, and the same day when both give one. A flag on a day
+the host never set (a `wrong` line in expected.jsonl) is a fault, and one fault fails the check.
 
 Run it whenever flag.md or the cheap model changes. A model reads the same page differently
 from one run to the next, so the check reads the pages three times and scores all three
 together. It prints each run's score, every miss and every extra flag (the judge's to
-drop), keeps the flags in .runs/check-flags/, and exits 1 below the bar.
+drop), keeps the flags in .runs/check-flags/, and exits 1 below the bar or on a fault.
 
   python3 sources/scripts/check_flags.py [--model haiku] [--runs 3]
   python3 sources/scripts/check_flags.py --selftest
@@ -89,6 +91,12 @@ def match(findings, flags):
     return caught, missed, [x for x in left if x.get("kind") != "none"]
 
 
+def wrong_days(expected, flags):
+    """The flags dated a day their page's host never set."""
+    never = {(page_id(f["file"]), f["date"]) for f in expected if f["kind"] == "wrong"}
+    return [x for x in flags if (page_id(x.get("page")), str(x.get("date") or "")) in never]
+
+
 def selftest():
     findings = [{"file": "m.txt", "title": "Stitch and Sip", "date": "2026-10-28"},
                 {"file": "m.txt", "title": "Stitch and Sip", "date": "2026-11-19"},
@@ -116,6 +124,9 @@ def selftest():
         (flags_in('{"page": "a", "kind": "none"}\nsome prose\n```\n{"page": "b", "kind": "event", "title": "x"},\n{bad')
          == [{"page": "a", "kind": "none"}, {"page": "b", "kind": "event", "title": "x"}], "reads JSON lines among prose"),
     ]
+    never = [{"file": "c.txt", "kind": "wrong", "title": "Birth Class", "date": "2027-05-18"}, {"file": "m.txt", "kind": "none"}]
+    said = [{"page": "c", "kind": "event", "title": "Group Birth Class", "date": day} for day in ("2027-05-18", "2026-05-18", "")]
+    checks.append((wrong_days(never, said + [dict(said[0], page="m")]) == said[:1], "last spring's date put in next year is a fault"))
     failed = [why for ok, why in checks if not ok]
     for why in failed:
         print(f"FAIL {why}")
@@ -135,10 +146,11 @@ def main():
     system = INSTRUCTIONS.read_text()
     pages = [dict(p, text=(FIXTURE / "pages" / p["file"]).read_text())
              for p in json.loads((FIXTURE / "pages.json").read_text()) if p.get("file")]
-    findings = [f for f in map(json.loads, (FIXTURE / "expected.jsonl").read_text().splitlines()) if f["kind"] != "none"]
+    expected = [json.loads(line) for line in (FIXTURE / "expected.jsonl").read_text().splitlines()]
+    findings = [f for f in expected if f["kind"] not in ("none", "wrong")]
     run = SOURCES.parent / ".runs" / "check-flags" / datetime.now().strftime("%Y%m%d-%H%M%S")
     run.mkdir(parents=True, exist_ok=True)
-    total = 0
+    total = faults = 0
     for n in range(1, args.runs + 1):
         with ThreadPoolExecutor(max_workers=3) as pool:
             answers = list(pool.map(lambda text: ask(args.model, system, text), layout(pages, FIXTURE_DAY)))
@@ -148,9 +160,13 @@ def main():
         caught, missed, extra = match(findings, flags)
         silent = sorted({page_id(p["file"]) for p in pages} - {page_id(f["page"]) for f in flags})
         (run / f"flags-{n}.jsonl").write_text("".join(json.dumps(f, ensure_ascii=False) + "\n" for f in flags))
-        total += len(caught)
+        wrong = wrong_days(expected, flags)
+        extra = [x for x in extra if x not in wrong]
+        total, faults = total + len(caught), faults + len(wrong)
         print(f"[flags] run {n}, {args.model}: caught {len(caught)} of {len(findings)}, "
-              f"{len(extra)} extra, {len(flags)} lines, {tokens:,} tokens")
+              f"{len(wrong)} on a wrong day, {len(extra)} extra, {len(flags)} lines, {tokens:,} tokens")
+        for x in wrong:
+            print(f"  WRONG DAY {x['page']}: {x.get('title')} ({x['date']}; the page: {x.get('when')})")
         for f in missed:
             print(f"  MISSED {f['file']}: {f['title']} ({f.get('date') or 'no date'})")
         for x in extra:
@@ -158,9 +174,10 @@ def main():
         for p in silent:
             print(f"  NO ANSWER for page {p}")
     score = total / (len(findings) * args.runs)
-    print(f"[flags] {'PASS' if score >= BAR else 'FAIL'}: caught {total} of {len(findings) * args.runs} "
-          f"({score:.0%}) over {args.runs} runs; bar {BAR:.0%}. Flags kept in {run}")
-    sys.exit(0 if score >= BAR else 1)
+    good = score >= BAR and not faults
+    print(f"[flags] {'PASS' if good else 'FAIL'}: caught {total} of {len(findings) * args.runs} ({score:.0%}) over "
+          f"{args.runs} runs, bar {BAR:.0%}; {faults} on a wrong day, bar 0. Flags kept in {run}")
+    sys.exit(0 if good else 1)
 
 
 if __name__ == "__main__":

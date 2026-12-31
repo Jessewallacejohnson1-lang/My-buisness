@@ -39,7 +39,13 @@ A page with nothing to flag gets one line: `{"page": "<id>", "kind": "none"}`. E
 the batch gets at least one line.
 
 Write `date` from the page and today's date together: "Saturday, October 24" with today in
-2026 is `2026-10-24`. A year the page leaves out is the next time that date comes round.
+2026 is `2026-10-24`. A date with no year is the one nearest today: read in October, "February
+3" is next February's, and "Upcoming: April 7, July 14" is last spring's list, still up. Those
+dates have passed, so they are not flagged. The weekday the page gives settles the year: a class
+held on Tuesdays never meets on an April 7 that is a Wednesday. A far date is next year's when
+the page shows it: its own year or school year ("2026-27"), a weekday that fits only next year,
+or one list that runs on to it from dates near today ("Oct 2 Picture Day, Feb 11 Science Fair,
+June 3 Last Day").
 Copy `title`, `when` and `place` as written; tidying them is the judge's job.
 
 ## Done

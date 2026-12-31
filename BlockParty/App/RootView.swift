@@ -9,21 +9,22 @@ import SwiftUI
 /// 2026-09-29, Jesse; Friends came into the middle on 2026-11-01, BP app docs/plans/five-tabs;
 /// the Block Party tab left on 2026-12-10, five-tabs 17, and You on 2026-12-17 for the round button at the top right,
 /// you-tab 17: a neighbour's bar is three tabs, an Owner's keeps Insights in Friends' place, `bar(business:)`;
-/// Friends and Search traded places on 2026-12-24, Jesse: "flip flop the friends and search tab").
+/// Search was in the middle from 2026-12-24 to 2026-12-30, when Jesse traded them back: "flip flop seach and
+/// people tab", BP app backlog 165).
 /// `Int`-backed because the page
 /// slide derives its direction from the order: moving right through the bar slides
 /// the content the way a thumb expects.
 enum Tab: Int, CaseIterable, Identifiable {
     /// The town feed — everything happening on the block, for everyone.
     case town
-    /// Search, in the middle (2026-12-24): the magnifier that sat at the Town bar's leading edge until 2026-09-29.
-    case search
-    /// An Owner's Insights (Jesse, 2026-12-06, BP app business-accounts 11), in Friends' place at the bar's
-    /// end. A neighbour's bar has no such tab.
+    /// An Owner's Insights (Jesse, 2026-12-06, BP app business-accounts 11), in Friends' place in the
+    /// middle. A neighbour's bar has no such tab.
     case insights
-    /// Friends, at the bar's end (2026-12-24): neighbours, requests, what friends are going to, and Groups.
+    /// Friends, in the middle (2026-12-30): neighbours, requests, what friends are going to, and Groups.
     /// It was a page pushed from the Town bar's friends mark until 2026-11-01.
     case friends
+    /// Search, at the bar's end (2026-12-30): the magnifier that sat at the Town bar's leading edge until 2026-09-29.
+    case search
 
     var id: Int { rawValue }
 
@@ -54,8 +55,8 @@ enum Tab: Int, CaseIterable, Identifiable {
     /// A magnifier has no fill: selected, it thickens instead (`MagnifierGlyph.bold`).
     var selectedSymbol: String { self == .search ? symbol : symbol + ".fill" }
 
-    /// The tabs a bar shows, in order: an Owner's is Town, Search and Insights (the Create tab in Friends' slot
-    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Search and Friends (2026-12-24).
+    /// The tabs a bar shows, in order: an Owner's is Town, Insights and Search (the Create tab in Friends' slot
+    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Friends and Search (2026-12-30).
     /// Your Profile is the round button at the top right of Town and Search (you-tab 17).
     static func bar(business: Bool) -> [Tab] {
         allCases.filter { $0 != (business ? .friends : .insights) }
@@ -696,7 +697,7 @@ struct MainTabsView: View {
         // An Owner's Insights (Jesse, 2026-12-06; BP app business-accounts 11). Only an Owner's bar has the tab.
         case .insights:
             // A neighbour put back on this tab's number (LeftOff keeps the number, and the numbers moved on
-            // 2026-12-24): nothing until the Claim read sends them to Town.
+            // 2026-12-24 and 2026-12-30): nothing until the Claim read sends them to Town.
             if session.owner.business { InsightsTab() }
         // Neighbours and Groups (five-tabs 02): the Friends page as a tab; on top the Block Party tab's old top, the
         // wordmark, Joetown's logo and the Week (five-tabs 17).

@@ -39,7 +39,8 @@ TABLE = {
              "over a source's. The judge's fix stands while the source says what it replaced.",
     "sign-up date": "A source's when it gives one, else the one listed (watch-every-place 51).",
     "who it's for": "Age and gender: a source's when it says one, and describe's age; the audience helper's word only "
-                    "where no age is (audience_at). The judge's age fix stands while the source says what it replaced.",
+                    "where no age is (audience_at). The judge's age fix stands while the source says what it replaced. A "
+                    "school visit is the audience helpers' alone, and turns followers only off for good (town-feed 109).",
     "status": "write_judged.plan decides: pending -> approved on a found Event the writer left pending; a decline for a "
               "misread goes back to pending when the source changes its title, date, time or place; an admin's call stands.",
     "show-from day": "Kept unless the date moved; a show's never (event-lead-time).",
@@ -204,8 +205,10 @@ def by_describe(row, f):
 
 
 def by_audience(row, f):
-    """The audience helper's word, only where no age is."""
-    return {"ages": f["ages"]} if f.get("ages") and not row.get("ages") else {}
+    """The audience helpers' word, only where no age is, and their school visit, which is then no longer followers only: its
+    rule (private.events_shown_to) reaches the school's followers and the families still choosing (town-feed 109)."""
+    out = {"ages": f["ages"]} if f.get("ages") and not row.get("ages") else {}
+    return {**out, "school_visit": True, "followers_only": False} if f.get("school_visit") else out
 
 
 def by_tag(row, f):
@@ -391,6 +394,8 @@ def t_helpers_write_through_the_table():
         "an About the judge or the cleaning wrote stays"
     assert change(row, "audience", {"ages": "Adults"}) == {"ages": "Adults"}
     assert change(dict(row, ages="21+"), "audience", {"ages": "Adults"}) is None, "a source's age wins"
+    assert change(dict(row, ages="21+", followers_only=True), "audience", {"ages": "Teens", "school_visit": True}) == {
+        "school_visit": True, "followers_only": False}, "a school visit is its families', not its followers' alone"
     assert change(row, "tag", {"interests": ["bars"], "category": "live_music"}) == {"interests": ["bars"]}
     assert change(dict(row, category=None), "tag", {"interests": ["bars"], "category": "bars"}) == \
         {"interests": ["bars"], "category": "bars"}
