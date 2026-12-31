@@ -445,6 +445,9 @@ nonisolated enum Hue {
     /// About BlockParty.'s square: the logo's black in both appearances, so its white symbol always shows.
     static let settingsInk     = Color(hex: 0x111111)
     static let settingsGlyph   = Color(hex: 0xFFFFFF)
+    /// A switch turned on where the page tints its controls ink: Apple's green in the dark, since Apple's white knob
+    /// was lost on the dark ramp's cream (BP app settings-appearance 02).
+    static let switchOn        = Color(light: 0x111111, dark: 0x30D158)
     /// A meet's 1st, 2nd or 3rd place in a team page's Schedule (BP app team-pages 11, the mock's gold,
     /// `references/sports-page/meets/`), on the team's dark colours and nothing else.
     static let podium        = Color(hex: 0xFFD34D)
