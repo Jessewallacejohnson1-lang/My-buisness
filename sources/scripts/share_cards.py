@@ -330,7 +330,7 @@ def keep_news(db, dry_run=False, fetch=fetch_url):
 
 def news_lines(db, dry_run, fetch):
     from db import every_row
-    rows = every_row(db, "board_items?select=id,title,source_name,place_entry_id,share_card_url&status=eq.published&order=id")
+    rows = every_row(db, "board_items?select=id,title,source_name,place_entry_id,share_card_url&status=in.(published,community)&order=id")
     photos = {}  # its first live photo, as blockpartymn.com/news/<id> shows first
     for p in every_row(db, "place_photos?select=news_id,url,width,height,position&news_id=not.is.null&status=eq.live"
                            "&retired_at=is.null&order=news_id,position,id"):

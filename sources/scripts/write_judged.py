@@ -68,6 +68,8 @@ THE JUDGED ITEM: the contract the judge (ticket 05) produces, one JSON object pe
   teams        an outlet's game story, optional: the school teams it names (["Sartell", "Tech"]). With a team that has
                a page in the app (teams.local) it goes up at once with their ids in `team_ids`, and the Town feed
                shows it to their followers at any level (BP app area-news 05)
+  politics     an outlet's news, optional: true for local politics, who runs, who wins or a ballot question; it shows on
+               the Community tab alone (BP app friends 34)
   followers_only events, optional: true when only people following its activity or school see it (a JV
                game, an away game, a banquet; read_events.py's Bound reader, BP app school-activities 03)
   activity_team, activity_name
@@ -206,14 +208,17 @@ THE RULES
     the whole area, so its item's `town` decides, whatever `area` word the judge wrote (outlet_place). The Town itself or
     a CSB or SJU story (`campus`): News or an Event as from any source. A town on the town file's `area_towns`, or an
     area on its `area_regions`: News only, written with its `town` and status `staging`, which no feed shows; the
-    importance helpers rate it that morning and importance.py publishes it at level 4 or 5 (a lower one stays staging, so
-    its link is known and no morning reads it again). Anywhere else, and an outlet's Event in another town: skipped.
+    importance helpers rate it that morning and importance.py publishes it at level 4 or 5; a lower one goes on the
+    Friends tab's Community tab alone (`community`, BP app friends 34). Its link is known either way, so no morning reads
+    it again. Anywhere else, and an outlet's Event in another town: skipped.
+  Local politics (BP app friends 34; Jesse, 2026-12-31): an outlet's story the judge marks `politics` (who runs, who wins,
+    a ballot question) is `community` at once, the Town's own too: never in the Town feed.
     One story from several outlets is one News: an outlet's News is asked beside every Newsroom's (told), and this
     morning's News from an outlet that asks for a subscription (`paywall: yes`) are planned after the free ones.
   Game stories (BP app area-news 05; Jesse, 2026-12-22): an outlet's story that names a team with a page (`teams`,
     story_teams) is written published with its `team_ids`, at home or in the area, and skips the Area bar: the Town feed
     shows it to those teams' followers, and to everyone at level 4 or 5 or after a Big game. One with no such team goes
-    as any outlet story.
+    as any outlet story, with `team_ids` empty: under the bar it stays unseen, never on Community (friends 34).
   Area: town, campus, game and announced are kept; outside is skipped, and so is "town" when the item's
     own town or ZIP says otherwise. Outside St. Joseph, the place line carries its town
     ("Saint John's Abbey Arboretum, Collegeville"). Past events and unreadable items are
@@ -2181,12 +2186,14 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             # A game story on a team with a page goes up at once, with its teams: the Town feed shows it to their
             # followers at any level, to everyone at 4 or 5 or after a Big game (BP app area-news 05).
             ours = story_teams(it, teams) if outlet(it["source_name"]) else []
-            if ours:
-                n["team_ids"] = ours
-            n["status"] = "published" if spot == HOME_NEWS or ours else "staging"
+            if ours or spot != HOME_NEWS and it.get("teams"):
+                n["team_ids"] = ours  # empty: a game story with no team of ours, so importance.py keeps it off Community
+            politics = outlet(it["source_name"]) and it.get("politics") is True
+            n["status"] = "community" if politics else "published" if spot == HOME_NEWS or ours else "staging"
             news[(n["title"].lower(), n["source_name"], n["starts_at"])] = n
-            out["outcomes"][i] = ("news", f"game story: {', '.join(ours)}'s followers" if ours
-                                  else "" if spot == HOME_NEWS else f"Area news ({spot}): shown at level 4 or 5")
+            out["outcomes"][i] = ("news", "local politics: on Community only" if politics
+                                  else f"game story: {', '.join(ours)}'s followers" if ours
+                                  else "" if spot == HOME_NEWS else f"Area news ({spot}): in the Town feed at level 4 or 5, else on Community")
         else:
             number = facebook_event(ev["row"]["source_url"])
             one_start = number and len(starts.get((ev["row"]["source_name"], number), ())) == 1
@@ -2532,7 +2539,7 @@ POST_LINK = re.compile(r"/(p|posts?|reel|permalink)/", re.I)
 def news_in_db(now=None, db=None):
     """The News already in the app that the Town feed can still show (Chicago's now), with each one's link, status,
     created time and dates, for repeat_of; then, marked `gone`, the rest from the last LINK_DAYS that link to one post
-    or are an outlet's story kept under the Area news bar (`staging`, BP app area-news 02)."""
+    or are an outlet's story kept out of the Town feed (`staging` or `community`, BP app area-news 02, friends 34)."""
     now = now or datetime.now(LOCAL)
     since = (now - timedelta(NEWS_MOST)).replace(microsecond=0).isoformat()
     ask = "board_items?select=title,source_name,place_entry_id,source_url,status,created_at,published_at,posted_at,starts_at,ends_on,category,importance,team_ids"
@@ -2540,10 +2547,10 @@ def news_in_db(now=None, db=None):
     showing = [r for r in rows if now < news_lasts_until(r)]
     # Gone from the feed, or taken out, in the last LINK_DAYS: for repeat_of's link rule only.
     since = (now - timedelta(LINK_DAYS)).replace(microsecond=0).isoformat()
-    # An Area news still waiting for its level, or left under the bar, is `staging`: its story's link is its own.
+    # An Area news still waiting for its level (`staging`), or on Community alone: its story's link is its own.
     gone = [dict(r, gone=True) for r in (db or Supabase()).rest("GET", f"{ask}&created_at=gte.{quote(since, safe=':')}") or []
             if r not in showing and own_link(r.get("source_url"))
-            and (POST_LINK.search(r.get("source_url") or "") or r.get("status") == "staging")]
+            and (POST_LINK.search(r.get("source_url") or "") or r.get("status") in ("staging", "community"))]
     return showing + gone
 
 
@@ -3909,6 +3916,12 @@ def t_area_news():
     assert "Monticello is not within 25 miles" in r["outcomes"][5][1] and "Events come from the places" in r["outcomes"][7][1] \
         and "no news outlet" in r["outcomes"][9][1] and "Area news (St. Cloud)" in r["outcomes"][1][1], r["outcomes"]
     assert all(n["newsroom"] for n in r["news"]), "an outlet is a Newsroom"
+    # Local politics (friends 34) goes on Community alone, the Town's own too; only an outlet's story can say so.
+    r = run([story(title="Two file for St. Joseph mayor", politics=True, source_url="https://wjon.com/mayor/"),
+             story(title="Sartell school levy on the ballot", town="Sartell", area="area", politics=True, source_url="https://wjon.com/vote/"),
+             item(kind="news", title="Vote for our pie", start=None, category="business", politics=True)])
+    assert [(n["status"], n.get("town")) for n in r["news"]] == [("community", None), ("community", "Sartell"), ("published", None)], r["news"]
+    assert r["outcomes"][0][1] == "local politics: on Community only", r["outcomes"]
     # One story from several outlets is one News: the free outlet's, though the paper's came first in the read.
     paper = story(title="Data center pause passes", town="St. Cloud", area="area", source_name="St. Cloud LIVE",
                   source_url="https://www.stcloudlive.com/news/local/pause")
@@ -3949,7 +3962,8 @@ def t_game_story_teams():
     assert rows == {"Sartell tops Tech in OT": ("published", ["sartell", "tech"]),
                     "Kennedy wins the meet": ("published", ["kennedy"]),
                     "Willmar beats Sartell": ("published", ["sartell"]),
-                    "Willmar wins at home": ("staging", None), "Sartell bridge reopens": ("staging", None)}, rows
+                    # Empty, not missing: importance.py keeps it off Community under the bar (friends 34).
+                    "Willmar wins at home": ("staging", []), "Sartell bridge reopens": ("staging", None)}, rows
     assert r["outcomes"][0][1] == "game story: sartell, tech's followers", r["outcomes"]
     # Not an outlet: a page's own News keeps no teams.
     r = plan([item(kind="news", title="Sartell tops Tech", start=None, category="school", teams=["Sartell"])], [], TODAY,
