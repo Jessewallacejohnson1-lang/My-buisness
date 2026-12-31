@@ -35,7 +35,8 @@ seller, a news story or another town calendar never outweighs the host.
 | `single` | none in `like` is this same Event in other words, at another hour of one evening, or from a second page |
 
 For a game or a meet, `listing` is the school's or league's own schedule: its teams, the day, the start and the gym must match it. It
-has no `host` to check beyond its teams or school: `agree`. `link` is `agree` when it is the school's, league's or team's site.
+has no `host` to check beyond its teams or school: `agree`. For a game that line settles it: the league's own pages give no games when
+read, so look no further. `link` is `agree` when it is the school's, league's or team's site.
 
 A part you can't check because nothing you were given or could read says it: `unread`, with what is missing. It counts as
 no, so look before you use it. A small word that only the About would explain is no reason to say `disagree`.
