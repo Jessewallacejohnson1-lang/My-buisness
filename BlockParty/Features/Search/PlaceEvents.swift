@@ -197,8 +197,10 @@ enum PlaceEventsMetric {
     static let tagHeight: CGFloat = 20
     static let lineTop: CGFloat = 6
     static let lineGap: CGFloat = 6
-    /// The place's pin on the Events page: its stroke, and its width to its height (the small card's 11 by 13.5).
+    /// The place's pin on the Events page: its stroke, its room over and under so it stands as tall as the clock's face,
+    /// and its width to its height (the small card's 11 by 13.5).
     static let pinLine: CGFloat = 1.2
+    static let pinInset: CGFloat = 1.5
     static let pinShape: CGFloat = 11 / 13.5
     static let seeAll: CGFloat = 44
     /// "+24 more dates" under the time (`.mo`).
@@ -654,6 +656,7 @@ struct PlaceEventList: View {
                     PinGlyph()
                         .stroke(Hue.weekday, lineWidth: Size.pinLine)
                         .aspectRatio(Size.pinShape, contentMode: .fit)
+                        .padding(.vertical, Size.pinInset)
                 }
             Text(place)
                 .font(.sans(15))
