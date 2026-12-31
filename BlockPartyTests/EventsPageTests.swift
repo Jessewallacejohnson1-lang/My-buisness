@@ -100,6 +100,17 @@ final class EventsPageTests: XCTestCase {
         XCTAssertEqual(EventsPage.time(try event("c", "2026-12-31", "7 PM"), now: now).text, "7 PM")
     }
 
+    /// The first screen's photos, for the wait at a tap: two big cards fill it, or a screen of small ones; a big card's
+    /// at its own frame, a small one's 80 pt square.
+    func testTheFirstScreensPhotos() throws {
+        let now = town("2026-12-31 11:00")
+        let rows = EventsPage.rows(try (1...9).map { try event("e\($0)", "2027-01-01", "\($0) PM") }, now: now)
+        let bigs = EventsPage.firstPhotos(rows, big: Set(rows.prefix(3).map(\.id)), width: 402, now: now)
+        XCTAssertEqual(bigs.map(\.box), Array(repeating: CGSize(width: 370, height: 222), count: 2))
+        let small = EventsPage.firstPhotos(rows, big: [], width: 402, now: now)
+        XCTAssertEqual(small.map(\.box), Array(repeating: CGSize(width: 80, height: 80), count: 7))
+    }
+
     // MARK: The category bars (backlog 76 and 109)
 
     /// A bar shows only with an Event not over, never one a tile opens (Sports, Campus life), the most different Events

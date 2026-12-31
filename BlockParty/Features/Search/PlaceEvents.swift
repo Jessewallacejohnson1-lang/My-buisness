@@ -443,6 +443,8 @@ struct PlaceEventList: View {
     var onOpen: (String) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
+    @State private var width: CGFloat = 0
     @State private var all = false
     /// The repeats whose more dates are open, by row id.
     @State private var opened: Set<String> = []
@@ -452,7 +454,9 @@ struct PlaceEventList: View {
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             if let big {
-                ForEach(EventsPage.days(rows, big: big, now: now)) { mixed($0, big: big) }
+                let days = EventsPage.days(rows, big: big, now: now)
+                let cards = EventsPage.cards(days)
+                ForEach(days) { mixed($0, big: big, cards: cards) }
             } else {
                 ForEach(PlaceEvents.days(rows, now: now, limit: all ? .max : PlaceEvents.shown)) { day in
                     dayTitle(day.day, now: now)
@@ -462,10 +466,12 @@ struct PlaceEventList: View {
                 if PlaceEvents.seeAll(rows) { SeeAllButton(all: $all) }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     /// The Events page's day: its title, its big cards, then its small ones.
-    @ViewBuilder private func mixed(_ day: PlaceEventDay, big: Set<String>) -> some View {
+    /// Each card that comes on asks for the photos of the two screens below it, as the Town feed's do.
+    @ViewBuilder private func mixed(_ day: PlaceEventDay, big: Set<String>, cards: [PlaceEventRow?]) -> some View {
         let bigs = day.rows.count { big.contains($0.id) }
         dayTitle(day.day, now: now)
             .modifier(PopIn(at: day.at, popping: popping))
@@ -479,6 +485,12 @@ struct PlaceEventList: View {
                 }
             }
             .modifier(PopIn(at: day.at + 1 + at, popping: popping))
+            .onAppear {
+                let page = width + 2 * SearchMetric.side
+                FeedReadAhead.read(count: cards.count, after: day.at + 1 + at, width: width > 0 ? page : 0, scale: displayScale) {
+                    EventsPage.pictures(cards[$0], big: big, width: page)
+                }
+            }
             .padding(.top, at < bigs ? (at == 0 ? EventsMetric.bigTop : EventsMetric.bigGap)
                                      : (at == bigs && bigs > 0 ? EventsMetric.bigToSmall : Size.listRowTop))
         }

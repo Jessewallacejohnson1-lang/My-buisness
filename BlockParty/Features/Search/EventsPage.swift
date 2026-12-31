@@ -66,6 +66,30 @@ enum EventsPage {
         let text = Town.days(from: now, to: when.lastDay) <= 0 ? "Last day" : "Until \(when.until(now))"
         return (text, text, true)
     }
+
+    /// The list from its top, a day's title as nil: `PlaceEventDay.at` counts the same way.
+    static func cards(_ days: [PlaceEventDay]) -> [PlaceEventRow?] {
+        days.flatMap { [nil] + $0.rows.map(Optional.some) }
+    }
+
+    /// What a card (nil: a day's title) draws from the network in a page `width` points wide, for reading ahead.
+    static func pictures(_ card: PlaceEventRow?, big: Set<String>, width: CGFloat) -> FeedPictures {
+        guard let card else { return FeedPictures(height: EventsMetric.dayHeight) }
+        let item = card.event.item, isBig = big.contains(card.id)
+        let box = isBig ? CGSize(width: width - 2 * SearchMetric.side, height: EventsMetric.bigPhoto)
+            : CGSize(width: PlaceEventsMetric.listPhoto, height: PlaceEventsMetric.listPhoto)
+        return FeedPictures(photos: item.image.url.map { [.init(url: $0, box: box, fit: isBig && item.whole)] } ?? [],
+                            height: box.height + (isBig ? EventsMetric.bigWords : PlaceEventsMetric.listRowTop))
+    }
+
+    /// The photos the list shows before any scroll.
+    static func firstPhotos(_ rows: [PlaceEventRow], big: Set<String>, width: CGFloat, now: Date) -> [FeedPictures.Photo] {
+        let cards = cards(days(rows, big: big, now: now)).map { pictures($0, big: big, width: width) }
+        let first = FeedReadAhead.ahead(count: cards.count, after: -1, width: width, screens: EventsMetric.firstScreen) {
+            (cards[$0].height, cards[$0].photos.count)
+        }
+        return cards[first].flatMap(\.photos)
+    }
 }
 
 /// The mock's measures (BP app `references/events-page-scroll/SPEC.md`), 1 pt to the CSS pixel.
@@ -93,12 +117,23 @@ nonisolated enum EventsMetric {
     static let popMost = 12
     /// By when the last of them has settled: a card scrolled to later never pops.
     static let popOver: Double = 1.2
+    /// The new cards wait this long from the tap for their photos, a Place page's wait (`Opener.placeWait`), so they
+    /// don't pop up as grey boxes.
+    static let photoWait: Double = 0.4
+
+    // For reading ahead, about: a day's title and its room, a big card's words and room, the share of the screen the
+    // list has under the bars.
+    static let dayHeight: CGFloat = 42
+    static let bigWords: CGFloat = 90
+    static let firstScreen: CGFloat = 0.7
 }
 
 /// The page under the field.
 struct EventsPageList: View {
     @Environment(SearchModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
+    @State private var width: CGFloat = 0
     /// The bars as they stood when the calendar was in, so they hold still under a thumb (backlog 109). nil until then.
     @State private var bars: [InterestPick]?
     /// The bar that is on, and the one the list shows: the list follows once its old cards have faded.
@@ -139,13 +174,15 @@ struct EventsPageList: View {
             bars = BrowseByCategory.shown((model.calendar.events ?? []).filter(\.item.image.isPhoto),
                                           now: DailyClock.now(.now), picked: Interests.get())
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .task(id: bars) { await readAhead() }
         .onDisappear { swap?.cancel(); settle() }
     }
 
     private var list: some View {
         TimelineView(.everyMinute) { context in
             let now = DailyClock.now(context.date)
-            let rows = EventsPage.rows(events, now: now)
+            let rows = EventsPage.rows(events(shown), now: now)
             PlaceEventList(rows: rows, now: now, big: EventsPage.big(rows, rank: model.feedRank, now: now), popping: popping,
                            onOpen: { model.remember("e:\($0)") })
                 .padding(.horizontal, SearchMetric.side)
@@ -153,9 +190,26 @@ struct EventsPageList: View {
     }
 
     /// The Town feed's Events, or the Event calendar's that fit the category.
-    private var events: [DailyEvent] {
-        guard let shown else { return model.row(.event).compactMap(\.card).compactMap { YouCalendar.event(from: $0) } }
-        return (model.calendar.events ?? []).filter { EventCalendar.fits($0, shown) }
+    private func events(_ pick: InterestPick?) -> [DailyEvent] {
+        guard let pick else { return model.row(.event).compactMap(\.card).compactMap { YouCalendar.event(from: $0) } }
+        return (model.calendar.events ?? []).filter { EventCalendar.fits($0, pick) }
+    }
+
+    private func firstPhotos(_ pick: InterestPick?) -> [FeedPictures.Photo] {
+        let now = DailyClock.now(.now), rows = EventsPage.rows(events(pick), now: now)
+        return EventsPage.firstPhotos(rows, big: EventsPage.big(rows, rank: model.feedRank, now: now), width: width, now: now)
+    }
+
+    /// Each category's first photos, one after the other behind this list's own, so its cards pop up drawn. None with
+    /// Low Data Mode on: a tap reads its own.
+    private func readAhead() async {
+        guard let bars, FeedReadAhead.screens > 1, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+        for pick in bars {
+            for photo in firstPhotos(pick) {
+                guard !Task.isCancelled else { return }
+                await FeedCardImageLoader.shared.ready(photo.url, box: photo.box, scale: displayScale, fit: photo.fit)
+            }
+        }
     }
 
     /// A tap turns its bar on at once, or off when it was; the last of two quick taps wins.
@@ -163,8 +217,14 @@ struct EventsPageList: View {
         picked = picked == pick ? nil : pick
         swap?.cancel()
         withAnimation(.easeOut(duration: EventsMetric.fade)) { leaving = true }
+        let photos = firstPhotos(picked), tapped = ContinuousClock.now
+        FeedPictures(photos: photos).readAhead(scale: displayScale)
         swap = Task {
             try? await Task.sleep(for: .seconds(EventsMetric.fade))
+            while !Task.isCancelled, ContinuousClock.now - tapped < .seconds(EventsMetric.photoWait),
+                  photos.contains(where: { FeedCardImageLoader.shared.largest(for: $0.url) == nil }) {
+                try? await Task.sleep(for: .milliseconds(20))
+            }
             guard !Task.isCancelled else { return }
             popping = true
             settleOn(picked)
