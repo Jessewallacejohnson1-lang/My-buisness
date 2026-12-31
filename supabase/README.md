@@ -60,6 +60,25 @@ your lines: keeping one side of a conflict drops the other chat's change, and th
 that. When that newest migration is your own and not applied yet, replace its copy instead of
 making another: `apply_migration.py` reads the newest file as what is live.
 
+## Which Events are an activity's
+
+A read asks the kept pairs, never the check (`public.activity_has_event`) one Event at a time: no index can answer
+the check, and a Team page's season read 2.2 s on 2026-12-30 while it asked it of all 4,023 Events (BP app
+`docs/plans/fast-reads`). The pairs are `private.activity_events` (one row for each activity and each Event of it,
+kept right as rows change): read the table from a function that runs as its owner, or
+`private.activity_events_of(<activities>)` from one that runs as its caller. `tests/activity_events.test.mjs` fails
+when anything but the pairs' own fill names the check. A migration that remakes `activity_has_event`, `sport_base`,
+`sport_gender`, `activity_may_have` or `slash_bases` must contain `select private.activity_events_keep();`: no row
+changes, so no trigger works the pairs out again. One that remakes `sport_base` or `sport_gender` refreshes
+`team_activities`' stored columns first (`update public.team_activities set name = name;`, school-feed 06), then
+runs it: refresh, then keep. The check and the fill read those columns; the nightly Promise
+(`promises/schools-and-teams/kept-pairs.sql`) lists a row left behind as `stale <activity>`.
+
+One known gap: an activity changed in the same instant an Event is added can miss that Event's pair. The Promise
+lists it the next night (`missing …` or `extra …`). The repair is `select private.activity_events_keep();`, in a
+migration of that one line, applied as any other (`scripts/apply_migration.py <file> --apply`): it works every pair
+out again and writes only the rows that differ. `python3 sources/scripts/promise_check.py` then reads the Promise kept.
+
 ## Town feed rules (Jesse)
 
 Jesse's standing rules for what the feed shows, to whom and in what order, moved from `MEMORY.md`

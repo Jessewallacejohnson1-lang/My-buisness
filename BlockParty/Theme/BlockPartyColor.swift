@@ -319,6 +319,14 @@ nonisolated enum Hue {
     /// the day sky is. Its Next pill while not allowed is solid, white at 26% over the night there, as places scroll under it.
     static let nightTop     = Color(hex: 0x171B30)
     static let nightBottom  = Color(hex: 0x35263A)
+    /// "See who's on BlockParty" on that night (BP app onboarding 52, `references/contact-bubbles/SPEC.md`): the
+    /// coloured crescent under each contact bubble, Partiful's nine in its order of size, the ring that cuts a
+    /// bubble's badge and tick out of the night, the soft light round a bubble, and the grey line over Next.
+    static let contactRims  = ([0x7B6CF6, 0xFF5A4E, 0x4F7DF9, 0x4F9BFF, 0xFF9A3D, 0xE85BE0, 0x6E8BFF, 0xB6E34A, 0xF5C93B] as [UInt32])
+        .map { Color(hex: $0) }
+    static let contactRing  = Color(hex: 0x1B1D33)
+    static let contactGlow  = Color(hex: 0xFFFFFF, alpha: 0.16)
+    static let contactNote  = Color(hex: 0xA1A1A1)
     /// Follow 3's milky glass behind a logo (Jesse's pick B, 2026-12-04, BP app follow3-glass): Apple's glass tinted white.
     static let followGlass  = Color(hex: 0xFFFFFF, alpha: 0.45)
     /// That glass as it shows over the night, measured on BP Build (iOS 26.5): the ground `LogoInk` reads a logo's ink against.

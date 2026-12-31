@@ -97,6 +97,40 @@ for (const promise of PROMISES) {
   });
 }
 
+// The kept pairs' Promise by name (BP app fast-reads 02): its bad example holds one pair the table lacks and one it
+// holds that the check refuses, and each is listed as what it is.
+const keptPairs = PROMISES.find((p) => p.key === 'schools-and-teams|kept-pairs');
+
+test('schools-and-teams|kept-pairs: its bad example is listed as one extra pair and one missing pair', async () => {
+  const { ids } = await listed(keptPairs, keptPairs.bad);
+  assert.deepEqual(ids.sort(), [
+    'extra 00000000-0000-0000-0000-0000000000b2 00000000-0000-0000-0000-0000000000e1', // the boys game under the girls team
+    'missing 00000000-0000-0000-0000-0000000000b2 00000000-0000-0000-0000-0000000000e2', // the girls game, not under its own
+  ]);
+});
+
+// The check and the fill read team_activities' stored sport_base and sport_gender, and Postgres never works a stored
+// column out again when its function changes (school_feed.test.mjs, school-feed 06). A migration that remakes either
+// function and leaves the rows as they were makes both sides of the Promise wrong the same way, so it names the rows.
+test('schools-and-teams|kept-pairs: lists an activity whose stored sport or side is behind its name', async () => {
+  const was = (f) => `execute replace(pg_get_functiondef('private.${f}(text)'::regprocedure), 'private.${f}(', 'private.${f}_was(');`;
+  const behind = String.raw`
+    insert into public.teams (id, name, short_name, local) values ('stale-high', 'Stale High', 'Stale High', true);
+    insert into public.team_activities (id, team_id, name, kind, sort) values
+      ('00000000-0000-0000-0000-0000000000c1', 'stale-high', 'Quidditch', 'sport', 1),
+      ('00000000-0000-0000-0000-0000000000c2', 'stale-high', 'Lads Curling', 'sport', 2),
+      ('00000000-0000-0000-0000-0000000000c3', 'stale-high', 'Boys Curling', 'sport', 3);
+    do $do$ begin ${was('sport_base')} ${was('sport_gender')} end $do$;
+    create or replace function private.sport_base(p text) returns text language sql immutable set search_path = '' as
+      $$ select replace(private.sport_base_was(p), 'quidditch', 'broomball') $$;
+    create or replace function private.sport_gender(p text) returns text language sql immutable set search_path = '' as
+      $$ select case when lower(p) ~ '\mlads\M' then 'boys' else private.sport_gender_was(p) end $$;`;
+  assert.deepEqual(await listed(keptPairs, '', { first: behind }), { n: 2, ids: [
+    'stale 00000000-0000-0000-0000-0000000000c1', 'stale 00000000-0000-0000-0000-0000000000c2'] });
+  // Refreshed, as the migration must: nothing is listed.
+  assert.deepEqual(await listed(keptPairs, '', { first: `${behind} update public.team_activities set name = name;` }), { n: 0, ids: [] });
+});
+
 // The spec's evals 1 to 3 (learning-loops 30), on the real rows of 2026-12-28 (promise_cases.json says what they are).
 // Eval 4, a check made to time out, is in promise_check.py --selftest.
 const CASES = JSON.parse(readFileSync(new URL('./promise_cases.json', import.meta.url), 'utf8'));
@@ -119,9 +153,12 @@ const kennedyRows = `alter table public.team_activities drop constraint team_act
   insert into public.team_activities (team_id, name, note, kind, fielded_by, sort, coop)
   select 'kennedy', r ->> 0, r ->> 1, 'sport', 'apollo', (r ->> 2)::int, r ->> 3
   from jsonb_array_elements('${JSON.stringify(CASES.kennedy_rows).replaceAll("'", "''")}'::jsonb) r`;
-// The page's rule as it stood before school-feed 08: the newest earlier migration that makes it.
+// The page's rule as it stood before school-feed 08: the newest earlier migration that makes it. A page reads each
+// activity's kept Events (fast-reads 06), so the pairs are worked out again by that rule, as a migration that remakes
+// it must (activity_events.test.mjs).
 const ruleBefore = readFileSync(`${migrations}/20261221201823_school_feed_pages.sql`, 'utf8')
-  .match(/CREATE OR REPLACE FUNCTION public\.activity_has_event[\s\S]*?^\$function\$;/m)[0];
+  .match(/CREATE OR REPLACE FUNCTION public\.activity_has_event[\s\S]*?^\$function\$;/m)[0]
+  + '\nselect private.activity_events_keep();';
 
 test("eval 1: Kennedy's page with its 19 borrowed team rows: the school-page Promise lists the 50 coming games", async () => {
   assert.deepEqual(await listed(ownGames, kennedyRows, { on: pages, by: true }), { kennedy: 50 });

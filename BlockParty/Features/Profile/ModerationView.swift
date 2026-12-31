@@ -642,6 +642,8 @@ struct ModerationView: View {
                 .padding(.vertical, 8)
             }
             .background(Hue.paper)
+            // The pages it opens hide the bar, which turns the swipe back off (BP app backlog 157).
+            .background { SwipeBack().frame(width: 0, height: 0) }
             .navigationTitle("Review queue")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

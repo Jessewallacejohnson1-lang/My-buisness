@@ -71,7 +71,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .follow:    "Follow places around town."
         case .schools:   "Follow any schools?"
         case .friends:   "Find your friends"
-        case .contacts:  "Friends on BlockParty"
+        case .contacts:  "See who’s on BlockParty"
         case .alerts:    "Turn on notifications"
         }
     }
@@ -100,14 +100,15 @@ enum OnboardingStep: Int, CaseIterable {
         }
     }
 
-    /// Interests sits on the blue day sky with white words and chrome (onboarding 48, 67), Follow 3 and Schools on
-    /// its night (onboarding 50, 61); the others stay light.
+    /// Interests sits on the blue day sky with white words and chrome (onboarding 48, 67), Follow 3, Schools and
+    /// Contacts on its night (onboarding 50, 61, 52); the others stay light.
     var deep: Bool { self == .interests || night }
-    var night: Bool { self == .follow || self == .schools }
+    var night: Bool { self == .follow || self == .schools || self == .contacts }
 
-    /// The link in the slot under the Next bar, where the step has one.
+    /// The link in the slot under the Next bar, where the step has one: Contacts' opens its list (onboarding 52).
     var slot: String? {
-        self == .friends || self == .facebook || self == .alerts ? "Not now" : nil
+        if self == .contacts { return "See all contacts" }
+        return self == .friends || self == .facebook || self == .alerts ? "Not now" : nil
     }
 }
 
@@ -450,11 +451,12 @@ final class OnboardingStore {
     }
 
     /// A step with nothing to do: the Facebook step once Facebook is linked (or while Meta hasn't approved), the
-    /// Facebook friends with none found (friends 09).
+    /// Facebook friends with none found (friends 09), Contacts with nobody on the phone to show (onboarding 52).
     func skips(_ step: OnboardingStep) -> Bool {
         switch step {
         case .facebook: facebookLinked || !facebookOffered || facebookOnAccount()
         case .facebookFriends: facebookFriends.isEmpty
+        case .contacts: noContacts
         // Under 18 goes past the kids page (onboarding 75).
         case .kids: under18
         default: false
@@ -811,11 +813,16 @@ final class OnboardingStore {
 
     /// Apple's contacts prompt answered on Find your friends: allowed goes on to Contacts, refused ends
     /// the flow as Not now does, with no nag. Only from Find your friends: a second tap's answer lands
-    /// too, and would otherwise skip Contacts.
-    func answeredContacts(allowed: Bool) {
+    /// too, and would otherwise skip Contacts. Allowed with nobody on the phone to show (`toShow`, read there and
+    /// then) goes past Contacts: never a page with nothing to do (onboarding 52).
+    func answeredContacts(allowed: Bool, toShow: Bool = true) {
         guard step == .friends else { return }
+        noContacts = !toShow
         allowed ? next() : skipFriends()
     }
+
+    /// The phone held no contact with a number or an email when Contacts was allowed; not kept past this launch.
+    private var noContacts = false
 
     /// Every way to Done (Contacts' Next, Not now, contacts refused, a business's yes) passes the ask first, once,
     /// while this phone hasn't answered Apple (BP app notifications 05: most neighbours skip Contacts).
@@ -954,6 +961,18 @@ struct OnboardingFlow: View {
     @State private var bursting = false
     /// Shut by every move between steps, for its slide (`go`).
     @State private var sliding = SlideLock()
+    @State private var swipe = StepSwipe()
+
+    /// A swipe from the left edge does what the chevron does, or the phone screen's X (BP app backlog 157). None where
+    /// back signs out (the first question, a new password), on the Welcome or the typed welcome, while the server is
+    /// asked or a step still slides, nor under the launch, whose layer this gesture's view reaches past.
+    private var swipeBack: (() -> Void)? {
+        guard LaunchStage.shared.finished, !store.finished, sliding.open() else { return nil }
+        if let phone = flow.phone { return { phone.close(); go({ flow.closePhone() })() } }
+        let still: [OnboardingScreen] = [.step(.welcome), .step(.greeting), .step(store.firstQuestion), .account(.newPassword)]
+        guard !form.busy, !form.signingIn, !flow.closing, !still.contains(screen) else { return nil }
+        return go { flow.back() }
+    }
     /// Bumped by the Photo step's Add photo; the circle asks library or camera (onboarding 71).
     @State private var askPhoto = 0
     /// Contacts' check, held here so back to Find your friends and on again spends no second one of
@@ -962,6 +981,9 @@ struct OnboardingFlow: View {
         guard Supabase.app.mode.samples || AuthStore.shared.hasAccount else { return [] }
         return try await CommunityAPI(.app).matchContacts(emails: emails, phones: phones)
     }
+    /// Contacts whose invite went, from a bubble or from the list, and the list open over the bubbles (onboarding 52).
+    @State private var invited: Set<String> = []
+    @State private var allContacts = false
 
     /// `profile` is Your profile, read once a sign-in lands: its onboarded stamp says where the account goes.
     init(store: OnboardingStore, profile: ProfileModel) {
@@ -991,11 +1013,6 @@ struct OnboardingFlow: View {
             .filter { $0.relation == .stranger && seen.insert($0.displayName).inserted }
         return zip(phones, people.prefix(3)).map { (code: $0, neighbor: $1) }
     }
-
-    /// `-town-samples` answers Contacts' check, so its answer counts as a real one (`firstHere`).
-    static var samplesCheck: Bool { Supabase.app.mode.samples }
-    #else
-    static let samplesCheck = false
     #endif
 
     /// The Next pill's lift over the birthday wheel, above the home indicator's 34: 12 pt over the
@@ -1078,10 +1095,12 @@ struct OnboardingFlow: View {
             }
             if let phone = flow.phone {
                 PhoneSignInScreen(form: phone, close: go { flow.closePhone() }, done: { await flow.loggedIn(on: here) })
+                    .followsSwipe(swipe)
                     .zIndex(2)
-                    .transition(.opacity)
+                    .transition(swipe.on ? .move(edge: .trailing) : .opacity)
             }
         }
+        .swipesBack(swipe) { swipeBack }
         // The whole screen's height, keyboard or not, for the iPhone SE's Birthday (onboarding 47).
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: {
             screenHeight = $0
@@ -1094,6 +1113,13 @@ struct OnboardingFlow: View {
         .onChange(of: form.resendWait.sentAt) { _, sent in if sent != nil { flow.keepPendingCode() } }
         // Back on Enter the code after a relaunch: its email, and Create account's password for after the code.
         .onAppear { flow.resumePendingCode() }
+        // Contacts' "See all contacts": every contact as a list, in Apple's sheet over the bubbles (onboarding 52).
+        .sheet(isPresented: $allContacts) {
+            OnboardingContactsList(model: contacts, requests: store.requests, invited: $invited,
+                                   toggle: { [store] in store.toggleRequest($0) })
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Hue.onboardingCanvas)
+        }
         .sheet(item: Binding(get: { store.noAccount }, set: { if $0 == nil { store.noAccountClosed() } })) { asked in
             NoAccountSheet(way: asked.way, deleting: flow.deletingEmpty, line: flow.noAccountLine,
                            create: { flow.createAnyway(on: here) },
@@ -1187,11 +1213,12 @@ struct OnboardingFlow: View {
 
             if screen != .step(.welcome) {
                 question
+                    .followsSwipe(swipe)
                     .id(screen)
                     .transition(questionTransition)
                     // A page on its way out drops to the back of a ZStack, behind the backdrop, and is gone at once;
-                    // a typed page keeps its place over it, so its fade shows.
-                    .zIndex(screen.typed ? 1 : 0)
+                    // a typed page keeps its place over it, so its fade shows, and a swiped one its slide.
+                    .zIndex(screen.typed || swipe.on ? 1 : 0)
             }
 
             // While a tap step types its question, a tap anywhere shows the page whole (onboarding 76); the typed pages
@@ -1233,8 +1260,7 @@ struct OnboardingFlow: View {
             // Over a typed page, which takes a tap anywhere.
             .zIndex(2)
 
-            if screen == .step(.follow) || screen == .step(.schools) { foot(night: true).transition(.opacity) }
-            if screen == .step(.contacts) { foot(night: false).transition(.opacity) }
+            if screen == .step(.follow) || screen == .step(.schools) { foot.transition(.opacity).zIndex(swipe.on ? 1 : 0) }
 
             // The Photo step's Skip pill, top right (onboarding 57), level with the chevron: on without a photo, once
             // the question has typed (onboarding 76).
@@ -1289,6 +1315,8 @@ struct OnboardingFlow: View {
     /// the Reference's page change); the tap steps slide their question in 36 pt.
     private var questionTransition: AnyTransition {
         if reduceMotion { return .opacity }
+        // Under a finger: on out to the right. The one before comes in by its own transition, `on` being off by then.
+        if swipe.on { return .asymmetric(insertion: .identity, removal: .move(edge: .trailing)) }
         if screen.typed {
             return .asymmetric(insertion: .identity,
                                removal: .opacity.animation(.linear(duration: TypedScript.leave)))
@@ -1317,23 +1345,21 @@ struct OnboardingFlow: View {
         return screen.tint == nil ? FollowGridMetric.headingTop : BigArt.top
     }
 
-    /// Over a list that scrolls under the Next bar, the backdrop comes back over the bottom
-    /// 190 pt, clear at the top and solid from 38% down (the mock's foot). Follow 3's is Spotify's slower
+    /// Over Follow 3's and Schools' circles, which scroll under the Next bar, the night comes back: Spotify's slow
     /// fade, clear 236 pt up and solid 80 pt up (onboarding 50).
-    private func foot(night: Bool) -> some View {
-        OnboardingBackdrop(night: night)
+    private var foot: some View {
+        OnboardingBackdrop(night: true)
             .mask {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    LinearGradient(stops: [.init(color: .clear, location: 0),
-                                           .init(color: .black, location: night ? 156 / 236 : 0.38)],
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 156 / 236)],
                                    startPoint: .top, endPoint: .bottom)
-                        .frame(height: night ? 236 : 190)
+                        .frame(height: 236)
                         // Solid on down behind a keyboard, whose glass would show the circles.
                         .overlay(alignment: .bottom) { Color.black.frame(height: 400).offset(y: 400) }
                 }
-                // Follow 3's rises with the keyboard, as its search types over the grid.
-                .ignoresSafeArea(night ? .container : .all)
+                // It rises with the keyboard, as Follow 3's search types over the grid.
+                .ignoresSafeArea(.container)
             }
             .allowsHitTesting(false)
     }
@@ -1382,30 +1408,11 @@ struct OnboardingFlow: View {
                 // The yellow bell under the ask (notifications 05).
                 OnboardingAlertsAsk(typed: typedBinding(.step(.alerts)), focused: $questionFocused)
             case .step(.contacts):
-                // Contacts' question scrolls away with its search and rows, as Interests' does (onboarding 37); it
-                // types, then the icon circle, its line and the rows come in (onboarding 76).
-                OnboardingContactsList(model: contacts, requests: store.requests, typed: typedOver,
-                                       toggle: { [store] in store.toggleRequest($0) }) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        OnboardingIconCircle(symbol: OnboardingStep.contacts.symbol)
-                            .typedRest(typedOver)
-                        let words = firstHere ? "You're one of the first here" : OnboardingStep.contacts.question
-                        TypedWords(script: TypedScript.timed(TypedScript.question(words), lead: TypedScript.lead),
-                                   spoken: words, color: Hue.ink, typed: typedBinding(.step(.contacts)),
-                                   focused: $questionFocused)
-                            .id(words)
-                            .padding(.top, TypedMetric.headingGap)
-                        // Only while there's someone to pick: nobody here leaves the Invite list alone.
-                        if peopleHere {
-                            OnboardingSubline("Pick who to add. They get a friend request.")
-                                .typedRest(typedOver)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                // No fade at the top, as Follow 3: its search pins there (mock v8 `.pin`).
-                .padding(.top, FollowGridMetric.scrollTop)
-                .ignoresSafeArea(.container)
+                // The person's contacts as bubbles round a telephone, Partiful's screen (onboarding 52); the list
+                // it was before opens from "See all contacts" in the slot.
+                OnboardingContactBubbles(model: contacts, requests: store.requests, invited: $invited,
+                                         typed: typedBinding(.step(.contacts)), focused: $questionFocused,
+                                         toggle: { [store] in store.toggleRequest($0) })
             default:
                 // A step that reaches past the Next pill on a small phone or at a large text size (the
                 // Birthday's gender row, onboarding 31; any step at the largest sizes, 34) scrolls clear
@@ -1441,9 +1448,6 @@ struct OnboardingFlow: View {
             }
         }
         .onAppear { questionFocused = true }
-        .onChange(of: firstHere) { _, now in
-            if now { AccessibilityNotification.Announcement("You're one of the first here").post() }
-        }
     }
 
     /// The color picked on "pick a color", which the buttons and the picked answers wear (onboarding 76).
@@ -1504,29 +1508,13 @@ struct OnboardingFlow: View {
         // Facebook friends here starts on its title, as in the mock: no circle (Jesse, friends 09 Check-in 2).
         OnboardingHeading(symbol: store.account.map(\.symbol) ?? (store.step == .facebookFriends ? nil : store.step.symbol),
                           wordmark: store.account?.wordmark == true,
-                          question: store.account?.title ?? (firstHere ? "You're one of the first here" : store.step.question),
+                          question: store.account?.title ?? store.step.question,
                           focused: $questionFocused, drop: codeDrop, moves: store.account?.takesCode == true) {
             // Enter the code's block moves as one under its title (onboarding-fixes 10).
             if store.account?.takesCode == true { answer }
         }
         // Enter the code's first frame, before its block is measured, would show it high, then jump.
         .opacity(store.account?.takesCode == true && codeBlock == nil ? 0 : 1)
-        .animation(.easeInOut(duration: 0.2), value: firstHere)
-    }
-
-    /// Contacts' check found nobody on Block Party, so the question says so (Jesse at onboarding 23's
-    /// Check-in 1). Only from a real check: a quiet account finds nobody because it can't ask, and a
-    /// phone with no numbers or emails asks nobody.
-    private var firstHere: Bool {
-        guard store.step == .contacts, AuthStore.shared.hasAccount || Self.samplesCheck,
-              case .ready(let onApp, let invite) = contacts.state else { return false }
-        return onApp.isEmpty && !invite.isEmpty
-    }
-
-    /// Contacts' check found someone you could still add, so the line under the question says how.
-    private var peopleHere: Bool {
-        guard case .ready(let onApp, _) = contacts.state else { return false }
-        return onApp.contains { $0.relation == .stranger }
     }
 
     /// What an account screen asks for, under its question; the steps draw their own.
@@ -1610,6 +1598,9 @@ struct OnboardingFlow: View {
                 .foregroundStyle(Hue.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+        } else if screen == .step(.contacts), let title = OnboardingStep.contacts.slot {
+            // White on the night; it opens the list over the bubbles and moves nowhere.
+            OnboardingLink(title: title, ink: .white) { allContacts = true }
         } else if let title = screen.step?.slot {
             // The ask's Not now at the mock's 17 pt (BP app backlog 65).
             OnboardingLink(title: title, size: screen == .step(.alerts) ? 17 : 15, action: once(go { [store] in

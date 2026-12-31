@@ -1811,13 +1811,31 @@ private struct ChatPostCard: View {
                 }
                 if !post.words.isEmpty {
                     Text(post.words)
-                        .appleFont(15)
+                        .appleFont(15, weight: post.poll == nil ? .regular : .semibold)
                         .foregroundStyle(Hue.ink)
                         .lineLimit(post.photo == nil ? 4 : 2)
                         .multilineTextAlignment(.leading)
                         .padding(.horizontal, ChatMetric.postInsetX)
                         .padding(.top, post.photo == nil ? 0 : ChatMetric.postWordsTop)
-                        .padding(.bottom, ChatMetric.postWordsBottom)
+                        .padding(.bottom, post.poll == nil ? ChatMetric.postWordsBottom : ChatMetric.pollTop)
+                }
+                // A poll's choices under its question (BP app backlog 158); the vote is on its page.
+                if let poll = post.poll {
+                    VStack(spacing: ChatMetric.pollGap) {
+                        ForEach(Array(poll.choices.enumerated()), id: \.offset) { _, choice in
+                            Text(choice)
+                                .appleFont(14)
+                                .foregroundStyle(Hue.ink)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                                .padding(.horizontal, ChatMetric.pollInset)
+                                .padding(.vertical, ChatMetric.pollWrap)
+                                .frame(maxWidth: .infinity, minHeight: ChatMetric.pollBox, alignment: .leading)
+                                .background(Hue.surface, in: RoundedRectangle(cornerRadius: ChatMetric.pollCorner, style: .continuous))
+                        }
+                    }
+                    .padding(.horizontal, ChatMetric.postInsetX)
+                    .padding(.bottom, ChatMetric.postWordsBottom)
                 }
             }
             .frame(width: ChatMetric.postWidth, alignment: .leading)

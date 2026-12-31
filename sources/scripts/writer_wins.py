@@ -21,6 +21,8 @@ from datetime import datetime
 from pathlib import Path
 
 TABLE = {
+    "host": "Who listed it first, until its host's own calendar lists it (write_judged.host_listing; Jesse, 2026-12-30): then "
+            "that host's name, link and id. Never over an official listing.",
     "title": "The source's re-read, but a long one (over TITLE_MAX) keeps a short one already listed: the morning or "
              "Jesse shortened it. Not a game's, which names both teams however long (event-of-the-day 04). The judge's fix stands while the source says what it replaced.",
     "time": "The source's re-read (start, all day, end). The plan never hands a time-less Mention over (Jesse, "
@@ -392,7 +394,7 @@ def t_helpers_write_through_the_table():
     assert change(row, "tag", {"interests": ["bars"], "category": "live_music"}) == {"interests": ["bars"]}
     assert change(dict(row, category=None), "tag", {"interests": ["bars"], "category": "bars"}) == \
         {"interests": ["bars"], "category": "bars"}
-    assert set(TABLE) == {"title", "time", "date", "place", "About", "price", "sign-up date", "who it's for", "status",
+    assert set(TABLE) == {"host", "title", "time", "date", "place", "About", "price", "sign-up date", "who it's for", "status",
                           "show-from day", "category"}, "every fact of a listed Event has its row"
 
 
