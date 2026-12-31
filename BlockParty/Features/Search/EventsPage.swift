@@ -18,11 +18,11 @@ enum EventsPage {
     /// Big cards a day, at most.
     static let bigADay = 3
 
-    /// The page's Events, soonest first, a repeat once (`PlaceEvents.rows`): only those with a photo (Jesse, 2026-12-27:
+    /// The page's Events, soonest first, one host's repeat once (`PlaceEvents.rows`): only those with a photo (Jesse, 2026-12-27:
     /// "I need a photo there or that not shown").
     static func rows(_ events: [DailyEvent], now: Date) -> [PlaceEventRow] {
         PlaceEvents.rows(events.filter(\.item.image.isPhoto).sorted { ($0.starts, $0.item.title) < ($1.starts, $1.item.title) },
-                         now: now)
+                         now: now, byHost: true)
     }
 
     /// The rows with a big card, by row id: the best third in the Town feed's order (`rank`), one at least and three a
@@ -126,18 +126,22 @@ nonisolated enum EventsMetric {
     static let dayHeight: CGFloat = 42
     static let bigWords: CGFloat = 90
     static let firstScreen: CGFloat = 0.7
+    /// The bars of each row on screen before a scroll sideways: only their photos are read ahead.
+    static let barsInView = 3
 }
 
 /// The page under the field.
 struct EventsPageList: View {
     @Environment(SearchModel.self) private var model
+    @Environment(TownFeed.self) private var townFeed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
+    /// The bar that is on: the field's page keeps it while typed words have the list's place.
+    @Binding var picked: InterestPick?
     @State private var width: CGFloat = 0
     /// The bars as they stood when the calendar was in, so they hold still under a thumb (backlog 109). nil until then.
     @State private var bars: [InterestPick]?
-    /// The bar that is on, and the one the list shows: the list follows once its old cards have faded.
-    @State private var picked: InterestPick?
+    /// The bar the list shows: it follows `picked` once its old cards have faded.
     @State private var shown: InterestPick?
     /// A new list for each swap, so its cards are new too.
     @State private var turn = 0
@@ -145,8 +149,14 @@ struct EventsPageList: View {
     @State private var popping = false
     @State private var swap: Task<Void, Never>?
 
+    init(picked: Binding<InterestPick?>) {
+        _picked = picked
+        _shown = State(initialValue: picked.wrappedValue)
+    }
+
     var body: some View {
-        let loading = model.isLoading(.event)
+        // A category's list is the calendar's: it doesn't wait for the Town feed.
+        let loading = shown == nil && model.isLoading(.event)
         VStack(alignment: .leading, spacing: 0) {
             if let bars {
                 if !bars.isEmpty {
@@ -157,7 +167,10 @@ struct EventsPageList: View {
                 BrowseSkeleton()
                     .padding(.top, EventsMetric.barsTop)
             }
-            if loading {
+            if loading, townFeed.failed {
+                failed
+                    .transition(.opacity)
+            } else if loading {
                 EventsSkeleton()
                     .transition(.opacity)
             } else {
@@ -179,13 +192,31 @@ struct EventsPageList: View {
         .onDisappear { swap?.cancel(); settle() }
     }
 
-    private var list: some View {
+    @ViewBuilder private var list: some View {
         TimelineView(.everyMinute) { context in
             let now = DailyClock.now(context.date)
             let rows = EventsPage.rows(events(shown), now: now)
-            PlaceEventList(rows: rows, now: now, big: EventsPage.big(rows, rank: model.feedRank, now: now), popping: popping,
-                           onOpen: { model.remember("e:\($0)") })
-                .padding(.horizontal, SearchMetric.side)
+            if rows.isEmpty {
+                PageNote(title: PageNoteCopy.nothingPlanned).fillsPage()
+            } else {
+                PlaceEventList(rows: rows, now: now, big: EventsPage.big(rows, rank: model.feedRank, now: now), popping: popping,
+                               onOpen: { model.remember("e:\($0)") })
+                    .padding(.horizontal, SearchMetric.side)
+            }
+        }
+    }
+
+    /// Neither read came: the page's note. With the bars there, only the list failed: its line (taste.md 2026-12-26).
+    @ViewBuilder private var failed: some View {
+        if model.calendar.failed, bars == nil {
+            PageNote.failed {
+                await model.calendar.load()
+                await townFeed.refresh()
+            }
+            .fillsPage()
+        } else {
+            SectionFailedLine(side: SearchMetric.side) { await townFeed.refresh() }
+                .padding(.top, EventsMetric.dayTop)
         }
     }
 
@@ -200,11 +231,11 @@ struct EventsPageList: View {
         return EventsPage.firstPhotos(rows, big: EventsPage.big(rows, rank: model.feedRank, now: now), width: width, now: now)
     }
 
-    /// Each category's first photos, one after the other behind this list's own, so its cards pop up drawn. None with
-    /// Low Data Mode on: a tap reads its own.
+    /// The first photos of the categories in view, one after the other behind this list's own, so their cards pop up
+    /// drawn. Not for a bar further along, and none with Low Data Mode on: a tap reads its own.
     private func readAhead() async {
         guard let bars, FeedReadAhead.screens > 1, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
-        for pick in bars {
+        for pick in bars.prefix(EventsMetric.barsInView) + bars.dropFirst(BrowseRows.top(bars.count)).prefix(EventsMetric.barsInView) {
             for photo in firstPhotos(pick) {
                 guard !Task.isCancelled else { return }
                 await FeedCardImageLoader.shared.ready(photo.url, box: photo.box, scale: displayScale, fit: photo.fit)
@@ -286,11 +317,17 @@ struct BigEventCard: View {
                     .frame(height: EventsMetric.bigPhoto)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
                     .pictureSpot(corner: Radius.tile)
-                Text([time.text, more].compactMap { $0 }.joined(separator: " · "))
-                    .font(.sansSemibold(13))
-                    .foregroundStyle(Hue.inkSecondary)
-                    .lineLimit(1)
-                    .padding(.top, EventsMetric.whenTop)
+                HStack(spacing: 0) {
+                    Self.when(time.text + (more == nil ? "" : " · "))
+                    if let more {
+                        // Holds the button's room, as the small row's: the button is laid over it, outside the card's.
+                        Self.when(more)
+                            .hidden()
+                            .anchorPreference(key: MoreSpot.self, value: .bounds) { $0 }
+                    }
+                }
+                .lineLimit(1)
+                .padding(.top, EventsMetric.whenTop)
                 Text(item.title)
                     .font(.display(20))
                     .lineHeight(Font.cardTitleLine)
@@ -315,6 +352,13 @@ struct BigEventCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([time.spoken, item.title, item.whereLine, more].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// The words over the title: when, and "+2 more dates".
+    static func when(_ words: String) -> Text {
+        Text(words)
+            .font(.sansSemibold(13))
+            .foregroundStyle(Hue.inkSecondary)
     }
 }
 

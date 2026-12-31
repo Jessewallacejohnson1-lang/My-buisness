@@ -36,6 +36,20 @@ final class EventsPageTests: XCTestCase {
         Dictionary(uniqueKeysWithValues: ids.enumerated().map { ($0.element, $0.offset) })
     }
 
+    /// One host's repeat is one row; two schools' meets of one name are two.
+    func testTwoHostsEventsOfOneNameAreTwoRows() throws {
+        func meet(_ id: String, _ date: String, _ host: String) throws -> DailyEvent {
+            var event = try event(id, date, "4 PM", title: "Math League Meet")
+            event.item.hostName = host
+            return event
+        }
+        let meets = try [meet("s1", "2027-02-01", "Sartell High School"), meet("s2", "2027-02-08", "Sartell High School"),
+                         meet("t1", "2027-02-22", "Tech High School")]
+        let rows = EventsPage.rows(meets, now: town("2026-12-31 11:00"))
+        XCTAssertEqual(rows.map(\.event.id), ["s1", "t1"])
+        XCTAssertEqual(rows.map(\.more.count), [1, 0])
+    }
+
     // MARK: Big or small
 
     /// Nine Events: the Town feed's best three are big, wherever they fall in time.
@@ -130,6 +144,7 @@ final class EventsPageTests: XCTestCase {
         XCTAssertEqual(BrowseByCategory.shown([yoga, band, trivia, bingo], now: now, picked: ["play_sports"]).map(\.label),
                        ["Health & fitness", "Fun & games", "Arts & music"], "your own Interests first")
         XCTAssertTrue(BrowseByCategory.shown([mass], now: now).isEmpty)
-        XCTAssertEqual(Set(Interests.circles.map(\.label)), Set(BrowseByCategory.looks.keys), "each has its symbol and colour")
+        XCTAssertEqual(Set(Interests.circles.map(\.label)).subtracting(BrowseByCategory.onTiles), Set(BrowseByCategory.looks.keys),
+                       "each has its symbol and colour")
     }
 }

@@ -222,6 +222,8 @@ private struct SearchFieldPage: View {
     /// This page's own words: Search's stay as they were.
     @State private var words = ""
     @State private var searching = false
+    /// The Events page's bar that is on, kept while typed words have the list's place.
+    @State private var category: InterestPick?
     @FocusState private var fieldFocused: Bool
     @State private var tilt = PhoneTilt()
     /// How far the page has scrolled under its header, up to the soft edge's height, as Search's.
@@ -326,7 +328,7 @@ private struct SearchFieldPage: View {
         case .businesses: LogoWall(items: model.row(.business), head: SearchMetric.fieldFoot, foot: foot)
         case .sports: SportsGrid()
         case .schools: SchoolsGrid()
-        case .events: EventsPageList()
+        case .events: EventsPageList(picked: $category)
         case .all, .calendar: EmptyView()
         }
     }

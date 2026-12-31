@@ -37,10 +37,8 @@ enum BrowseByCategory {
         return picks.indices.sorted { mine[$0] != mine[$1] ? mine[$0] : counts[$0] > counts[$1] }.map { picks[$0] }
     }
 
-    /// Each circle's symbol and colour, by its label: Luma's seven colours over the twelve (the mock).
+    /// Each circle's symbol and colour, by its label: Luma's seven colours over the ten that show (the mock).
     static let looks: [String: (symbol: String, color: Color)] = [
-        "Sports": ("trophy", Hue.categoryRed),
-        "Campus life": ("graduationcap", Hue.categoryYellow),
         "Families & kids": ("figure.2.and.child.holdinghands", Hue.categoryPink),
         "Faith & church": ("hands.and.sparkles", Hue.categoryTeal),
         "Arts & music": ("music.note", Hue.categoryOlive),
@@ -74,7 +72,7 @@ struct BrowseRows: View {
     let tap: (InterestPick) -> Void
 
     var body: some View {
-        let top = (picks.count + 1) / 2
+        let top = Self.top(picks.count)
         ScrollView(.horizontal, showsIndicators: false) {
             VStack(alignment: .leading, spacing: BrowseMetric.gap) {
                 row(picks.prefix(top))
@@ -84,6 +82,9 @@ struct BrowseRows: View {
         .contentMargins(.horizontal, SearchMetric.side, for: .scrollContent)
         .accessibilityIdentifier("events-categories")
     }
+
+    /// How many of the bars are in the top row.
+    static func top(_ count: Int) -> Int { (count + 1) / 2 }
 
     private func row(_ picks: ArraySlice<InterestPick>) -> some View {
         HStack(spacing: BrowseMetric.gap) {
