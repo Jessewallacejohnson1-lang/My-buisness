@@ -468,12 +468,27 @@ def show_runs(rows):
     return last
 
 
+CUT_OFF = re.compile(r"(\u2026|\.\.\.)\s*$")
+BOLD_LINE = re.compile(r"<p>\s*<strong>([^<]+)</strong>\s*</p>", re.I)
+
+
+def campus_title(title, markup):
+    """A title the calendar cut off with an ellipsis is a teaser, and the name is its About's first line in bold, a whole
+    paragraph: the School of Theology's talk of 2027-01-29 came as "What does it mean to “love our enemies”…?…", which the
+    app shortened to "Loving Our Enemies", so the diocese's copy, under the real "And Who is My Enemy?", stood as a second
+    card (BP app town data loop, ledger 943 and 944). With no such line the title stays."""
+    if not CUT_OFF.search(title):
+        return title
+    m = BOLD_LINE.search(markup or "")
+    return " ".join(html.unescape(m.group(1)).split()) if m else title
+
+
 def pathify_items(rows, entry, src, today):
     site = urlparse(src["url"])
     out, series, shows = [], set(), show_runs(rows)
     for r in sorted(rows, key=lambda r: r["start_date"]):
         cal = (r.get("calendar") or {}).get("name") or ""
-        title, place = r["title"].strip(), re.sub(r",\s*USA$", "", (r.get("location") or "").strip())
+        title, place = campus_title(r["title"].strip(), r.get("description")), re.sub(r",\s*USA$", "", (r.get("location") or "").strip())
         address, home_name = CAMPUS_HOMES.get(cal, (None, None))
         if address and place.startswith(address):
             place = home_name
@@ -2463,6 +2478,21 @@ def t_pathify():
                         "<p>&nbsp;</p><p>Monday, 4pm<br/>All are Welcome!</p>", "Library") \
         == "Join Purl & Looped—the chillest knitting club!\nMonday, 4pm\nAll are Welcome!", \
         "the organizer's words as plain text, a line to each paragraph"
+    lead = '<p><a href="https://www.csbsju.edu/sot/theology-day/"><strong>Theology Day</strong></a></p>\n<p>&nbsp;</p>\n'
+    ai, enemy, webinar = pathify_items([  # the School of Theology's calendar, 2026-12-31 (BP app town data loop, ledger 944)
+        {"id": 5007484, "title": "What does it mean to \u201clove our enemies\u201d\u2014and how can such a command take root "
+         "in our lives today?\u2026", "description": lead + "<p><strong>And Who is My Enemy?</strong></p>\n<p>What does it "
+         "mean to &ldquo;love our enemies&rdquo;</p>", "location": "Emmaus Hall, St John's Rd, Collegeville, MN, USA",
+         "calendar": {"name": "School of Theology"}, "start_date": "2027-01-29T15:00:00Z", "all_day": False},
+        {"id": 5007485, "title": "Magnifica Humanitas: Human Dignity in the Age of AI", "description": lead +
+         "<p><strong>Magnifica Humanitas: Human Dignity in the Age of AI</strong></p>", "location": "Emmaus Hall",
+         "calendar": {"name": "School of Theology"}, "start_date": "2027-01-15T15:00:00Z", "all_day": False},
+        {"id": 7, "title": "Learn about our programs...", "description": "<p>Join us online.</p>", "location": "Zoom",
+         "calendar": {"name": "School of Theology"}, "start_date": "2027-02-17T00:30:00Z", "all_day": False}],
+        {"_name": "x"}, src, date(2026, 12, 31))
+    assert (enemy["title"], ai["title"], webinar["title"]) == (
+        "And Who is My Enemy?", "Magnifica Humanitas: Human Dignity in the Age of AI", "Learn about our programs..."), \
+        "a title cut off with an ellipsis is a teaser: the talk's name is its About's first bold line; with none it stays"
 
 
 def t_roads():
