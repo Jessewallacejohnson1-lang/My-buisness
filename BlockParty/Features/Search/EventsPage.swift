@@ -65,6 +65,14 @@ enum EventsPage {
         }
     }
 
+    /// A small row's place, as the Town feed's small card says it, with the town that card leaves off a St. Cloud high
+    /// school ("Apollo High School, St. Cloud"): here a place with no town reads as ours.
+    static func place(_ item: FeedCardItem) -> String? {
+        guard let place = SmallEventCard.place(item).first else { return nil }
+        let town = "St. Cloud"
+        return item.whereLine?.hasPrefix(town) == true && !place.contains(town) ? "\(place), \(town)" : place
+    }
+
     /// An Event's time: "Until Feb 20" for one on since an earlier day, "Last day" on its last, the Event calendar's
     /// words, else when it starts.
     static func time(_ event: DailyEvent, now: Date) -> (text: String, spoken: String, still: Bool) {

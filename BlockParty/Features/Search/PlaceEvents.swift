@@ -545,7 +545,7 @@ struct PlaceEventList: View {
                     }
                 }
                 line("clock", time.text)
-                if big != nil, let place = SmallEventCard.place(event.item).first { placeLine(place) }
+                if big != nil, let place = EventsPage.place(event.item) { placeLine(place) }
                 if let more {
                     // Holds the button's room; the button itself is laid over it, outside the row's.
                     moreText(more)

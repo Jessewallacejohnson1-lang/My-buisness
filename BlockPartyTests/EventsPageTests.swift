@@ -142,6 +142,19 @@ final class EventsPageTests: XCTestCase {
         XCTAssertEqual(small.map(\.box), Array(repeating: CGSize(width: 80, height: 80), count: 7))
     }
 
+    /// A small row's place: short, as the Town feed's small card says it, and with its town when it isn't St. Joseph.
+    func testASmallRowsPlaceSaysItsTown() throws {
+        var item = try event("a", "2027-01-01").item
+        for (written, shown) in [("Milk & Honey Ciders, St. Joseph, MN", "Milk & Honey Ciders"),
+                                 ("Paramount Center for the Arts, St. Cloud, MN", "Paramount Center for the Arts, St. Cloud"),
+                                 ("St. Cloud Apollo High School Performing Arts Center/Auditorium", "Apollo High School, St. Cloud"),
+                                 ("Cathedral High School, St. Cloud", "Cathedral High School, St. Cloud"),
+                                 ("St. Cloud Civic Center", "St. Cloud Civic Center"), ("Sartell High School Gym, Main", "Sartell High School")] {
+            item.location = written
+            XCTAssertEqual(EventsPage.place(item), shown)
+        }
+    }
+
     // MARK: The category bars (backlog 76 and 109)
 
     /// A bar shows only with an Event not over, never one a tile opens (Sports, Campus life), the most different Events
