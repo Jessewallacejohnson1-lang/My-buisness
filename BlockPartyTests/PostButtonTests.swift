@@ -105,6 +105,19 @@ final class PostButtonTests: XCTestCase {
         XCTAssertTrue(PostLines.lines(.lostPet).map { PostLines.fill($0, name: "Sam") }.contains(said), "a lost pet line: \(said)")
     }
 
+    /// A poll hears a poll's line, even one the check calls a question (BP app backlog 158).
+    func testAPollHearsItsOwnLine() async {
+        let inbox = inbox(#function)
+        var draft = NewPostDraft()
+        draft.words = "First post!"
+        draft.poll = PollDraft(choices: ["Pizza", "Burger"], days: 3)
+        await PostOutbox().check(PostOutbox.Sent(id: "p5", draft: draft, photos: [], name: "Sam", picture: nil),
+                                 button: PostReveal(), inbox: inbox, lines: lines(#function),
+                                 ask: { (.live, "question") }, live: {}).value
+        let said = inbox.items.last?.message(town: [])?.text ?? ""
+        XCTAssertTrue(PostLines.lines(.poll).map { PostLines.fill($0, name: "Sam") }.contains(said), said)
+    }
+
     /// Backlog 20: a second post sent before the first one's answer takes the faded card, but the first still gets its
     /// check and its pill; the card stays the second's.
     func testTwoPostsCloseTogetherEachGetTheirCheckAndPill() async {
@@ -163,5 +176,20 @@ final class PostButtonTests: XCTestCase {
         XCTAssertEqual(said?.target, .newPost)
         XCTAssertTrue(outbox.reopen())
         XCTAssertEqual(outbox.back?.reason, "Keep it kind.")
+    }
+
+    /// The X puts the circle back before New post fades, to shrink from; a swipe has already moved it off, so all goes
+    /// at once (BP app backlog 157).
+    func testTheXBringsTheCircleBackAndASwipeDropsItAll() {
+        for swiped in [false, true] {
+            let reveal = PostReveal()
+            reveal.presented = true
+            reveal.shown = true
+            reveal.grown = true
+            reveal.close(reduceMotion: swiped)
+            XCTAssertEqual(reveal.drawn, !swiped)
+            XCTAssertEqual(reveal.blank, !swiped)
+            if swiped { XCTAssertFalse(reveal.presented) }
+        }
     }
 }

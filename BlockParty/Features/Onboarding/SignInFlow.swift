@@ -54,6 +54,8 @@ struct SignInDoors {
     var facebookProfile: (_ token: String) async -> (FacebookProfile, Data?)
     /// Apple's contacts question, which answers at once when it was settled before: allowed, all of them or some.
     var contacts: () async -> Bool
+    /// Contacts allowed: the phone holds somebody to show on Contacts (`ContactBubbles.anyToShow`), read there and then.
+    var contactsToShow: () async -> Bool = { true }
     /// Apple's alerts question, and whether this phone has answered it.
     var askAlerts: () async -> Void
     var alertsAnswered: () async -> Bool
@@ -138,6 +140,9 @@ extension SignInDoors {
                 _ = try? await CNContactStore().requestAccess(for: .contacts)
                 let status = CNContactStore.authorizationStatus(for: .contacts)
                 return status == .authorized || status == .limited
+            },
+            contactsToShow: {
+                await Task.detached { ContactBubbles.anyToShow(ContactsMatch.read(CNContactStore(), photos: false)) }.value
             },
             askAlerts: { await Push.ask() },
             alertsAnswered: { !(await Push.notAsked()) })
@@ -433,7 +438,9 @@ final class SignInFlow {
     /// ends the flow, with no nag.
     func askContacts(on screen: SignInScreen) async {
         let allowed = await doors.contacts()
-        screen.move { [store] in store.answeredContacts(allowed: allowed) }
+        // Read only once allowed: nobody on the phone to show goes past Contacts (BP app onboarding 52).
+        let toShow = allowed ? await doors.contactsToShow() : true
+        screen.move { [store] in store.answeredContacts(allowed: allowed, toShow: toShow) }
     }
 
     /// The ask's Next: Apple's alerts question; either answer goes on to Done (notifications 05).

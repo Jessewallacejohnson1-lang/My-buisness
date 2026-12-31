@@ -218,6 +218,50 @@ final class ShareSheetTests: XCTestCase {
         }
     }
 
+    // MARK: A poll (BP app backlog 158)
+
+    /// A shared poll carries its choices, on the card and in the words, from its card and from the pill's Send.
+    func testASharedPollCarriesItsChoices() throws {
+        let payload = SharePayload.post(words: "First post!", name: "Sam", photo: nil, face: nil, choices: ["Pizza", "Burger"])
+        XCTAssertEqual(payload.story.title, "First post!")
+        XCTAssertEqual(payload.story.choices, ["Pizza", "Burger"])
+        XCTAssertEqual(payload.shareText, "Sam: First post!\n• Pizza\n• Burger")
+        XCTAssertEqual(payload.copied, "Sam: First post!\n• Pizza\n• Burger\n" + FriendsInvite.link.host()!, "the website on its own line")
+        XCTAssertEqual(SharePayload.post(words: "Hi", name: "Sam", photo: nil, face: nil).shareText, "Sam: Hi", "a plain post as before")
+
+        var draft = NewPostDraft()
+        draft.words = "First post!"
+        draft.poll = PollDraft(choices: ["Pizza", " Burger ", ""], days: 3)
+        let pill = HelloItem.Post(PostOutbox.Sent(id: "p1", draft: draft, photos: [], name: "Sam", picture: nil), up: true)
+        let kept = try JSONDecoder().decode(HelloItem.Post.self, from: JSONEncoder().encode(pill))
+        XCTAssertEqual(kept.share?.payload.story.choices, ["Pizza", "Burger"])
+    }
+
+    /// The poll's card at its shortest and its longest: it keeps to its room in the sheet, and the picture that's sent
+    /// has no see-through edge and is wide enough for Messages.
+    func testAPollsCardFitsItsRoomAndSendsWhole() throws {
+        let long = String(repeating: "Saturday morning at the park ", count: 3).prefix(TownPoll.choiceLimit)
+        let question = String(repeating: "Where should we hold the summer party? ", count: 7).prefix(TownPoll.questionLimit)
+        for count in TownPoll.fewest...TownPoll.most {
+            for (title, choice) in [("First post!", "Pizza"), (String(question), String(long))] {
+                let story = ShareStory(title: title, line: "Sam", choices: Array(repeating: choice, count: count), mark: .letter("Sam"))
+                for sent in [false, true] {
+                    let renderer = ImageRenderer(content: ShareCard(story: story, look: .grey, photo: nil, sent: sent))
+                    renderer.scale = 3
+                    let card = try XCTUnwrap(renderer.cgImage)
+                    let name = "\(count) of \(choice.count) letters, sent \(sent): \(card.width) x \(card.height)"
+                    if sent {
+                        XCTAssertGreaterThanOrEqual(Double(card.width) / Double(card.height), 0.799, name)
+                        XCTAssertEqual(Self.alpha(card, x: card.width - 1, y: card.height - 1), 255, name)
+                    } else {
+                        XCTAssertEqual(card.width, 790, name)
+                        XCTAssertLessThanOrEqual(CGFloat(card.height) / 3, ShareMetric.cardRoom, name)
+                    }
+                }
+            }
+        }
+    }
+
     private static func solid(width: Int, height: Int, red: CGFloat = 0.2) -> CGImage? {
         let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)

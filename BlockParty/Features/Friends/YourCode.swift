@@ -340,6 +340,7 @@ struct CodeScanner: View {
             pill = nil
         }
         .task { camera = await Self.askCamera() }
+        .swipesAway { dismiss() }
     }
 
     /// The camera, asked for here and nowhere else. A simulator has no scanner.

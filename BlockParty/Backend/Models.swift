@@ -56,9 +56,9 @@ struct ClubRow: Codable, Identifiable, Hashable {
 
 /// One group as `get_groups` sends it (supabase/migrations/*_groups.sql, BP app
 /// docs/plans/rsvp-and-groups ticket 05): what the Search tab's Groups shelf and a Group page
-/// show. Its pictures are worked out on the server: its own photos, else its meeting place's,
-/// and a logo for when there is none. A photo or meeting that doesn't decode is left out; it
-/// never costs the group.
+/// show. Its pictures are worked out on the server: its own photos, never its meeting place's
+/// (place-photos 13), and a logo for when there is none. A photo or meeting that doesn't decode
+/// is left out; it never costs the group.
 nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     /// A get-together `get_groups` worked out from the group's meeting rules.
     struct Meeting: Decodable, Hashable, Sendable {
@@ -645,6 +645,9 @@ nonisolated struct TownPoll: Hashable, Sendable, Decodable {
     private enum Keys: String, CodingKey { case choices, endsAt, mine, votes }
 
     func ended(_ now: Date) -> Bool { now >= endsAt }
+    /// A tap votes: you haven't, and it still runs. Who posted it sees the counts from the start and votes too (backlog
+    /// 158). One that ended with its counts hidden still takes the tap: the database answers with the final results.
+    func takesVote(_ now: Date) -> Bool { mine == nil && (votes == nil || !ended(now)) }
     var total: Int { votes?.reduce(0, +) ?? 0 }
 
     /// Each choice's share, whole percents; 0 for all with no votes yet.

@@ -227,7 +227,12 @@ struct Supabase {
         request.httpMethod = "POST"
         request.httpBody = data
         try await perform(request, type: type)
-        return SupabaseConfig.url.appendingPathComponent("storage/v1/object/public/\(bucket)/\(path)")
+        return Self.publicURL(bucket: bucket, path: path)
+    }
+
+    /// Where a file in a public bucket can be read: what an upload or a copy answers.
+    static func publicURL(bucket: String, path: String) -> URL {
+        SupabaseConfig.url.appendingPathComponent("storage/v1/object/public/\(bucket)/\(path)")
     }
 
     /// Copies a file inside a bucket, in Storage, so its bytes aren't sent again, and answers where the copy can be read.
@@ -237,7 +242,7 @@ struct Supabase {
         request.httpMethod = "POST"
         request.httpBody = try JSONSerialization.data(withJSONObject: ["bucketId": bucket, "sourceKey": from, "destinationKey": to])
         try await perform(request, type: "application/json")
-        return SupabaseConfig.url.appendingPathComponent("storage/v1/object/public/\(bucket)/\(to)")
+        return Self.publicURL(bucket: bucket, path: to)
     }
 
     /// Links that read files in a private bucket for `expires` seconds, by path: the bucket's read rule

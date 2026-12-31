@@ -21,6 +21,12 @@ final class PollVotes {
     /// follow when the database answers.
     private(set) var picked: [String: Int] = [:]
 
+    /// Another account's votes and answers aren't this one's.
+    func accountChanged() {
+        answers = [:]
+        picked = [:]
+    }
+
     /// A fresher read that already has your vote wins over this session's answer, so a refresh brings new counts.
     func poll(_ post: String, given: TownPoll) -> TownPoll { given.mine != nil ? given : answers[post] ?? given }
 
@@ -56,14 +62,15 @@ struct PollChoices: View {
 
     private var poll: TownPoll { PollVotes.shared.poll(post, given: given) }
     private var results: Bool { poll.votes != nil }
-    /// A tap still votes: no counts yet, and not the share's picture.
-    private var open: Bool { votes && !results }
+    /// A tap still votes, and this isn't the share's picture.
+    private var open: Bool { votes && poll.takesVote(.now) }
 
     enum Metric {
         static let box: CGFloat = 48
         static let corner: CGFloat = 12
         static let gap: CGFloat = 8
         static let inset: CGFloat = 14
+        static let wrap: CGFloat = 12
         static let check: CGFloat = 18
         static let tallyTop: CGFloat = 10
         /// Under the question, and over the heart's row (the mock: 12 and 10).
@@ -101,7 +108,10 @@ struct PollChoices: View {
         HStack(spacing: 6) {
             Text(choice)
                 .font(mine ? .sansSemibold(16) : .sans(16))
-                .lineLimit(1)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                // A long choice takes a second line; one line keeps the 48 pt box (backlog 158).
+                .padding(.vertical, Metric.wrap)
             if mine {
                 Image(systemName: "checkmark.circle.fill")
                     .symbolRenderingMode(.palette)

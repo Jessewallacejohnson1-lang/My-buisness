@@ -156,5 +156,8 @@ struct ShellPage: ViewModifier {
             // A pushed page's preferences stop at its stack, so the shell's dim never sees its pictures: each page
             // dims for its own (the Picture press, framed-card 04; the Event page's host and map showed no dim).
             .picturePressDim(overToasts: true)
+            // A page on the stack from the first frame (`LeftOff`) comes up with no root page ever shown to turn the
+            // swipe back on (BP app backlog 157).
+            .background { SwipeBack(on: !session.profile.deletingAccount).frame(width: 0, height: 0) }
     }
 }
