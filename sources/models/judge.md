@@ -70,8 +70,11 @@ Read these first:
      product, a price that stays): it shows for a week. Never a guess, and never the day something starts. Both: `interest` (one id from the list, or null when none fits: a
      taco night is `dining`, a new latte `coffee`, a road closure null; the Town feed shows News to
      the neighbours who picked it first, town-feed 35), and `blurb` in plain words. An Event's
-     `blurb` is its Event page's About: 2 to 4 sentences, about 300 to 500 characters (1,000 characters at most), that
-     answer "should I go?": what it is, who it is for, what to bring or know. The app shows the
+     `blurb` is its Event page's About, two short paragraphs with a blank line between, about 150 to 450 characters
+     (1,000 characters at most). First what happens there, as you'd tell a neighbour who never heard of it, a word not everyone knows
+     explained in the same breath; then, only when the page gives it, who it is for, what to bring, how to sign up. Common
+     knowledge may explain the kind of Event, never this one. Never where it was found, what a page lacks, "join us", "we" or
+     "our" (Jesse, 2026-12-31, BP app watch-every-place 93). The app shows the
      date, time, place and price beside the About, each on its own line, so the blurb never repeats
      them (Jesse, 2026-11-06, BP app inside-cards 14): what it costs goes in `price`, one short line (100 characters at most) in
      the page's words ("Free", "$10 at the door", "$22, $20 seniors"), left out when the page says
@@ -86,7 +89,7 @@ Read these first:
      league, the Knights of Columbus): it moves the Event up in their Town feed and says nothing on the
      card (Jesse, 2026-11-09, BP app town-feed 52). Left out for a game ("Girls Soccer"), a kids' group
      (Girl Scouts), a shop's sale, a word in passing ("Sister"), or a guess. Only facts the page gives, never a guess or an ad's words; a page that gives only the
-     title and time gets one short line or none. News gets one line (Jesse, 2026-10-23). A News blurb
+     title and time gets one line on what that kind of Event is, or none when that isn't certain. News gets one line (Jesse, 2026-10-23). A News blurb
      says only what its title doesn't, in at most 75 characters. With nothing to add, leave the blurb out
      (Jesse, 2026-11-06, BP app inside-cards 12). When one post carries several offers, write one News
      whose blurb names them all: one post is one News. A deal or sale's blurb gives each item with its
