@@ -109,10 +109,11 @@ def wrong(summary, story):
     if not SHORTEST <= len(summary) <= LONGEST:
         return f"{len(summary)} characters"
     known = words(" ".join((story["page"], story["headline"], story["line"])))
-    has, said = numbers(known), words(summary)
+    has, said, page = numbers(known), words(summary), " " + " ".join(known) + " "
+    for says, step in ((" next year", 1), (" last year", -1)):  # the brief has the summary name the year itself
+        has |= {str(int(n) + step) for n in has if re.fullmatch(r"20\d\d", n)} if says in page else set()
     if new := [n for w in said for n in re.findall(r"\d+", w) if figure(n) not in has]:
         return f"{', '.join(new)} isn't on its page"
-    page = " " + " ".join(known) + " "
     plain = [w[0].islower() for w in re.findall(r"[A-Za-z0-9]+", summary.replace("’", "").replace("'", ""))]
     for i in range(len(said) - COPIED + 1):
         if sum(plain[i:i + COPIED]) >= PLAIN and f" {' '.join(said[i:i + COPIED])} " in page:
@@ -201,6 +202,10 @@ def selftest():
     ours = "St. Cloud collects Christmas trees on January 1 and January 8. Put yours by the cart by 6 AM. The first one is free."
     ok(wrong(ours, story) is None, f"our own words, the page's numbers in any spelling, pass: {wrong(ours, story)}")
     ok(wrong(ours.replace("January 8", "January 9"), story) == "9 isn't on its page", "a number the page doesn't have is turned away")
+    hats = {**story, "page": "Dec 30, 2026. The shop knitted 780 hats and plans to do it all again next year."}
+    ok(wrong("The shop knitted 780 hats and plans another drive in 2027.", hats) is None
+       and wrong("The shop knitted 780 hats and plans another drive in 2028.", hats) == "2028 isn't on its page",
+       "\"next year\" on the page is the year after the page's own")
     ok(wrong("Residents may place one tree beside their garbage cart by 6:00 a.m. on their pickup day at no charge.", story)
        .startswith("the page's own words: "), "the page's own sentence is turned away")
     ok(numbers(words("Sixteen shows, twenty-nine percent, the 07th, forty and three")) == {"16", "20", "9", "29", "7", "40", "3"},
