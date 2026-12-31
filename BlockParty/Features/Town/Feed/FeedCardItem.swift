@@ -24,6 +24,8 @@ struct FeedCardItem: Identifiable, Hashable {
     var collabs: [EventCollab] = []
     /// Whose page the host's mark opens (`UpcomingEvent.host`, codebase-health-3 10).
     var host: FollowRow? = nil
+    /// The local teams that play in it (`UpcomingEvent.teams`, team-pages 15), its page's rows under the Host.
+    var teams: [EventTeam] = []
 
     /// The host's mark on its card, its picture and name (BP app codebase-health-3 21): the host a tap opens, as its Event
     /// page shows it (`FollowRow.face`); one with no picture, or a card that carries none (an older server, a Group's

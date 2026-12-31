@@ -220,6 +220,9 @@ nonisolated struct UpcomingEvent: Identifiable, Hashable {
     /// it with no read. nil for a Group's Event (its card opens the Group), one with no host, and a card read before it
     /// carried one.
     var host: FollowRow? = nil
+    /// The local teams that play in it (the card's `teams`, `private.event_teams`, BP app team-pages 15), the rows under
+    /// its page's Host. Empty for none, and on a card read before it said so.
+    var teams: [EventTeam] = []
     /// The organizer's own words (`club_events.description`), the Event page's About: nil for
     /// an event without them (a game), and on rows read before the feeds sent them.
     var description: String? = nil

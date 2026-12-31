@@ -74,6 +74,8 @@ as $$
            -- (target_type, target_id, name, kind, picture, picture_kind), null when it has none. The card opens it with no read.
            'host', case when e.club_id is null and e.status = 'approved'
                         then hp.pages -> jsonb_build_array(e.board, e.host_source, e.host_by, e.host_place)::text end,
+           -- The local teams that play in it (BP app team-pages 15), each a row under the Host on its page; empty for none.
+           'teams', coalesce(et.teams, '[]'::jsonb),
            -- The businesses it was made with, in order (town-feed 58): each place's id, name and picture.
            'collabs', (select coalesce(jsonb_agg(jsonb_build_object('id', pl.id, 'entry_id', pl.entry_id, 'name', pl.name,
                                                                     'picture', public.place_picture(pl.entry_id)) order by k.n), '[]'::jsonb)
@@ -122,6 +124,7 @@ as $$
   left join private.friends_going(p_events) fg on fg.event_id = e.id
   left join private.card_going(p_events) gc on gc.event_id = e.id
   left join private.series_repeats(p_events) sr on sr.id = e.id
+  left join private.event_teams(p_events) et on et.event_id = e.id
   left join lateral (
     select p.name || coalesce(', ' || nullif(regexp_replace(p.address, '(,\s*(MN|Minnesota)(\s+\d{5}(-\d{4})?)?)?(,\s*USA)?\s*$', '', 'i'), ''), '') as line
     from public.places p

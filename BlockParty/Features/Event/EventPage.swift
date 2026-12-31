@@ -1055,6 +1055,7 @@ struct EventPage: View {
         let place = Self.placeText(item)
         let map = EventMapRoute.route(item)
         let hosts = EventHostRow.carried(item)
+        let teams = EventTeam.rows(item)
         return VStack(alignment: .leading, spacing: 0) {
             PagePart { musicTop }
             if let about = Self.aboutText(item.description, lineup: item.lineup ? item.hostName : nil) {
@@ -1065,8 +1066,9 @@ struct EventPage: View {
                 EventSectionHead(word: "Location")
                 location(place: place, map: map)
             }
-            if !hosts.isEmpty {
-                EventSectionHead(word: hosts.count > 1 ? "Hosts" : "Host")
+            if !hosts.isEmpty || !teams.isEmpty {
+                // The local teams that play sit under the Host (team-pages 15); with no Host the head is theirs.
+                EventSectionHead(word: hosts.isEmpty ? (teams.count > 1 ? "Teams" : "Team") : hosts.count > 1 ? "Hosts" : "Host")
                 EventHostRow(item: item, top: EventLook.lumaHostTop, plain: true, sun: true)
             }
             // A long Event's parts (happening-now 06): none, no section.

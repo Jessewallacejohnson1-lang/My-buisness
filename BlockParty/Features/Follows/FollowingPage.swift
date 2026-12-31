@@ -328,6 +328,8 @@ extension EnvironmentValues {
 /// under the day and place (event-page-formats 06; ticket 21). Its card says who hosts it (codebase-health-3 10), so the
 /// row is there when the page opens. Nothing for an Event with no host to follow. The row opens the host's page,
 /// sinking or shading under the finger; Follow keeps its own tap. A host with no page: the row stays still.
+/// Under it, the local teams that play (`EventTeams.swift`, team-pages 15): on a game's page in the same grey card, which
+/// they have to themselves when the game has no Host.
 struct EventHostRow: View {
     let item: FeedCardItem
     /// Paper above it once it shows; none while it doesn't.
@@ -346,16 +348,52 @@ struct EventHostRow: View {
 
     var body: some View {
         let hosts = Self.carried(item)
-        if !hosts.isEmpty {
-            VStack(alignment: .leading, spacing: plain ? (sun ? EventLook.lumaHostRowGap : 0) : Self.gap) {
-                ForEach(Array(hosts.enumerated()), id: \.element.id) { n, host in
-                    EventHostLine(host: host, plain: plain, sun: sun, first: n == 0,
-                                  cover: item.coverOnly ? item.image.url : nil, eventID: item.id)
+        let teams = EventTeam.rows(item)
+        if !hosts.isEmpty || !teams.isEmpty {
+            Group {
+                if plain || teams.isEmpty {
+                    VStack(alignment: .leading, spacing: sun && !hosts.isEmpty ? Self.sunTeamsGap : 0) {
+                        lines(hosts, spacing: plain ? (sun ? EventLook.lumaHostRowGap : 0) : Self.gap)
+                        teamLines(teams, look: sun ? .sun : .plain, first: hosts.isEmpty)
+                    }
+                } else {
+                    // One card for the Host and the teams; its corners cut a pressed row's shade.
+                    let card = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    VStack(alignment: .leading, spacing: 0) {
+                        lines(hosts, spacing: 0, shared: true)
+                        teamLines(teams, look: .card, first: hosts.isEmpty)
+                    }
+                    .padding(.top, hosts.isEmpty ? SchoolMetric.cardPad : 0)
+                    .padding(.bottom, SchoolMetric.cardPad)
+                    .background(Hue.fill, in: card)
+                    .clipShape(card)
                 }
             }
             .padding(.top, top)
             .task(id: item.id) {
                 for host in hosts { await actions.refreshFollow(host.target) }
+            }
+        }
+    }
+
+    /// Luma's Host row to the first team's (the mock).
+    static let sunTeamsGap: CGFloat = 8
+
+    private func lines(_ hosts: [FollowRow], spacing: CGFloat, shared: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            ForEach(Array(hosts.enumerated()), id: \.element.id) { n, host in
+                EventHostLine(host: host, plain: plain, sun: sun, shared: shared, first: n == 0,
+                              cover: item.coverOnly ? item.image.url : nil, eventID: item.id)
+            }
+        }
+    }
+
+    @ViewBuilder private func teamLines(_ teams: [EventTeam], look: EventTeamLine.Look, first: Bool) -> some View {
+        if !teams.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(teams.enumerated()), id: \.element.id) { n, team in
+                    EventTeamLine(team: team, sport: item.game?.sport, look: look, first: first && n == 0)
+                }
             }
         }
     }
@@ -398,6 +436,8 @@ private struct EventHostLine: View {
     let host: FollowRow
     var plain = false
     var sun = false
+    /// In one grey card with the teams that play (team-pages 15), which draws the card: the row shades, never sinks.
+    var shared = false
     /// The first row carries the hairline over the hosts; the rows after it sit under it with none.
     var first = true
     /// The place's cover, when it is the Event's only picture (`FeedCardItem.coverOnly`), which the page leaves out.
@@ -417,8 +457,9 @@ private struct EventHostLine: View {
         Group {
             if plain { row(host, opens: opens) } else { card(host, opens: opens) }
         }
-        // A small picture, so no Picture press (Jesse, 2026-12-29): the card squishes, the row on its dark page shades.
-        .press(plain ? .softRow(white: true) : .squish, down: pressed)
+        // A small picture, so no Picture press (Jesse, 2026-12-29): the card squishes, the row on its dark page shades,
+        // and so does one row of a shared card.
+        .press(plain ? .softRow(white: true) : shared ? .softRow(white: true, corner: 0, reach: .zero) : .squish, down: pressed)
         .animation(Motion.smooth, value: actions.follow(host.target).count)
     }
 
@@ -466,7 +507,7 @@ private struct EventHostLine: View {
         .padding(EventHostRow.inset)
         .background {
             ZStack {
-                RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Hue.fill)
+                if !shared { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Hue.fill) }
                 if opens { pressButton(host) }
             }
         }
