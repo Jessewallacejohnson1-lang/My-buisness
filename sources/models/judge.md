@@ -126,6 +126,14 @@ never the outlet's.
    for any other story.
 5. `source_url` is the story's own link, `trust` secondhand, and the `category` as for any News (`school` for a
    school's or a team's story). The title and blurb are your own words, never the headline copied or the story's text.
+6. **Local politics is in, marked.** Who runs, who wins, or a question on the ballot, for a city, a township, a county or
+   a school board: keep it, called by its place like any story, with `"politics": true` and the `category`
+   "announcement" (Jesse, 2026-12-31: "like someone's running for mayor or something", BP app friends 34). The writer
+   shows it on the Community tab alone. Title and blurb give the fact, never praise or blame, for one side no more than
+   for another ("Two run for Sartell mayor"); a story about one person in a race says how many run, when it says so.
+   Still never in: a race for the state or the nation (governor, the Legislature, Congress, president), an endorsement, a
+   campaign's own ad or event, an opinion or a letter. What a council or a board decides or plans (a levy, a road, a
+   hire) is no politics here: call it as any story, with no mark.
 
 ## Event size
 
