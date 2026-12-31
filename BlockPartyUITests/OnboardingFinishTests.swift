@@ -28,8 +28,8 @@ final class OnboardingFinishTests: XCTestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 15), "not on onboarding")
         // Allowed till the step shows what it read: a wait for the prompt to go wasn't enough at load 200, its
         // sheet came up late and took Next's tap.
-        let read = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["On BlockParty", "Invite to BlockParty",
-            "No contacts with a phone number or email.", "Contacts are off."])).firstMatch
+        // The step's bubbles, one for each of the simulator's contacts (BP app onboarding 52).
+        let read = app.buttons.matching(identifier: "contact-bubble").firstMatch
         ContactsPrompt.allow { read.exists }
         XCTAssertTrue(read.exists, "Contacts never showed what it read")
         next.tap()
