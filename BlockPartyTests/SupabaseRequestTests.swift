@@ -15,7 +15,6 @@ final class SupabaseRequestTests: XCTestCase {
     private lazy var server = FakeServer()
 
     private var community: CommunityAPI { CommunityAPI(Supabase(auth: auth, send: server.send)) }
-    private var social: SocialAPI { SocialAPI(Supabase(auth: auth, send: server.send)) }
     private var profiles: ProfileAPI { ProfileAPI(Supabase(auth: auth, send: server.send)) }
     private var last: URLRequest { server.requests.last! }
     private var lastBody: [String: AnyHashable]? { server.lastBody as? [String: AnyHashable] }
@@ -172,19 +171,19 @@ final class SupabaseRequestTests: XCTestCase {
     // MARK: - Writes
 
     func testLikeGoingAndJoinWriteOnePresenceRow() async throws {
-        try await social.likeEvent("e1")
+        try await community.setPresence(.heart, "e1", true)
         assertPresenceRow("event_likes", "event_id")
-        try await community.rsvpEvent("e1")
+        try await community.setPresence(.going, "e1", true)
         assertPresenceRow("event_rsvps", "event_id")
-        try await community.joinClub("e1")
+        try await community.setPresence(.member, "e1", true)
         assertPresenceRow("club_members", "club_id")
     }
 
     /// A story's heart is a presence row in its own table, and taking it back deletes only yours (inside-cards 22).
     func testAStorysHeartIsItsOwnPresenceRow() async throws {
-        try await social.likeNews("e1")
+        try await community.setPresence(.newsHeart, "e1", true)
         assertPresenceRow("news_likes", "item_id")
-        try await social.unlikeNews("e1")
+        try await community.setPresence(.newsHeart, "e1", false)
         XCTAssertEqual(last.httpMethod, "DELETE")
         XCTAssertEqual(last.url!.absoluteString, "\(rest)/news_likes?item_id=eq.e1&user_id=eq.test-user")
     }
@@ -197,11 +196,11 @@ final class SupabaseRequestTests: XCTestCase {
     }
 
     func testUndoingDeletesOnlyYourRow() async throws {
-        try await social.unlikeEvent("e1")
+        try await community.setPresence(.heart, "e1", false)
         XCTAssertEqual(last.url!.absoluteString, "\(rest)/event_likes?event_id=eq.e1&user_id=eq.test-user")
-        try await community.unRsvpEvent("e1")
+        try await community.setPresence(.going, "e1", false)
         XCTAssertEqual(last.url!.absoluteString, "\(rest)/event_rsvps?event_id=eq.e1&user_id=eq.test-user")
-        try await community.leaveClub("c1")
+        try await community.setPresence(.member, "c1", false)
         XCTAssertEqual(last.url!.absoluteString, "\(rest)/club_members?club_id=eq.c1&user_id=eq.test-user")
         XCTAssertTrue(server.requests.allSatisfy { $0.httpMethod == "DELETE" && $0.httpBody == nil })
     }
@@ -289,7 +288,7 @@ final class SupabaseRequestTests: XCTestCase {
     func testAWriteSignedOutThrowsAndSendsNothing() async {
         auth.userId = nil
         do {
-            try await social.likeEvent("e1")
+            try await community.setPresence(.heart, "e1", true)
             XCTFail("a like with no account went through")
         } catch {
             XCTAssertEqual((error as? SupabaseError)?.status, 401)
@@ -373,8 +372,8 @@ final class SupabaseRequestTests: XCTestCase {
     /// with no saved answer fails, and never goes out, with a session kept or none.
     func testNothingLeavesThePhoneUnderSamples() async throws {
         let db = client(.samples(refuse: false))
-        try await CommunityAPI(db).rsvpEvent(UUID().uuidString)
-        try await CommunityAPI(db).joinClub(UUID().uuidString)
+        try await CommunityAPI(db).setPresence(.going, UUID().uuidString, true)
+        try await CommunityAPI(db).setPresence(.member, UUID().uuidString, true)
         _ = try await ProfileAPI(db).uploadPhoto(Data([1]))
         try await db.invoke("moderate-post", ["id": "a"])
 
@@ -396,7 +395,7 @@ final class SupabaseRequestTests: XCTestCase {
         }
 
         auth.userId = nil
-        try await CommunityAPI(db).joinClub(UUID().uuidString)
+        try await CommunityAPI(db).setPresence(.member, UUID().uuidString, true)
         _ = try await CommunityAPI(db).getTownFeed()
         XCTAssertEqual(server.requests.count, 0, "nothing left the phone")
     }
@@ -404,7 +403,7 @@ final class SupabaseRequestTests: XCTestCase {
     /// `-town-refuse`: every write is refused on the phone, so the shake can be recorded.
     func testSamplesRefuseEveryWriteUnderRefuse() async {
         await XCTAssertThrowsStatus(403, message: "refused (-town-refuse)") {
-            try await CommunityAPI(self.client(.samples(refuse: true))).rsvpEvent(UUID().uuidString)
+            try await CommunityAPI(self.client(.samples(refuse: true))).setPresence(.going, UUID().uuidString, true)
         }
         XCTAssertEqual(server.requests.count, 0)
     }
@@ -413,7 +412,7 @@ final class SupabaseRequestTests: XCTestCase {
     /// answer, and still nothing goes out.
     func testOfflineFailsEveryCallUntilItIsBack() async throws {
         let offline = CommunityAPI(client(.offline(back: .distantFuture, fault: false, kept: true)))
-        let calls: [() async throws -> Void] = [{ _ = try await offline.eventSpots(["a1"]) }, { try await offline.rsvpEvent("x") }]
+        let calls: [() async throws -> Void] = [{ _ = try await offline.eventSpots(["a1"]) }, { try await offline.setPresence(.going, "x", true) }]
         for call in calls {
             do { try await call(); XCTFail("offline went through") } catch {
                 XCTAssertTrue(SupabaseHTTP.noSignal(error), "the bar's offline pill")
@@ -520,13 +519,13 @@ final class SupabaseRequestTests: XCTestCase {
     func testWhosGoingToASampleShowsEveryoneOnceYoureGoing() async throws {
         let api = CommunityAPI(client(.samples(refuse: false)))
         // The run's Going taps last the whole test run: start from not Going, whatever an earlier test tapped.
-        try await api.unRsvpEvent("e1")
+        try await api.setPresence(.going, "e1", false)
         let before = try await api.eventGoing("e1")
         XCTAssertEqual(before.prefix(2).map(\.firstName), ["Sam", "Marlene"])
-        try await api.rsvpEvent("e1")
+        try await api.setPresence(.going, "e1", true)
         let going = try await api.eventGoing("e1")
         XCTAssertGreaterThan(going.count, GoingWords.most)
-        try await api.unRsvpEvent("e1")
+        try await api.setPresence(.going, "e1", false)
         let after = try await api.eventGoing("e1")
         XCTAssertEqual(after.count, before.count)
         XCTAssertEqual(server.requests.count, 0)

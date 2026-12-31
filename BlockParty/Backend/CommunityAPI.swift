@@ -253,15 +253,6 @@ struct CommunityAPI {
         }
     }
 
-    func joinClub(_ clubId: String) async throws {
-        let uid = try db.userID
-        // ignore-duplicates: membership is presence-only and club_members has no
-        // UPDATE policy, so merge-duplicates (ON CONFLICT DO UPDATE) fails RLS on rejoin.
-        try await db.rest("club_members", method: "POST", [("on_conflict", "club_id,user_id")],
-                          body: ["club_id": clubId, "user_id": uid],
-                          prefer: "resolution=ignore-duplicates,return=minimal")
-    }
-
     /// A new Group (`start_group`, BP app start-a-group 02): pending, with you in it, until its checks say yes.
     /// `id` is made here so its photo, sent first by `uploadGroupPhoto`, can carry it. Its About and second Kind since
     /// start-a-group 11.
@@ -405,11 +396,6 @@ struct CommunityAPI {
     func setGroupAdd(_ id: String, _ meeting: TownGroup.Meeting, on: Bool) async throws {
         _ = try await db.rpc("set_group_add", ["p_club": id, "p_day": meeting.day, "p_time": meeting.time ?? NSNull(),
                                                "p_on": on])
-    }
-
-    func leaveClub(_ clubId: String) async throws {
-        let uid = try db.userID
-        try await db.rest("club_members", method: "DELETE", [("club_id", "eq.\(clubId)"), ("user_id", "eq.\(uid)")])
     }
 
     // MARK: - Events (the map)
@@ -652,13 +638,39 @@ struct CommunityAPI {
         }
     }
 
-    func rsvpEvent(_ eventId: String) async throws {
+    /// A row that only says you are there: Going, an Event's heart, a story's heart (inside-cards 22), a Group's member.
+    enum Presence {
+        case going, heart, newsHeart, member
+
+        var table: String {
+            switch self {
+            case .going: "event_rsvps"
+            case .heart: "event_likes"
+            case .newsHeart: "news_likes"
+            case .member: "club_members"
+            }
+        }
+
+        var key: String {
+            switch self {
+            case .going, .heart: "event_id"
+            case .newsHeart: "item_id"
+            case .member: "club_id"
+            }
+        }
+    }
+
+    /// Sets your presence row on `id`, or deletes only yours. Signed out it throws 401 and sends nothing.
+    func setPresence(_ presence: Presence, _ id: String, _ on: Bool) async throws {
         let uid = try db.userID
-        // ignore-duplicates: an RSVP is presence-only and event_rsvps has no UPDATE
-        // policy, so merge-duplicates (ON CONFLICT DO UPDATE) fails RLS on re-RSVP —
-        // which the feed's join button hits whenever its optimistic state drifts.
-        try await db.rest("event_rsvps", method: "POST", [("on_conflict", "event_id,user_id")],
-                          body: ["event_id": eventId, "user_id": uid],
+        guard on else {
+            try await db.rest(presence.table, method: "DELETE", [(presence.key, "eq.\(id)"), ("user_id", "eq.\(uid)")])
+            return
+        }
+        // ignore-duplicates: these tables have no UPDATE policy, so merge-duplicates (ON CONFLICT DO UPDATE) fails RLS
+        // on a second tap, which the feed's buttons hit whenever their optimistic state drifts.
+        try await db.rest(presence.table, method: "POST", [("on_conflict", "\(presence.key),user_id")],
+                          body: [presence.key: id, "user_id": uid],
                           prefer: "resolution=ignore-duplicates,return=minimal")
     }
 
@@ -759,11 +771,6 @@ struct CommunityAPI {
     /// The hosts you muted, newest first: Profile's Muted list (town-feed 21).
     func mutedHosts() async throws -> [MutedHost] {
         try Supabase.decode(await db.rest("feed_mutes", [("select", "host,name"), ("order", "at.desc")]))
-    }
-
-    func unRsvpEvent(_ eventId: String) async throws {
-        let uid = try db.userID
-        try await db.rest("event_rsvps", method: "DELETE", [("event_id", "eq.\(eventId)"), ("user_id", "eq.\(uid)")])
     }
 
     /// New event's rows, every date of a repeating one (backlog 100) in one insert, so a series saves whole or not at all.
