@@ -261,8 +261,9 @@ never Facebook or Instagram are that spec's conditions, the agent's default (ADR
 - **Run `sources/validate` after every edit.** It is instant, and it is the only thing between
   a typo and a broken 6am run.
 - **Run `python3 sources/scripts/check_flags.py` after editing `sources/models/flag.md` or
-  changing the cheap model.** It reads the saved test pages three times and must catch at
-  least 9 of 10 of what the better model found (Jesse, 2026-10-13).
+  changing the cheap model.** It reads the saved test pages three times, must catch at
+  least 9 of 10 of what the better model found (Jesse, 2026-10-13), and must put no flag on a day
+  the host never set (last spring's list dated next spring; BP app backlog 162).
 - **Measure coverage with `sources/discover`, not by counting entries.** ADR-010 measures
   against an external roster — Overture, OpenStreetMap, a Google Maps sweep and the local
   directories — so the number that matters is how many places exist that the registry

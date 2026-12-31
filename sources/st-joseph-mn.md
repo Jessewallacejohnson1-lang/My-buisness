@@ -2426,7 +2426,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56564, -94.32153. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): Instagram @uspostalservice is the national US Postal Service's account, so its row in the social watch's list is named `US Postal Service` and its posts wear that name. It stays under this entry: the Town's office is the Postal Service's own, and its page in the app already goes by that name.
+Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56564, -94.32153. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): Instagram @uspostalservice is the national US Postal Service's account, so its row in the social watch's list is named `US Postal Service` and its posts wear that name. It stays under this entry: the Town's office is the Postal Service's own, and its page in the app already goes by that name. Not read since 2026-12-31 (BP app backlog 142, Jesse's yes): every post there is national ("Find Santa at the Post Office", taken out 2026-12-25), and the St. Joseph office has no account of its own. The row stays on the list with `skip`, so the monthly accounts check never offers it again.
 
 ## Sal's Bar and Grill
 ```yaml
@@ -6011,7 +6011,7 @@ Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is
 ## Jet Black
 ```yaml
 id: jet-black
-status: proposed
+status: retired
 tier: listed
 place_type: "Business"
 address: "30593 Pearl Drive # 5"
@@ -6023,7 +6023,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Jet-Black's current national locations page lists Jet-Black of St. Cloud MN with the same phone 320-529-0697 (street address not shown).. Unreviewed — tier `listed`, so it publishes nothing until promoted. 2026-11-01: facebook.com/MyJetBlack and instagram.com/myjetblack are the national franchise's pages, not the St. Cloud shop's, so the social watch follows neither (Jesse: "yes to all").
+Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Jet-Black's current national locations page lists Jet-Black of St. Cloud MN with the same phone 320-529-0697 (street address not shown).. Unreviewed — tier `listed`, so it publishes nothing until promoted. 2026-11-01: facebook.com/MyJetBlack and instagram.com/myjetblack are the national franchise's pages, not the St. Cloud shop's, so the social watch follows neither (Jesse: "yes to all"). Retired 2026-12-31 by the monthly check of places Apple Maps can't see: Google Maps has it in another town, and an agent's own research found its BBB profile lists only Osakis and Fergus Falls; Jesse's yes; hidden in the app (`places.closed_at`) (BP app watch-every-place 33).
 
 ## JK Monuments LLC*
 ```yaml
@@ -6167,7 +6167,7 @@ Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists
 ## K & L Lawncare
 ```yaml
 id: k-l-lawncare
-status: proposed
+status: retired
 tier: listed
 place_type: "Business"
 address: "11768 280th St"
@@ -6180,7 +6180,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Overture lists it open (confidence 0.85). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Overture lists it open (confidence 0.85). Unreviewed — tier `listed`, so it publishes nothing until promoted. Retired 2026-12-31 by the monthly check of places Apple Maps can't see: Google Maps doesn't have it, and an agent's own research found a house, no storefront, no website and no dated post (nothing shows it stopped trading); Jesse's yes; hidden in the app (`places.closed_at`) (BP app watch-every-place 33).
 
 ## K Welz Counseling and Coaching
 ```yaml
