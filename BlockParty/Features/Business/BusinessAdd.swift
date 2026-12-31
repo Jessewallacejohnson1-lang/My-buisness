@@ -509,7 +509,7 @@ private struct AddPlace: View {
                     Text("Turn off if it's your home.").font(.apple(14)).foregroundStyle(Hue.inkSecondary)
                 }
             }
-            .tint(Hue.ink)
+            .tint(Hue.switchOn)
             .padding(.top, 14)
         }
         .onChange(of: flow.addStreet) { _, typed in hints.type(typed) }
