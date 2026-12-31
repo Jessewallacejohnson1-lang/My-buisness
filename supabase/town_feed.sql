@@ -284,12 +284,9 @@ as $$
   -- "Cathedral Volleyball (girls)" (`ord` 1), then the activities of a whole school followed that play under
   -- another team's name (a co-op, another school's team), named by the school (`ord` 3). The school's other
   -- activities need no row: their Events name the school, which `my_schools` matches with the same label (2).
-  -- Read once, each name through sport_base once (town-feed 67): `real_events` asks activity_has_event only
-  -- about an activity whose team the Event names and whose name could be the Event's. Asked about every
-  -- activity of a followed school for every Event (45 x 1,421), it took 16 s and the feed timed out.
+  -- Read once (town-feed 67). Which Events are an activity's is `my_kept`, below.
   my_activities as materialized (
-    select m.a, m.label, m.ord, coalesce((m.a).fielded_by, (m.a).team_id) as fielder, (m.a).coop as coop,
-           private.sport_base((m.a).name) as base, private.sport_gender((m.a).name) as gender
+    select (m.a).id as id, m.label, m.ord, coalesce((m.a).fielded_by, (m.a).team_id) as fielder, (m.a).coop as coop
     from (
       select a, t.short_name || ' ' || a.name as label, 1 as ord
       from public.town_follows f
@@ -303,6 +300,15 @@ as $$
       join public.team_activities a on a.team_id = t.id
       where f.follower_id = auth.uid() and f.target_type = 'team'
         and (a.fielded_by is not null or a.coop is not null)) m
+  ),
+  -- Each Event of those activities, with the activities of the caller's it belongs to (fast-reads 03). The pairs
+  -- are kept as Events and activities change (private.activity_events) and read here once: no read works out
+  -- again whether an Event is an activity's. Worked out for each Event on each read it took 16 s for a caller
+  -- with 45 activities, and the feed timed out (town-feed 67, which then asked only of the likely pairs).
+  my_kept as materialized (
+    select k.event_id, array_agg(k.activity_id) as activities
+    from private.activity_events_of(array(select m.id from my_activities m)) k
+    group by k.event_id
   ),
   my_schools as (
     select t.id, t.short_name as label
@@ -395,19 +401,15 @@ as $$
            mt.is_meeting,
            mt.board as meeting_board
     from public.club_events e
-    -- The teams the Event names and its sport or activity name, through sport_base once (`offset 0` as below)
-    -- and only for a caller who follows something of the schools: most don't, and no name is read for them.
-    cross join lateral (select x.n, (array_append(coalesce(e.team_ids, '{}'), e.activity_team) || coalesce(e.meet_teams, '{}')) as teams,
-                               case when f.follows then private.sport_base(x.n) end as base,
-                               case when f.follows then private.sport_gender(x.n) end as gender
-                        from (select coalesce(e.sport, e.activity_name) as n) x,
-                             (select exists (select 1 from my_activities) as follows) f
+    -- The caller's activities this Event belongs to; no row for most Events, and none at all for most callers.
+    left join my_kept mk on mk.event_id = e.id
+    -- The teams the Event names (`offset 0` as below).
+    cross join lateral (select (array_append(coalesce(e.team_ids, '{}'), e.activity_team) || coalesce(e.meet_teams, '{}')) as teams
                         offset 0) v
     -- The activity or school you follow that this Event is of, by name; null when none. One pick: an
     -- activity you starred, then a school you follow that the Event names, then a school you follow whose
     -- activity plays in it under another team's name; by label within each, so a card keeps its name.
-    -- Only an Event naming a school can be one's: the rest skip the activity match. The inner `case` keeps
-    -- the order: activity_has_event's team rule and activity_may_have first, both cheap, then the function.
+    -- Only an Event naming a school can be one's: the rest skip the match.
     -- With it, the side of the game it plays as (daily-tab 27): the co-op's when the co-op plays, else its own; the
     -- first pick that is a side, as a school can be named only as the Event's `activity_team` (ROCORI's calendar lists
     -- the River Lakes co-op's games).
@@ -417,9 +419,8 @@ as $$
        from (select m.label, m.ord,
                     case when m.coop = any(v.teams) then m.coop else m.fielder end as team
              from my_activities m
-             where case when (m.fielder = any(v.teams) or m.coop = any(v.teams))
-                         and private.activity_may_have(m.base, m.gender, v.n, v.base, v.gender, e.sport is null)
-                        then public.activity_has_event(m.a, e) end
+             -- The first test is the Event's alone, so an Event of none of them reads no activity.
+             where mk.activities is not null and m.id = any(mk.activities)
              union all
              select s.label, 2, s.id from my_schools s where s.id = any(v.teams)) x
       ) end as pick
