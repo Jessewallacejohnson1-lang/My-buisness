@@ -114,20 +114,22 @@ struct SportFeed: Equatable {
     /// The feed under `tab`, top down; Teams' discs come after it on All and alone on Teams. `order` puts today's games
     /// on now first and those over last (`SportsGames.order`).
     func rows(_ tab: Tab, now: Date, order: ([FeedCardItem]) -> [FeedCardItem] = { $0 }) -> [Row] {
-        let top = top(now: now, order: order)
+        let top = self.top(now: now, order: order)
+        let first: [Row] = top.map { [.photo($0)] } ?? []
         let today = Town.day(now)
         switch tab {
         case .all:
             // A sport with nothing by day opens on its Events (the mock's Soccer); its News waits under News.
-            guard !games.isEmpty || !watching.isEmpty else { return events(joining) }
+            guard !games.isEmpty || !watching.isEmpty else { return eventRows(joining) }
             let yesterday = Town.day(Town.gregorian.date(byAdding: .day, value: -1, to: now) ?? now)
-            return (top.map { [.photo($0)] } ?? []) + days(top: top, now: now, order: order) { $0 == today }
-                + news(0) + days(scores.filter { $0.day == yesterday }, top: nil, now: now, small: true)
-                + days(top: top, now: now, order: order) { $0 > today } + news(1) + events(joining)
+            let todays = dayRows(top: top, now: now, order: order) { $0 == today }
+            let finals = dayRows(scores.filter { $0.day == yesterday }, top: nil, now: now, small: true)
+            let later = dayRows(top: top, now: now, order: order) { $0 > today }
+            return first + todays + newsRow(0) + finals + later + newsRow(1) + eventRows(joining)
         case .games:
-            return (top.map { [.photo($0)] } ?? []) + days(top: top, now: now, order: order) { _ in true }
+            return first + dayRows(top: top, now: now, order: order) { _ in true }
         case .scores:
-            return days(scores, top: nil, now: now, small: true)
+            return dayRows(scores, top: nil, now: now, small: true)
         case .news:
             return news.map(Row.news)
         case .events:
@@ -138,7 +140,7 @@ struct SportFeed: Equatable {
     }
 
     /// The games and Events to watch of the days `keep` picks, each day under its words, today's top game left out.
-    private func days(top: SportCard?, now: Date, order: ([FeedCardItem]) -> [FeedCardItem],
+    private func dayRows(top: SportCard?, now: Date, order: ([FeedCardItem]) -> [FeedCardItem],
                       keep: (String) -> Bool) -> [Row] {
         var cards = (games + watching).filter { keep($0.day) && $0.id != top?.id }
         // Stable: by day alone, so each day keeps the read's order, today's in `order`'s.
@@ -147,11 +149,11 @@ struct SportFeed: Equatable {
         cards = cards.enumerated().sorted { a, b in
             (a.element.day, ranked[a.element.id] ?? a.offset) < (b.element.day, ranked[b.element.id] ?? b.offset)
         }.map(\.element)
-        return days(cards, top: top, now: now, small: false)
+        return dayRows(cards, top: top, now: now, small: false)
     }
 
     /// Cards under their days' words, in the order given.
-    private func days(_ cards: [SportCard], top: SportCard?, now: Date, small: Bool) -> [Row] {
+    private func dayRows(_ cards: [SportCard], top: SportCard?, now: Date, small: Bool) -> [Row] {
         var rows: [Row] = [], last: String?
         for card in cards {
             if card.day != last, let words = Self.dayWords(card.day, now: now) { rows.append(.day(words.day, words.after)) }
@@ -161,9 +163,9 @@ struct SportFeed: Equatable {
         return rows
     }
 
-    private func news(_ at: Int) -> [Row] { news.indices.contains(at) ? [.news(news[at])] : [] }
+    private func newsRow(_ at: Int) -> [Row] { news.indices.contains(at) ? [.news(news[at])] : [] }
 
-    private func events(_ cards: [SportCard]) -> [Row] { cards.isEmpty ? [] : [.head("Events")] + cards.map(Row.event) }
+    private func eventRows(_ cards: [SportCard]) -> [Row] { cards.isEmpty ? [] : [.head("Events")] + cards.map(Row.event) }
 }
 
 /// What a sport's page reads: `sport_feed`, once on opening and on a pull. Every read goes through the injected client,
