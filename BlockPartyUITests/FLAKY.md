@@ -156,6 +156,10 @@ flake moves to Fixed, dated, and stays there.
   feat/pinch-edge just after merging 070f0204, at load 134: "after a pinch the feed didn't scroll" (the poster stayed
   at 137.7, the drag after the pinch never moved the feed) · passed alone twice straight after, at load 120 to 175 ·
   no fix yet: the 0.05 s press-then-drag can land as a tap on a busy Mac; drag again until the poster moves
+- 2026-12-31 · `town_feed.test.mjs` "the feed is read in under 10 yardsticks with 5,000 people" · red once on the Mac in a
+  full run on feat/school-visits, at load over 200 with six other test runs going: 10.80 yardsticks · the old and the new
+  `private.events_shown_to` read in turns in one process, 11 rounds: 7.29 and 5.31 yardsticks, the same rows in the same
+  order · no fix yet
 
 ## Fixed
 
