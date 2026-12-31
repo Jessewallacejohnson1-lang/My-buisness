@@ -18,7 +18,11 @@
 --                                   from 20261230215807_tied_events_fixed_order.sql
 --      private.activities_next_build   from 20261230192734_school_page_reads_kept_pairs.sql (Search's day and time under
 --                                   an activity; its copy is built again within 5 minutes)
---    Every start time on the live database is one start_minutes reads (2026-12-30).
+--    Every start time on the live database is one start_minutes reads (2026-12-30). It costs about 0.03 ms a time, so
+--    where a read sorted many, only the Events of the day or days in question have theirs read, or each different time
+--    once. The story Town of 4,000 Events, before and after (PGlite, M4 Air, 2026-12-30, in yardsticks):
+--      a school's page 0.15 and 0.18; an activity's games 0.29 and 0.31, its Events 0.04 and 0.07; a day's games 0.85
+--      and 0.85; the build of every activity's next Event, which no one waits on, 0.71 and 1.43.
 --
 -- Adds one function; the rest are new bodies made with `create or replace`, so their grants stay.
 -- Roll back: each body from the migration named beside it, then drop function private.my_activity_events().
@@ -192,14 +196,21 @@ AS $function$
     select a, a.id, a.sort
     from t join public.team_activities a on a.team_id = t.id),
   -- Each activity's kept Events from yesterday on (the events card's Yesterday, school-search 06).
-  hits as materialized (
+  found as materialized (
     select a.id as activity, a.sort, (a.a).name as activity_name, e.id, e.title, e.event_date, e.start_time,
            e.location, e.sport
     from acts a
     join private.activity_events k on k.activity_id = a.id
     join public.club_events e on e.id = k.event_id
     where e.status = 'approved' and e.cancelled_at is null
-      and e.event_date >= (now() at time zone 'America/Chicago')::date - 1)
+      and e.event_date >= (now() at time zone 'America/Chicago')::date - 1),
+  -- Each different start time read once, not once an Event (fast-reads 10): a school has hundreds of Events and a few
+  -- dozen times.
+  clock as materialized (
+    select x.start_time, private.start_minutes(x.start_time) as mins
+    from (select distinct f.start_time from found f) x),
+  hits as materialized (
+    select f.*, c.mins from found f left join clock c on c.start_time = f.start_time)
   select jsonb_build_object(
     'id', t.uuid, 'name', coalesce(t.school_name, t.name), 'short', t.short_name, 'logo', t.logo_url,
     'colors', t.colors,
@@ -212,11 +223,13 @@ AS $function$
                                   'other', coalesce(o.short_name, o.name,
                                                     e.team_ids[case when e.team_ids[1] = t.id then 2 else 1 end])) as g,
                e.title, e.id
-        from public.club_events e
+        -- Only the games of the days the first 5 fall on have their time read (fast-reads 10).
+        from (select c.* from public.club_events c
+              where t.id = any(c.team_ids) and c.status = 'approved' and c.cancelled_at is null
+                and not c.followers_only
+                and c.event_date >= (now() at time zone 'America/Chicago')::date
+              order by c.event_date fetch first 5 rows with ties) e
         left join public.teams o on o.id = e.team_ids[case when e.team_ids[1] = t.id then 2 else 1 end]
-        where t.id = any(e.team_ids) and e.status = 'approved' and e.cancelled_at is null
-          and not e.followers_only
-          and e.event_date >= (now() at time zone 'America/Chicago')::date
         order by e.event_date, private.start_minutes(e.start_time), e.title, e.id
         limit 5
       ) x), '[]'::jsonb),
@@ -230,7 +243,7 @@ AS $function$
                  where h.activity = a.id and h.event_date >= (now() at time zone 'America/Chicago')::date
                  -- Its next varsity game; a JV or lower one only when none is ahead (team-pages 05).
                  -- Two at one level, day and time: by title, then id (fast-reads 08).
-                 order by private.below_varsity(h.sport), h.event_date, private.start_minutes(h.start_time), h.title, h.id
+                 order by private.below_varsity(h.sport), h.event_date, h.mins, h.title, h.id
                  limit 1)) order by a.sort)
       from acts a), '[]'::jsonb),
     'events', coalesce((
@@ -239,7 +252,7 @@ AS $function$
                        -- Two at one day, time and place in the list: by title, then id. An Event of two
                        -- activities at one place there is named by the first by name, then id, as the school
                        -- feed names it (fast-reads 08).
-                       order by h.event_date, private.start_minutes(h.start_time), h.sort, h.title, h.id)
+                       order by h.event_date, h.mins, h.sort, h.title, h.id)
       from (select distinct on (id) * from hits order by id, sort, activity_name, activity) h), '[]'::jsonb))
   from t
 $function$;
@@ -448,21 +461,22 @@ set search_path = ''
 as $$
   with today as (select (now() at time zone 'America/Chicago')::date as d),
   games as (
-    select e.id, e.title, e.event_date, private.start_minutes(e.start_time) as mins,
-           e.event_date >= (select d from today) as coming
+    select e.id, e.title, e.event_date, e.start_time, e.event_date >= (select d from today) as coming
     from private.activity_events k
     join public.club_events e on e.id = k.event_id
     where k.activity_id = p_activity and e.status = 'approved' and e.cancelled_at is null
       and cardinality(e.team_ids) = 2 and e.sport is not null
   ),
-  -- Two at one day and time: by title, then id, here and in `ranked` (fast-reads 08).
+  -- The days the first 5 of each part fall on, whole: only these games have their time read (fast-reads 10).
   picked as (
-    (select id, title, 0 as part, event_date, mins from games where coming
-     order by event_date, mins, title, id limit 5)
-    union all
-    (select id, title, 1 as part, event_date, mins from games where not coming
-     order by event_date desc, mins desc, title, id limit 5)
+    select x.id, x.title, x.part, x.event_date, private.start_minutes(x.start_time) as mins
+    from ((select id, title, 0 as part, event_date, start_time from games where coming
+           order by event_date fetch first 5 rows with ties)
+          union all
+          (select id, title, 1 as part, event_date, start_time from games where not coming
+           order by event_date desc fetch first 5 rows with ties)) x
   ),
+  -- Two at one day and time: by title, then id (fast-reads 08).
   ranked as (
     select id, row_number() over (order by part,
              case when part = 0 then event_date end, case when part = 0 then mins end,
@@ -484,15 +498,16 @@ security definer
 set search_path = ''
 as $$
   -- Two at one day and time: by title, then id, in the 20 kept and in their order (fast-reads 08).
-  select coalesce(jsonb_agg(x order by x ->> 'date', private.start_minutes(x ->> 'time'), x ->> 'title', (x ->> 'id')::uuid), '[]'::jsonb)
+  select coalesce(jsonb_agg(y.x order by y.event_date, y.mins, y.title, y.id), '[]'::jsonb)
   from (
     select jsonb_build_object('id', e.id, 'title', e.title, 'date', e.event_date, 'time', e.start_time,
-                              'location', e.location) as x
+                              'location', e.location) as x,
+           e.event_date, private.start_minutes(e.start_time) as mins, e.title, e.id
     from private.activity_events k
     join public.club_events e on e.id = k.event_id
     where k.activity_id = p_activity and e.status = 'approved' and e.cancelled_at is null
       and e.event_date >= (now() at time zone 'America/Chicago')::date
-    order by e.event_date, private.start_minutes(e.start_time), e.title, e.id
+    order by e.event_date, mins, e.title, e.id
     limit 20
   ) y
 $$;
@@ -509,13 +524,17 @@ AS $function$
   from public.team_activities a
   join public.teams t on t.id = a.team_id and t.local
   cross join lateral (
-    select e.event_date, e.start_time
-    from private.activity_events k
-    join public.club_events e on e.id = k.event_id
-    where k.activity_id = a.id
-      and e.status = 'approved' and e.cancelled_at is null
-      and e.event_date >= (now() at time zone 'America/Chicago')::date
-    order by private.below_varsity(e.sport), e.event_date, private.start_minutes(e.start_time)
+    -- Only the Events of that first day have their time read (fast-reads 10): this build reads every activity's.
+    select d.event_date, d.start_time
+    from (select e.event_date, e.start_time
+          from private.activity_events k
+          join public.club_events e on e.id = k.event_id
+          where k.activity_id = a.id
+            and e.status = 'approved' and e.cancelled_at is null
+            and e.event_date >= (now() at time zone 'America/Chicago')::date
+          order by private.below_varsity(e.sport), e.event_date
+          fetch first 1 row with ties) d
+    order by private.start_minutes(d.start_time)
     limit 1) n
   where a.team_id = any(p_teams)
 $function$;
