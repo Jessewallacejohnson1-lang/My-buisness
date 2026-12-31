@@ -160,6 +160,10 @@ flake moves to Fixed, dated, and stays there.
   full run on feat/school-visits, at load over 200 with six other test runs going: 10.80 yardsticks · the old and the new
   `private.events_shown_to` read in turns in one process, 11 rounds: 7.29 and 5.31 yardsticks, the same rows in the same
   order · no fix yet
+- 2026-12-31 · `activity_games_day_games_many.test.mjs` "a day's games for a reader who stars 25 school activities are read
+  in under 2 yardsticks" · red once on the Mac in a full run on feat/school-visits, at load about 90: 2.01 yardsticks (0.93 in
+  the full run before) · the old and the new `private.events_shown_to` in turns, 21 rounds: 1.01 and 0.91, the same games in
+  the same order; passed alone straight after (1.09) · no fix yet
 
 ## Fixed
 
