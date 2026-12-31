@@ -31,6 +31,7 @@ final class NewsCardGrowsUITests: XCTestCase {
         let middle = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
         middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 350)))
         XCTAssertTrue(read.waitForNonExistence(timeout: 5), "a drag down didn't close the page")
+        // The samples have two friend requests waiting: the tab stays on Community all the same.
         XCTAssertNotNil(story.onScreen(in: app), "the page didn't close back onto its card")
     }
 }
