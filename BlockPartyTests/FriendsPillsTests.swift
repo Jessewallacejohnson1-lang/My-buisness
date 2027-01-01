@@ -120,16 +120,19 @@ final class FriendsPillsTests: XCTestCase {
     /// Going chats lead with the Event's picture whoever is Going (Jesse, 2027-01-01, event-photos 43); Chats, and an
     /// Event with no picture, keep the heap of faces.
     func testAGoingChatsPictureComesBeforeItsFaces() {
-        var card = DailyEvent.suggestionSamples(on: Date())[1].item
-        card.image = .eventPhoto(URL(string: "https://x/a.jpg")!)
-        card.friendsGoing = [FeedFriend(name: "Sam", photo: URL(string: "https://x/sam.jpg"))]
-        XCTAssertTrue(FriendsChatWords.pictureLeads(card, going: true))
-        XCTAssertFalse(FriendsChatWords.pictureLeads(card, going: false), "Chats: the faces")
-        card.image = .fallback
-        XCTAssertFalse(FriendsChatWords.pictureLeads(card, going: true), "no picture: the faces")
-        card.friendsGoing = []
-        card.goingAvatars = []
-        XCTAssertTrue(FriendsChatWords.pictureLeads(card, going: true), "no picture, no faces: its stand-in")
+        func card(photo: String?, friends: [FeedFriend]) -> FeedCardItem {
+            var card = FeedCardItem(UpcomingEvent(id: "g1", title: "Trivia", eventDate: "2033-12-06", startTime: "7:00 PM",
+                                                  location: "Minnesota St", goingCount: 1, createdAt: "2033-11-01T12:00:00Z",
+                                                  imageUrl: photo, rsvpd: true))
+            card.friendsGoing = friends
+            return card
+        }
+        let sam = FeedFriend(name: "Sam", photo: URL(string: "https://x/sam.jpg"))
+        let pictured = card(photo: "https://x/a.jpg", friends: [sam])
+        XCTAssertTrue(FriendsChatWords.pictureLeads(pictured, going: true))
+        XCTAssertFalse(FriendsChatWords.pictureLeads(pictured, going: false), "Chats: the faces")
+        XCTAssertFalse(FriendsChatWords.pictureLeads(card(photo: nil, friends: [sam]), going: true), "no picture: the faces")
+        XCTAssertTrue(FriendsChatWords.pictureLeads(card(photo: nil, friends: []), going: true), "no picture, no faces: its stand-in")
     }
 
     func testGoingChatsHasNoTabUntilYouAreGoing() {
