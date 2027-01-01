@@ -303,6 +303,7 @@ def words(text, stop=STOP):
     text = (text or "").lower().replace("'", "").replace("’", "")
     text = re.sub(r"(?<=[a-z])-(?=[a-z])", "", text)  # "Boo-tique" is "Bootique", "pre-orders" "preorders"
     text = re.sub(r"\binfo\b", "information", text)  # the district's Facebook and its schools' calendars (watch-every-place 70)
+    text = re.sub(r"\bmiddle level\b", "middle school", text)  # Kennedy's calendar says both of one night (ledger row 985)
     return {w for w in re.findall(r"[a-z0-9]+", text)
             if len(w) > 1 and w not in stop and not re.fullmatch(r"5\d{4}", w)}
 
@@ -4836,6 +4837,16 @@ def t_one_host_listed_twice():
         assert len(run([one, other])["events"]) == 2, other["title"]
     hidden = dict(followers_only=True, activity_team="sartell", activity_name="Wrestling")
     assert len(run([dict(one, **hidden), dict(two, **hidden)])["events"]) == 2, "a school's meets look alike and aren't"
+    # Kennedy's calendar listed its Jan 27 night twice, 4 to 5:30 PM, as "Middle School Information Night" and "Kennedy
+    # Middle Level Information Night", and both showed (BP app Town data loop, ledger row 985): the middle level is the
+    # middle school. Another school's night at that hour stays its own.
+    night = dict(place="Kennedy Community School", source_name="Kennedy Community School", interest=None, size="everyday",
+                 area="announced", start="2027-01-27T16:00:00-06:00", end="2027-01-27T17:30:00-06:00",
+                 source_url="https://kennedy.isd742.org/calendar?cal_date=2027-01-01")
+    mid, level = (item(title=t, source_uid=f"{n}_2027-01-27T22:00:00Z_2027-01-27T23:30:00Z", **night) for n, t in (
+        (1005319, "Kennedy Middle Level Information Night"), (1035315, "Middle School Information Night")))
+    assert len(run([mid, level])["events"]) == 1, "the middle level is the middle school"
+    assert len(run([mid, dict(level, title="Elementary Information Night")])["events"]) == 2, "another school's night"
 
 
 def t_one_meet_under_three_bound_ids():
