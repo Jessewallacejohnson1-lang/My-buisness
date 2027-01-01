@@ -84,6 +84,8 @@ struct FriendsHomePage: View {
     @State private var turned = false
     /// A link asked for this visit's tab (`askFriendsTab`): it opens there, whatever waits on Friends.
     @State private var asked = false
+    /// The visit `turned` was decided for is still on, a page pushed over it or not.
+    @State private var visiting = false
     /// This page is the one on screen: its tab is, and no pushed page covers it (`onScreen`).
     @State private var onScreen = false
     @Environment(\.tabOnScreen) private var tabOnScreen
@@ -248,6 +250,10 @@ struct FriendsHomePage: View {
         // with it, `refreshDot`), unless a link asked for a tab. Decided here once, so no page moves by itself after;
         // undone on the way back in, not while the page slides away (break-it 19).
         .onChange(of: tabOnScreen, initial: true) { _, shown in
+            // A page closing over the tab runs this again (`initial`): the same visit, which stays on the tab it was
+            // left on, so a News card's page shrinks back into its card (BP app news 07).
+            guard shown != visiting else { return }
+            visiting = shown
             if shown { turned = !asked && book.waiting } else { asked = false }
         }
         // Read on every visit; once the Friends page has drawn them, the dot clears and accepted lines count as seen.
