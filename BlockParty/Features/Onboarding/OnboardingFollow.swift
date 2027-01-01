@@ -288,10 +288,10 @@ enum FollowSuggestions {
     /// the first circles' mix is made of those. A whole's parts stand right after it once it is followed, and are in
     /// no grid before.
     static func grid(_ all: [FollowSuggestion], picked: [String], under18: Bool = false,
-                     follows: Set<FollowTarget> = []) -> [FollowSuggestion] {
-        let byWhole = Dictionary(grouping: ordered(all.filter { !$0.takenOut }, picked: picked, under18: under18), by: \.partOf)
-        return (byWhole[.none] ?? []).flatMap { whole -> [FollowSuggestion] in
-            follows.contains(whole.target) ? [whole] + (byWhole[whole.target] ?? []) : [whole]
+                     follows: Set<FollowTarget>? = nil) -> [FollowSuggestion] {  // nil: a Set default is built off the main actor
+        let shown = ordered(all.filter { !$0.takenOut }, picked: picked, under18: under18)
+        return shown.filter { $0.partOf == nil }.flatMap { whole -> [FollowSuggestion] in
+            follows?.contains(whole.target) == true ? [whole] + shown.filter { $0.partOf == whole.target } : [whole]
         }
     }
 
