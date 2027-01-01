@@ -8,6 +8,11 @@
 //  each shown only with something in it (All and Teams always). Every card is the Town feed's own.
 //  Mock: `references/sport-games/mock.html` (https://claude.ai/artifact/HSXdBV6nZ1FTFUFteBjTQ8).
 //
+//  Each coming varsity game's card also holds that day's JV, B-squad and C-squad games of the same two teams (BP app
+//  school-search 17; Jesse, 2027-01-01: "make sure under sports it pulls jv and such under vrsitys card"): one line that
+//  opens them in place, as a repeat's "+24 more dates" does (`SportLevels`).
+//  Mock, A: `references/jv-under-varsity/mock.html` (https://claude.ai/artifact/6eh8gPxpvBGSuxUjDVTQnT).
+//
 
 import SwiftUI
 
@@ -19,16 +24,33 @@ struct SportCard: Equatable, Identifiable {
     let photo: FeedCardItem
     var level = 1
     var watch = false
+    /// A coming varsity game's lower games that day, JV first.
+    var levels: [SportLevel] = []
 
     var id: String { item.id }
     var day: String { item.eventDate ?? "" }
     var isGame: Bool { item.game != nil }
 
-    init(_ event: UpcomingEvent, level: Int = 1, watch: Bool = false) {
+    init(_ event: UpcomingEvent, level: Int = 1, watch: Bool = false, levels: [SportLevel] = []) {
         item = FeedCardItem(event)
         photo = item.onPhoto(event)
         self.level = level
         self.watch = watch
+        self.levels = levels
+    }
+}
+
+/// A game below varsity, under its varsity game's card: "JV", and the game its tap opens.
+struct SportLevel: Equatable, Identifiable {
+    let name: String
+    let item: FeedCardItem
+
+    var id: String { item.id }
+
+    /// The line on the card: "JV, C-squad", and their time when they all start together.
+    static func line(_ levels: [SportLevel]) -> (names: String, time: String?) {
+        let times = Set(levels.map { $0.item.startTime ?? "" })
+        return (levels.map(\.name).joined(separator: ", "), times.count == 1 ? times.first.flatMap { $0.isEmpty ? nil : $0 } : nil)
     }
 }
 
@@ -214,6 +236,10 @@ nonisolated enum SportFeedMetric {
     static let dayBottom: CGFloat = 4
     /// The feed's top under the tabs.
     static let feedTop: CGFloat = 6
+    /// The line of lower games: 28 and 6 under it on a small card, 40 under the photo card (school-search 17's mock).
+    static let levels: CGFloat = 28
+    static let levelsBottom: CGFloat = 6
+    static let levelsUnderPhoto: CGFloat = 40
     /// The tab swap: the old cards fade out over 0.14 s, the new fade in over the same.
     static let swapOut: Double = 0.14
 }
@@ -263,6 +289,8 @@ struct SportFeedRows: View {
     let rows: [SportFeed.Row]
     let now: Date
     @Environment(LiveGames.self) private var live: LiveGames?
+    /// The games whose lower games are open, by id: here, so a card scrolled away and back stays as it was left.
+    @State private var opened: Set<String> = []
 
     var body: some View {
         ForEach(rows) { row in
@@ -275,10 +303,21 @@ struct SportFeedRows: View {
                 FeedEventCard(item: newest(card.photo), onShare: { share(card) }, inset: TownFeedMetric.cardInset)
                     .environment(\.gameUnderDay, underDay.contains(card.id))
                     .padding(.top, TownFeedMetric.cardGap)
+                if !card.levels.isEmpty {
+                    SportLevels(levels: card.levels, open: open(card), height: SportFeedMetric.levelsUnderPhoto)
+                        .padding(.horizontal, SmallCardMetric.side)
+                }
             case .small(let card):
                 if let game = newest(card.item).game {
                     SmallGameCard(item: newest(card.item), game: game, onShare: { share(card) }, timeOnly: true,
-                                  anyDay: true)
+                                  anyDay: true, carriesMore: !card.levels.isEmpty)
+                }
+                if !card.levels.isEmpty {
+                    SportLevels(levels: card.levels, open: open(card), height: SportFeedMetric.levels,
+                                bottom: SportFeedMetric.levelsBottom)
+                        // Under the card's words, past its picture.
+                        .padding(.leading, SmallCardMetric.side + SmallGameMetric.picture + SmallCardMetric.gap)
+                        .padding(.trailing, SmallCardMetric.side)
                 }
             case .event(let card):
                 if card.item.ownPicture {
@@ -314,7 +353,83 @@ struct SportFeedRows: View {
         return item
     }
 
+    private func open(_ card: SportCard) -> Binding<Bool> {
+        Binding { opened.contains(card.id) } set: { if $0 { opened.insert(card.id) } else { opened.remove(card.id) } }
+    }
+
     private func share(_ card: SportCard) { ShareCenter.shared.present(.event(newest(card.item))) }
+}
+
+/// A varsity game's lower games, at its card's foot: one ink line, "JV, C-squad · 5:45 PM", whose tap opens a row for
+/// each in place and folds them again, as a repeat's "+24 more dates" does (`PlaceEventList`). One alone is the line, and
+/// its tap opens the game.
+struct SportLevels: View {
+    let levels: [SportLevel]
+    @Binding var open: Bool
+    /// The line's own height; its tap is 44 pt tall all the same.
+    let height: CGFloat
+    /// Under the line, and under the rows once they're open, to the divider.
+    var bottom: CGFloat = 0
+    @Environment(Opener.self) private var opener: Opener?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let folds = levels.count > 1
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                guard folds else { return show(levels[0]) }
+                Haptics.selection()
+                withAnimation(reduceMotion ? nil : Motion.bentoExpand) { open.toggle() }
+            } label: {
+                line(folds: folds)
+            }
+            .buttonStyle(.press(.dim))
+            .accessibilityLabel(levels.map(spoken).joined(separator: ", "))
+            .accessibilityHint(folds ? (open ? "Hides each game" : "Shows each game") : "")
+            .padding(.bottom, bottom)
+            if folds && open {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(levels) { level in
+                        Button { show(level) } label: { FoldedRow(words: level.name, after: level.item.startTime) }
+                            .buttonStyle(.press(.softRow()))
+                            .accessibilityLabel(spoken(level))
+                    }
+                }
+                // Fades in place as the list grows under it, as a repeat's dates do.
+                .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) { Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider) }
+    }
+
+    private func line(folds: Bool) -> some View {
+        let words = SportLevel.line(levels)
+        return HStack(spacing: PlaceEventsMetric.lineGap) {
+            // On a narrow phone the names alone; a level's own row has its time.
+            ViewThatFits(in: .horizontal) {
+                ForEach([words.time.map { "\(words.names) · \($0)" }, words.names].compactMap { $0 }, id: \.self) {
+                    Text($0).lineLimit(1)
+                }
+            }
+            .font(.sansSemibold(15))
+            .foregroundStyle(Hue.ink)
+            if folds {
+                Image(systemName: "chevron.down")
+                    .font(.sansSemibold(12))
+                    .foregroundStyle(Hue.weekday)
+                    .rotationEffect(.degrees(open ? 180 : 0))
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+        .contentShape(TapArea())
+    }
+
+    private func show(_ level: SportLevel) { opener?.open(.event(level.item)) }
+
+    private func spoken(_ level: SportLevel) -> String {
+        [level.name, level.item.startTime].compactMap { $0 }.joined(separator: ", ")
+    }
 }
 
 /// A day's words, the day in ink and the slash and what follows in the weekday's grey ("Today / Wednesday"), or a

@@ -126,6 +126,27 @@ enum PlaceEvents {
     }
 }
 
+/// One row a card's fold opens, with a chevron: a repeat's later date ("Nov 28 / Saturday"), a varsity game's lower game
+/// ("JV / 5:45 PM", `SportLevels`).
+struct FoldedRow: View {
+    let words: String
+    var after: String?
+
+    var body: some View {
+        HStack(spacing: PlaceEventsMetric.lineGap) {
+            Text("\(Text(words).foregroundStyle(Hue.ink))\(Text(after.map { " / " + $0 } ?? "").foregroundStyle(Hue.weekday))")
+                .font(.sans(15))
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.sansSemibold(12))
+                .foregroundStyle(Hue.weekday)
+        }
+        .frame(minHeight: PageMetric.tapMin)
+        .contentShape(Rectangle())
+    }
+}
+
 /// Where "+24 more dates" sits in its card, so its own button can be laid over that spot.
 struct MoreSpot: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
@@ -621,17 +642,7 @@ struct PlaceEventList: View {
     private func date(of event: DailyEvent, now: Date) -> some View {
         let title = PlaceEvents.title(PlaceEvents.calendar.startOfDay(for: event.starts), now: now)
         return opener(event.item, press: .softRow()) {
-            HStack(spacing: Size.lineGap) {
-                Text("\(Text(title.day).foregroundStyle(Hue.ink))\(Text(" / " + title.weekday).foregroundStyle(Hue.weekday))")
-                    .font(.sans(15))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.sansSemibold(12))
-                    .foregroundStyle(Hue.weekday)
-            }
-            .frame(minHeight: PageMetric.tapMin)
-            .contentShape(Rectangle())
+            FoldedRow(words: title.day, after: title.weekday)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(event.item.title), \(title.day), \(title.weekday), \(event.startSpoken(now: now))")

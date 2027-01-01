@@ -37,7 +37,21 @@ await game('Tech at Sartell, away', ['tech', 'sartell'], { days: 2, more: 'follo
 await game('Apollo vs Sartell in 13', ['apollo', 'sartell'], { days: 13 });
 await game('Apollo vs Sartell in 14', ['apollo', 'sartell'], { days: 14 });
 await game('Apollo vs Tech · JV', ['apollo', 'tech'], { more: 'followers_only = true' });
-await event('Apollo vs Tech C', { sport: 'Boys Basketball · C-squad', teams: ['apollo', 'tech'] });
+// Below varsity: today's, sent in no order, one with its teams turned round; then those that must stay out.
+const below = (title, level, o = {}) => event(title, { sport: `Boys Basketball · ${level}`, teams: ['apollo', 'tech'],
+                                                       more: 'followers_only = true', ...o });
+await below('AT C2', 'C2-squad', { start: '4 PM' });
+await below('AT C', 'C-squad', { start: '4 PM' });
+await below('AT JV', 'JV', { teams: ['tech', 'apollo'], start: '5:45 PM' });
+const atB = await below('AT B', 'B-squad', { start: '5:45 PM' });
+await below('AT 9th', '9th');
+await below('AT JV tomorrow', 'JV', { days: 1 });
+await below('AT JV called off', 'JV', { more: 'cancelled_at = now()' });
+await below('AT JV yesterday', 'JV', { days: -1, more: `final_score = '{50,48}'` });
+await event('AT girls JV', { sport: 'Girls Basketball · JV', teams: ['apollo', 'tech'] });
+await below('ST JV', 'JV', { teams: ['sartell', 'sju'] });
+await game('Doubleheader, second', ['apollo', 'sartell'], { days: 13, start: '8:30 PM' });
+await below('AS JV in 13', 'JV', { teams: ['apollo', 'sartell'], days: 13 });
 await game('North vs South · MS', ['apollo', 'tech'], { level: 'middle_school' });
 await game('Called off', ['apollo', 'tech'], { more: 'cancelled_at = now()' });
 await game('Friends only', ['apollo', 'tech'], { more: 'friends_only = true' });
@@ -71,9 +85,37 @@ await db.query(`insert into public.town_follows (follower_id, target_type, targe
 test('coming games: by day, college before high school, then start time; an away game too; no JV, C-squad, middle school, called off, friends-only, other sport or day 14', async () => {
   const f = await feed(null);
   assert.deepEqual(titles(f.games), ['SJU vs St. Olaf', 'Apollo vs Tech', 'Sartell vs Tech', 'Tech at Sartell, away',
-                                     'Apollo vs Sartell in 13']);
-  assert.deepEqual(f.games.map((r) => r.level), [1, 2, 2, 2, 2]);
+                                     'Apollo vs Sartell in 13', 'Doubleheader, second']);
+  assert.deepEqual(f.games.map((r) => r.level), [1, 2, 2, 2, 2, 2]);
   assert.equal(f.games[0].card.game.teams.length, 2, 'each card carries its game');
+});
+
+const levels = (f, title) => f.games.find((r) => r.card.title === title).levels.map((l) => [l.level, l.card.title]);
+
+test("a varsity game carries that day's lower games of its two teams and sport, JV first; read by anyone, though Town keeps them for followers", async () => {
+  const f = await feed(null);
+  assert.deepEqual(levels(f, 'Apollo vs Tech'), [['JV', 'AT JV'], ['B-squad', 'AT B'], ['C-squad', 'AT C'], ['C2-squad', 'AT C2']]);
+  assert.deepEqual(levels(f, 'Sartell vs Tech'), [], 'another pair has none');
+  assert.equal(f.games.find((r) => r.card.title === 'Apollo vs Tech').levels[0].card.game.teams.length, 2, 'each opens as its own game');
+});
+
+test('a lower game with no varsity game that day, 9th grade, a called-off one and a past one show nowhere, and Scores stay varsity', async () => {
+  const all = JSON.stringify(await feed(null));
+  for (const out of ['AT 9th', 'AT JV tomorrow', 'AT JV called off', 'AT JV yesterday', 'AT girls JV', 'ST JV']) {
+    assert.ok(!all.includes(out), out);
+  }
+});
+
+test('two games of one pair on a day carry the lower games once, on the first', async () => {
+  const f = await feed(null);
+  assert.deepEqual(levels(f, 'Apollo vs Sartell in 13'), [['JV', 'AS JV in 13']]);
+  assert.deepEqual(levels(f, 'Doubleheader, second'), []);
+});
+
+test('a lower game a neighbour hid is gone for them alone', async () => {
+  await as(FAN, 'select public.set_not_interested($1)', [atB]);
+  assert.deepEqual(levels(await feed(FAN), 'Apollo vs Tech').map((l) => l[0]), ['JV', 'C-squad', 'C2-squad']);
+  assert.equal(levels(await feed(null), 'Apollo vs Tech').length, 4);
 });
 
 test("a followed team's game comes first inside its level", async () => {

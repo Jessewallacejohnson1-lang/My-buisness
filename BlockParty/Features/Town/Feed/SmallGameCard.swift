@@ -64,6 +64,9 @@ struct SmallGameCard: View {
     var timeOnly = false
     /// With `timeOnly`, under any dated day line too (a sport's feed, BP app school-search 15), as `SmallEventCard`'s.
     var anyDay = false
+    /// Something of the card's own sits under its words (a varsity game's lower games, `SportLevels`): that keeps the
+    /// room and the divider at the foot.
+    var carriesMore = false
 
     @Environment(RealLifeActions.self) private var actions
     /// Opens its Event page on the shell's stack.
@@ -103,7 +106,7 @@ struct SmallGameCard: View {
     private func row(at date: Date) -> some View {
         let score = game.final ?? game.live?.score
         // Room for the hanging tag over the next row, the divider under it too.
-        let bottom = SmallGameMetric.bottom + (going ? SmallCardMetric.tagDrop : 0)
+        let bottom = carriesMore ? 0 : SmallGameMetric.bottom + (going ? SmallCardMetric.tagDrop : 0)
         return HStack(alignment: .top, spacing: SmallCardMetric.gap) {
             SmallGamePicture(game: game)
                 .cardZoomSource(zoomKey, corner: SmallGameMetric.corner)
@@ -141,7 +144,7 @@ struct SmallGameCard: View {
             .padding(.bottom, bottom)
             // The mock's divider stops with the score, 20 pt short of the screen's edge.
             .overlay(alignment: .bottom) {
-                Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider)
+                if !carriesMore { Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider) }
             }
             .padding(.trailing, SmallCardMetric.side)
         }
