@@ -431,7 +431,7 @@ def download(groups, folder, grab=None, n=0, most=None):
     ones. Returns the failures as lines."""
     import place_photos
     from PIL import Image
-    grab = grab or (lambda c, dest: social.fetch_picture(c["url"], dest) if POST.search(c["page"])
+    grab = grab or (lambda c, dest: social.fetch_picture(c["url"], dest, place_photos.LONG_SIDE) if POST.search(c["page"])
                     else place_photos.download(c["url"], dest))
     folder.mkdir(parents=True, exist_ok=True)
     failed = []
@@ -1854,6 +1854,11 @@ def selftest():
                             for n in ("bus", "icon")]
         check(not download(knsi, out / "story", ngrab) and [c["url"].rsplit("/", 1)[1] for c in knsi[0]["cands"]] == ["bus.jpg"],
               f"a Newsroom story keeps its own page's picture down to {STORY_MIN_WIDTH} px wide (KNSI's are 630)")
+        Image.effect_noise((1080, 1920), 60).convert("RGB").save(out / "tall.png")
+        tall = [{"title": "A reel's cover", "news": True, "cands": [
+            {"url": (out / "tall.png").as_uri(), "page": "https://www.instagram.com/reel/DhB1/"}]}]
+        check(not download(tall, out / "photos", n=700) and [(c["w"], c["h"]) for c in tall[0]["cands"]] == [(1080, 1920)],
+              "a post's tall picture keeps its full 1080 px width (882 at the reading model's size, BP app event-photos 42)")
         sheets(ng, out / "photos")
         said = json.loads((out / "photos" / "batch-1.txt").read_text().splitlines()[2])
         check(said["event"] == "n1" and said["news"] is True and said["host"] == "JoeTown" and "date" not in said,

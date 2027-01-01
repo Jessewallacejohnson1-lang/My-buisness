@@ -347,7 +347,8 @@ final class SearchModel {
     private(set) var pages: [SearchItem] = []
     private var pagesLoaded = false
     private var pagesTried = false
-    private var calendarTried = false
+    /// A read of the Event calendar has ended, with the Events or without: never one another read replaced midway.
+    private(set) var calendarTried = false
     /// What the tab was showing, kept across tab switches as Instagram keeps it.
     var chip = SearchChip.all
     var words = ""
@@ -429,7 +430,7 @@ final class SearchModel {
             if needPages, case let (town?, city?) = await (readTown, readCity) { show(town: town, city: city) }
             pagesTried = true
             await readCalendar
-            calendarTried = true
+            if calendar.events != nil || calendar.failed { calendarTried = true }
             // Last, so nothing above waits for it.
             if let newNext = await readNext { show(next: newNext) }
             if done { return }
