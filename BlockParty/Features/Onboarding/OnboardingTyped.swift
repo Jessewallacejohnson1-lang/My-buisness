@@ -457,7 +457,15 @@ struct OnboardingTypedWelcome: View {
     var body: some View {
         ZStack {
             if TypedScript.atOnce(reduceMotion: reduceMotion, voiceOver: voiceOver) {
-                page(Self.whole, short: true, typed: $typed)
+                // Too tall for an iPhone SE: there it scrolls, and its end comes up a line clear of Next. A phone it
+                // fits never moves.
+                ScrollView {
+                    page(Self.whole, short: true, typed: $typed)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .contentMargins(.bottom, TypedMetric.pillLift + OnboardingNextBar.height + TypedMetric.line,
+                                for: .scrollContent)
+                .ignoresSafeArea(.container, edges: .top)
             } else {
                 switch stage {
                 case .story:
