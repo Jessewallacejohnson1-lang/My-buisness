@@ -197,6 +197,11 @@ enum PlaceEventsMetric {
     static let tagHeight: CGFloat = 20
     static let lineTop: CGFloat = 6
     static let lineGap: CGFloat = 6
+    /// The place's pin on the Events page: its stroke, its room over and under so it stands as tall as the clock's face,
+    /// and its width to its height (the small card's 11 by 13.5).
+    static let pinLine: CGFloat = 1.2
+    static let pinInset: CGFloat = 1.5
+    static let pinShape: CGFloat = 11 / 13.5
     static let seeAll: CGFloat = 44
     /// "+24 more dates" under the time (`.mo`).
     static let moreTop: CGFloat = 3
@@ -432,7 +437,8 @@ struct SeeAllButton: View {
 }
 
 /// Each day's title and its Events, the next ten and then "See all" (profile-left 05): a place's page under
-/// "Events". With `big`, Search's Events page (backlog 168): every row, those as big cards first in their day.
+/// "Events". With `big`, Search's Events page (backlog 168): every row, those as big cards first in their day,
+/// the small ones with their place (backlog 170).
 struct PlaceEventList: View {
     let rows: [PlaceEventRow]
     let now: Date
@@ -539,6 +545,7 @@ struct PlaceEventList: View {
                     }
                 }
                 line("clock", time.text)
+                if big != nil, let place = EventsPage.place(event.item) { placeLine(place) }
                 if let more {
                     // Holds the button's room; the button itself is laid over it, outside the row's.
                     moreText(more)
@@ -635,6 +642,29 @@ struct PlaceEventList: View {
         NavigationLink(value: item) { label() }
             .buttonStyle(.press(press))
             .simultaneousGesture(TapGesture().onEnded { onOpen(item.id) })
+    }
+
+    /// Where, under the time, in the Town feed's small card's pin and words. Too long for one line, it shows whole on the
+    /// lines it takes (taste/town.md, 2026-12-29), its town with it: the town is what tells the Events apart.
+    private func placeLine(_ place: String) -> some View {
+        HStack(alignment: .firstLineMiddle, spacing: Size.lineGap) {
+            // In the clock's own box, so both lines' words start together at every text size.
+            Image(systemName: "clock")
+                .font(.sans(13))
+                .hidden()
+                .overlay {
+                    PinGlyph()
+                        .stroke(Hue.weekday, lineWidth: Size.pinLine)
+                        .aspectRatio(Size.pinShape, contentMode: .fit)
+                        .padding(.vertical, Size.pinInset)
+                }
+            Text(place)
+                .font(.sans(15))
+                .foregroundStyle(Hue.inkSecondary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, Size.lineTop)
     }
 
     private func line(_ glyph: String, _ text: String) -> some View {

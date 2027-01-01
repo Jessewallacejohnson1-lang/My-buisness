@@ -937,6 +937,7 @@ venue_at:
   "John Clark Elementary": [45.46954, -94.34333]
   "River Lakes Civic Arena": [45.44993, -94.52822]
   "river lakes": [45.44993, -94.52822]
+  "Koronis Civic Arena": [45.36528, -94.71031]
 at: [45.46426, -94.4285]
 ```
 Notes: Cold Spring, 8.7 miles from St. Joseph. "ROCORI" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan"). 2026-10-29: its hockey plays as the River Lakes co-op, at home in Richmond and at Koronis Civic Arena in Paynesville (Jesse); those rinks are its `venues` (BP app event-photos 10). 2026-12-23 (BP app news 04): Instagram @rocoridistrict is the district's own, not this place's, and is filed under `rocori-school-district` in the social watch's list; its posts wear that name. @rocorihighschoolmusical stays here.
@@ -967,6 +968,7 @@ sources:
 at: [45.60967, -94.12642]
 venue_at:
   "sauk rapids-rice high school": [45.60967, -94.12642]
+  "Sauk Rapids-Rice Middle School": [45.59261, -94.15154]
 ```
 Notes: Sauk Rapids, 9.8 miles from St. Joseph. "Sauk Rapids-Rice" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan"). 2026-12-23 (BP app news 04): Instagram @srrschoolsisd47 is the district's own, not this place's, and is filed under `sauk-rapids-rice-schools` in the social watch's list; its posts wear that name.
 
@@ -6848,21 +6850,26 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## Minnesota Public Radio
 ```yaml
 id: minnesota-public-radio
-status: proposed
-tier: listed
+aka: ["MPR", "MPR News"]
+status: active
+tier: watched
+category: radio
 newsroom: yes
+outlet: yes
+names_area: yes
+shows: https://www.mprnews.org/api/sitemap/year/{year}/1
 place_type: "Business"
 address: "31802 County Road 159, Collegeville, MN 56321"
 phone: "(320) 363-7702"
 at: [45.579313, -94.394573]  # the Census geocoder's point for the address, 40 m from Wimmer Hall, where its studio is (Jesse's yes 2026-12-30, BP app area-news 13)
 added_by: agent:town-verify
 sources:
-  - url: TODO
-    kind: website
-    method: submission
-    trust: official
+  - url: https://www.mprnews.org/feed/homepage
+    kind: rss
+    method: fetch
+    trust: squishy
 ```
-Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now.. Unreviewed — tier `listed`, so it publishes nothing until promoted. 2026-12-30 (BP app area-news 13; Jesse: "yes to all"): a Place in the app at its St. John's studio, so its News show its logo and its name opens its page. About and links: two separate readers found them on mpr.org.
+Notes: Proposed on 2026-10-05 from lakesnwoods.com. Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now. 2026-12-30 (BP app area-news 13; Jesse: "yes to all"): a Place in the app at its St. John's studio, so its News show its logo and its name opens its page. About and links: two separate readers found them on mpr.org. 2026-12-30 (BP app area-news 14; Jesse: "yes that should be automated", "yes to both ship on its own"): read every morning by the judge's outlet rules, as KNSI. Its homepage feed (about 30 stories, a day and a half, the whole state, each with its full text) is the only one it has: `mprnews.org/st-cloud` is dead and its feed empty. `names_area: yes`: only the stories naming the town, CSB, SJU, the Monastery, Stearns or Benton County or an area town reach the judge (Dec 2026: about 2 or 3 of its 600 stories a month are ours). Its radio shows (`/episode/` links, about 5 a day) aren't in the feed, so `shows` reads them from its site map (BP app area-news 15; Jesse, 2026-12-31: "yes to both"); its robots.txt allows both. Its Facebook stays as it is.
 
 ## MinnWebb
 ```yaml

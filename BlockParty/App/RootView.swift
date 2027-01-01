@@ -69,8 +69,8 @@ struct RootView: View {
     /// and handed to the shell's `AppSession`; every screen finds it in the environment.
     @State private var profile = ProfileModel()
 
-    /// The neighbour's System / Light / Dark choice (its switch went with the town
-    /// menu on 2026-10-25; a saved choice still applies). Held
+    /// The neighbour's System / Light / Dark choice, from Settings' Appearance page
+    /// (BP app settings-appearance 02; the town menu's until 2026-10-25). Held
     /// here because THIS is the root of the presentation `.preferredColorScheme`
     /// acts on — the request has to be made once, at the top, or a sheet and the
     /// screen behind it can disagree about what appearance they are in.
@@ -120,8 +120,8 @@ struct RootView: View {
             }
         }
         #if DEBUG
-        // `-appearance <state>` / `-appearance-demo` set an appearance for screenshots;
-        // nothing in the app sets one since the town menu went (2026-10-25).
+        // `-appearance <state>` / `-appearance-demo` set an appearance for screenshots,
+        // through the setter Settings' Appearance page uses.
         .task { appearance.applyDebugLaunchArguments() }
         #endif
     }

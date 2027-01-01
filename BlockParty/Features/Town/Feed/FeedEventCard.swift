@@ -358,7 +358,7 @@ struct FeedEventCard: View {
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     // What a photo rubber-banding sideways shows beside it: the ink it loads on;
                     // beside the white game card, white.
-                    .background(item.game == nil ? Hue.ink : Hue.surface.onLightCanvas)
+                    .background((item.game == nil ? Hue.ink : Hue.surface).onLightCanvas)
                     .clipped()
                     // Called off: the photo goes grey (Jesse, 2026-10-15).
                     .grayscale(item.cancelled ? 1 : 0)
@@ -406,7 +406,7 @@ struct FeedEventCard: View {
     @ViewBuilder
     private var flyerWash: some View {
         ZStack {
-            Hue.ink
+            Hue.ink.onLightCanvas
             if let url = displayImage.url {
                 // Clipped before the blur, or the filled photo runs past the card.
                 FeedCardURLPhoto(url: url)
@@ -520,7 +520,7 @@ struct FeedEventCard: View {
                        value: "", onFailure: { failedPhoto = $0 }, skeleton: false, bounces: true)
                 .accessibilityHidden(true)
         } else {
-            Rectangle().fill(Hue.ink)
+            Rectangle().fill(Hue.ink.onLightCanvas)
         }
     }
 
