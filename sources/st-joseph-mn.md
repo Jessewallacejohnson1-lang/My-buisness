@@ -533,14 +533,15 @@ by two separate agent checks; its site links no Instagram of its own, only the c
 id: csbsju-outdoor-u
 aka: ["Saint John's Outdoor University"]
 status: active
-tier: listed
+tier: watched
 category: college
 added_by: agent:claude
 sources:
-  - url: https://www.csbsju.edu/outdooru/
+  - url: https://www.csbsju.edu/outdooru/events/summercamp
     kind: website
     method: fetch
     trust: official
+    added_by: agent:hunt 2027-01-01
 ```
 Notes: The app's College page "CSB SJU Outdoor U" (BP app business-accounts 12, Jesse's yes 2026-12-06). Its events
 come through `sju` (outdooru/events), so nothing here is read. Links found by two separate agent checks.
