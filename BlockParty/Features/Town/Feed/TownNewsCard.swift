@@ -303,7 +303,8 @@ struct TownNewsCard: View {
     /// circle where a logo goes, the warning's name, "Stearns County · Until 11 AM", its words, then a News card's row.
     /// Built on the newsroom card's measures; a tap does what it does on a small News card.
     private func warningCard(_ warning: TownWarning) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let line = warning.line()
+        return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: NewsCardMetric.markGap) {
                     Image(systemName: TownWarning.symbol(news.headline))
@@ -318,7 +319,7 @@ struct TownNewsCard: View {
                             .foregroundStyle(Hue.ink)
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(warning.line())
+                        Text(line)
                             .font(.sans(15))
                             .foregroundStyle(Hue.inkSecondary)
                             .lineLimit(1)
@@ -337,8 +338,8 @@ struct TownNewsCard: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: open)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(news.headline), \(warning.line()). \(news.words == news.headline ? "" : news.words)")
-            .accessibilityHint("Opens the warning")
+            .accessibilityLabel("\(news.headline), \(line). \(news.words == news.headline ? "" : news.words)")
+            .accessibilityHint("Opens the Weather Service page")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { open() }
             actionRow

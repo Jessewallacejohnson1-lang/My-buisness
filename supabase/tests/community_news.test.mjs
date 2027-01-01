@@ -174,14 +174,19 @@ test('a warning sits on top of Community until it ends, changed in place while i
   await warn([], mins(90));
 });
 
-test('warnings come soonest to end first; one with no end stays while the reads see it; only the server may write them', async () => {
+test('warnings come soonest to end first; one with no end stays while the reads see it; a mute never hides one', async () => {
+  const T = '2027-01-10T16:00:00Z';
   await warn([{ ...FOG, ends: '2027-01-11T02:00:00Z' }, { ...FOG, event: 'Wind Chill Warning', title: 'Wind chill warning', ends: '2027-01-10T22:00:00Z' },
-              { ...FOG, event: 'Shelter In Place Warning', title: 'Shelter in place warning', ends: null }]);
-  assert.deepEqual((await community()).slice(0, 3).map((s) => s.title), ['Shelter in place warning', 'Wind chill warning', 'Dense fog advisory']);
-  assert.equal((await community()).find((s) => s.title === 'Shelter in place warning').warning.ends_at, null, 'its card says no end');
-  assert.equal(await has((await community())[0].id, null, mins(29)), true);
-  assert.equal((await community(null, mins(31))).some((s) => s.title === 'Shelter in place warning'), false,
+              { ...FOG, event: 'Shelter In Place Warning', title: 'Shelter in place warning', ends: null }], T);
+  assert.deepEqual((await community(null, T)).slice(0, 3).map((s) => s.title), ['Shelter in place warning', 'Wind chill warning', 'Dense fog advisory']);
+  assert.equal((await community(null, T)).find((s) => s.title === 'Shelter in place warning').warning.ends_at, null, 'its card says no end');
+  const later = (m) => new Date(Date.parse(T) + m * 60_000).toISOString();
+  assert.equal((await community(null, later(29))).some((s) => s.title === 'Shelter in place warning'), true);
+  assert.equal((await community(null, later(31))).some((s) => s.title === 'Shelter in place warning'), false,
                'no read for 30 minutes: it goes');
+  const fog = (await community(ANN, T)).find((s) => s.title === 'Dense fog advisory').id;
+  await as(ANN, 'select public.mute_host($1)', [fog]);
+  assert.equal(await has(fog, ANN, T), true, 'muting the Weather Service never hides a warning');
   await assert.rejects(as(SAM, 'select public.save_warnings($1, $2)', ['st-joseph-mn', '[]']), /permission denied/);
-  await warn([], mins(5));
+  await warn([], later(5));
 });

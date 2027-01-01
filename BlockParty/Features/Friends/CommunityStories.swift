@@ -42,9 +42,9 @@ final class CommunityStories {
         self.posts = posts
     }
 
-    /// News and posts together, newest first; a post its poster just took out leaves at once.
+    /// News and posts together, newest first; a post its poster just took out leaves at once, and a warning at its end.
     var items: [TownFeedItem]? {
-        guard let stories else { return nil }
+        guard let stories = stories?.filter({ ($0.warning?.ends).map { $0 > .now } ?? true }) else { return nil }
         let picked = posts.filter { CommunityPosts.shared.ids.contains($0.id) }
         return Self.merged(news: stories, posts: picked)
     }

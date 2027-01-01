@@ -14,7 +14,7 @@
 --   public.save_warnings     the server's alone: the alerts on now, whole.
 --   private.news_cards       takes 'warning'; a warning leaves at its end, else 30 minutes after the last read that saw it.
 --   public.get_community_stories   warnings first, the soonest to end first, each with a "warning" key ({area, ends_at})
---                            beside the keys every News has. Its kind stays "news", so an app from before this draws it as
+--                            beside the keys every News has; a mute of the Weather Service never hides one. Its kind stays "news", so an app from before this draws it as
 --                            a News card.
 --   "own comments insert"    takes 'warning'.
 -- Adds only: no column or row goes. Rolls back: news_cards, get_community_stories and the comment rule from
@@ -67,10 +67,6 @@ begin
                                       published_at, fetched_at, town)
       values (a ->> 'title', nullif(a ->> 'words', ''), 'warning', 'National Weather Service', a ->> 'url', 1, 'community',
               p_now, (a ->> 'ends')::timestamptz, p_now, p_now, a ->> 'area')
-      -- The same event ended and on again within one read's moment: that row again.
-      on conflict (lower(title), source_name, coalesce(starts_at, '-infinity'::timestamptz)) do update set
-        blurb = excluded.blurb, ends_at = excluded.ends_at, source_url = excluded.source_url, town = excluded.town,
-        fetched_at = excluded.fetched_at
       returning id into v_id;
       insert into private.warnings (town, event, news_id) values (p_town, a ->> 'event', v_id);
       n_new := n_new + 1;
@@ -190,7 +186,9 @@ as $$
             else '{}'::jsonb end
   from cards n
   cross join me
-  where not exists (select 1 from public.feed_mutes m where m.user_id = auth.uid() and m.host = n.source_name)
+  -- A mute never silences a warning: one meant for a fog advisory would hide the next tornado or missing child.
+  where (n.category = 'warning'
+         or not exists (select 1 from public.feed_mutes m where m.user_id = auth.uid() and m.host = n.source_name))
     and not exists (select 1 from public.news_hides h where h.user_id = auth.uid() and h.item_id = n.id)
     and (me.adult or not private.adults_only(n.place_entry_id, null, n.title || ' ' || coalesce(n.blurb, '')))
   order by n.category = 'warning' desc, case when n.category = 'warning' then n.stays end, n.shows_at desc, n.id

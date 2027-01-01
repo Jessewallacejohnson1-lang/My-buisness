@@ -266,16 +266,16 @@ enum TownFixtures {
     static func newsSamples(now: Date) -> [TownFeedEntry] { entries(newsRows(now: now)) }
 
     /// `newsSamples`' rows, as `get_town_feed` sends a story.
-    /// Two live warnings as `get_community_stories` sends them (BP app friends 35), the Weather Service's own words.
+    /// Two live warnings as `get_community_stories` sends them (BP app friends 35), the Weather Service's own words: the
+    /// fog ends on the hour, two to three hours from now, so it is still on whenever the frames are shot.
     static func warningRows(now: Date) -> [[String: Any]] {
         let calendar = Calendar.current
-        let today = calendar.startOfDay(for: now)
-        let at = { (days: Int, hour: Int) in calendar.date(byAdding: .hour, value: days * 24 + hour, to: today)! }
+        let hour = calendar.dateInterval(of: .hour, for: now)!.start
         let friday = calendar.nextDate(after: now, matching: DateComponents(weekday: 6), matchingPolicy: .nextTime)!
         let page = "https://forecast.weather.gov/showsigwx.php?warnzone=MNZ049&warncounty=MNC145"
         return [
             ("w1", "Dense fog advisory", "Visibility one quarter mile or less in dense fog. If driving, slow down, use your headlights, and leave plenty of distance ahead of you.",
-             at(0, 11)),
+             calendar.date(byAdding: .hour, value: 3, to: hour)!),
             ("w2", "Wind chill warning", "Dangerously cold wind chills as low as 40 below zero. Avoid going outside.",
              calendar.date(byAdding: .hour, value: 18, to: calendar.startOfDay(for: friday))!),
         ].map { id, title, words, ends in
