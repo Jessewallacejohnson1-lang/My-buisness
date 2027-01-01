@@ -20,7 +20,8 @@ then puts it first for 24 hours from when it went up.
 
 Area news (BP app area-news 02; Jesse, 2026-12-22): a news outlet's story from another town within the Town's miles is
 written unseen (`staging`, with its `town`; write_judged.py) and rated here the same way, for a neighbour of the Town. A
-level of AREA_LEAST or more, which takes both helpers, publishes it; a lower one stays unseen for good.
+level of AREA_LEAST or more, which takes both helpers, publishes it; a lower one goes on the Friends tab's Community tab
+alone (`community`, BP app friends 34; Jesse, 2026-12-31), but for a game story, which stays unseen.
 
   python3 sources/scripts/importance.py prepare
   python3 sources/scripts/importance.py keep --dry-run
@@ -51,7 +52,7 @@ SAVE = 100  # Events to a save: their ids are in its address
 LEVELS = (1, 2, 3, 4, 5)
 WEEKLY_MOST, CITY_LEAST = 3, 2
 MUST_KNOW_LEAST = 4
-AREA_LEAST = 4  # an Area news shows from this level (Jesse, 2026-12-22)
+AREA_LEAST = 4  # an Area news shows in the Town feed from this level (Jesse, 2026-12-22)
 AREA_DAYS = 7   # how long one with no level is still asked: a News's week
 LEVEL_Q = "How many of the town would make a point of going, 1 to 5?"  # the question Two-checks keeps with a split
 TITLE_MOST = 30  # a Big game's own title (game-card 39)
@@ -158,15 +159,15 @@ def news_todo(db, now):
                       **({"city": True} if (r.get("source_name") or "").startswith("City of ") else {})}
     # Area news waiting unseen for its level (area-news 02): its line names its town, and the brief rates it for here.
     week = quote((now - timedelta(days=AREA_DAYS)).isoformat())
-    area = pages(db, "board_items?select=id,title,blurb,category,source_name,town&status=eq.staging&town=not.is.null"
+    area = pages(db, "board_items?select=id,title,blurb,category,source_name,town,team_ids&status=eq.staging&town=not.is.null"
                      f"&importance=is.null&created_at=gte.{week}&order=id")
     # An Area game story is up already (area-news 05): its line names its town too, so it is rated for here.
     return [{**line(r), **({"town": r["town"]} if r.get("town") else {})} for r in rows if write_judged.news_times(r)[1] > now] \
-        + [{**line(r), "town": r["town"]} for r in area]
+        + [{**line(r), "town": r["town"], **({"game": True} if r.get("team_ids") is not None else {})} for r in area]
 
 
 def message(events):
-    return "".join(json.dumps({k: v for k, v in e.items() if k != "same"}, ensure_ascii=False) + "\n" for e in events)
+    return "".join(json.dumps({k: v for k, v in e.items() if k not in ("same", "game")}, ensure_ascii=False) + "\n" for e in events)
 
 
 def prepare(run_, now=None, events=True):
@@ -341,19 +342,23 @@ def save_news(db, by_id):
                     {"importance": pair[0], "must_know": pair[1]}, prefer="return=minimal")
 
 
-def publish_area(db, ids, now=None):
-    """Puts each Area news that reached its level in the Town feed, from now; one already out of `staging` is left alone."""
+def publish_area(db, ids, now=None, status="published"):
+    """Puts each Area news that reached its level in the Town feed, from now, or (status "community") one under it on the
+    Community tab alone (BP app friends 34); one already out of `staging` is left alone."""
     at = (now or datetime.now(write_judged.LOCAL)).isoformat()
     for i in range(0, len(ids), SAVE):
         db.rest("PATCH", f"board_items?id=in.({','.join(ids[i:i + SAVE])})&status=eq.staging",
-                {"status": "published", "published_at": at}, prefer="return=minimal")
+                {"status": status, "published_at": at}, prefer="return=minimal")
 
 
 def area_lines(news, by_id):
-    """The report's Area news count (area-news 02): how many of the rated stories went in the Town feed, each named."""
+    """The report's Area news count (area-news 02): how many of the rated stories went in the Town feed, each named, and
+    how many on Community alone."""
     rated = [n for n in news if n.get("town") and n["id"] in by_id]
     shown = [n for n in rated if by_id[n["id"]][0] >= AREA_LEAST]
-    return [f"- Area news: {len(shown)} in the Town feed, {len(rated) - len(shown)} under the bar (level {AREA_LEAST} or 5 shows)",
+    games = sum(1 for n in rated if n not in shown and n.get("game"))
+    return [f"- Area news: {len(shown)} in the Town feed (level {AREA_LEAST} or 5), {len(rated) - len(shown) - games} on Community only"
+            + (f", {games} game stories left out" if games else ""),
             *(f"- Area news in: {n['title']} ({n['host']}, {n['town']}), level {by_id[n['id']][0]}" for n in shown)] if rated else []
 
 
@@ -366,7 +371,9 @@ def news_lines(run_, dry_run):
     by_id = decide_news(news, first, second, splits.append)
     if not dry_run:
         save_news(run_.db, by_id)
-        publish_area(run_.db, sorted(n["id"] for n in news if n.get("town") and by_id.get(n["id"], (0,))[0] >= AREA_LEAST))
+        area = [n for n in news if n.get("town") and n["id"] in by_id]
+        publish_area(run_.db, sorted(n["id"] for n in area if by_id[n["id"]][0] >= AREA_LEAST))
+        publish_area(run_.db, sorted(n["id"] for n in area if by_id[n["id"]][0] < AREA_LEAST and not n.get("game")), status="community")
         record_rest(run_.db, splits)
     n = collections.Counter(v[0] for v in by_id.values())
     both = [i for i in (x["id"] for x in news) if i in first and i in second]
@@ -542,18 +549,19 @@ def selftest():
                                       "source_name": "City of St. Joseph", "published_at": at, "created_at": at, **more}
         now = datetime(2026, 11, 29, 8, 0, tzinfo=write_judged.LOCAL)
         area = lambda i, town: {k: v for k, v in item(i, None, town=town, source_name="WJON").items() if k != "published_at"}
-        db = FakeDb(answers={"board_items?": lambda m, path, b: [area("costco", "St. Cloud"), area("cafe", "Foley"), area("wait", "Rice")]
+        db = FakeDb(answers={"board_items?": lambda m, path, b: [area("costco", "St. Cloud"), {**area("cafe", "Foley"), "team_ids": None}, area("wait", "Rice"),
+                                                              {**area("mat", "Foley"), "team_ids": []}]
                              if "status=eq.staging" in path else [item("snow", "2026-11-29T06:00:00-06:00", ends_on="2026-11-30"), item("gone", "2026-11-10T06:00:00-06:00")]})
         r = Run(Path(tmp), date(2026, 11, 29), db)
         prepare(r, now)
         laid = news_given(r.folder)
         read = next(c[1] for c in db.calls if c[1].startswith("board_items?"))
-        ok([n["id"] for n in laid] == ["snow", "costco", "cafe", "wait"] and laid[0]["city"] and laid[0]["about"] == "Roads closed"
+        ok([n["id"] for n in laid] == ["snow", "costco", "cafe", "wait", "mat"] and laid[0]["city"] and laid[0]["about"] == "Roads closed"
            and "importance=is.null" in read and "status=eq.published" in read,
            f"only News still showing and with no level is laid out, then the Area news waiting unseen: {laid}")
-        ok([(n.get("town"), "city" in n) for n in laid] == [(None, True), ("St. Cloud", False), ("Foley", False), ("Rice", False)],
+        ok([(n.get("town"), "city" in n) for n in laid] == [(None, True), ("St. Cloud", False), ("Foley", False), ("Rice", False), ("Foley", False)],
            f"an Area news's line names its town: {laid}")
-        ok([n.get("ends") for n in laid] == ["2026-11-30", None, None, None], f"a News with a last day says it: {laid}")
+        ok([n.get("ends") for n in laid] == ["2026-11-30", None, None, None, None], f"a News with a last day says it: {laid}")
         ok((r.folder / "importance/news-batch-1.txt").exists(), "News has batches of its own")
         calls = len(db.calls)
         prepare(r, now, events=False)
@@ -561,23 +569,26 @@ def selftest():
            and not any(c[1].startswith("club_events") for c in db.calls[calls:]),
            "the social watch's prepare lays out the News alone and reads no Events")
         both = ('{"id": "snow", "importance": 4, "must_know": true}\n{"id": "costco", "importance": %d, "must_know": false}\n'
-                '{"id": "cafe", "importance": 2, "must_know": false}\n')
+                '{"id": "cafe", "importance": 2, "must_know": false}\n{"id": "mat", "importance": 2, "must_know": false}\n')
+        ok('"game"' not in (r.folder / "importance/news-batch-1.txt").read_text(), "a helper isn't told which line is a game story")
         (r.folder / NEWS_READINGS[0]).write_text(both % 4)
         (r.folder / NEWS_READINGS[1]).write_text(both % 5)
         lines = keep(r)
         w = db.writes("board_items")
-        ok([(c[1], c[2]) for c in w[:3]] == [("board_items?id=in.(cafe)&importance=is.null", {"importance": 2, "must_know": False}),
+        ok([(c[1], c[2]) for c in w[:3]] == [("board_items?id=in.(cafe,mat)&importance=is.null", {"importance": 2, "must_know": False}),
                                              ("board_items?id=in.(costco)&importance=is.null", {"importance": 4, "must_know": False}),
                                              ("board_items?id=in.(snow)&importance=is.null", {"importance": 4, "must_know": True})],
            f"News saved with its must-know, never over a level it has: {w}")
-        ok(len(w) == 4 and w[3][1] == "board_items?id=in.(costco)&status=eq.staging" and w[3][2]["status"] == "published"
-           and w[3][2]["published_at"], f"an Area news at level 4 goes in the Town feed; one under the bar, or not yet rated, stays unseen: {w}")
-        ok("rated 3 News" in lines[0] and "must-know: 1" in lines[0] and lines[1] == "- must-know: snow" and keep(r) == lines
-           and len(db.writes("board_items")) == 4, f"the report names each must-know; a second finish writes nothing: {lines}")
-        ok(lines[2:4] == ["- Area news: 1 in the Town feed, 1 under the bar (level 4 or 5 shows)",
+        ok(len(w) == 5 and w[4][1] == "board_items?id=in.(cafe)&status=eq.staging" and w[4][2]["status"] == "community"
+           and w[4][2]["published_at"], f"one under the bar goes on Community alone, a game story nowhere: {w}")
+        ok(w[3][1] == "board_items?id=in.(costco)&status=eq.staging" and w[3][2]["status"] == "published"
+           and w[3][2]["published_at"], f"an Area news at level 4 goes in the Town feed; one not yet rated stays unseen: {w}")
+        ok("rated 4 News" in lines[0] and "must-know: 1" in lines[0] and lines[1] == "- must-know: snow" and keep(r) == lines
+           and len(db.writes("board_items")) == 5, f"the report names each must-know; a second finish writes nothing: {lines}")
+        ok(lines[2:4] == ["- Area news: 1 in the Town feed (level 4 or 5), 1 on Community only, 1 game stories left out",
                           "- Area news in: costco (WJON, St. Cloud), level 4"], f"the report counts the day's Area news: {lines}")
         ok([x["agent"] for c in db.calls if c[1] == "rpc/record_two_check_splits" for x in c[2]["p_rows"]]
-           == ["news importance", "news must-know"] * 3, "the News's splits are sent with its levels")
+           == ["news importance", "news must-know"] * 4, "the News's splits are sent with its levels")
 
     with tempfile.TemporaryDirectory() as tmp:
         class Down:

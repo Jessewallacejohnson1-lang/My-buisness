@@ -7,7 +7,7 @@ nonisolated enum LaunchFlags {
     /// with no line.
     nonisolated enum Flag: String, CaseIterable {
         /// `-appearance system|light|dark` makes the same kept write a tap on the appearance choice would make, through
-        /// the real setter. The app has no appearance switch, so this flag is the only way to set it. Relaunch without
+        /// the real setter, Settings' Appearance page's. Relaunch without
         /// the flag to prove the choice stuck.
         case appearance = "-appearance"
         /// `-appearance-demo` walks the appearance through Dark, Light and System on a timer (1.8 s, 3.4 s and 5 s
@@ -302,8 +302,7 @@ nonisolated enum LaunchFlags {
         case onboarding = "-onboarding"
         /// `-onboarding-first-here` (with `-town-samples`, whose Contacts check otherwise finds the sample neighbours
         /// you could add as the phone's first contacts, with no account and no read) has the check find nobody, as a
-        /// town's first neighbours would, so only the Invite list shows under "You're one of the first here"
-        /// (onboarding 37).
+        /// town's first neighbours would, so every bubble is a contact to invite (onboarding 37, 52).
         case onboardingFirstHere = "-onboarding-first-here"
         /// `-onboarding-not-yet` holds onboarding's Next bar grey on every step, so its shake can be recorded.
         case onboardingNotYet = "-onboarding-not-yet"

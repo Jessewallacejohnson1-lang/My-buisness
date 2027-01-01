@@ -56,6 +56,29 @@ final class PostLinesTests: XCTestCase {
         XCTAssertEqual(kinds("dragon"), kinds(nil))
     }
 
+    /// A poll says a poll's line (BP app backlog 158): after a first, before the check's "question", a holiday and the
+    /// weekend; sad news still wins.
+    func testAPollSaysAPollsLine() {
+        let phone = phone(#function)
+        let friday = at(2026, 12, 25, 18)
+        XCTAssertEqual(PostLines.kinds(.init(now: friday, poll: true, own: [], read: .question)).map(\.kind),
+                       [.firstPost, .poll, .question, .christmas, .friday, .plain])
+        XCTAssertEqual(PostLines.kinds(.init(now: friday, poll: true, read: .sadNews)).map(\.kind), [.sadNews])
+        let said = PostLines.pick(.init(now: friday, poll: true, name: "Sam"), phone: phone)
+        XCTAssertTrue(PostLines.lines(.poll).map { PostLines.fill($0, name: "Sam") }.contains(said), said)
+    }
+
+    /// No post hears about a game or a town day it says nothing about (Jesse, 2026-12-29: "it was a poll, nothing about
+    /// game day"): no line says either.
+    func testNoLineIsAboutAGameOrATownDay() {
+        for kind in PostLines.Kind.allCases {
+            for line in PostLines.lines(kind) {
+                let line = line.lowercased()
+                XCTAssertFalse(["game", "homecoming", "town day", "day in {town}"].contains { line.contains($0) }, line)
+            }
+        }
+    }
+
     /// A checked kind says its own deck's lines, with the town and the name in.
     func testACheckedKindPicksItsDeck() {
         let phone = phone(#function)
@@ -124,7 +147,7 @@ final class PostLinesTests: XCTestCase {
         XCTAssertEqual(PostLines.fill("{n}, a year on BlockParty.", name: nil), "A year on BlockParty.")
         XCTAssertEqual(PostLines.fill("Night owl {n}, it's up!", name: nil), "Night owl, it's up!")
         XCTAssertEqual(PostLines.fill("Big snow day, {n}. Posted!", name: nil), "Big snow day. Posted!")
-        XCTAssertEqual(PostLines.fill("Big day in {town}, {n}!", name: "Sam"), "Big day in Joetown, Sam!")
+        XCTAssertEqual(PostLines.fill("Welcome to {town}, {n}!", name: "Sam"), "Welcome to Joetown, Sam!")
     }
 
     /// The holidays that move: Easter, Mother's, Memorial, Father's Day, the first day of school, Thanksgiving.

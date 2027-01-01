@@ -9,21 +9,22 @@ import SwiftUI
 /// 2026-09-29, Jesse; Friends came into the middle on 2026-11-01, BP app docs/plans/five-tabs;
 /// the Block Party tab left on 2026-12-10, five-tabs 17, and You on 2026-12-17 for the round button at the top right,
 /// you-tab 17: a neighbour's bar is three tabs, an Owner's keeps Insights in Friends' place, `bar(business:)`;
-/// Friends and Search traded places on 2026-12-24, Jesse: "flip flop the friends and search tab").
+/// Search was in the middle from 2026-12-24 to 2026-12-30, when Jesse traded them back: "flip flop seach and
+/// people tab", BP app backlog 165).
 /// `Int`-backed because the page
 /// slide derives its direction from the order: moving right through the bar slides
 /// the content the way a thumb expects.
 enum Tab: Int, CaseIterable, Identifiable {
     /// The town feed — everything happening on the block, for everyone.
     case town
-    /// Search, in the middle (2026-12-24): the magnifier that sat at the Town bar's leading edge until 2026-09-29.
-    case search
-    /// An Owner's Insights (Jesse, 2026-12-06, BP app business-accounts 11), in Friends' place at the bar's
-    /// end. A neighbour's bar has no such tab.
+    /// An Owner's Insights (Jesse, 2026-12-06, BP app business-accounts 11), in Friends' place in the
+    /// middle. A neighbour's bar has no such tab.
     case insights
-    /// Friends, at the bar's end (2026-12-24): neighbours, requests, what friends are going to, and Groups.
+    /// Friends, in the middle (2026-12-30): neighbours, requests, what friends are going to, and Groups.
     /// It was a page pushed from the Town bar's friends mark until 2026-11-01.
     case friends
+    /// Search, at the bar's end (2026-12-30): the magnifier that sat at the Town bar's leading edge until 2026-09-29.
+    case search
 
     var id: Int { rawValue }
 
@@ -54,8 +55,8 @@ enum Tab: Int, CaseIterable, Identifiable {
     /// A magnifier has no fill: selected, it thickens instead (`MagnifierGlyph.bold`).
     var selectedSymbol: String { self == .search ? symbol : symbol + ".fill" }
 
-    /// The tabs a bar shows, in order: an Owner's is Town, Search and Insights (the Create tab in Friends' slot
-    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Search and Friends (2026-12-24).
+    /// The tabs a bar shows, in order: an Owner's is Town, Insights and Search (the Create tab in Friends' slot
+    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Friends and Search (2026-12-30).
     /// Your Profile is the round button at the top right of Town and Search (you-tab 17).
     static func bar(business: Bool) -> [Tab] {
         allCases.filter { $0 != (business ? .friends : .insights) }
@@ -68,8 +69,8 @@ struct RootView: View {
     /// and handed to the shell's `AppSession`; every screen finds it in the environment.
     @State private var profile = ProfileModel()
 
-    /// The neighbour's System / Light / Dark choice (its switch went with the town
-    /// menu on 2026-10-25; a saved choice still applies). Held
+    /// The neighbour's System / Light / Dark choice, from Settings' Appearance page
+    /// (BP app settings-appearance 02; the town menu's until 2026-10-25). Held
     /// here because THIS is the root of the presentation `.preferredColorScheme`
     /// acts on — the request has to be made once, at the top, or a sheet and the
     /// screen behind it can disagree about what appearance they are in.
@@ -119,8 +120,8 @@ struct RootView: View {
             }
         }
         #if DEBUG
-        // `-appearance <state>` / `-appearance-demo` set an appearance for screenshots;
-        // nothing in the app sets one since the town menu went (2026-10-25).
+        // `-appearance <state>` / `-appearance-demo` set an appearance for screenshots,
+        // through the setter Settings' Appearance page uses.
         .task { appearance.applyDebugLaunchArguments() }
         #endif
     }
@@ -354,7 +355,7 @@ struct MainTabsView: View {
         NavigationStack(path: $open.path) {
             shell
                 .toolbar(.hidden, for: .navigationBar)
-                .background { SwipeBack().frame(width: 0, height: 0) }
+                .background { SwipeBack(on: !profile.deletingAccount).frame(width: 0, height: 0) }
                 .modifier(ShellPages(session: session))
         }
         // The doors the cards and pages read, made once by the opener (codebase-health-3 06).
@@ -397,7 +398,8 @@ struct MainTabsView: View {
         }
         // The Post button's New post: presented with no slide of its own over its circle, fading in and out on it.
         .fullScreenCover(isPresented: Bindable(reveal).presented) {
-            newPost(again: again, close: { reveal.close(reduceMotion: reduceMotion) })
+            // Swiped, it has already gone: no shrink into the button.
+            newPost(again: again, close: { slid in reveal.close(reduceMotion: slid || reduceMotion) })
                 // Faded in under a sheet of its own paper, not by its own opacity: faded itself, its parts faded one by one
                 // and the grey Post pill went dark on the way (eyes pass, 2026-12-10).
                 .overlay { Hue.paper.opacity(reveal.shown ? 0 : 1).ignoresSafeArea().allowsHitTesting(false) }
@@ -568,7 +570,7 @@ struct MainTabsView: View {
     /// New post, every way the shell opens it (codebase-health-4 05): the sheet, the Post button's cover, or Edit post on
     /// your own post, whose save every list shows at once.
     private func newPost(editing: TownPost? = nil, again: HelloItem.Posted? = nil,
-                         close: (() -> Void)? = nil) -> NewPostSheet {
+                         close: ((_ slid: Bool) -> Void)? = nil) -> NewPostSheet {
         NewPostSheet(places: NewEventPlaces.ordered(searchModel.items), me: profile, onShared: shared, onPosted: posted,
                      editing: editing, onEdited: { townFeed.hides.saved($0) }, again: again, close: close)
     }
@@ -596,7 +598,7 @@ struct MainTabsView: View {
         let api = CommunityAPI(.app)
         let lines = PostLines.Reads(own: { await api.myPosts(leaving: $0) },
                                     weather: { await EventWeather.days(at: NowMapFrame.center) },
-                                    town: { townFeed.events }, name: { YouPage.firstName(Interests.displayName()) })
+                                    name: { YouPage.firstName(Interests.displayName()) })
         PostOutbox.shared.check(sent, button: reveal, lines: lines, ask: { await api.checkNewPost(sent.id) }) {
             async let photo: Void = PostOutbox.photoReady(sent)
             await townFeed.reload(for: sent.id)
@@ -719,7 +721,7 @@ struct MainTabsView: View {
         // An Owner's Insights (Jesse, 2026-12-06; BP app business-accounts 11). Only an Owner's bar has the tab.
         case .insights:
             // A neighbour put back on this tab's number (LeftOff keeps the number, and the numbers moved on
-            // 2026-12-24): nothing until the Claim read sends them to Town.
+            // 2026-12-24 and 2026-12-30): nothing until the Claim read sends them to Town.
             if session.owner.business { InsightsTab() }
         // Neighbours and Groups (five-tabs 02): the Friends page as a tab; on top the Block Party tab's old top, the
         // wordmark, Joetown's logo and the Week (five-tabs 17).
@@ -833,10 +835,15 @@ struct MainTabsView: View {
 /// photo away from the edge still pages or rubber-bands the carousel. Vertical scrolls, and
 /// every scroll at the root, never wait on it.
 struct SwipeBack: UIViewControllerRepresentable {
+    /// Off while something saves: the page's own back is off then too.
+    var on = true
+
     func makeUIViewController(context: Context) -> Controller { Controller() }
-    func updateUIViewController(_ controller: Controller, context: Context) {}
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.on = on }
 
     final class Controller: UIViewController, UIGestureRecognizerDelegate {
+        var on = true
+
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             navigationController?.interactivePopGestureRecognizer?.delegate = self
@@ -846,7 +853,7 @@ struct SwipeBack: UIViewControllerRepresentable {
         /// Both swipes begin only with a page to go back to. Off at the root is a guard
         /// against the known root-pop freeze; it did not reproduce on iOS 26.5.
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard let navigation = navigationController else { return false }
+            guard on, let navigation = navigationController else { return false }
             return navigation.viewControllers.count > 1 && navigation.transitionCoordinator == nil
         }
 

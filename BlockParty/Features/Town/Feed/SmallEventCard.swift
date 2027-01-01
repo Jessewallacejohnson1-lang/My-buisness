@@ -4,7 +4,7 @@
 //  `references/event-list-luma/`): Luma's Home row. An 80 pt picture on the left, then the host's face and
 //  name, the title, when and the Place, a divider from the words to the screen's edge. Most Events are this;
 //  at most one in six keeps the big photo card (`SmallCards.big`). The Going section at the feed's top and
-//  the Going page list the same rows, as does the mix past "You're all caught up" (town-feed 92).
+//  the Going page list the same rows (a game: `SmallRow`), as does the mix past "You're all caught up" (town-feed 92).
 //
 //  It holds still under a finger as every Town card does (ticket 86); a tap opens the Event page and a hold
 //  opens Apple's menu (`TownCardHold`). No heart and no faces on the row.
@@ -413,7 +413,7 @@ struct SmallEventCard: View {
     }
 
     /// On now, "HAPPENING NOW" in the small line's grey, as every Town card says it (BP app happening-now 08); a game,
-    /// which reaches a small card only as a Going row, says "Now" (BP app codebase-health-4 11).
+    /// which reaches a small card only on the Town page and a school's, says "Now" (BP app codebase-health-4 11).
     @ViewBuilder
     private func line(_ glyphName: String, _ text: String, tight: String?, now: Bool) -> some View {
         if now {
@@ -460,7 +460,7 @@ struct SmallEventCard: View {
     }
 }
 
-private extension VerticalAlignment {
+extension VerticalAlignment {
     /// The middle of a text's first line, and of anything else its own middle: where a line's glyph sits when its
     /// words wrap. One line's is its middle, as `.center`.
     private enum FirstLineMiddle: AlignmentID {

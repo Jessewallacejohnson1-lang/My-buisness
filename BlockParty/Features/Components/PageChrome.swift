@@ -149,6 +149,9 @@ struct TopCircle<Glyph: View>: View {
                 drawn.glassEffect(.regular.tint(tint).interactive(), in: Circle())
             } else if case .glass = ground {
                 drawn.glassEffect(.regular.interactive(), in: Circle()).environment(\.colorScheme, .light)
+            } else if ground == .white {
+                // The page's own scheme: a dark page's circle is dark (settings-appearance 02).
+                drawn.background { circle }
             } else {
                 drawn.background { circle }.environment(\.colorScheme, .light)
             }

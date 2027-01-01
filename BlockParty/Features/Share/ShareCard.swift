@@ -39,12 +39,20 @@ struct ShareCard: View {
     private var room: CGFloat { size.width - ShareMetric.pad * 2 }
 
     var body: some View {
-        VStack(spacing: 0) {
-            pictureView
-            if sent { VStack(spacing: 0) { words; name }.frame(height: ShareMetric.sentWords, alignment: .top) } else { words }
+        Group {
+            if story.choices.isEmpty {
+                VStack(spacing: 0) {
+                    pictureView
+                    if sent { VStack(spacing: 0) { words; name }.frame(height: ShareMetric.sentWords, alignment: .top) } else { words }
+                }
+                .padding([.top, .horizontal], ShareMetric.pad)
+                .frame(width: size.width, height: size.height)
+            } else {
+                PollShareShape(sent: sent) {
+                    PollShareFace(question: story.title, choices: story.choices, name: story.line)
+                }
+            }
         }
-        .padding([.top, .horizontal], ShareMetric.pad)
-        .frame(width: size.width, height: size.height)
         .background(LinearGradient(colors: [Color(hex: look.top), Color(hex: look.foot)], startPoint: .top, endPoint: .bottom))
         .overlay { if !sent { edge } }
         .clipShape(RoundedRectangle(cornerRadius: sent ? 0 : Radius.shareCard, style: .continuous))

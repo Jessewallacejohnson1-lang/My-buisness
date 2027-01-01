@@ -110,7 +110,7 @@ ACTORS = {  # (actor, spending cap in USD per run) for each kind of read; a week
     ("weekly", "instagram"): ("topapi~instagram-scraper", 0.60),
     ("weekly", "events"): ("alfalfa~facebook-events-scraper", 1.50),
     # The town's events page stays on Apify's own actor: the cheaper one gave only its first batch (12 events of 20,
-    # sourcing-costs 02). Up to SEARCH_EVENTS each at a cent, and the Events read again (rereads), a cent each.
+    # sourcing-costs 02). Up to SEARCH_EVENTS a read at a cent each, and the Events read again (rereads), a cent each.
     ("weekly", "search"): ("apify~facebook-events-scraper", 2.50),
     ("busy", "stories"): ("memo23~instagram-stories-highlights-scraper", 0.50),  # Apify refuses a cap under $0.50 on some actors
 }
@@ -126,7 +126,13 @@ SEARCH_DAYS = ("mon", "sat")  # the town search's days (BP app watch-every-place
 # 1 real change for 85 cents a week (Jesse, 2026-11-22: "yes", BP app watch-every-place 41)
 REREAD_DAY = "sat"
 QUARTER = (1, 4, 7, 10)  # months whose first week reads every Facebook page's Events tab (watch-every-place 26)
-SEARCH_EVENTS = 50  # most events each search page reads (maxEvents is per start URL); Apify bills each one, a cent apiece
+# Most events each search page gives a read, by its day (maxEvents is per start URL); Apify bills each one, a cent apiece.
+# Monday reads twice as deep: 50 came back full on Nov 30, Dec 7 and Dec 28, so the town's list was longer. Saturday's
+# stays, which holds the rise to $2.50 a month (Jesse, 2026-12-30: "yes", BP app sourcing-costs 07).
+SEARCH_EVENTS = {"mon": 100, "sat": 50}
+# Most events a page's Events tab gives a read, about a quarter-cent each: 10 came back full four weeks running for
+# the Sisters of Saint Benedict (the same yes).
+TAB_EVENTS = 25
 NEAR_KM = 10  # a found event farther than this from the town, by its map position, is someone else's
 # A family's own day found by the search never reaches a model (a child's first birthday, 2026-11-03)
 PRIVATE_DAY = re.compile(r"\bbirthday|\bbaby shower|\bbridal shower|\bwedding|\bgraduation party|\bcelebration of life|\bfuneral", re.I)
@@ -275,20 +281,21 @@ def far_away(loc):
     return math.hypot((lat - (s + n) / 2) * 111, (lng - (w + e) / 2) * 111 * math.cos(mid)) > NEAR_KM
 
 
-def actor_input(kind, urls, window):
-    """A task's input: the pages, and how far back to read (a UTC time, "2026-11-11T14:30:00", or "16 hours")."""
+def actor_input(kind, urls, window, day=None):
+    """A task's input: the pages, and how far back to read (a UTC time, "2026-11-11T14:30:00", or "16 hours"). A search
+    task reads as deep as its `day` allows (SEARCH_EVENTS)."""
     if kind == "facebook":
         return {"startUrls": [{"url": u} for u in urls], "resultsLimit": POSTS, "onlyPostsNewerThan": window}
     if kind == "instagram":  # topapi's names; detailed data carries carousels, alt text and tags
         return {"usernames": urls, "resultsLimit": POSTS, "onlyPostsNewerThan": window, "dataDetailLevel": "detailedData",
                 "includeVideoViewCount": False}
     if kind == "search":
-        return {"startUrls": [{"url": u} for u in urls], "maxEvents": SEARCH_EVENTS}
+        return {"startUrls": [{"url": u} for u in urls], "maxEvents": SEARCH_EVENTS.get(day, min(SEARCH_EVENTS.values()))}
     if kind == "stories":
         return {"usernames": [m.group(1) for u in urls for m in [re.search(r"instagram\.com/([^/?#]+)", u)] if m],
                 "dataToScrape": "stories"}
     # An event already over is skipped and not billed (alfalfa); post_pages drops one anyway
-    return {"startUrls": [{"url": events_tab(u)} for u in urls], "maxEvents": 10, "onlyUpcoming": True}
+    return {"startUrls": [{"url": events_tab(u)} for u in urls], "maxEvents": TAB_EVENTS, "onlyUpcoming": True}
 
 
 # ---- Apify: the REST API (the network secret, or APIFY_TOKEN), else Composio on a Mac ----
@@ -479,7 +486,7 @@ def sync_tasks(root, missed=None, now=None, again=()):
         for part, share in shares.items():
             name = task_name(run, kind, part)
             window = since(tasks.get(name), now) if kind in ("facebook", "instagram") else None
-            body = {"input": actor_input(kind, [p["url"] for p in share], window),
+            body = {"input": actor_input(kind, [p["url"] for p in share], window, part),
                     "options": {"timeoutSecs": 600, "maxTotalChargeUsd": cap}}
             ids[name] = put_task(tasks, name, actor, body)
     # ponytail: a day's task left with no pages keeps its last ones until setup deletes it
@@ -620,14 +627,15 @@ def picture_tokens(w, h):
     return math.ceil(w * h / 750)
 
 
-def fetch_picture(url, dest):
-    """One picture to dest as a JPEG, its long side at most LONG_SIDE; its (w, h)."""
+def fetch_picture(url, dest, long_side=LONG_SIDE):
+    """One picture to dest as a JPEG, its long side at most `long_side`; its (w, h). LONG_SIDE is what the model reads:
+    a picture the app will show asks for place_photos.LONG_SIDE, else a tall one comes out 882 px wide."""
     from PIL import Image, ImageOps  # here alone, so spend, done and setup run without Pillow
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=30) as r:
         data = r.read(15_000_000)
     im = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
-    im.thumbnail((LONG_SIDE, LONG_SIDE))
+    im.thumbnail((long_side, long_side))
     im.save(dest, "JPEG", quality=88)
     return im.size
 
@@ -1223,6 +1231,11 @@ def selftest():
           and "words" not in got[0],
           f"a story is a page with its biggest picture, the post it shares as its link, its tags less its own and its link unwrapped; "
           f"one with no picture is none: {got}")
+    check([actor_input("search", ["u"], None, d)["maxEvents"] for d in ("mon", "sat", None)] == [100, 50, 50]
+          and actor_input("events", ["https://www.facebook.com/x"], None, "mon")
+          == {"startUrls": [{"url": "https://www.facebook.com/x/upcoming_hosted_events"}], "maxEvents": 25, "onlyUpcoming": True},
+          "Monday's read of the town's events page goes to 100 events, Saturday's to 50, and a page's Events tab to 25 "
+          "(sourcing-costs 07)")
     check(actor_input("stories", [jt["url"], "https://www.instagram.com/krewerestaurant/"], None)
           == {"usernames": ["joetownmn", "krewerestaurant"], "dataToScrape": "stories"},
           "a stories task reads accounts by their handle, their live stories only")
