@@ -131,7 +131,9 @@ struct SportFeed: Equatable {
                 return first + todays + newsRow(0) + finals + later + newsRow(1) + eventRows(joining)
             }
             let next = later.dropFirst().firstIndex { if case .day = $0 { true } else { false } } ?? later.endIndex
-            return Array(later[..<next]) + newsRow(0) + Array(later[next...]) + newsRow(1) + eventRows(joining)
+            // One coming day: one News, never two side by side.
+            let more = next < later.endIndex ? Array(later[next...]) + newsRow(1) : []
+            return Array(later[..<next]) + newsRow(0) + more + eventRows(joining)
         case .games:
             return first + dayRows(top: top, now: now, order: order) { _ in true }
         case .scores:
