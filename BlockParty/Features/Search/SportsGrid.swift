@@ -207,28 +207,29 @@ struct SportPage: View {
 
     var body: some View {
         let tabs = SportFeed.tabs(model.feed)
-        ZStack(alignment: .top) {
-            Hue.paper.ignoresSafeArea()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    TimelineView(.everyMinute) { context in
-                        feed(now: context.date)
-                    }
-                    // A new list for each tab, so the scroll holds on to none of the old one's rows.
-                    .id(shown)
-                    .opacity(leaving ? 0 : 1)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                TimelineView(.everyMinute) { context in
+                    feed(now: context.date)
                 }
-                .padding(.top, PageMetric.bar + SportFeedMetric.tabs + SportFeedMetric.feedTop)
-                .padding(.bottom, SearchMetric.tabBarClearance)
+                // A new list for each tab, so the scroll holds on to none of the old one's rows.
+                .id(shown)
+                .opacity(leaving ? 0 : 1)
             }
-            .scrollPosition($position)
-            // Its own task: SwiftUI cancels a refresh's task as the page it refreshes changes under it (TeamPage).
-            .refreshable { await Task { await model.load() }.value }
+            .padding(.top, SportFeedMetric.feedTop)
+            .padding(.bottom, SearchMetric.tabBarClearance)
+        }
+        .scrollPosition($position)
+        // Its own task: SwiftUI cancels a refresh's task as the page it refreshes changes under it (TeamPage).
+        .refreshable { await Task { await model.load() }.value }
+        // Over the list as the app's other pages' bars are, so a pull's spinner shows under them.
+        .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 PageBar(title: sport.name) { dismiss() }
                 SportTabs(tabs: tabs, picked: tab) { pick($0) }
             }
         }
+        .background(Hue.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await model.load() }
         // A picked tab a read emptied goes back to All.

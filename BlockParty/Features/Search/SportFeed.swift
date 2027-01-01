@@ -149,8 +149,8 @@ struct SportFeed: Equatable {
                       keep: (String) -> Bool) -> [Row] {
         var cards = (games + watching).filter { keep($0.day) && $0.id != top?.id }
         // Stable: by day alone, so each day keeps the read's order, today's in `order`'s.
-        let ranked = Dictionary(uniqueKeysWithValues: order(cards.filter { $0.day == Town.day(now) }.map(\.item))
-            .enumerated().map { ($1.id, $0) })
+        let ranked = Dictionary(order(cards.filter { $0.day == Town.day(now) }.map(\.item))
+            .enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         cards = cards.enumerated().sorted { a, b in
             (a.element.day, ranked[a.element.id] ?? a.offset) < (b.element.day, ranked[b.element.id] ?? b.offset)
         }.map(\.element)
@@ -197,20 +197,21 @@ final class SportFeedModel {
 
 /// The mock's measures, 1 pt to the CSS pixel.
 nonisolated enum SportFeedMetric {
-    /// The tabs: 36 pt pills 8 apart, 14 pt in from their words, 16 in from the screen; 6 above them and 10 under.
+    /// The tabs: 36 pt pills 8 apart, 14 pt in from their words, 16 in from the screen; 6 above them and 10 under. Each
+    /// takes a tap 44 pt tall, 4 of the room above and under it.
     static let tab: CGFloat = 36
+    static let tabTap: CGFloat = 44
     static let tabPad: CGFloat = 14
     static let tabGap: CGFloat = 8
     static let tabSide: CGFloat = 16
-    static let tabsTop: CGFloat = 6
-    static let tabsBottom: CGFloat = 10
-    static var tabs: CGFloat { tabsTop + tab + tabsBottom }
+    static let tabsTop: CGFloat = 6 - (tabTap - tab) / 2
+    static let tabsBottom: CGFloat = 10 - (tabTap - tab) / 2
     /// A day's words: 22 above, 4 under, 20 in.
     static let dayTop: CGFloat = 22
     static let dayBottom: CGFloat = 4
     /// The feed's top under the tabs.
     static let feedTop: CGFloat = 6
-    /// The tab swap: the old cards fade out, the new fade in (the mock's 0.14 and 0.16 s).
+    /// The tab swap: the old cards fade out over 0.14 s, the new fade in over the same.
     static let swapOut: Double = 0.14
 }
 
@@ -233,7 +234,8 @@ struct SportTabs: View {
                                 .padding(.horizontal, SportFeedMetric.tabPad)
                                 .frame(height: SportFeedMetric.tab)
                                 .background(Capsule().fill(tab == picked ? Hue.ink : Hue.fill))
-                                .contentShape(Capsule())
+                                .frame(height: SportFeedMetric.tabTap)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.press(.squish))
                         .accessibilityAddTraits(tab == picked ? .isSelected : [])
@@ -244,6 +246,7 @@ struct SportTabs: View {
             }
             .onChange(of: picked) { _, tab in withAnimation(.smooth) { proxy.scrollTo(tab, anchor: .center) } }
         }
+        .sensoryFeedback(.selection, trigger: picked)
         .padding(.top, SportFeedMetric.tabsTop)
         .padding(.bottom, SportFeedMetric.tabsBottom)
         .background(Hue.paper)
@@ -277,13 +280,26 @@ struct SportFeedRows: View {
                 if card.item.ownPicture {
                     SmallEventCard(item: card.item, now: now, onShare: { share(card) })
                 } else {
-                    SportEventRow(item: card.item)
+                    SportEventRow(item: card.item, underDay: underDay.contains(card.id))
                 }
             case .news(let news):
                 TownNewsCard(news: news, inset: TownFeedMetric.cardInset, nextdoor: true, opensPost: true)
                     .padding(.top, TownFeedMetric.cardGap)
             }
         }
+    }
+
+    /// The rows under a day's words, which already say the day.
+    private var underDay: Set<String> {
+        var under = false, ids = Set<String>()
+        for row in rows {
+            switch row {
+            case .day: under = true
+            case .head: under = false
+            default: if under { ids.insert(row.id) }
+            }
+        }
+        return ids
     }
 
     /// The game's newest score while the page holds it (`LiveGames`).
@@ -327,6 +343,8 @@ struct SportFeedHead: View {
 /// It holds still under a finger as every Town card does; a tap opens the Event page.
 struct SportEventRow: View {
     let item: FeedCardItem
+    /// Under a day's words: the line leaves the weekday out.
+    var underDay = false
     @Environment(Opener.self) private var opener: Opener?
 
     var body: some View {
@@ -345,7 +363,7 @@ struct SportEventRow: View {
                     .foregroundStyle(Hue.ink)
                     .lineLimit(1)
                     .frame(minHeight: SmallGameMetric.titleLine)
-                Text(Self.line(item))
+                Text(Self.line(item, underDay: underDay))
                     .font(.sansSemibold(15))
                     .foregroundStyle(Hue.inkSecondary)
                     .lineLimit(1)
@@ -363,14 +381,14 @@ struct SportEventRow: View {
         .contentShape(Rectangle())
         .onTapGesture { opener?.open(.event(item)) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(item.title), \(Self.line(item))")
+        .accessibilityLabel("\(item.title), \(Self.line(item, underDay: underDay))")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { opener?.open(.event(item)) }
     }
 
-    /// "Tue · 7 PM · Kennedy Community School".
-    static func line(_ item: FeedCardItem) -> String {
-        [item.when.map { Town.format($0.start, "EEE") }, item.startTime, item.location]
+    /// "Tue · 7 PM · Kennedy Community School"; under a day's words "7 PM · Kennedy Community School".
+    static func line(_ item: FeedCardItem, underDay: Bool = false) -> String {
+        [underDay ? nil : item.when.map { Town.format($0.start, "EEE") }, item.startTime, item.location]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
