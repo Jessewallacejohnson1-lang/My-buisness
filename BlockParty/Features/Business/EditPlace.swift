@@ -636,7 +636,7 @@ private struct DayHoursSheet: View {
                 .padding(.bottom, 18)
             }
 
-            Toggle("Closed", isOn: $closed).font(.sans(17)).tint(Hue.ink).padding(.bottom, 20)
+            Toggle("Closed", isOn: $closed).font(.sans(17)).tint(Hue.switchOn).padding(.bottom, 20)
 
             HStack(spacing: Metric.gap) {
                 Button { dismiss() } label: {

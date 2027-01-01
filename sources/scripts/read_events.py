@@ -19,6 +19,7 @@ exact dates, no model. A source is read when its entry is active and it names a 
                       `own_calendar_only`, only the school's own calendar, not the district's beside it (Tech)
   csbsju-music        the CSB/SJU music department's season page, a page made by hand: each concert on
                       campus, on its ensemble's row
+  abbey               Saint John's Abbey's page for a season, made by hand: Christmas's Masses and Holy Week's services
   finalsite-news      a Finalsite news page: titles only, dated the day first seen; the story
                       pages are robots-disallowed (Kennedy); `boards` names who posts a board's stories
                       when it is another body's (the district's "742 News" on Kennedy's page)
@@ -620,6 +621,52 @@ def read_csbsju_music(src, entry, today):
 
 
 
+# Saint John's Abbey's season liturgies (BP app watch-every-place 90) -------------------------------------------------
+
+# The Abbey's schedule page gives the weekday prayers; a season's own services have a page of their own. Christmas's is in
+# the site's menu while it is up. Holy Week's was at /triduum in 2026, in no menu, and answers 404 the rest of the year.
+ABBEY_SEASON = re.compile(r'href="(/[\w-]*(?:christmas|triduum|holy-week|easter)[\w-]*)"')
+ABBEY_HOLY_WEEK = "/triduum"
+ABBEY_MASS = re.compile(r"\b(?:mass|eucharist)\b(?!.*\bmidday prayer\b)", re.I)  # with Midday Prayer: the weekday Mass
+
+
+def abbey_items(page, url, entry, src, today):
+    """A season page's services. Holy Week's has a line for the day and time ("Holy Thursday, April 2, 8:00 p.m."), its year
+    the one with that weekday, then the service's name, then its words. Christmas's names the day ("Christmas Eve") over
+    a line for each prayer, of which the Masses are kept ("10:00 pm – Solemn Christmas Eucharist")."""
+    rows = []
+    for block in re.findall(r'class="sqs-html-content"[^>]*>(.*?)</div>', page, re.S):
+        christmas = row = None
+        for line in filter(None, map(plain, re.split(r"</(?:h\d|p)>|<br\s*/?>", block))):
+            dated, clock, feast = MUSIC_DAY.search(line), CLOCK.search(line), re.fullmatch(r"Christmas (Eve|Day)", line)
+            if feast:
+                christmas = date(today.year, 12, 24 if feast[1] == "Eve" else 25)
+            elif dated and clock:
+                row = [music_day(dated, today), clock, None, []]
+                rows.append(row)
+            elif christmas and clock and clock.start() == 0 and ABBEY_MASS.search(line):
+                rows.append([christmas, clock, line[clock.end():].strip(" –-"), []])
+            elif row and not row[2]:
+                row[2] = line
+            elif row:  # a time has its own line on the Event page, never in the About
+                row[3] += [s for s in SENTENCE_END.split(line) if not CLOCK.search(s)]
+    return [judged(entry, src, title=title, start=music_at(day, clock), place="Abbey Church", town="Collegeville",
+                   blurb=" ".join(words) or None, source_url=url)
+            for day, clock, title, words in rows if day and title and ahead(day, today)]
+
+
+def read_abbey(src, entry, today):
+    page, out = fetch(src["url"])[1], []
+    for path in dict.fromkeys([*ABBEY_SEASON.findall(page), ABBEY_HOLY_WEEK]):
+        url = urljoin(src["url"], path)
+        try:
+            out += abbey_items(fetch(url)[1], url, entry, src, today)
+        except urllib.error.HTTPError as ex:
+            if path != ABBEY_HOLY_WEEK or ex.code != 404:  # Holy Week's page not up yet
+                raise
+    return out
+
+
 # CSB/SJU Athletics: SIDEARM's calendar feeds (BP app sourcing-costs 04) ---------------------------------------------
 
 # gojohnnies.com and gobennies.com run on SIDEARM Sports, whose calendar.ashx/calendar.ics lists the whole season: each
@@ -741,13 +788,14 @@ def sidearm_items(text, entry, src, today, portal=None):
                    "through": (today + timedelta(DAYS_AHEAD)).isoformat(), "sources": [host]}]
 
 
-SIDEARM_SCORE = re.compile(r"^([WLT]) (\d+)-(\d+)\b", re.M)
+SIDEARM_SCORE = re.compile(r"^([WLT]) (\d+)-(\d+)\b(?: \((?:[^;()\n]*; )?((?!OT\b)[A-Za-z][^,;()\n]*), (\d+)-(\d+)(?![-\d])[^)\n]*\))?", re.M)
 
 
 def sidearm_results(text, today, days=3):
     """Each game of the last `days` days its feed gives a result for: its uid, as sidearm_items gives it, -> (the
-    college's score, the other team's). SIDEARM writes the college's own first ("L 117-176"); a meet's place ("Third
-    (11 teams)") is no score (BP app sourcing-costs 05)."""
+    college's score, the other team's, its shootout). SIDEARM writes the college's own first ("L 117-176"); a meet's
+    place ("Third (11 teams)") is no score (BP app sourcing-costs 05). A tie's shootout is who won it and the count,
+    the winner's first: ("SJU", 1, 0) of "T 1-1 (OT; SJU, 1-0)", else None (BP app game-card 50)."""
     out = {}
     for ev in parse_ics(text):
         if "DTSTART" not in ev or "UID" not in ev:
@@ -757,7 +805,8 @@ def sidearm_results(text, today, days=3):
             continue
         m = SIDEARM_SCORE.search(unescape(ev.get("DESCRIPTION", ("", ""))[1]))
         if m:
-            out[f"sidearm:{ev['UID'][1].strip()}"] = (int(m[2]), int(m[3]))
+            won = sorted((int(m[5]), int(m[6])), reverse=True) if m[1] == "T" and m[4] else None
+            out[f"sidearm:{ev['UID'][1].strip()}"] = (int(m[2]), int(m[3]), won and won[0] > won[1] and (m[4], *won) or None)
     return out
 
 def read_sidearm(src, entry, today):
@@ -1064,10 +1113,10 @@ NEARBY = {
     "Royalton High School": ("Royalton", "Royalton High School"),
     "Saint John's University": ("Collegeville", None),
     "Sartell High School": ("Sartell", "Sartell High School"),
-    "Sauk Rapids Arena East": ("Sauk Rapids", None),
+    "Sauk Rapids Arena East": ("Sauk Rapids", "Sauk Rapids-Rice High School"),
     "Sauk Rapids-Rice High School": ("Sauk Rapids", "Sauk Rapids-Rice High School"),
     "Sauk Rapids-Rice Middle School": ("Sauk Rapids", "Sauk Rapids-Rice High School"),
-    "Scheels Athletic Complex": ("Sartell", None),
+    "Scheels Athletic Complex": ("Sartell", "Sartell High School"),
     "St Cloud State University": ("St. Cloud", None),
     "St John's University - Gagliardi Field and Skalicky Seasonal Dome": ("Collegeville", None),
     "St. Cloud Apollo High School": ("St. Cloud", "Apollo High School"),
@@ -2028,6 +2077,7 @@ def read_tix(src, entry, today):
 READERS = {"ical": read_ical, "pathify": read_pathify, "cars511": read_roads,
            "finalsite-calendar": read_finalsite_calendar, "finalsite-news": read_finalsite_news,
            "csbsju-music": read_csbsju_music,
+           "abbey": read_abbey,
            "civicplus-hcms": read_hcms, "rec1": read_rec1, "mshsl": read_league, "gobound": read_bound,
            "diocese": read_diocese, "hometeamsonline": read_hometeamsonline, "igniter": read_igniter,
            "tix": read_tix, "sidearm": read_sidearm}
@@ -2044,23 +2094,6 @@ def reader_of(src):
 
 def source_key(entry, src):
     return f"{entry['_name']}|{src['url']}"
-
-
-MAC_DAYS = 3  # what the Mac read stands in for a source this long; then the source fails, and the report names it
-
-
-def mac_file(entry, src):
-    return f"place-sources/mac-reads/{entry['id']}-{reader_of(src)}.json"
-
-
-def from_mac(src, entry, today, db=None):
-    """What the Mac last read of a source that refuses the cloud (`read_from: mac`, hand_over), less the days gone by."""
-    if not db and not key_headers():
-        raise RuntimeError("read on the Mac: its copy needs the database's key")
-    kept = json.loads((db or Db()).storage_get(mac_file(entry, src)))
-    if (today - date.fromisoformat(kept["day"])).days > MAC_DAYS:
-        raise RuntimeError(f"the Mac last read it on {kept['day']}")
-    return still_ahead(kept["items"], today)
 
 
 def still_ahead(items, today):
@@ -2092,25 +2125,6 @@ def from_firecrawl(src, entry, today, db=None, scrape=firecrawl):
     return items
 
 
-def hand_over(entries, today, db, readers=READERS):
-    """On the Mac: read each `read_from` source and leave its items for the morning job's from_mac. One that fails
-    keeps its last copy. Returns (the lines, how many failed)."""
-    lines, failed = [], 0
-    for e in entries:
-        for s in e.get("sources") or []:
-            if s.get("read_from") not in ("mac", "firecrawl"):  # firecrawl: the copy to fall back on, until its first good morning
-                continue
-            try:
-                items = readers[reader_of(s)](s, e, today)
-                db.storage_overwrite(mac_file(e, s), json.dumps({"day": today.isoformat(), "items": items}).encode(),
-                                     "application/json")
-                lines.append(f"[mac] ok     {e['_name']} ({reader_of(s)}): {len(items)} items")
-            except Exception as ex:  # one site down never stops the others
-                failed += 1
-                lines.append(f"[mac] FAILED {e['_name']} ({reader_of(s)}): {type(ex).__name__}: {ex}"[:300])
-    return lines, failed
-
-
 def read_all(entries, today, readers=READERS, saved=None, stop=None):
     """Every reader source of these entries. One that fails is named in the summary and
     never stops the others. The schools' listings become games once every school is read,
@@ -2133,7 +2147,7 @@ def read_all(entries, today, readers=READERS, saved=None, stop=None):
                 if late(stop):
                     continue  # left for the next part
                 try:
-                    read = {"mac": from_mac, "firecrawl": from_firecrawl}.get(s.get("read_from")) or readers[name]
+                    read = from_firecrawl if s.get("read_from") == "firecrawl" else readers[name]
                     saved[key] = [read(s, e, today), None]
                 except LeftForNextPart:
                     continue  # its calls ran past the part: read whole next part
@@ -2667,6 +2681,41 @@ def t_csbsju_music():
     assert (mingle["start"], mingle["end"]) == ("2027-02-19T19:00:00-06:00", "2027-02-19T21:00:00-06:00"), mingle
 
 
+def t_abbey():
+    """Saint John's Abbey's season pages (BP app watch-every-place 90): Holy Week's services and Christmas's Masses, never
+    the daily prayers or the weekday Mass; last year's page still up gives nothing."""
+    abbey, src = {"_name": "Saint John's Abbey"}, {"url": "https://saintjohnsabbey.org/liturgy-schedule", "trust": "official"}
+    pages = {src["url"]: sample("abbey-christmas-2026.html"),  # the schedule page carries the same menu
+             "https://saintjohnsabbey.org/christmas-liturgy-schedule": sample("abbey-christmas-2026.html"),
+             "https://saintjohnsabbey.org/triduum": sample("abbey-triduum-2026.html")}
+
+    def get(url, **_):
+        if url not in pages:
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        return 200, pages[url]
+
+    real, globals()["fetch"] = fetch, get
+    try:
+        row = lambda i: (i["start"], i["title"], i["blurb"])  # noqa: E731
+        week = read_abbey(src, abbey, date(2026, 3, 20))
+        assert [row(i) for i in week] == [
+            ("2026-04-02T20:00:00-05:00", "Mass of the Lord’s Supper",
+             "Members of the congregation are invited to wash each other’s feet."),
+            ("2026-04-03T15:00:00-05:00", "Celebration of the Lord’s Passion", "With Adoration of the Cross and Holy Communion."),
+            ("2026-04-04T21:00:00-05:00", "Easter Vigil Mass",
+             "With the Lighting of the Easter Fire, Vigil of Readings, and Blessing of the Easter Water."),
+            ("2026-04-05T10:30:00-05:00", "Mass of the Lord’s Resurrection", None)], week
+        assert (week[0]["place"], week[0]["town"], week[0]["source_url"]) == (
+            "Abbey Church", "Collegeville", "https://saintjohnsabbey.org/triduum"), week[0]
+        assert read_abbey(src, abbey, date(2027, 3, 1)) == [], "last year's page, still up"
+        del pages["https://saintjohnsabbey.org/triduum"]
+        assert [row(i) for i in read_abbey(src, abbey, date(2026, 12, 10))] == [
+            ("2026-12-24T22:00:00-06:00", "Solemn Christmas Eucharist", None),
+            ("2026-12-25T10:30:00-06:00", "Abbey Christmas Day Eucharist", None)], "no Holy Week page yet is no error"
+    finally:
+        globals()["fetch"] = real
+
+
 def t_kennedy_news():
     got = finalsite_news_items(sample("kennedy-news.html"), "https://kennedy.isd742.org/kennedy-news",
                                {"_name": "Kennedy Community School"}, {"trust": "official"})
@@ -2914,6 +2963,29 @@ def t_league_river_lakes_hosts():
     assert [(i["title"], i["game"]["teams"], i["blurb"], i["source_name"]) for i in got] == [
         ("River Lakes Girls Hockey vs Bemidji", ["River Lakes", "Bemidji"], "Varsity girls hockey: River Lakes hosts Bemidji.",
          "ROCORI High School")], got
+
+
+def t_league_school_rinks_have_a_home_team():
+    """Sauk Rapids Arena East is Sauk Rapids-Rice's home rink and Scheels Sartell's, but NEARBY named no school for either: the
+    first school in the alphabet went first, its visitors as hosts, in 4 games of Jan 2027 (BP app watch-every-place 76)."""
+    listers = {"River Lakes": "Albany High School", "St. Cloud": "Apollo High School", "Sartell": "Sartell High School",
+               "Sauk Rapids-Rice": "Sauk Rapids-Rice High School", "Sartell/Sauk Rapids": "Sauk Rapids-Rice High School"}
+
+    def game(venue, visitors, home, activity=132, sport="Boys Hockey"):
+        both = [{"lister": listers[us], "page": listers[us], "activity": activity, "family": "Hockey", "sport": sport, "day": LEAGUE_DAY,
+                 "time": "7:00 PM", "team": us, "opponent": them, "named": False, "venue": venue, "n": 1}
+                for us, them in ((visitors, home), (home, visitors))]
+        i = games(both, LEAGUE_DAY)[0][0]
+        return i["title"], i["blurb"], i["source_name"], i["source_url"]
+    east, scheels = "Sauk Rapids Arena East", "Scheels Athletic Complex"
+    assert game(east, "River Lakes", "Sauk Rapids-Rice") == (
+        "Sauk Rapids Boys Hockey vs River Lakes", "Varsity boys hockey: Sauk Rapids-Rice hosts River Lakes.", *["Sauk Rapids-Rice High School"] * 2)
+    assert game(scheels, "St. Cloud", "Sartell") == (
+        "Sartell Boys Hockey vs St. Cloud", "Varsity boys hockey: Sartell hosts St. Cloud.", *["Sartell High School"] * 2)
+    # Two schools' one girls' team, on the other school's ice.
+    assert game(east, "River Lakes", "Sartell/Sauk Rapids", 133, "Girls Hockey")[::2] == ("Sartell Girls Hockey vs River Lakes", "Sauk Rapids-Rice High School")
+    # Two teams from elsewhere: a lent rink hosts nothing (83).
+    assert game(scheels, "River Lakes", "St. Cloud")[2] != "Sartell High School"
 
 
 def t_league_quad_is_a_meet():
@@ -3307,37 +3379,6 @@ def t_part_file():
     assert reads == ["https://a", "https://b"] and items == ["https://a", "https://b"], (reads, items)
 
 
-def t_read_on_the_mac():
-    """BP app watch-every-place 70: the Mac leaves what it read, the cloud takes it up as its own read, and a copy
-    grown old, or a site that refuses the Mac too, is a failing source."""
-    class Store:
-        files = {}
-
-        def storage_overwrite(self, path, data, kind):
-            self.files[path] = data
-
-        def storage_get(self, path):
-            return self.files[path]
-    db, src = Store(), {"url": "https://k/calendar", "reader": "fine", "read_from": "mac"}
-    school = {"id": "kennedy", "_name": "Kennedy", "sources": [src, {"url": "https://k/ical", "reader": "fine"}]}
-    items = [{"title": "Gone by", "start": "2026-10-13T18:00:00-05:00"}, {"title": "Fair", "start": "2026-10-12", "end": "2026-10-15"},
-             {"title": "Play", "start": "2026-10-20T19:00:00-05:00"}, {"title": "A story"}]
-    lines, failed = hand_over([school], TODAY, db, {"fine": lambda *_: items})
-    assert lines == ["[mac] ok     Kennedy (fine): 4 items"] and not failed and len(db.files) == 1, (lines, db.files)
-    assert [i["title"] for i in from_mac(src, school, TODAY, db)] == ["Fair", "Play", "A story"]
-
-    def refused(*_):
-        raise TimeoutError("refused")
-    kept = dict(db.files)
-    lines, failed = hand_over([school], TODAY, db, {"fine": refused})
-    assert failed == 1 and "FAILED Kennedy (fine): TimeoutError" in lines[0] and db.files == kept, (lines, failed)
-    try:
-        from_mac(src, school, TODAY + timedelta(MAC_DAYS + 1), db)
-        raise AssertionError("a copy past MAC_DAYS was read")
-    except RuntimeError as ex:
-        assert str(ex) == f"the Mac last read it on {TODAY}", ex
-
-
 def t_read_through_firecrawl():
     """BP app watch-every-place 70: read on Monday and Thursday, the copy serves the days between, a read that failed is
     a failing source and is tried again the next day."""
@@ -3464,7 +3505,13 @@ def t_sidearm():
     assert sidearm_items("BEGIN:VCALENDAR\nEND:VCALENDAR", {"_name": "x"}, {"url": "https://gobennies.com/x"}, day) == [], \
         "an empty feed calls nothing off"
     played = sidearm_results(sample("sidearm-gojohnnies.ics"), date(2026, 11, 1))
-    assert played == {"sidearm:vcal_9555-gojohnnies.com": (4, 2)}, played  # Oct 30, "W 4-2"; the rest still to play
+    assert played == {"sidearm:vcal_9555-gojohnnies.com": (4, 2, None)}, played  # Oct 30, "W 4-2"; the rest still to play
+    result = lambda said: sidearm_results("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:g\nDTSTART:20261205T010000Z\nSUMMARY:x\n"  # noqa: E731
+                                          f"DESCRIPTION:x\\n{said}\\nTickets: x\nEND:VEVENT\nEND:VCALENDAR", date(2026, 12, 5))["sidearm:g"]
+    assert result("T 1-1 (OT; SJU, 1-0)") == (1, 1, ("SJU", 1, 0)), "SJU vs St. Scholastica, Dec 4, as the feed has it"
+    assert result("T 2-2 (St. Olaf, 3-1)") == (2, 2, ("St. Olaf", 3, 1)), "no OT word, the other team's"
+    assert [result(s)[2] for s in ("T 1-1 (OT)", "T 1-1", "W 2-1 (OT; SJU, 1-0)", "T 1-1 (OT; SJU, 1-1)", "T 1-1 (OT, 1-0)",
+                                          "T 1-1 (4-3-3, 1-0-2 MIAC)")] == [None] * 6, "a plain tie, a win, a level count, a record"
     assert sidearm_results(sample("sidearm-gojohnnies.ics"), date(2026, 11, 5)) == {}, "older than 3 days: left alone"
     meet = csb["CSB Swim and Dive vs Rochester Invite"]
     assert meet["followers_only"] and meet["all_day"] and "game" not in meet and meet["blurb"] is None, "a meet away"
@@ -3884,9 +3931,9 @@ def t_town_teams():
         page[0]["source_uid"].split(":")[1], "a game opens its own ticket page, not the list's data (51)"
 
 
-TESTS = [t_a_game_is_its_own_schools, t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
+TESTS = [t_a_game_is_its_own_schools, t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_abbey, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_renamed_venue, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
-         t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
+         t_league_river_lakes_hosts, t_league_school_rinks_have_a_home_team, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
          t_bound_two_varsity_games_one_day,
          t_league_collegeville_and_rocori_gyms, t_a_games_title_names_both_teams, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
          t_read_through_firecrawl, t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
@@ -3914,8 +3961,6 @@ def main():
     ap.add_argument("--today", help="YYYY-MM-DD; default today in Chicago")
     ap.add_argument("--reader", help="read only the sources with this reader, e.g. mshsl")
     ap.add_argument("--skip-reader", help="read every source but those with this reader")
-    ap.add_argument("--hand-over", action="store_true",
-                    help="on the Mac: read the sources marked `read_from: mac` and leave their items for the morning job")
     ap.add_argument("--part", help="a timed part (morning.py prepare): what each source gave is kept in this "
                                    "file, and --items is written once every source is read")
     ap.add_argument("--minutes", type=float, help="with --part: start no source after this many minutes")
@@ -3930,10 +3975,6 @@ def main():
                                 if (not args.reader or reader_of(s) == args.reader)
                                 and (not args.skip_reader or reader_of(s) != args.skip_reader)])
                for e in load(find_root(args.root))[0] if e.get("_town") == args.town and e.get("status") in statuses]
-    if args.hand_over:
-        lines, failed = hand_over(entries, today, Db())
-        print("\n".join(lines))
-        sys.exit(1 if failed else 0)
     part = Part(args.part, deadline(args.minutes), {"sources": {}, "state": {}})
     resume_part(part.saved["state"])
     items, summary = read_all(entries, today, saved=part.saved["sources"], stop=part.stop)

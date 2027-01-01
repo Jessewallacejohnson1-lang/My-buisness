@@ -121,8 +121,7 @@ final class GroupCardPressTests: XCTestCase {
 /// framed-card 04: what counts as a photo of a Group's.
 @MainActor
 final class GroupPhotoTests: XCTestCase {
-    /// Its photo, its own or its meeting Place's, is a photo; its logo, or its initials when it has neither, keeps the
-    /// squish.
+    /// Its own photo is a photo; its logo, or its initials when it has neither, keeps the squish.
     func testOnlyAGroupsPhotoIsAPhoto() {
         let url = URL(string: "https://example.com/g.jpg")!
         var group = TownGroup(id: "g", name: "Book club")

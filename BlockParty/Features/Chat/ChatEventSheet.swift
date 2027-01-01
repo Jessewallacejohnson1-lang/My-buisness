@@ -77,14 +77,7 @@ struct ChatEventSheet: View {
 
     private func row(_ card: FeedCardItem) -> some View {
         HStack(spacing: ChatMetric.rowGap) {
-            Hue.chatFill
-                .frame(width: ChatMetric.sheetPhoto, height: ChatMetric.sheetPhoto)
-                .overlay {
-                    PhotoOr(card.image.url, loadingFill: Hue.chatFill) {
-                        if let logo = card.image.logo { CastLogo(logo: logo, side: ChatMetric.sheetPhoto) }
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: ChatMetric.sheetPhotoCorner, style: .continuous))
+            ChatEventFace(card: card, size: ChatMetric.sheetPhoto, corner: ChatMetric.sheetPhotoCorner)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(card.title)

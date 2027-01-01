@@ -65,6 +65,7 @@ struct EventOfTheDayPoster: View {
     @State private var menuPresented = false
     /// The photo has decoded, so its credit may show.
     @State private var photoShown = false
+    @Environment(TownFirstVisit.self) private var firstVisit: TownFirstVisit?
     /// The photo couldn't load: the poster's dark shows alone.
     @State private var photoFailed = false
     /// The words and buttons' height: under a whole flyer the poster grows by it, so pressing Attend grows it
@@ -104,6 +105,8 @@ struct EventOfTheDayPoster: View {
             // On screen, a heart or Attend that fails may shake here.
             .onAppear { actions.cardOpened(item.id) }
             .onDisappear { actions.cardClosed(item.id) }
+            // Town's first-visit page lights it only once its picture is in (BP app intro-sheets 02).
+            .onChange(of: photoShown || photoFailed || picture.url == nil, initial: true) { firstVisit?.picture(in: $1) }
     }
 
     // MARK: - The link: photo, fade, chip

@@ -58,7 +58,7 @@ test('the public key reads it too: counts, never joined', async () => {
   await db.exec('delete from public.club_members');
 });
 
-test("pictures: the group's own first, else where it meets", async () => {
+test("pictures: the group's own photo, never its meeting place's; a logo may be the place's", async () => {
   await db.exec(`
     insert into public.place_photos (entry_id, url, source_url, position, kind, status, hue) values
       ('group-st-joseph-lions-club', 'https://x/lions-2.webp', 'https://e-clubhouse.org/', 1, 'photo', 'live', null),
@@ -68,14 +68,18 @@ test("pictures: the group's own first, else where it meets", async () => {
       ('resurrection-lutheran-church', 'https://x/church.webp', 'https://rlcstjoe.com/', 0, 'photo', 'live', null);
     insert into public.places (name, lat, lon, family, entry_id, search_logo) values
       ('Legion', 45.5, -94.3, 'business', '328-american-legion-post', '{"url": "https://x/legion.webp", "hue": 25, "chroma": true}');`);
+  await db.exec(`update public.place_photos set width = 1200, height = 800 where url = 'https://x/lions-1.webp'`);
   const rows = Object.fromEntries((await groups(null)).map((g) => [g.name, g]));
   assert.deepEqual(rows['St. Joseph Lions Club'].photos.map((p) => p.url), ['https://x/lions-1.webp', 'https://x/lions-2.webp'],
     'its own live photos, cover first');
+  assert.deepEqual(rows['St. Joseph Lions Club'].photos.map((p) => [p.w, p.h]), [[1200, 800], [null, null]],
+    'each says its size, so its card takes its shape (event-photos 39)');
   assert.equal(rows['St. Joseph Lions Club'].logo, null);
   assert.deepEqual(rows['St. Joe Rod and Gun Club'].photos, [], 'its place, the Legion, has only a logo');
   assert.deepEqual(rows['St. Joe Rod and Gun Club'].logo, { url: 'https://x/deer.webp', kind: 'logo', hue: 31 }, 'its own logo over the Legion\'s');
   assert.equal(rows['Sons of the American Legion'].logo.url, 'https://x/legion.webp', 'no logo of its own: where it meets');
-  assert.deepEqual(rows['Book Discussion Group'].photos.map((p) => [p.url, p.site]), [['https://x/church.webp', 'https://rlcstjoe.com/']]);
+  assert.deepEqual([rows['Book Discussion Group'].photos, rows['Book Discussion Group'].logo], [[], null],
+    "no photo of its own: never the church's, where it meets (place-photos 13)");
   assert.deepEqual([rows['St. Joseph Women of Today'].photos, rows['St. Joseph Women of Today'].logo], [[], null], 'nothing to show: nothing');
   const order = (await groups(null)).map((g) => g.name);
   assert.ok(order.indexOf('St. Joseph Lions Club') < order.indexOf('St. Joe Rod and Gun Club'), 'photos before logos');

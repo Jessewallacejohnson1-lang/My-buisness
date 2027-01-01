@@ -494,18 +494,27 @@ final class BusinessClaimTests: XCTestCase {
         XCTAssertTrue(store.welcomeOwed)
         XCTAssertTrue(OnboardingStore.takeSetup(defaults))
         XCTAssertFalse(OnboardingStore.takeSetup(defaults), "once")
+        XCTAssertFalse(store.firstVisitNext, "Town's first-visit page never comes up over the setup (BP app intro-sheets 02)")
         store.setupClosed()
-        XCTAssertTrue(store.welcoming, "the setup closed: the welcome drops last")
+        XCTAssertFalse(store.welcoming, "the setup closed: Town's first-visit page comes next")
+        XCTAssertTrue(store.firstVisitNext)
+        store.firstVisitSeen()
+        XCTAssertTrue(store.welcoming, "the welcome drops last")
         XCTAssertFalse(store.welcomeOwed)
         store.welcoming = false
         store.setupClosed()
+        store.firstVisitSeen()
         XCTAssertFalse(store.welcoming, "only once")
     }
 
-    func testANeighboursFinishWelcomesAtOnce() {
+    /// A neighbour's welcome waits for Town's first-visit page alone (BP app intro-sheets 02).
+    func testANeighboursFinishWelcomesAfterTownsFirstVisitPage() {
         let store = onBirthday("1990-05-01")
         store.answerBusiness(false, now: day("2026-12-06"))
         store.finish()
+        XCTAssertFalse(store.welcoming)
+        XCTAssertTrue(store.firstVisitNext, "no setup in its way")
+        store.firstVisitSeen()
         XCTAssertTrue(store.welcoming)
         XCTAssertFalse(store.welcomeOwed)
     }

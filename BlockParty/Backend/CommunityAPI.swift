@@ -480,14 +480,14 @@ struct CommunityAPI {
 
     /// Each News's post's own words, by id (BP app town-feed 65): `board_items.post_words`, which the public key reads
     /// on a published News, and its place's `places.id`, so the page's logo opens the place's page. A News with no
-    /// words of its own isn't in the answer.
+    /// words of its own isn't in the answer. A website story comes with Block Party's summary of it (news 07).
     func getNewsWords(_ ids: [String]) async throws -> [String: NewsCaption] {
-        struct Row: Decodable { let id: String; let postWords: String?; let placeEntryId: String? }
+        struct Row: Decodable { let id: String; let postWords: String?; let summary: String?; let placeEntryId: String? }
         struct Place: Decodable { let id: String; let entryId: String }
         let ids = ids.filter { UUID(uuidString: $0) != nil }
         guard !ids.isEmpty else { return [:] }
         let rows: [Row] = try Supabase.decode(await db.rest("board_items", [
-            ("select", "id,post_words,place_entry_id"), ("id", "in.(\(ids.joined(separator: ",")))"),
+            ("select", "id,post_words,summary,place_entry_id"), ("id", "in.(\(ids.joined(separator: ",")))"),
         ], anon: true))
         let entries = Set(rows.compactMap(\.placeEntryId)).sorted()
         let places: [Place] = entries.isEmpty ? [] : try Supabase.decode(await db.rest("places", [
@@ -496,8 +496,8 @@ struct CommunityAPI {
         // A News with no words of its own comes with "" and its place's id, so its card's logo still opens the place.
         return Dictionary(rows.compactMap { row in
             let place = places.first { $0.entryId == row.placeEntryId }?.id
-            guard row.postWords != nil || place != nil else { return nil }
-            return (row.id, NewsCaption(text: row.postWords ?? "", placeID: place))
+            guard row.postWords != nil || row.summary != nil || place != nil else { return nil }
+            return (row.id, NewsCaption(text: row.postWords ?? "", placeID: place, summary: row.summary))
         }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -1046,9 +1046,18 @@ struct CommunityAPI {
         // Schools only: a town team is no school (BP app school-search 12).
         async let schools = db.rest("teams", [("select", "id,uuid,name,school_name,logo_url"), ("local", "eq.true"),
                                               ("town", "is.null")], anon: true)
-        async let pages = db.rest("town_pages", [("select", "id,slug,name,kind,source_name,picture,picture_kind,follow_spot"),
+        async let pages = db.rest("town_pages", [("select", "id,slug,name,kind,source_name,picture,picture_kind,follow_spot,part_of"),
                                                  ("town", "eq.\(Town.slug)")], anon: true)
         return (try Supabase.decode(await schools), try Supabase.decode(await pages))
+    }
+
+    /// Which Places and sources have an Event or News in the app, coming or past (`follow_items`, BP app onboarding 79):
+    /// Follow places gives a circle only to those. Read with the public key. Two empty lists is a failed read, as the
+    /// Town always has some: the caller then leaves nobody out for it.
+    func followItems() async throws -> FollowItems {
+        let items: FollowItems = try Supabase.decode(await db.rpc("follow_items", anon: true))
+        guard !items.entries.isEmpty || !items.sources.isEmpty else { throw URLError(.badServerResponse) }
+        return items
     }
 
     /// The Town's own schools and town teams with their names, crests and colours, and every activity they list in each

@@ -40,6 +40,8 @@ struct SettingsPage: View {
     @Environment(FriendsBook.self) private var friendsBook
     @Environment(OwnerModel.self) private var owner
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The phone's light or dark, for Appearance's grey word.
+    @ObservedObject private var appearance = AppearanceStore.shared
 
     @State private var revealed = false
     /// Edit profile, from the top card (BP app backlog 92).
@@ -296,15 +298,18 @@ struct SettingsPage: View {
                     SettingsRow(icon: bell, title: "Notifications",
                                 action: { Task { if await Push.notAsked() { await Push.ask() } else { openSystemSettings() } } })
                 }
-                // Yours, not your Place's: both leave while you're switched to it (settings-appearance 01).
-                if place == nil {
-                    SettingsDivider()
-                    NavigationLink(value: AppearanceRoute()) {
-                        SettingsLabel(icon: SettingsIcon(symbol: "paintpalette.fill", tint: Hue.settingsPink), title: "Appearance") {
-                            SettingsAccessory.chevron.view
-                        }
+                // The phone's light or dark, so it stays while you're switched to your Place (settings-appearance 02).
+                SettingsDivider()
+                NavigationLink(value: AppearanceRoute()) {
+                    SettingsLabel(icon: SettingsIcon(symbol: "paintpalette.fill", tint: Hue.settingsPink), title: "Appearance") {
+                        SettingsValue(appearance.choice.label)
+                        SettingsAccessory.chevron.view
                     }
-                    .buttonStyle(.press(.row))
+                }
+                .buttonStyle(.press(.row))
+                .accessibilityValue(appearance.choice.label)
+                // Yours, not your Place's: it leaves while you're switched to it (settings-appearance 01).
+                if place == nil {
                     SettingsDivider()
                     let count = Interests.count(model.interestIds)
                     SettingsRow(icon: SettingsIcon(symbol: "star.fill", tint: Hue.settingsIndigo), title: "Interests",

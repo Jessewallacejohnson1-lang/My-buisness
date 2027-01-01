@@ -20,6 +20,7 @@ final class TownNamesGuardTests: XCTestCase {
         "Backend/KnownVenues.swift",      // its buildings' coordinates
         "Features/Components/KnownLocalPhoto.swift",  // bundled photos by real place name
         "Models/Place.swift",             // its curated places, with addresses
+        "Features/Onboarding/OnboardingTyped.swift",  // the welcome's story of where BlockParty began, the same in every town (Jesse, BP app onboarding 81)
     ]
 
     private static var townName: Regex<Substring> { #/"[^"]*(?:\bS(?:ain)?t\.? ?Jo(?:seph|e)\b|[Jj]oe[Tt]own)/# }

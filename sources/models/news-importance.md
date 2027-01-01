@@ -69,6 +69,9 @@ of the two levels counts, so a 4 says "many neighbours here would pass this on".
 Must-know holds for an area that holds your town (a winter storm warning for the county), never for another town's own
 alert.
 
+A storm warning for your town's county or for an area that holds it ("Central Minnesota") is a 4 at least, must-know or not,
+and so is an update that widens it: it changes everyone's plans that day (BP app area-news 17).
+
 ## Rules
 
 1. Rate the News, not its host: a deal at the college bookstore is a 2, a road closing posted by a shop is a 3 or 4.

@@ -274,6 +274,86 @@ final class EventCalendarTests: XCTestCase {
         XCTAssertEqual(EventCalendar.search(all, for: "  ", today: day("2026-12-20"), now: now).count, 0)
     }
 
+    // MARK: The three edits (backlog 166)
+
+    /// A filter on a day with none of its Events lists every one coming, soonest first, once at its own day with its
+    /// day and time: one over, one that began before today and another kind's are left out. The count's words follow.
+    func testAFilterWithNoneThatDayListsWhatsComing() throws {
+        let now = town("2026-12-30 12:00")
+        let band = try event("band", "2027-01-08", "8 PM", interest: "live_music")
+        let craft = try event("craft", "2026-12-31", "1 PM", interest: "crafts")
+        let show = try event("show", "2026-12-28", "9 AM", until: "2027-01-31 17:00", interest: "art_theater")
+        let early = try event("early", "2026-12-30", "8 AM", until: "2026-12-30 09:00", interest: "live_music")
+        let mass = try event("mass", "2026-12-31", "10 AM", interest: "faith")
+        let arts = try XCTUnwrap(Interests.circles.first { $0.label == "Arts & music" })
+        let coming = EventCalendar.coming(EventCalendar.ordered([band, craft, show, early, mass]), pick: arts,
+                                          today: day("2026-12-30"), now: now)
+        XCTAssertEqual(coming.map(\.id), ["craft", "band"])
+        XCTAssertEqual(coming.map(\.time), ["Tomorrow · 1 PM", "Jan 8 · 8 PM"])
+        XCTAssertEqual(EventCalendar.comingUp(coming.count), "2 coming up")
+        let faith = try XCTUnwrap(Interests.circles.first { $0.label == "Faith & church" })
+        XCTAssertEqual(EventCalendar.coming([band, craft], pick: faith, today: day("2026-12-30"), now: now).count, 0)
+    }
+
+    /// Each day from today wears its first photo no earlier day of that month shows: Mass's church photo repeats only
+    /// on a day with no other, a photo saved under two names counts once, and a new month starts fresh. A day before
+    /// today, or with no photo, wears none.
+    func testEveryDayWearsAPhotoThatRepeatsOnlyWithNoOther() throws {
+        func event(_ id: String, _ date: String, _ photo: String?) throws -> DailyEvent {
+            var item = row(id, date, "8:30 AM")
+            item.imageUrl = photo.map { "https://example.com/places/st-joseph/\($0).webp" }
+            return try XCTUnwrap(YouCalendar.event(from: item))
+        }
+        let mass = "events/event-cdd9893be1", church = "church-jospehs-st/photo-cdd9893be1"
+        let byDay: [Date: [DailyEvent]] = [
+            day("2026-12-01"): [try event("past-mass", "2026-12-01", mass), try event("past-fair", "2026-12-01", "fair-1a")],
+            day("2026-12-02"): [try event("today-mass", "2026-12-02", mass), try event("today-bingo", "2026-12-02", "bingo-2b")],
+            day("2026-12-03"): [try event("mass-3", "2026-12-03", church), try event("choir", "2026-12-03", "choir-3c")],
+            day("2026-12-04"): [try event("mass-4", "2026-12-04", mass), try event("no-photo", "2026-12-04", nil)],
+            day("2026-12-05"): [try event("plain", "2026-12-05", nil)],
+            day("2027-01-01"): [try event("jan-mass", "2027-01-01", mass), try event("jan-skate", "2027-01-01", "skate-4d")],
+        ]
+        let photos = EventCalendar.dayPhotos(byDay, today: day("2026-12-02"))
+        func name(_ date: String) -> String? { photos[day(date)]?.deletingPathExtension().lastPathComponent }
+        XCTAssertEqual(name("2026-12-02"), "event-cdd9893be1", "today walks first: nothing is shown yet, its first photo")
+        XCTAssertEqual(name("2026-12-03"), "choir-3c", "the church under its other name is Mass: the choir shows")
+        XCTAssertEqual(name("2026-12-04"), "event-cdd9893be1", "Mass is the day's only photo: it repeats")
+        XCTAssertNil(photos[day("2026-12-05")], "a day with no photo wears none")
+        XCTAssertNil(photos[day("2026-12-01")], "a day before today wears none")
+        XCTAssertEqual(name("2027-01-01"), "event-cdd9893be1", "a new month starts fresh")
+    }
+
+    /// Apple's date picker offers today to the last day of the year shown, and only the month shown and the one
+    /// before or after it ask for their days' photos.
+    func testADayWearsItsListsTopPhoto() throws {
+        func event(_ id: String, _ time: String, _ photo: String) throws -> DailyEvent {
+            var item = row(id, "2026-12-31", time)
+            item.imageUrl = "https://example.com/places/st-joseph/\(photo).webp"
+            return try XCTUnwrap(YouCalendar.event(from: item))
+        }
+        let byDay = [day("2026-12-31"): [try event("mass", "8:30 AM", "church/photo-cdd9893be1"),
+                                         try event("party", "10 PM", "events/event-ab12cd34ef")]]
+        let order = CalendarOrder(ranks: ["mass": .init(points: 1, fits: false), "party": .init(points: 9, fits: true)],
+                                  at: town("2026-12-31 08:00"))
+        func name(_ order: CalendarOrder?) -> String? {
+            EventCalendar.dayPhotos(byDay, today: day("2026-12-31"), order: order)[day("2026-12-31")]?
+                .deletingPathExtension().lastPathComponent
+        }
+        XCTAssertEqual(name(nil), "photo-cdd9893be1", "no order: the calendar's first")
+        XCTAssertEqual(name(order), "event-ab12cd34ef", "the reader's order puts the party on top: its photo")
+        let a = try XCTUnwrap(URL(string: "https://x.com/a/cover.webp")), b = try XCTUnwrap(URL(string: "https://x.com/b/cover.webp"))
+        XCTAssertNotEqual(EventCalendar.photoKey(a), EventCalendar.photoKey(b), "a name with no hash is its whole address")
+    }
+
+    func testThePickerRunsFromTodayToTheYearsEnd() {
+        let months = EventCalendar.months(now: town("2026-12-30 12:00"))
+        let range = EventCalendar.pickable(months, today: day("2026-12-30"))
+        XCTAssertEqual(Town.day(range.lowerBound), "2026-12-30")
+        XCTAssertEqual(Town.day(range.upperBound), "2027-11-30")
+        XCTAssertTrue(EventCalendar.near(months[1], months[0], in: months))
+        XCTAssertFalse(EventCalendar.near(months[2], months[0], in: months))
+    }
+
     /// The list swipes to the next or last day with Events from today on, today and the picked day always among them.
     func testTheListSwipesBetweenDaysWithEvents() {
         let months = EventCalendar.months(now: town("2026-12-20 12:00"))

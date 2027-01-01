@@ -220,6 +220,58 @@ final class SmallCardsTests: XCTestCase {
         // Near the circle's left edge, clear of the letters.
         context.draw(shot, in: CGRect(x: -4, y: -28, width: 56, height: 56))
         XCTAssertGreaterThan(Int(pixel[0...2].max()!) - Int(pixel[0...2].min()!), 60, "a colour, not grey: \(pixel)")
+        // Nor on Going chats, Messages and Send an Event (event-photos 39).
+        let face = try XCTUnwrap(ImageRenderer(content: ChatEventFace(card: item, size: 56)).cgImage)
+        context.clear(CGRect(x: 0, y: 0, width: 1, height: 1))
+        context.draw(face, in: CGRect(x: -4, y: -28, width: 56, height: 56))
+        XCTAssertGreaterThan(Int(pixel[0...2].max()!) - Int(pixel[0...2].min()!), 60, "a colour, not grey: \(pixel)")
+    }
+
+    /// Only the Town feed cuts an Event's picture to fill its square: every other list shows it whole, its two ends too
+    /// (Jesse, 2026-12-31, event-photos 39).
+    @MainActor func testOnlyTheTownFeedCutsAnEventsPicture() throws {
+        let url = try XCTUnwrap(URL(string: "https://example.com/banner-\(UUID().uuidString).jpg"))
+        // Three times as wide as tall: blue, with a red end a middle cut loses.
+        let banner = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 300, height: 100)).image {
+            UIColor.blue.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 300, height: 100))
+            UIColor.red.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 60, height: 100))
+        }.cgImage)
+        XCTAssertNil(FeedCardImageLoader.shared.shape(of: url))
+        FeedCardImageLoader.shared.showing(url, banner)
+        defer { FeedCardImageLoader.shared.gone(url, banner) }
+        XCTAssertEqual(FeedCardImageLoader.shared.shape(of: url), 3, "a photo sent with no shape takes the one it decoded to")
+        func leftEdgeIsRed(_ view: some View) throws -> Bool {
+            let shot = try XCTUnwrap(ImageRenderer(content: view).cgImage)
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(shot, in: CGRect(x: -4, y: -40, width: 80, height: 80))
+            return pixel[0] > 200 && pixel[2] < 60
+        }
+        let square = SmallCardPicture(photo: url, logo: nil, name: "A B")
+        XCTAssertTrue(try leftEdgeIsRed(square), "whole")
+        XCTAssertFalse(try leftEdgeIsRed(square.environment(\.cutsPictures, true)), "cut around its middle")
+        let event = DailyEvent(item: card("Banner", .eventPhoto(url)), starts: Date(), ends: Date().addingTimeInterval(3600))
+        XCTAssertTrue(try leftEdgeIsRed(EventSquare(event: event, size: 80, corner: 8)), "whole")
+    }
+
+    /// An Event with only its place's cover shows its host's logo in a list, never the cover (Jesse, 2026-12-31, town-feed
+    /// 110: January Youth Floor Hockey wore Kennedy's Trunk or Treat photo). Its own photo and a scene still show.
+    func testAPlacesCoverIsNeverAnEventsSquare() {
+        let place = FeedCardImageSource.placePhoto(URL(string: "https://example.com/p.jpg")!, credit: nil)
+        var item = card("January Youth Floor Hockey", place)
+        item.place = place
+        item.placeCover = true
+        item.placeLogo = URL(string: "https://example.com/school-logo.webp")
+        let square = { DailyEvent(item: $0, starts: Date(), ends: Date().addingTimeInterval(3600)).squarePhoto }
+        XCTAssertNil(square(item), "the school's cover")
+        XCTAssertEqual(item.squareLogo, item.placeLogo, "a logo in its place")
+        item.placeCover = false
+        item.scene = true
+        XCTAssertEqual(square(item), URL(string: "https://example.com/p.jpg"), "a scene of its kind")
+        XCTAssertEqual(square(own("a")), URL(string: "https://example.com/a.jpg"), "its own photo")
     }
 
     /// A logo keeps its white ground on a dark page: an Event page's More this week (town-feed 106).

@@ -250,7 +250,7 @@ private struct FeedCardDownsampledPhoto: View {
                 .scaledToFill()
                 .frame(width: box.width, height: box.height)
                 .clipped()
-                .blur(radius: Self.flyerBlur, opaque: true)
+                .blur(radius: max(box.width, box.height) > Self.smallSide ? Self.flyerBlur : Self.smallBlur, opaque: true)
             bitmap
                 .scaledToFit()
                 .frame(width: box.width, height: max(room - top, 0))
@@ -260,6 +260,9 @@ private struct FeedCardDownsampledPhoto: View {
 
     /// PICKED on the mock (BP app `references/whole-flyer-frames/`): the flyer's words are gone from the wash.
     private static let flyerBlur: CGFloat = 30
+    /// In a list's small square a lighter one, as the mock's: 30 there left one flat colour (BP app event-photos 39).
+    private static let smallBlur: CGFloat = 8
+    private static let smallSide: CGFloat = 100
 
     /// A business page's cover (BP app backlog 67, Mock 3): the photo filling the frame from `band` down, over the
     /// same bitmap blurred to fill the whole frame, the sharp one coming in over its first `topBlend` points. One
@@ -391,6 +394,11 @@ final class FeedCardImageLoader {
     /// 96 px avatar cut from the same file never stands in for a full-width photo.
     func largest(for url: URL) -> CGImage? {
         (cache.filter { $0.key.url == url }.values + (onScreen[url] ?? [])).max { $0.width < $1.width }
+    }
+
+    /// The photo's shape as it decoded, width over height; nil before it lands.
+    func shape(of url: URL) -> CGFloat? {
+        largest(for: url).flatMap { $0.height > 0 ? CGFloat($0.width) / CGFloat($0.height) : nil }
     }
 
     /// The bitmaps the photos on screen draw, by URL, one per view. The 24 above can let go of one still

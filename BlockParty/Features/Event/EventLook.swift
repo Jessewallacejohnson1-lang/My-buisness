@@ -43,20 +43,16 @@ enum EventLook {
     static let cardShadow: CGFloat = 15
     static let cardShadowY: CGFloat = 8
     static let cardShadowOpacity = 0.35
-    /// A photo keeps its own shape between these (width over height), cropped around its focus past them; a flyer never
-    /// crops: full width up to the tallest, narrower and centred past it.
-    static let cardWidest: CGFloat = 1.91
+    /// No picture is cut (Jesse, 2027-01-01, BP app event-photos 43): full width up to this tall (width over height),
+    /// narrower and centred past it.
     static let cardTallest: CGFloat = 0.8
 
     /// The card's size on a page `width` wide, for a picture `aspect` (width over height).
-    static func card(aspect: CGFloat, flyer: Bool, width: CGFloat) -> CGSize {
+    static func card(aspect: CGFloat, width: CGFloat) -> CGSize {
         let full = max(width - 2 * cardSide, 0)
         guard aspect > 0 else { return CGSize(width: full, height: full) }
-        if flyer {
-            let height = min(full / aspect, full / cardTallest)
-            return CGSize(width: height * aspect, height: height)
-        }
-        return CGSize(width: full, height: full / min(max(aspect, cardTallest), cardWidest))
+        let height = min(full / aspect, full / cardTallest)
+        return CGSize(width: height * aspect, height: height)
     }
     /// The heart: 16 in, its top 50 above a photo's foot so its bottom sits 12 above it, the 12 it keeps from a
     /// flyer's corner (Jesse, 2026-11-15: "move the heart more down").
@@ -1041,6 +1037,14 @@ struct EventPageDots: View {
     /// The window's next dot out and the one after (measured there too).
     nonisolated static let near: CGFloat = 4.3
     nonisolated static let far: CGFloat = 2
+    /// The dark pill's room each side of them.
+    nonisolated static let inset: CGFloat = 6
+
+    /// The pill's width, for what sits beside it.
+    nonisolated static func width(count: Int) -> CGFloat {
+        let dots = CGFloat(slots(count: count, page: 0).count)
+        return dots * side + max(dots - 1, 0) * gap + inset * 2
+    }
 
     var body: some View {
         HStack(spacing: Self.gap) {
@@ -1050,7 +1054,7 @@ struct EventPageDots: View {
             }
         }
         // A dark pill behind them, as Instagram's counter has, so they read on a white flyer too.
-        .padding(.horizontal, onPaper ? 0 : 6)
+        .padding(.horizontal, onPaper ? 0 : Self.inset)
         .padding(.vertical, onPaper ? 0 : 5)
         .background { if !onPaper { Capsule().fill(.black.opacity(0.3)) } }
         .allowsHitTesting(false)
