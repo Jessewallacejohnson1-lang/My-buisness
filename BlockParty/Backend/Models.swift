@@ -56,9 +56,9 @@ struct ClubRow: Codable, Identifiable, Hashable {
 
 /// One group as `get_groups` sends it (supabase/migrations/*_groups.sql, BP app
 /// docs/plans/rsvp-and-groups ticket 05): what the Search tab's Groups shelf and a Group page
-/// show. Its pictures are worked out on the server: its own photos, else its meeting place's,
-/// and a logo for when there is none. A photo or meeting that doesn't decode is left out; it
-/// never costs the group.
+/// show. Its pictures are worked out on the server: its own photos, never its meeting place's
+/// (place-photos 13), and a logo for when there is none. A photo or meeting that doesn't decode
+/// is left out; it never costs the group.
 nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     /// A get-together `get_groups` worked out from the group's meeting rules.
     struct Meeting: Decodable, Hashable, Sendable {

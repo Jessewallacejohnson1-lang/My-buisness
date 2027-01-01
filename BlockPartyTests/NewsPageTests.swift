@@ -83,6 +83,29 @@ final class NewsPageTests: XCTestCase {
         XCTAssertEqual(store.places["k"], "kwik", "its logo and name open its place")
     }
 
+    /// A website story has no words of its own, but Block Party's summary of it, which its page reads (news 07).
+    func testAWebsiteStorysSummaryComesWithTheRead() async {
+        let store = NewsPostWords { _ in ["s": NewsCaption(text: "", placeID: "knsi", summary: "The city picks up trees.")] }
+        store.gather = .milliseconds(1)
+        store.want("s")
+        await settle(store)
+        XCTAssertEqual(store.summaries["s"], "The city picks up trees.")
+        XCTAssertNil(store.words["s"], "a summary is not the post's own words")
+        XCTAssertEqual(store.places["s"], "knsi")
+    }
+
+    /// Only a Newsroom's story on its own website opens the summary page (news 07): not a business's, whose card is a
+    /// post, and not a Newsroom's Facebook post, which has its own words.
+    func testOnlyANewsroomsWebsiteStoryOpensTheStoryPage() {
+        var story = news("a", post: "https://knsiradio.com/2026/12/31/tree-pickup/")
+        XCTAssertFalse(story.opensStoryPage, "a business's own website")
+        story.newsroom = true
+        XCTAssertTrue(story.opensStoryPage)
+        var post = news("b")
+        post.newsroom = true
+        XCTAssertFalse(post.opensStoryPage, "a Newsroom's Facebook post keeps its words and View on Facebook")
+    }
+
     /// Two taps inside the wait for its words open one place: its News page when the words come, else its post, and
     /// never both (BP app break-it 11). Once that wait is over a tap opens again.
     func testASecondTapWhileTheFirstWaitsDoesNothing() async {

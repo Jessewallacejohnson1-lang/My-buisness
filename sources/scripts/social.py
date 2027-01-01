@@ -627,14 +627,15 @@ def picture_tokens(w, h):
     return math.ceil(w * h / 750)
 
 
-def fetch_picture(url, dest):
-    """One picture to dest as a JPEG, its long side at most LONG_SIDE; its (w, h)."""
+def fetch_picture(url, dest, long_side=LONG_SIDE):
+    """One picture to dest as a JPEG, its long side at most `long_side`; its (w, h). LONG_SIDE is what the model reads:
+    a picture the app will show asks for place_photos.LONG_SIDE, else a tall one comes out 882 px wide."""
     from PIL import Image, ImageOps  # here alone, so spend, done and setup run without Pillow
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=30) as r:
         data = r.read(15_000_000)
     im = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
-    im.thumbnail((LONG_SIDE, LONG_SIDE))
+    im.thumbnail((long_side, long_side))
     im.save(dest, "JPEG", quality=88)
     return im.size
 

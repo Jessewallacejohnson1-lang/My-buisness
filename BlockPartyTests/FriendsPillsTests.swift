@@ -95,6 +95,28 @@ final class FriendsPillsTests: XCTestCase {
 
     // MARK: The row and where it opens (BP app friends 30)
 
+    /// An Event sent in a chat: its photo in its own shape, at most 4:5 tall; a logo keeps its strip (event-photos 39).
+    func testAnEventInAChatTakesItsPhotosShape() throws {
+        let url = try XCTUnwrap(URL(string: "https://x/a.jpg"))
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(.placePhoto(url, credit: nil, aspect: 2)), 125)
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(.placePhoto(url, credit: nil, aspect: 0.5)), 312.5, "no taller than 4:5")
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(.eventPhoto(url)), 250, "a photo of unknown shape is square")
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(.eventPhoto(url), decoded: 2), 125, "until it lands")
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(.placeLogo(PlacePicture(url: url, kind: .logo))), ChatMetric.eventPhoto)
+    }
+
+    /// Whole in its own shape, as big as its room beside the words, never over it (event-photos 39).
+    func testAGoingChatsPictureKeepsItsShapeInItsRoom() {
+        let room = FriendsCardMetric.picture
+        for aspect: CGFloat in [0.4, 8.5 / 11, 1, 124.0 / 112, 1.5, 3] {
+            let size = FriendsCardMetric.picture(aspect: aspect)
+            XCTAssertEqual(size.width / size.height, aspect, accuracy: 0.001)
+            XCTAssertLessThanOrEqual(size.width, room.width + 0.001)
+            XCTAssertLessThanOrEqual(size.height, room.height + 0.001)
+            XCTAssertTrue(abs(size.width - room.width) < 0.001 || abs(size.height - room.height) < 0.001, "fills one side")
+        }
+    }
+
     func testGoingChatsHasNoTabUntilYouAreGoing() {
         XCTAssertEqual(FriendsPill.tabs(starred: [], going: false), [.community, .chats, .friends, .groups])
         XCTAssertEqual(FriendsPill.tabs(starred: ["a"], going: false), [.community, .chats, .friends, .groups, .program("a")])

@@ -16,6 +16,14 @@
 "St Cloud State University Halenbeck Hall": [45.54895, -94.1528]  # Overture's pin, inside OpenStreetMap's building
 "Northern Hallow Winery, Foley": [45.65707, -93.94543]  # Northern Hollow Winery, 6120 105th Ave NE (Visit St. Cloud); OpenStreetMap has only its old Grasston place (it moved, WJON)
 
+# Away games whose pin sat on another street or another campus (watch-every-place 76, 2026-12-31): each campus's own point on Wikipedia, or Bound's.
+"David R. Theis Arena, Winona": [44.04475, -91.69614]  # Saint Mary's University; its pin was on Terrace Lane, where the Census put "700 Terrace Heights"
+"SMU Ice Arena, Winona": [44.04475, -91.69614]  # the same campus
+"Robertson Center Gymnasium, Arden Hills": [45.05833, -93.1625]  # Bethel University, 3900 Bethel Dr
+"Bethel University Arena, National Sports Center, Blaine": [45.1575, -93.22593]  # Bethel's hockey rink is at the National Sports Center, not on its campus
+"Bethel University Arena, National Sports Center, Arden Hills": [45.1575, -93.22593]  # the same rink, as the colleges' calendars write it
+"Willmar Middle School Main Gym": [45.11218, -95.03929]  # Bound's point; its pin was at the high school, 3 miles off
+
 # No one place.
 "Catholic Community Schools": null  # its open house week runs at several schools
 
