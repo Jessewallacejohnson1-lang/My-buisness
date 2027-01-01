@@ -488,7 +488,8 @@ struct MainTabsView: View {
         // Town's first-visit page, over the tabs and their bar: after a business's setup, before the welcome.
         .overlay {
             if firstVisit.next {
-                TownFirstVisitPage(visit: townVisit, ready: { [self] in townBare }, color: firstVisit.color,
+                TownFirstVisitPage(visit: townVisit, ready: { [self] in townBare },
+                                   onTown: { [self] in tab == .town && opener.path.isEmpty }, color: firstVisit.color,
                                    done: firstVisit.seen)
             }
         }

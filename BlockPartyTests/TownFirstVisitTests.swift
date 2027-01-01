@@ -95,6 +95,7 @@ final class TownFirstVisitTests: XCTestCase {
     func testItComesUpOnceTheEventHoldsStillOnTown() async {
         let visit = TownFirstVisit()
         visit.saw(CGRect(x: 16, y: 132, width: 370, height: 470))
+        visit.picture(in: true)
         let up = await visit.watch(for: .seconds(2), still: .milliseconds(50), ready: { true }, layout: layout)
         XCTAssertTrue(up)
         XCTAssertEqual(visit.layout?.scale, 0.92)
@@ -110,13 +111,33 @@ final class TownFirstVisitTests: XCTestCase {
 
         let covered = TownFirstVisit()
         covered.saw(CGRect(x: 16, y: 132, width: 370, height: 470))
+        covered.picture(in: true)
         let up = await covered.watch(for: .milliseconds(300), still: .milliseconds(50), ready: { false }, layout: layout)
         XCTAssertFalse(up, "a page or another tab is over Town")
+    }
+
+    /// The reviewer saw it light an empty poster while its flyer loaded: it waits for the picture, then holds still.
+    func testItWaitsForThePostersPicture() async {
+        let visit = TownFirstVisit()
+        visit.saw(CGRect(x: 16, y: 132, width: 370, height: 470))
+        let loading = await visit.watch(for: .milliseconds(300), still: .milliseconds(50), ready: { true }, layout: layout)
+        XCTAssertFalse(loading, "the picture is still loading")
+        XCTAssertNil(visit.layout)
+
+        let late = TownFirstVisit()
+        late.saw(CGRect(x: 16, y: 132, width: 370, height: 470))
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            late.picture(in: true)
+        }
+        let up = await late.watch(for: .seconds(2), still: .milliseconds(50), ready: { true }, layout: layout)
+        XCTAssertTrue(up, "the picture came in")
     }
 
     func testClosingStopsThePosterReporting() async {
         let visit = TownFirstVisit()
         visit.saw(CGRect(x: 16, y: 132, width: 370, height: 470))
+        visit.picture(in: true)
         _ = await visit.watch(for: .seconds(2), still: .milliseconds(50), ready: { true }, layout: layout)
         visit.close()
         XCTAssertNil(visit.layout)

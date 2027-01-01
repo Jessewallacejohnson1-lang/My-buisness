@@ -96,6 +96,8 @@ final class TownFirstVisit {
     /// The poster reports its frame: from the first open until the page closes or gives up.
     @ObservationIgnored private(set) var watching: Bool
     @ObservationIgnored private var seen: (frame: CGRect, at: ContinuousClock.Instant)?
+    /// The poster's picture is in (or it has none, or it failed): the page never lights an empty poster.
+    @ObservationIgnored private var pictureIn = false
 
     init(watching: Bool = true) { self.watching = watching }
 
@@ -105,13 +107,20 @@ final class TownFirstVisit {
         seen = (frame, .now)
     }
 
+    /// The poster's picture came in, or went: held still counts from here.
+    func picture(in shown: Bool) {
+        guard watching, layout == nil else { return }
+        pictureIn = shown
+        if shown, let seen { self.seen = (seen.frame, .now) }
+    }
+
     /// Waits for the Event of the day to hold still on Town, then brings the page up. False when it never did: no
     /// Event of the day in this feed, a page or another tab over Town, or Town off its top.
     func watch(for wait: Duration = .seconds(8), still: Duration = .milliseconds(400), reduceMotion: Bool = false,
                ready: () -> Bool, layout make: (CGRect) -> FirstVisitLayout?) async -> Bool {
         let end = ContinuousClock.now + wait
         while ContinuousClock.now < end, !Task.isCancelled {
-            if ready(), let seen, ContinuousClock.now - seen.at >= still, let made = make(seen.frame) {
+            if ready(), pictureIn, let seen, ContinuousClock.now - seen.at >= still, let made = make(seen.frame) {
                 withAnimation(reduceMotion ? nil : Motion.smooth) { layout = made }
                 return true
             }
@@ -153,6 +162,8 @@ struct TownFirstVisitPage: View {
     let visit: TownFirstVisit
     /// Town is on screen at its root, the launch over, nothing over it.
     let ready: () -> Bool
+    /// Town is the tab with no page pushed: a sheet may be over it. Town holds the clock again then.
+    let onTown: () -> Bool
     /// The color picked in sign-up, for Got it.
     let color: OnboardingColor?
     /// Got it, or it gave up: the welcome drops.
@@ -271,15 +282,15 @@ struct TownFirstVisitPage: View {
         }
     }
 
-    /// Town is still under it, and holds the clock black again.
-    private func gotIt() {
-        AppearanceStore.shared.holdClock("town", true)
-        leave()
-    }
+    /// Town is still under it.
+    private func gotIt() { leave() }
 
     /// Down for good. Got it leaves at once, not with the fade: glass ignores opacity.
     private func leave() {
         let wasUp = visit.layout != nil
+        // A sheet came over it: Town is still under, and holds the clock black again. A pushed page or another tab
+        // took Town's hold with it.
+        if wasUp, onTown() { AppearanceStore.shared.holdClock("town", true) }
         buttonUp = false
         visit.close(reduceMotion: reduceMotion)
         guard wasUp else { return done() }
