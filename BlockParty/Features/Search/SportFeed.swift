@@ -125,12 +125,13 @@ struct SportFeed: Equatable {
             let todays = dayRows(top: top, now: now, order: order) { $0 == today }
             let finals = dayRows(scores.filter { $0.day == yesterday }, top: nil, now: now, small: true)
             let later = dayRows(top: top, now: now, order: order) { $0 > today }
-            // No game today: the first News waits under the first coming day, so the page still opens on games.
+            // No game today: the page still opens on games, and keeps its days in order. The first News waits under the
+            // first coming day; yesterday's finals stay on Scores.
             guard first.isEmpty && todays.isEmpty else {
                 return first + todays + newsRow(0) + finals + later + newsRow(1) + eventRows(joining)
             }
             let next = later.dropFirst().firstIndex { if case .day = $0 { true } else { false } } ?? later.endIndex
-            return Array(later[..<next]) + newsRow(0) + finals + Array(later[next...]) + newsRow(1) + eventRows(joining)
+            return Array(later[..<next]) + newsRow(0) + Array(later[next...]) + newsRow(1) + eventRows(joining)
         case .games:
             return first + dayRows(top: top, now: now, order: order) { _ in true }
         case .scores:

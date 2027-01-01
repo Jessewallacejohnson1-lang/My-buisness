@@ -82,14 +82,14 @@ final class SportFeedTests: XCTestCase {
         ])
     }
 
-    /// With no game today, the page still opens on games: the first News waits under the first coming day.
+    /// With no game today, the page still opens on games with its days in order: the first News waits under the first
+    /// coming day, and yesterday's finals stay on Scores.
     func testWithNoGameTodayThePageOpensOnGames() throws {
         var feed = try basketball()
         feed.games.removeAll { $0.day == "2026-12-30" }
         XCTAssertEqual(words(feed.rows(.all, now: now)), [
             "Tomorrow / Thursday", "small g4",
             "news n1",
-            "Yesterday / Tuesday", "small s1",
             "Saturday / Jan 2", "photo g5", "event meet",
             "news n2",
             "Events", "event league",
