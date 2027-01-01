@@ -38,12 +38,17 @@ nonisolated enum TypedScript {
         var answer: Double
     }
 
-    /// The welcome's first page, which goes by itself: `hold` after its last letter it gives way to `study` (Jesse,
-    /// 2026-12-26, BP app onboarding 78; Stella's first page does the same).
+    /// The welcome's first page, how BlockParty began (Jesse, 2026-12-30, BP app onboarding 81), which goes by itself:
+    /// `hold` after its last letter it fades, the screen is black for `blank`, the name shows alone in the middle,
+    /// and `hold` later that gives way to `study` (Stella's first page leaves the same way, onboarding 78). "St."
+    /// and "Joseph" never part over two lines.
     static let welcome = [
-        Paragraph(lines: [Line(words: "Hey!"), Line(words: "Welcome to", logo: true)]),
-        Paragraph(lines: [Line(words: "Connecting socially is a human need.")]),
+        Paragraph(lines: [Line(words: "A 17-year-old from St.\u{00A0}Joseph, MN had an idea to make a positive impact on his community.")]),
+        Paragraph(lines: [Line(words: "And decided to bring it to fruition.")]),
     ]
+
+    /// The name on a line of its own, between the story and the study when every word shows at once.
+    static let name = [Paragraph(lines: [Line(words: "", logo: true)])]
 
     /// The welcome's second page, which asks nothing (Jesse, 2026-12-24). The 48% is Fancourt and Tymoszuk, British Journal of
     /// Psychiatry 214(4), 2019: adults 50 and over, a link, not proof of cause; "community event" is Jesse's word. The
@@ -55,8 +60,8 @@ nonisolated enum TypedScript {
                   source: "University College London, 2019 · adults 50+"),
     ]
 
-    /// What VoiceOver reads on the welcome, both pages as one run.
-    static let welcomeSpoken = "Hey! Welcome to Block Party. Connecting socially is a human need. Going to a community event once a month is linked to less loneliness and a 48% lower risk of depression. University College London, 2019. Adults over 50."
+    /// What VoiceOver reads on the welcome, its three pages as one run.
+    static let welcomeSpoken = "A 17-year-old from St. Joseph, Minnesota had an idea to make a positive impact on his community. And decided to bring it to fruition. Block Party. Going to a community event once a month is linked to less loneliness and a 48% lower risk of depression. University College London, 2019. Adults over 50."
 
     /// One letter each 34 ms, each fading in over 100 ms; 1.35 s between paragraphs; the answer 0.3 s after the last
     /// letter. A tap shows every word over 0.15 s.
@@ -64,11 +69,13 @@ nonisolated enum TypedScript {
     static let fade = 0.1
     static let pause = 1.35
     static let answerAfter = 0.3
-    /// How long the welcome's first page stays once its words are whole.
+    /// How long the welcome's story, and then its name, stay once they are whole.
     static let hold = 1.4
+    /// The black between the story's fade and the name (Jesse, 2026-12-30: yes to 1.0 s).
+    static let blank = 1.0
     static let skip = 0.15
     /// Before the welcome's first letter; before a question's, counted from the tap that left the page before it
-    /// (that page fades out over `leave` first); after "Hey!"; and before a paragraph's source line.
+    /// (that page fades out over `leave` first); between a paragraph's lines; and before a paragraph's source line.
     static let lead = 0.5
     static let pageLead = 0.7
     static let leave = 0.25
@@ -165,6 +172,9 @@ nonisolated enum TypedMetric {
     /// The logo's capitals as tall as the words': 25 pt from its ascenders to its descender, a word space after "to".
     static let logo: CGFloat = 25
     static let logoGap: CGFloat = 7
+    /// The name alone in the welcome's middle: as tall as the Splash screen's, which makes it 179 pt wide (Jesse,
+    /// 2026-12-30). It fades in over `riseTime`.
+    static let name: CGFloat = 36
     /// The logo's baseline, down its art (row 171 of 216, the foot of the B).
     static let logoBaseline: CGFloat = 171.0 / 216
     /// An answer's line: 8 pt under its letters, 1 pt of white at 28%, then 12 pt.
@@ -420,50 +430,105 @@ struct OnboardingTypedPage<Answer: View>: View {
     }
 }
 
-/// The typed welcome (BP app onboarding 78): its greeting types and holds, fades out whole, and the study types in its
-/// place, as Stella's first page gives way to its second. A tap shows the greeting whole, and a second goes on. With
-/// every word at once (Reduce Motion, VoiceOver) both are one page, so nothing leaves by itself.
+/// The typed welcome (BP app onboarding 81): the story of how BlockParty began types and holds, then fades out whole;
+/// after a second of black the name shows alone in the middle, holds, and fades; and the study types in its place, as
+/// Stella's first page gives way to its second (onboarding 78). A tap shows the story or the name at once, and a tap
+/// on either whole goes on. With every word at once (Reduce Motion, VoiceOver) all three are one page, which starts
+/// higher so its last line clears Next, and nothing leaves by itself.
 struct OnboardingTypedWelcome: View {
     var short = false
     /// The study is whole: the flow brings Next.
     @Binding var typed: Bool
     @AccessibilityFocusState.Binding var focused: Bool
 
-    @State private var greeted = false
-    @State private var studying = false
+    private enum Stage { case story, name, study }
+
+    @State private var stage = Stage.story
+    @State private var told = false
+    @State private var named = false
+    @State private var nameCame = Date.now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
-    private static let greeting = TypedScript.timed(TypedScript.welcome, lead: TypedScript.lead, answerAfter: 0)
+    private static let story = TypedScript.timed(TypedScript.welcome, lead: TypedScript.lead, answerAfter: 0)
     private static let study = TypedScript.timed(TypedScript.study, lead: TypedScript.pageLead)
-    private static let whole = TypedScript.timed(TypedScript.welcome + TypedScript.study, lead: TypedScript.lead)
+    private static let whole = TypedScript.timed(TypedScript.welcome + TypedScript.name + TypedScript.study, lead: TypedScript.lead)
 
     var body: some View {
         ZStack {
             if TypedScript.atOnce(reduceMotion: reduceMotion, voiceOver: voiceOver) {
-                page(Self.whole, typed: $typed)
-            } else if studying {
-                page(Self.study, typed: $typed)
-                    .transition(.identity)
+                // Too tall for an iPhone SE: there it scrolls, and its end comes up a line clear of Next. A phone it
+                // fits never moves.
+                ScrollView {
+                    page(Self.whole, short: true, typed: $typed)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .contentMargins(.bottom, TypedMetric.pillLift + OnboardingNextBar.height + TypedMetric.line,
+                                for: .scrollContent)
+                .ignoresSafeArea(.container, edges: .top)
             } else {
-                page(Self.greeting, typed: $greeted, onward: goOn)
-                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
-                    .task(id: greeted) {
-                        guard greeted else { return }
-                        try? await Task.sleep(for: .seconds(TypedScript.hold))
-                        if !Task.isCancelled { goOn() }
-                    }
+                switch stage {
+                case .story:
+                    page(Self.story, short: short, typed: $told, onward: { go(.name) })
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                        .task(id: told) {
+                            guard told else { return }
+                            try? await Task.sleep(for: .seconds(TypedScript.hold))
+                            if !Task.isCancelled { go(.name) }
+                        }
+                case .name:
+                    name
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                case .study:
+                    page(Self.study, short: short, typed: $typed)
+                        .transition(.identity)
+                }
             }
         }
     }
 
-    private func page(_ script: TypedScript.Timed, typed: Binding<Bool>, onward: (() -> Void)? = nil) -> some View {
+    /// The name alone in the screen's middle: in over `riseTime` with one soft tick once the story has left and the
+    /// black has held, then on to the study `hold` after it is whole.
+    private var name: some View {
+        BlockPartyWordmark(height: TypedMetric.name)
+            .foregroundStyle(.white)
+            .opacity(named ? 1 : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture { nameTapped() }
+            .ignoresSafeArea(.container)
+            .accessibilityLabel("Block Party")
+            .onAppear { nameCame = .now }
+            .task {
+                try? await Task.sleep(for: .seconds(TypedScript.leave + TypedScript.blank))
+                if Task.isCancelled { return }
+                if !named {
+                    Haptics.letter()
+                    withAnimation(.easeOut(duration: TypedMetric.riseTime)) { named = true }
+                }
+            }
+            .task(id: named) {
+                guard named else { return }
+                try? await Task.sleep(for: .seconds(TypedMetric.riseTime + TypedScript.hold))
+                if !Task.isCancelled { go(.study) }
+            }
+    }
+
+    private func page(_ script: TypedScript.Timed, short: Bool, typed: Binding<Bool>, onward: (() -> Void)? = nil) -> some View {
         OnboardingTypedPage(script: script, spoken: TypedScript.welcomeSpoken, short: short, typed: typed,
                             focused: $focused, onward: onward) { EmptyView() }
     }
 
-    private func goOn() {
-        withAnimation(.linear(duration: TypedScript.leave)) { studying = true }
+    /// A tap on the black shows the name at once, and a tap on the name goes on; not while the story is still leaving.
+    private func nameTapped() {
+        guard !named else { go(.study); return }
+        guard Date.now.timeIntervalSince(nameCame) > TypedScript.leave else { return }
+        withAnimation(.easeOut(duration: TypedScript.skip)) { named = true }
+    }
+
+    private func go(_ next: Stage) {
+        guard stage != next else { return }
+        withAnimation(.linear(duration: TypedScript.leave)) { stage = next }
     }
 }
 

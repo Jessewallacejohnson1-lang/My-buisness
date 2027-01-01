@@ -31,6 +31,7 @@ for part in ${*:-rules functions db registry}; do
                     ln -s "$BP_CI_NODE_MODULES" node_modules
                 fi
                 [ -d node_modules ] || npm install --no-audit --no-fund
+                sh run.sh --self-check
                 npm test
             )
             ;;
@@ -65,7 +66,7 @@ EOF
             python3 sources/scripts/test_census.py
             # Side by side (GitHub's runner has 4 cores), each one's output kept and printed in this order
             # after, and the failed ones named last (BP app faster-ships 01). morning's takes about 2 minutes alone.
-            selftests=(accounts apple_maps audience gone_places batch card_tags importance importance_moves main_source check_flags check_judge check_outlets check_repeats check_same_event composio event_parts event_photos feed_judge find_calendars find_spots learned live_news meeting_times morning morning_run game_watch promise_check nothing_scheduled place_photos place_rows read_events ready run signups social spots team_logos check_team_logos game_photos team_seasons towns venue_spots where clean_logo logo logo_check place_logos share_cards tournaments two_checks verify write_judged writer_wins)
+            selftests=(accounts apple_maps audience gone_places batch card_tags importance importance_moves main_source check_flags check_judge check_outlets check_repeats check_same_event composio event_parts event_photos feed_judge find_calendars find_spots learned live_news meeting_times morning morning_run game_watch promise_check nothing_scheduled place_photos place_rows read_events ready run signups social spots story_summaries team_logos check_team_logos game_photos team_seasons towns venue_spots where clean_logo logo logo_check place_logos share_cards tournaments two_checks verify write_judged writer_wins)
             log=$(mktemp -d)
             printf '%s\n' "${selftests[@]}" | xargs -P 8 -I{} sh -c \
                 'python3 "sources/scripts/$1.py" --selftest >"$2/$1" 2>&1 || touch "$2/$1.failed"' _ {} "$log"

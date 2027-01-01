@@ -10,7 +10,7 @@ waitlist website.
   are in git history.
 - `functions/`: source of the live Edge Functions, among them `moderate-post` (Claude reviews a
   post), `live-scores` (a game card's live score) and `weather` (the weather tracker: school closings from WJON's
-  list, read often while a winter alert is out). Deploy from here with `supabase functions deploy <name>`; never edit only in the
+  list, read often while a winter alert is out, and the live warnings on Community, read every 15 minutes). Deploy from here with `supabase functions deploy <name>`; never edit only in the
   dashboard.
 - `config.toml`: the settings that deploy reads. `live-scores` and `weather` keep their login check off.
 - `tests/`: fixed stories for the database functions, run in PGlite (Postgres compiled to
@@ -90,6 +90,7 @@ when Jesse changes it.
 - 2026-12-23 — **A game or meet is the Event of the day only for its own people** (Jesse: games "should only really show to people who are following or are interested in that type of sports. But like things for the community are more events of the day"; BP app event-of-the-day 01; `private.town_feed`'s `p_only` read in `supabase/town_feed.sql`, which only `get_event_of_the_day` makes): a game or meet below Importance 4 is the Event of the day only for whoever follows one of its teams, its school or its activity, or picked Watch sports, followers-only or not. A Big game is everyone's, followers-only too. Below varsity never, Big or not. Everyone else gets that part of the day's next standout, or none. Any other followers-only Event is never the Event of the day. What you follow counts as one more shared Interest between a part's standouts. The Town feed's own rule for games does not change.
 - 2026-12-22 — **A poll's counts show once you vote** (Jesse: "i agree", then "yes to all 3"; BP app backlog 95; `polls`, `poll_votes`, `private.post_poll`, `vote_poll`): a poll is a post with 2 to 6 choices that runs 1 day, 3 days or a week. One vote each, never taken back; the counts show to you once you vote, to the poster from the start, to everyone once it ends. Nobody sees who voted, and its question can't be edited.
 - 2026-12-22 — **A post gets a fair turn, as an Event does** (Jesse: "yes" to the plan; BP app town-feed 101, `supabase/town_feed.sql`): until 5 neighbours have seen a post, 1 reader in 4 who doesn't follow its poster gives it 2 points, once 10 neighbours read the Feed that week. Followers keep only the follow's lift, so a business posting 10 a day never has two cards in a follower's top 10. Hearts, comments and shares don't move a post yet.
+- 2026-12-31 — **A school visit is for families and that school's own people** (Jesse: "yes to all of them. I agree with this plan"; BP app town-feed 109; `club_events.school_visit`, `private.events_shown_to`): an info night, a registration or enrollment night, a kindergarten signing day or a visit day shows only to those who picked Families & kids or the level it is for (Middle school, High school), follow its school, place or page, have a friend Going, or are Going or hearted it. Never followers only: a family still choosing follows no school yet. Two helpers must agree (`sources/models/audience.md`). An open house and a family fun night stay everyone's.
 - 2026-12-21 — **A school's own family night is for its followers** (Jesse: "event is available for people who follow the school"; BP app backlog 81; `club_events.followers_only`, `activity_team`): an Event only a school's own students, families or staff can go to shows only to that school's followers; a game, concert, play, open house or fundraiser stays everyone's. The judge marks it (`sources/models/judge.md`); the writer finds the school by the host's name (`teams.school_name`), and with no school nobody sees it.
 - 2026-12-18 — **A school's sports meet is for its schools' followers** (Jesse: "yes", twice; BP app town-feed 93, 95; `read_events.games`, `club_events.meet_teams`): a league meet nearby shows only to the followers of every school of ours the league lists in it, the host's included, as a game shows to its two teams' followers. A playoff meet stays everyone's.
 - 2026-12-29 — **An ad that is true on any day comes past "You're all caught up" for everyone who doesn't follow the place** (Jesse: "only show to bodidly followers or after all caught up", "ads are 1-15"; BP app town-feed 108, `supabase/town_feed.sql`, `get_town_more`): a business's News at importance 1 with no last day (no `starts_at`, `ends_on` or teams). Its followers have it in the feed instead. It stays 30 days (Jesse, 2026-12-30: "yes to both"). `get_town_feed` with `p_news` and `p_later` both true sends these with the later Events, seen or not; no app before town-feed 108 sends both, so an older one gets none. The phone sends their ids to `get_town_more`, which puts each once a round as kind `news`: after 7 Events, then after every 14 more, so at most 1 card in 15 across rounds too; one that would touch a card of its own host waits a round. Not interested and Mute take it out.
@@ -108,7 +109,7 @@ when Jesse changes it.
   have a friend Going, or are Going or hearted it** (a heart is a save since BP app inside-cards 16; Jesse: "junior high sports typically are not gonna be very popular"; yes to Knowledge Bowl).
   Its concerts and shows stay in the Town feed.
 - 2026-11-06 — **A school's club meetings, assemblies, PTO and parent meetings and signing days reach only those following the school** (Jesse:
-  "following"; yes to parent meetings and signing days, 2026-11-06; `read_events.SCHOOL_ONLY`). Its concerts, shows and school board meetings stay in the Town feed.
+  "following"; yes to parent meetings and signing days, 2026-11-06; `read_events.SCHOOL_ONLY`); a kindergarten signing day reaches families too (the 2026-12-31 line). Its concerts, shows and school board meetings stay in the Town feed.
 - 2026-11-25 — **Events carry importance 1 to 5, in place of the draw's 1 to 3** (Jesse, 2026-11-22; BP app feed-learns 04): 1 routine
   business, 2 small (a class, bingo), 3 a normal public Event, 4 many people plan for it, 5 the whole Town turns out. Two Sonnet
   helpers rate each Event apart and the lower level wins (`sources/scripts/importance.py`). A weekly Event is 3 at most; a City's
@@ -117,7 +118,18 @@ when Jesse changes it.
   02). A news outlet's story about St. Joseph comes in as any News. One from another town within the town file's
   `area_miles`, or about an area that holds the Town, is written `staging` with its `board_items.town`, which no feed
   shows; the two importance helpers rate it for a St. Joseph neighbour and `sources/scripts/importance.py` publishes it at
-  level 4 or 5. A lower one stays `staging` for good. Once published it is News like any other: no section, no pin, no cap.
+  level 4 or 5. A lower one goes on Community alone (the 2026-12-31 line). Once published it is News like any other: no section, no pin, no cap.
+- 2026-12-31 — **Community shows every local news story** (Jesse: "I want it to show like all the new news stories", then "yes"; BP app friends 34, `public.get_community_stories`):
+  beside the Community stories (90 days), the Newsrooms' News, Area news at any level and school closings, each until News's
+  own day to leave, newest first. A story for Community alone is `board_items.status` `community`: every read that asks for
+  `published` (the Town feed, Following, a Newsroom's page) leaves it out, so a new read must choose. Local politics (who
+  runs, who wins, a ballot question; `politics` in `sources/models/judge.md`) is always one, St. Joseph's too. A game
+  story never is: it keeps its teams' followers, or stays `staging`.
+- 2027-01-01 — **A live warning sits on top of Community until it ends** (Jesse: "yes" to the plan, 2026-12-31; BP app friends 35,
+  `public.save_warnings`): every Weather Service alert on now for the town's zone, `status: Actual`, the non-weather ones too,
+  is a `community` News of category `warning`, one per event name, changed in place while it stays on. It leaves at its
+  `ends_at`, checked in the read, or when the list drops it; with no end given, 30 minutes after the last read that saw it.
+  Never on the Town feed, Following, the bell, Search or Big News; no phone alert.
 - 2026-12-22 — **An outlet's game story reaches its teams' followers** (Jesse: "yes" to the plan; BP app area-news 05, `board_items.team_ids`, `supabase/town_feed.sql`): the judge names a game story's teams; one with a team that has a page (`teams.local`) goes up at once, at home or in the area, and shows to those teams' and schools' followers at any level, to everyone at level 4 or 5 or when one of its teams played a Big game in the 3 days before. St. Joseph's own teams go by the same rule. A story with no such team stays under the Area bar.
 - 2026-11-29 — **News carries importance 1 to 5 too, and a real alert is must-know** (Jesse; BP app feed-learns 05): the same two
   Sonnet helpers rate it (`sources/models/news-importance.md`), the lower level wins; level 1 News reaches only its place's

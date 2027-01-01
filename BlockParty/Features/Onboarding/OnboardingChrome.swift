@@ -398,6 +398,8 @@ struct OnboardingNextBar: View {
     /// Onboarding's glass in the color picked on "pick a color", from that page to Done (BP app onboarding 76); BP
     /// yellow with none.
     var color: OnboardingColor?
+    /// What UI tests find it by: Town's first-visit page wears it as Got it, under its own (BP app intro-sheets 02).
+    var id = "onboarding-next"
     let action: () -> Void
 
     private var tint: Color {
@@ -434,7 +436,7 @@ struct OnboardingNextBar: View {
         .animation(.easeOut(duration: 0.2), value: allowed)
         .noShake(shakes)
         .onChange(of: refused) { shakes += 1; Haptics.error() }
-        .accessibilityIdentifier("onboarding-next")
+        .accessibilityIdentifier(id)
         .accessibilityLabel(title)   // the spinner too
         .accessibilityHint(allowed ? "" : "Not yet: answer the question first")
     }

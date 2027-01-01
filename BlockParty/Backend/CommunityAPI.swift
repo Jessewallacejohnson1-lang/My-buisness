@@ -63,7 +63,7 @@ extension UpcomingEvent: Decodable {
 
     private enum CardKeys: String, CodingKey {
         case id, title, eventDate, startTime, location, imageUrl, category, clubName, sourceName, endAt, allDay,
-             createdAt, goingCount, going, heartCount, hearted, cancelled, placePicture, hostPicture, host, collabs, description, price, ages,
+             createdAt, goingCount, going, heartCount, hearted, cancelled, placePicture, hostPicture, host, teams, collabs, description, price, ages,
              signupBy, what, sourceUrl, game, friendsGoing, liveKind, recurrence, lat, lng, noPlace, part, friendsOnly
     }
 
@@ -98,6 +98,8 @@ extension UpcomingEvent: Decodable {
         collabs = (try c.decodeIfPresent([EventCollab.Lenient].self, forKey: .collabs) ?? []).compactMap(\.value)
         // Whose page its host's mark opens (codebase-health-3 10). A host that doesn't read is none, never a lost Event.
         host = try? c.decodeIfPresent(FollowRow.self, forKey: .host)
+        // The local teams that play (team-pages 15); one that doesn't read is left out, and a card from before has none.
+        teams = ((try? c.decodeIfPresent([EventTeam.Lenient].self, forKey: .teams)) ?? []).compactMap(\.value)
         // Friends only (backlog 101); a card from before it said so is the Town's.
         friendsOnly = try c.decodeIfPresent(Bool.self, forKey: .friendsOnly) ?? false
         // A part that doesn't read is no part, never a lost Event (happening-now 04).
@@ -478,14 +480,14 @@ struct CommunityAPI {
 
     /// Each News's post's own words, by id (BP app town-feed 65): `board_items.post_words`, which the public key reads
     /// on a published News, and its place's `places.id`, so the page's logo opens the place's page. A News with no
-    /// words of its own isn't in the answer.
+    /// words of its own isn't in the answer. A website story comes with Block Party's summary of it (news 07).
     func getNewsWords(_ ids: [String]) async throws -> [String: NewsCaption] {
-        struct Row: Decodable { let id: String; let postWords: String?; let placeEntryId: String? }
+        struct Row: Decodable { let id: String; let postWords: String?; let summary: String?; let placeEntryId: String? }
         struct Place: Decodable { let id: String; let entryId: String }
         let ids = ids.filter { UUID(uuidString: $0) != nil }
         guard !ids.isEmpty else { return [:] }
         let rows: [Row] = try Supabase.decode(await db.rest("board_items", [
-            ("select", "id,post_words,place_entry_id"), ("id", "in.(\(ids.joined(separator: ",")))"),
+            ("select", "id,post_words,summary,place_entry_id"), ("id", "in.(\(ids.joined(separator: ",")))"),
         ], anon: true))
         let entries = Set(rows.compactMap(\.placeEntryId)).sorted()
         let places: [Place] = entries.isEmpty ? [] : try Supabase.decode(await db.rest("places", [
@@ -494,8 +496,8 @@ struct CommunityAPI {
         // A News with no words of its own comes with "" and its place's id, so its card's logo still opens the place.
         return Dictionary(rows.compactMap { row in
             let place = places.first { $0.entryId == row.placeEntryId }?.id
-            guard row.postWords != nil || place != nil else { return nil }
-            return (row.id, NewsCaption(text: row.postWords ?? "", placeID: place))
+            guard row.postWords != nil || row.summary != nil || place != nil else { return nil }
+            return (row.id, NewsCaption(text: row.postWords ?? "", placeID: place, summary: row.summary))
         }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -543,6 +545,10 @@ struct CommunityAPI {
         let poster: LenientPoster?
         /// The Event card (BP app codebase-health-2); nil on news and posts.
         let card: UpcomingEvent.Lenient?
+        /// A live warning's area and end (BP app friends 35); its kind stays "news", so an app from before draws it as News.
+        let warning: Warning?
+
+        struct Warning: Decodable { let area: String?; let endsAt: String? }
 
         /// Who posted a post, or nil when it doesn't decode: that post is left out, never the feed.
         struct LenientPoster: Decodable {
@@ -628,7 +634,9 @@ struct CommunityAPI {
                                       photo: imageUrl.flatMap(URL.init(string:)), photoAspect: poster?.aspect,
                                       photoIsFlyer: poster?.flyer ?? false, photos: poster?.photos ?? [],
                                       small: poster?.small ?? false, comments: poster?.comments ?? 0,
-                                      newsroom: poster?.newsroom ?? false, town: poster?.town))
+                                      newsroom: poster?.newsroom ?? false, town: poster?.town,
+                                      warning: warning.map { TownWarning(area: $0.area ?? "",
+                                                                         ends: DateHelpers.timestamp($0.endsAt)) }))
             }
             guard let event = card?.value else { return nil }
             return .event(TownFeedRow(event: event, leavesAt: leavesAt,
@@ -1044,9 +1052,18 @@ struct CommunityAPI {
         // Schools only: a town team is no school (BP app school-search 12).
         async let schools = db.rest("teams", [("select", "id,uuid,name,school_name,logo_url"), ("local", "eq.true"),
                                               ("town", "is.null")], anon: true)
-        async let pages = db.rest("town_pages", [("select", "id,slug,name,kind,source_name,picture,picture_kind,follow_spot"),
+        async let pages = db.rest("town_pages", [("select", "id,slug,name,kind,source_name,picture,picture_kind,follow_spot,part_of"),
                                                  ("town", "eq.\(Town.slug)")], anon: true)
         return (try Supabase.decode(await schools), try Supabase.decode(await pages))
+    }
+
+    /// Which Places and sources have an Event or News in the app, coming or past (`follow_items`, BP app onboarding 79):
+    /// Follow places gives a circle only to those. Read with the public key. Two empty lists is a failed read, as the
+    /// Town always has some: the caller then leaves nobody out for it.
+    func followItems() async throws -> FollowItems {
+        let items: FollowItems = try Supabase.decode(await db.rpc("follow_items", anon: true))
+        guard !items.entries.isEmpty || !items.sources.isEmpty else { throw URLError(.badServerResponse) }
+        return items
     }
 
     /// The Town's own schools and town teams with their names, crests and colours, and every activity they list in each
@@ -1593,6 +1610,39 @@ struct CommunityAPI {
     nonisolated static func dayGameRows(_ data: Data) throws -> [(event: UpcomingEvent, level: Int)] {
         struct Row: Decodable { let card: UpcomingEvent.Lenient?; let level: Int? }
         return try Supabase.decode(data, as: [Row].self).compactMap { row in row.card?.value.map { ($0, row.level ?? 1) } }
+    }
+
+    /// A sport's own feed (`sport_feed`, BP app school-search 15), by the sport's words (`LocalSports.Sport.words`): its
+    /// coming games, each with that day's JV and squad games of its two teams (school-search 17), and its finals with their
+    /// levels, its other Events with whether they are to watch, and its News, each as the Town feed sends it. Read by anyone, as you when signed in.
+    func sportFeed(_ words: [String]) async throws -> SportFeed {
+        try Self.sportFeedRows(await db.rpc("sport_feed", ["p_words": words], anon: true))
+    }
+
+    /// `sport_feed`'s answer: a row that doesn't decode is left out, never the read.
+    static func sportFeedRows(_ data: Data) throws -> SportFeed {
+        struct Lower: Decodable { let card: UpcomingEvent.Lenient?; let level: String? }
+        struct Game: Decodable { let card: UpcomingEvent.Lenient?; let level: Int?; let levels: [Lower]? }
+        struct Other: Decodable { let card: UpcomingEvent.Lenient?; let watch: Bool? }
+        struct Story: Decodable {
+            let value: TownNews?
+            init(from decoder: Decoder) {
+                if case .news(let news)? = (try? FeedRow(from: decoder))?.line { value = news } else { value = nil }
+            }
+        }
+        struct Read: Decodable { let games: [Game]; let scores: [Game]; let events: [Other]; let news: [Story] }
+        let read = try Supabase.decode(data, as: Read.self)
+        let lower = { (rows: [Lower]?) in
+            (rows ?? []).compactMap { row in
+                row.card?.value.flatMap { event in row.level.map { SportLevel(name: $0, item: FeedCardItem(event)) } }
+            }
+        }
+        let games = { (rows: [Game]) in
+            rows.compactMap { row in row.card?.value.map { SportCard($0, level: row.level ?? 1, levels: lower(row.levels)) } }
+        }
+        return SportFeed(games: games(read.games), scores: games(read.scores),
+                         events: read.events.compactMap { row in row.card?.value.map { SportCard($0, watch: row.watch ?? false) } },
+                         news: read.news.compactMap(\.value))
     }
 
     /// A page's Event cards, and how many rows it had: a card that doesn't decode is left out, never the read.

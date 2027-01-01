@@ -38,6 +38,9 @@ enum Radius {
     /// Settings' white cards and their rows' icon squares, Luma's (BP app backlog 92, `references/settings-luma/SPEC.md`).
     static let settingsCard: CGFloat = 26
     static let settingsIcon: CGFloat = 7
+    /// Appearance's small pages and the block in each, the mock's (BP app settings-appearance 02).
+    static let modePicture: CGFloat = 16
+    static let modeBlock: CGFloat = 9
 
     /// A school page's cards, Apple Sports' league page as the picked mock draws them (BP app
     /// school-search 05, version 2; measured off Apple's own frame they come out nearer 26).

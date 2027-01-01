@@ -62,6 +62,11 @@ struct SmallGameCard: View {
     var onShare: (() -> Void)? = nil
     /// Under "Today / Sunday ›" and on the Today page: the when without its day, as the small card's there.
     var timeOnly = false
+    /// With `timeOnly`, under any dated day line too (a sport's feed, BP app school-search 15), as `SmallEventCard`'s.
+    var anyDay = false
+    /// Something of the card's own sits under its words (a varsity game's lower games, `SportLevels`): that keeps the
+    /// room and the divider at the foot.
+    var carriesMore = false
 
     @Environment(RealLifeActions.self) private var actions
     /// Opens its Event page on the shell's stack.
@@ -101,7 +106,7 @@ struct SmallGameCard: View {
     private func row(at date: Date) -> some View {
         let score = game.final ?? game.live?.score
         // Room for the hanging tag over the next row, the divider under it too.
-        let bottom = SmallGameMetric.bottom + (going ? SmallCardMetric.tagDrop : 0)
+        let bottom = carriesMore ? 0 : SmallGameMetric.bottom + (going ? SmallCardMetric.tagDrop : 0)
         return HStack(alignment: .top, spacing: SmallCardMetric.gap) {
             SmallGamePicture(game: game)
                 .cardZoomSource(zoomKey, corner: SmallGameMetric.corner)
@@ -139,7 +144,7 @@ struct SmallGameCard: View {
             .padding(.bottom, bottom)
             // The mock's divider stops with the score, 20 pt short of the screen's edge.
             .overlay(alignment: .bottom) {
-                Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider)
+                if !carriesMore { Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider) }
             }
             .padding(.trailing, SmallCardMetric.side)
         }
@@ -157,7 +162,7 @@ struct SmallGameCard: View {
 
     /// "Girls Basketball · Tomorrow · 7:15 PM"; "● Now · Boys Hockey"; "● Live  Q3 · 4:12"; "Final · Basketball".
     private func status(at date: Date) -> some View {
-        let line = Self.line(game, item, at: date, timeOnly: timeOnly)
+        let line = Self.line(game, item, at: date, timeOnly: timeOnly, anyDay: anyDay)
         return HStack(spacing: SmallGameMetric.dotGap) {
             if let dot = line.dot {
                 Circle().fill(dot).frame(width: SmallGameMetric.dot, height: SmallGameMetric.dot)
@@ -176,22 +181,23 @@ struct SmallGameCard: View {
     }
 
     /// The second line, its dot, and the words to fall back on where it doesn't fit (before the game, the when alone).
-    static func line(_ game: Game, _ item: FeedCardItem, at date: Date, timeOnly: Bool = false) -> (dot: Color?, text: String, short: String?) {
-        // On penalties it says who won, as the split card's chip does, so a level score with one side faded reads right.
-        if let shootout = game.shootout { return (nil, "\(shootout.wins) on penalties", nil) }
+    static func line(_ game: Game, _ item: FeedCardItem, at date: Date, timeOnly: Bool = false,
+                     anyDay: Bool = false) -> (dot: Color?, text: String, short: String?) {
+        // On penalties or in a shootout it says who won, as the split card's chip does, so a level score with one side faded reads right.
+        if let settled = game.settled { return (nil, settled, nil) }
         if game.final != nil { return (nil, "Final · \(game.sport)", nil) }
         if let live = game.live, live.isLive(at: date) {
             let clock = live.line(at: date)
             return (Hue.live, clock.isEmpty ? "Live" : "Live\u{2002}\(clock)", nil)
         }
         if item.isNow(at: date) { return (Hue.now, "Now · \(game.sport)", nil) }
-        let when = item.whenLine(at: date).map { timeOnly ? TodaySection.timeAlone($0) : $0 }?.text
+        let when = item.whenLine(at: date).map { timeOnly ? TodaySection.timeAlone($0, anyDay: anyDay) : $0 }?.text
         return (nil, [game.sport, when].compactMap { $0 }.joined(separator: " · "), when)
     }
 
     /// The teams and score as the split card says them, then what the row's second line says, then where.
     private func spoken(at date: Date) -> String {
-        [game.spoken, Self.line(game, item, at: date, timeOnly: timeOnly).text, SmallEventCard.place(item).first,
+        [game.spoken, Self.line(game, item, at: date, timeOnly: timeOnly, anyDay: anyDay).text, SmallEventCard.place(item).first,
          going ? "Going" : nil].compactMap { $0 }
             .filter { !$0.isEmpty }.joined(separator: ", ")
     }
