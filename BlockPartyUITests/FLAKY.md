@@ -10,6 +10,9 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-31 · `OnboardingDoubleTapTests.testADoubleTapOnBackStopsOnTheFirstQuestion` ("never reached the name page") ·
+  red, then green on its second try in one `xc.sh test` on the Mac, the load near 57 after it (BP app backlog 170, which
+  changes the Events page only) · cause not found
 - 2026-12-30 · `TownFeedGapsTests.testNotInterestedLeavesNoBlankCard` ("80.0 is not less than 40.0 - a card went blank
   after the one above it was hidden") · red once on GitHub at iOS main f513f05 (run 52893196586), then green on the second
   try of the same commit (BP app onboarding 52, an onboarding step, no Town feed code); green in GitHub's 15 main runs
