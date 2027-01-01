@@ -609,7 +609,7 @@ final class YourProfileTests: XCTestCase {
         let onboarding = OnboardingStore(defaults: phone)
         onboarding.interests = ["coffee"]
         onboarding.finish()
-        XCTAssertTrue(onboarding.welcoming, "the Done pill")
+        XCTAssertTrue(onboarding.welcomeOwed, "the Done pill, after Town's first-visit page")
         let profile = model(savesHeld: true)
 
         let finishing = profile.finished(onboarding)

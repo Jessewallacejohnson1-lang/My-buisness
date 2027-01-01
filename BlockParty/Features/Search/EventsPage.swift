@@ -1,8 +1,9 @@
 //
 //  EventsPage.swift
 //  Block Party — the Events tile's page under Search's field (BP app backlog 168): the category bars (`BrowseRows`),
-//  then every Event by day, scrolling down. The Events the Town feed ranks best get a big card, the others the Place
-//  page's small row (`PlaceEventList`). A category changes the list in place: the old cards fade, the new ones pop up.
+//  then every Event of the Event calendar by day, scrolling down (backlog 170). The Events the Town feed ranks best get
+//  a big card, the others the Place page's small row (`PlaceEventList`), with its place. A category changes the list in
+//  place: the old cards fade, the new ones pop up.
 //
 //  Reference: the approved mock, look B (Jesse, 2026-12-31: "mix the big cards with the small ones depending on like how
 //  they're ranked", "all different cards pop up"; https://claude.ai/artifact/5a2tKNqTT8ENFxTZ6sULGu, BP app
@@ -18,7 +19,13 @@ enum EventsPage {
     /// Big cards a day, at most.
     static let bigADay = 3
 
-    /// The page's Events, soonest first, one host's repeat once (`PlaceEvents.rows`): only those with a photo (Jesse, 2026-12-27:
+    /// The Events the page lists: the Event calendar's, those that fit a category with its bar on, else every one (Jesse,
+    /// 2026-12-31, backlog 170). The Town feed's while the calendar can't be read.
+    static func events(_ pick: InterestPick?, calendar: [DailyEvent]?, feed: @autoclosure () -> [DailyEvent]) -> [DailyEvent] {
+        (calendar ?? feed()).filter { EventCalendar.fits($0, pick) }
+    }
+
+    /// The page's rows, soonest first, one host's repeat once (`PlaceEvents.rows`): only those with a photo (Jesse, 2026-12-27:
     /// "I need a photo there or that not shown").
     static func rows(_ events: [DailyEvent], now: Date) -> [PlaceEventRow] {
         PlaceEvents.rows(events.filter(\.item.image.isPhoto).sorted { ($0.starts, $0.item.title) < ($1.starts, $1.item.title) },
@@ -58,6 +65,14 @@ enum EventsPage {
         }
     }
 
+    /// A small row's place, as the Town feed's small card says it, with the town that card leaves off a St. Cloud high
+    /// school ("Apollo High School, St. Cloud"): here a place with no town reads as ours.
+    static func place(_ item: FeedCardItem) -> String? {
+        guard let place = SmallEventCard.place(item).first else { return nil }
+        let town = "St. Cloud"
+        return item.whereLine?.hasPrefix(town) == true && !place.contains(town) ? "\(place), \(town)" : place
+    }
+
     /// An Event's time: "Until Feb 20" for one on since an earlier day, "Last day" on its last, the Event calendar's
     /// words, else when it starts.
     static func time(_ event: DailyEvent, now: Date) -> (text: String, spoken: String, still: Bool) {
@@ -78,7 +93,7 @@ enum EventsPage {
         let item = card.event.item, isBig = big.contains(card.id)
         let box = isBig ? CGSize(width: width - 2 * SearchMetric.side, height: EventsMetric.bigPhoto)
             : CGSize(width: PlaceEventsMetric.listPhoto, height: PlaceEventsMetric.listPhoto)
-        return FeedPictures(photos: item.image.url.map { [.init(url: $0, box: box, fit: isBig && item.whole)] } ?? [],
+        return FeedPictures(photos: item.image.url.map { [.init(url: $0, box: box, fit: true)] } ?? [],
                             height: box.height + (isBig ? EventsMetric.bigWords : PlaceEventsMetric.listRowTop))
     }
 
@@ -155,17 +170,19 @@ struct EventsPageList: View {
     }
 
     var body: some View {
-        // A category's list is the calendar's: it doesn't wait for the Town feed.
-        let loading = shown == nil && model.isLoading(.event)
+        // Once tried, a calendar that isn't in stays "no calendar" through each retry, so nothing blinks.
+        let noCalendar = model.calendar.events == nil && model.calendarTried
+        // The full list waits for the Town feed too: its order says which cards are big.
+        let loading = (model.calendar.events == nil && !noCalendar) || (shown == nil && model.isLoading(.event))
         // A failed first read gives Search no Events (`SearchPage.cards`): that isn't a town with nothing planned.
-        let failed = shown == nil && townFeed.failed && townFeed.entries == nil
+        let failed = noCalendar && townFeed.failed && townFeed.entries == nil
         VStack(alignment: .leading, spacing: 0) {
             if let bars {
                 if !bars.isEmpty {
                     BrowseRows(picks: bars, picked: picked, tap: pick)
                         .padding(.top, EventsMetric.barsTop)
                 }
-            } else if !model.calendar.failed {
+            } else if !noCalendar {
                 BrowseSkeleton()
                     .padding(.top, EventsMetric.barsTop)
             }
@@ -209,17 +226,12 @@ struct EventsPageList: View {
         }
     }
 
-    /// Neither read came: the page's note. With the bars there, only the list failed: its line (taste.md 2026-12-26).
-    @ViewBuilder private var notRead: some View {
-        if model.calendar.failed, bars == nil {
-            fills(.failed {
-                await model.calendar.load()
-                await townFeed.refresh()
-            })
-        } else {
-            SectionFailedLine(side: SearchMetric.side) { await townFeed.refresh() }
-                .padding(.top, EventsMetric.dayTop)
-        }
+    /// Neither read came: the page's note.
+    private var notRead: some View {
+        fills(.failed {
+            await model.calendar.load()
+            await townFeed.refresh()
+        })
     }
 
     /// The note mid-way between the field and the tab bar, `fillsPage` less the room the page keeps for both.
@@ -229,10 +241,9 @@ struct EventsPageList: View {
         }
     }
 
-    /// The Town feed's Events, or the Event calendar's that fit the category.
     private func events(_ pick: InterestPick?) -> [DailyEvent] {
-        guard let pick else { return model.row(.event).compactMap(\.card).compactMap { YouCalendar.event(from: $0) } }
-        return (model.calendar.events ?? []).filter { EventCalendar.fits($0, pick) }
+        EventsPage.events(pick, calendar: model.calendar.events,
+                          feed: model.row(.event).compactMap(\.card).compactMap { YouCalendar.event(from: $0) })
     }
 
     private func firstPhotos(_ pick: InterestPick?) -> [FeedPictures.Photo] {
@@ -395,7 +406,7 @@ private struct BrowseSkeleton: View {
     }
 }
 
-/// A day with a big card and two small ones, while the Town feed loads.
+/// A day with a big card and two small ones, while the Events load.
 private struct EventsSkeleton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -415,6 +426,7 @@ private struct EventsSkeleton: View {
                     VStack(alignment: .leading, spacing: SearchMetric.cardTextTop) {
                         SkeletonLine(widthFraction: 0.8, height: 16)
                         SkeletonLine(widthFraction: 0.3)
+                        SkeletonLine(widthFraction: 0.5)
                     }
                     .padding(.top, PlaceEventsMetric.listTextTop)
                 }

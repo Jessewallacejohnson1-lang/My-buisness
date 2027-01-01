@@ -195,6 +195,7 @@ command or without a pass condition is a reminder, not a check, and reminders ro
 | Loading states are skeletons, never spinners or full-screen covers | 2026-09-21 | Commit `768b814`, plus `LoadingGuardTests` in the unit target as the standing regression guard | never manually; the unit test owns it |
 | Accessibility audit is scoped to developed pages only | 2026-09-22 | `DynamicTypeAuditTests.surfaces` holds town, town-menu, town-scrolled; unfinished pages are parked in `notDevelopedYet` with reasons | a parked page is finished — move it one line into `surfaces` |
 | The audit harness survives a contended simulator | 2026-09-22 | One retry on a thrown audit, added after `XCAXAuditConfiguration` timed out under full-suite load while the same surface audited clean in 57s alone. Only a thrown audit retries, and findings are cleared first, so it cannot hide a real finding | the harness times out twice in a row |
+| Every main screen reads in dark mode | 2026-12-31 | BP app settings-appearance 02: 31 screens shot on main and the branch in dark and in light, side by side (BP app `references/light-and-dark/`); each fixed line measured 6.0:1 or more. One left, with its own ticket: dark logos on Search's Businesses page (BP app settings-appearance 03) | a `Hue` token changes, or a view adds a colour that isn't a `Hue` token |
 
 Add a row here when an item passes. Keep the evidence column concrete — a commit, a
 number, or a test name. "Looked fine" is not evidence and will get the item re-run.
