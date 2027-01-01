@@ -88,7 +88,8 @@ struct FeedCardItem: Identifiable, Hashable {
     var placeLogo: URL? = nil
     /// `image` is its place's cover, not a photo of the Event: its Town card is the white card and
     /// its Event of the day is passed over (Jesse, 2026-11-04, BP app town-feed 40). Its page drops the cover too
-    /// (town-feed 72), and so does its square in a list (`DailyEvent.squarePhoto`); the map keeps it.
+    /// (town-feed 72), and so does its square in a list (`DailyEvent.squarePhoto`), the calendar's day circle, the
+    /// hello pills, Friends' cards and the page's small map (town-feed 111); the other maps and a chat keep it.
     var coverOnly: Bool { placeCover && image == place }
     /// `image` is a flyer: the Event page shows it whole, over a blurred copy
     /// of itself (Jesse, 2026-11-05, BP app event-photos 16).

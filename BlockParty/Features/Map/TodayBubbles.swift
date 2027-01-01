@@ -178,8 +178,10 @@ struct TodayBubble: Identifiable {
     var pictures: [URL] { events.compactMap { Self.picture(of: $0)?.url } }
 
     /// An event's picture: its own, else its place's photo, else its place's logo (`isLogo` sits a logo on white).
-    static func picture(of event: FeedCardItem) -> (url: URL, isLogo: Bool)? {
-        switch event.photos().first {
+    /// `cover` off: never its place's cover, a logo in its place (the Event page's small map, town-feed 111).
+    static func picture(of event: FeedCardItem, cover: Bool = true) -> (url: URL, isLogo: Bool)? {
+        if !cover, event.coverOnly { return event.coverStandIn }
+        return switch event.photos().first {
         case .eventPhoto(let url), .placePhoto(let url, _, _, _): (url, false)
         case .placeLogo(let logo): (logo.url, true)
         case .fallback, nil: nil
@@ -427,6 +429,8 @@ struct MapPhotoCard: View {
     /// Its photo comes from the page's own loader, decoded at the card's size and let go in turn: for an Event page, where
     /// the cache's full-size copies would pile up, one for each page opened.
     var shrunk = false
+    /// Off on an Event page: never its place's cover (`TodayBubble.picture`).
+    var cover = true
 
     @ObservedObject private var images = POILogoCache.shared
 
@@ -448,7 +452,7 @@ struct MapPhotoCard: View {
 
     @ViewBuilder
     private func picture(side: CGFloat) -> some View {
-        let picture = TodayBubble.picture(of: event)
+        let picture = TodayBubble.picture(of: event, cover: cover)
         let image = shrunk && picture?.isLogo == false ? nil : picture.flatMap { images.image(for: $0.url) }
         if shrunk, let picture, !picture.isLogo {
             FeedCardURLPhoto(url: picture.url, loadingFill: Hue.fill, centered: true)

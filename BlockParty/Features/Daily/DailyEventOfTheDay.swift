@@ -35,6 +35,13 @@ struct DailyEvent: Identifiable {
     /// the Town card and its page (town-feed 40, 72 and 110; Jesse, 2026-12-31). nil then, and the square is a logo.
     var squarePhoto: URL? { item.coverOnly ? nil : photo }
 
+    /// Its picture in a hello pill and its list: its photo, else who puts it on, never its place's cover (town-feed 111).
+    var pillPicture: (url: URL, photo: Bool)? {
+        if let squarePhoto { return (squarePhoto, true) }
+        if item.coverOnly { return item.coverStandIn.map { ($0.url, !$0.isLogo) } }
+        return HelloItem.Added.picture(item)
+    }
+
     /// The card's time: "Now" while a real happening is on, as the Town card, and within the hour
     /// before it "In 20 min" (BP app happening-now 07), else when it starts ("9 AM", "7:30 PM"), in
     /// the Town's time. An untimed Event shows the organizer's own words, or "All day".

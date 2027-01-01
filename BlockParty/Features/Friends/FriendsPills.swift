@@ -423,7 +423,7 @@ struct OnePicture: View {
     var body: some View {
         let m = FriendsCardMetric.self
         let size = m.picture(aspect: decoded ?? CGFloat(card.image.ownAspect))
-        PhotoOr(card.image.url) { url, failed in
+        PhotoOr(card.coverOnly ? nil : card.image.url) { url, failed in
             FeedCardURLPhoto(url: url, onReady: { decoded = decoded ?? FeedCardImageLoader.shared.shape(of: url) },
                              onFailure: failed, loadingFill: Hue.chatFill, whole: 0)
                 .frame(width: size.width, height: size.height)
@@ -431,7 +431,7 @@ struct OnePicture: View {
                 .frame(height: m.picture.height)
                 .padding(.trailing, m.pictureTrail)
         } fallback: {
-            OneFace { ChatEventFace(card: card, size: m.oneFace) }
+            OneFace { ChatEventFace(card: card, size: m.oneFace, cover: false) }
         }
         .accessibilityHidden(true)
     }
@@ -542,7 +542,7 @@ struct ChatCard: View {
         let side = FriendsCardMetric.labelPicture
         if let card {
             // On Going chats not a second time beside its big one: the place gets the room (event-photos 39).
-            if !going || !FriendsChatWords.pictureLeads(card, going: going) { ChatEventFace(card: card, size: side) }
+            if !going || !FriendsChatWords.pictureLeads(card, going: going) { ChatEventFace(card: card, size: side, cover: false) }
         } else if let club = chat?.clubId {
             ChatGroupFace(group: townGroups?.group(club), name: chat?.name, size: side)
         }
@@ -801,7 +801,7 @@ struct FriendsGoingCard: View {
         let place = event.item.location ?? event.item.hostName
         NavigationLink(value: event.item) {
             FriendsCard(dot: false) {
-                ChatEventFace(card: event.item, size: m.labelPicture)
+                ChatEventFace(card: event.item, size: m.labelPicture, cover: false)
                 Text(place)
             } content: {
                 FriendsCardText.title(event.item.title, unread: true)

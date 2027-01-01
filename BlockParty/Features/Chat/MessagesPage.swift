@@ -648,10 +648,12 @@ struct ChatEventFace: View {
     var size = ChatMetric.face
     /// nil: in step with its size.
     var corner: CGFloat? = nil
+    /// Off on Friends' cards: never its place's cover there (Jesse, 2027-01-01, town-feed 111).
+    var cover = true
 
     var body: some View {
         let corner = corner ?? size * ChatMetric.eventFaceCorner / ChatMetric.face
-        PhotoOr(card.image.url) { url, failed in
+        PhotoOr(cover || !card.coverOnly ? card.image.url : nil) { url, failed in
             square(corner) { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.chatFill, whole: 0) }
         } fallback: {
             if let logo = card.image.logo {

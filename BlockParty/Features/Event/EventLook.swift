@@ -890,17 +890,19 @@ struct EventSmallMap: View {
         .overlay(alignment: .bottomLeading) {
             if let weather { WeatherCredit(weather: weather) }
         }
-        .task(id: TodayBubble.picture(of: item)?.url) {
-            if let logo = TodayBubble.picture(of: item), logo.isLogo { POILogoCache.shared.prefetch([logo.url]) }
+        .task(id: picture?.url) {
+            if let logo = picture, logo.isLogo { POILogoCache.shared.prefetch([logo.url]) }
         }
     }
 
-    /// The Event's map card, its photo, else its place's, else its logo; with none, the red map pin.
+    private var picture: (url: URL, isLogo: Bool)? { TodayBubble.picture(of: item, cover: false) }
+
+    /// The Event's map card, its photo, else a logo, never its place's cover; with none, the red map pin.
     @ViewBuilder private var pin: some View {
-        if TodayBubble.picture(of: item) == nil {
+        if picture == nil {
             MapPinDrop(shown: shot != nil || tried)
         } else {
-            MapPhotoCard(event: item, shrunk: true).accessibilityHidden(true)
+            MapPhotoCard(event: item, shrunk: true, cover: false).accessibilityHidden(true)
         }
     }
 }
