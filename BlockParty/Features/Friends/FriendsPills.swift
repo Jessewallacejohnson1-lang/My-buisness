@@ -431,7 +431,7 @@ struct OnePicture: View {
                 .frame(height: m.picture.height)
                 .padding(.trailing, m.pictureTrail)
         } fallback: {
-            OneFace { ChatEventFace(card: card, size: m.oneFace, cover: false) }
+            OneFace { ChatEventFace(card: card, size: m.oneFace) }
         }
         .accessibilityHidden(true)
     }
@@ -542,7 +542,7 @@ struct ChatCard: View {
         let side = FriendsCardMetric.labelPicture
         if let card {
             // On Going chats not a second time beside its big one: the place gets the room (event-photos 39).
-            if !going || !FriendsChatWords.pictureLeads(card, going: going) { ChatEventFace(card: card, size: side, cover: false) }
+            if !going || !FriendsChatWords.pictureLeads(card, going: going) { ChatEventFace(card: card, size: side) }
         } else if let club = chat?.clubId {
             ChatGroupFace(group: townGroups?.group(club), name: chat?.name, size: side)
         }
@@ -801,7 +801,7 @@ struct FriendsGoingCard: View {
         let place = event.item.location ?? event.item.hostName
         NavigationLink(value: event.item) {
             FriendsCard(dot: false) {
-                ChatEventFace(card: event.item, size: m.labelPicture, cover: false)
+                ChatEventFace(card: event.item, size: m.labelPicture)
                 Text(place)
             } content: {
                 FriendsCardText.title(event.item.title, unread: true)

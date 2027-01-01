@@ -640,20 +640,19 @@ private struct FriendToChatRow: View {
     }
 }
 
-/// An Event in a Going chat's row and bar: its photo whole over its own blur (BP app event-photos 39), else its place's
-/// logo, in a rounded square; with neither, what its small card shows, its host's logo or the initials circle, never an
-/// empty grey square (Jesse, 2026-12-28).
+/// An Event in a Going chat's row, bar and sheet and on Friends' cards: its photo whole over its own blur (BP app
+/// event-photos 39), else its place's logo, in a rounded square; with neither, what its small card shows, its host's logo
+/// or the initials circle, never an empty grey square (Jesse, 2026-12-28) and never its place's cover (Jesse, 2027-01-01,
+/// town-feed 111).
 struct ChatEventFace: View {
     let card: FeedCardItem
     var size = ChatMetric.face
     /// nil: in step with its size.
     var corner: CGFloat? = nil
-    /// Off on Friends' cards: never its place's cover there (Jesse, 2027-01-01, town-feed 111).
-    var cover = true
 
     var body: some View {
         let corner = corner ?? size * ChatMetric.eventFaceCorner / ChatMetric.face
-        PhotoOr(cover || !card.coverOnly ? card.image.url : nil) { url, failed in
+        PhotoOr(card.coverOnly ? nil : card.image.url) { url, failed in
             square(corner) { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.chatFill, whole: 0) }
         } fallback: {
             if let logo = card.image.logo {

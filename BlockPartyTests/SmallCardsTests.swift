@@ -303,6 +303,32 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertEqual(event(own("a")).pillPicture?.url, URL(string: "https://example.com/a.jpg"), "its own photo stays")
     }
 
+    /// Nor in its Going chat (Jesse, 2027-01-01, town-feed 111): the row, the bar and the sheet draw this square.
+    @MainActor func testAPlacesCoverLeavesTheGoingChat() throws {
+        let gym = try XCTUnwrap(URL(string: "https://example.com/gym-\(UUID().uuidString).jpg"))
+        let grey = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 100, height: 100)).image {
+            UIColor.gray.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+        }.cgImage)
+        FeedCardImageLoader.shared.showing(gym, grey)
+        defer { FeedCardImageLoader.shared.gone(gym, grey) }
+        let place = FeedCardImageSource.placePhoto(gym, credit: nil)
+        var item = card("January Youth Floor Hockey", place)
+        item.hostName = "Fire Department"
+        func isColored(_ item: FeedCardItem) throws -> Bool {
+            let shot = try XCTUnwrap(ImageRenderer(content: ChatEventFace(card: item, size: 56)).cgImage)
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(shot, in: CGRect(x: -4, y: -28, width: 56, height: 56))
+            return Int(pixel[0...2].max()!) - Int(pixel[0...2].min()!) > 60
+        }
+        XCTAssertFalse(try isColored(item), "a photo of the Event shows: the grey one")
+        item.place = place
+        item.placeCover = true
+        XCTAssertTrue(try isColored(item), "its place's cover doesn't: the host's initials")
+    }
+
     /// A logo keeps its white ground on a dark page: an Event page's More this week (town-feed 106).
     @MainActor func testALogoKeepsItsWhiteGroundOnADarkPage() async throws {
         let logo = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
