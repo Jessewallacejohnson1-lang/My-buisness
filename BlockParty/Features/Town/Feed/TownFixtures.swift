@@ -331,11 +331,14 @@ enum TownFixtures {
     /// graphic first, so the card drops our headline, and the post's three pictures for the News page to swipe.
     static func flyerRow(now: Date) -> [String: Any] {
         let photos = ["news-91cf0d0cee", "news-4695f4af96", "news-8c2eb4fbf2"].map { logos + "news/\($0).webp" }
-        return ["id": "a99d06e1-abe6-4bec-a1f4-2a45f18a9f55", "kind": "news", "source_name": "WELL & Company",
+        var row: [String: Any] = ["id": "a99d06e1-abe6-4bec-a1f4-2a45f18a9f55", "kind": "news", "source_name": "WELL & Company",
                 "description": "Filler and Sculptra with a free facial, and 20% off skincare, Nov. 27 to 30.",
                 "source_url": "https://www.facebook.com/wellandcompanymn/", "title": "Black Friday Glow Offers",
                 "leaves_at": stamp(now.addingTimeInterval(7 * 86_400)), "created_at": stamp(now.addingTimeInterval(-22 * 3600)),
                 "image_url": photos[0], "poster": ["aspect": 1080.0 / 1350.0, "flyer": true, "photos": photos] as [String: Any]]
+        // `-town-news-plain`: the same post with no pictures, the no-photo News (post-card 12).
+        if LaunchFlags.has(.townNewsPlain) { row["image_url"] = nil; row["poster"] = nil }
+        return row
     }
 
     /// `-town-games`: four games first, as `get_town_feed` sends them (game-card 02): SJU vs

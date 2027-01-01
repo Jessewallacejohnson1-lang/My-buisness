@@ -19,6 +19,7 @@ exact dates, no model. A source is read when its entry is active and it names a 
                       `own_calendar_only`, only the school's own calendar, not the district's beside it (Tech)
   csbsju-music        the CSB/SJU music department's season page, a page made by hand: each concert on
                       campus, on its ensemble's row
+  abbey               Saint John's Abbey's page for a season, made by hand: Christmas's Masses and Holy Week's services
   finalsite-news      a Finalsite news page: titles only, dated the day first seen; the story
                       pages are robots-disallowed (Kennedy); `boards` names who posts a board's stories
                       when it is another body's (the district's "742 News" on Kennedy's page)
@@ -620,6 +621,52 @@ def read_csbsju_music(src, entry, today):
 
 
 
+# Saint John's Abbey's season liturgies (BP app watch-every-place 90) -------------------------------------------------
+
+# The Abbey's schedule page gives the weekday prayers; a season's own services have a page of their own. Christmas's is in
+# the site's menu while it is up. Holy Week's was at /triduum in 2026, in no menu, and answers 404 the rest of the year.
+ABBEY_SEASON = re.compile(r'href="(/[\w-]*(?:christmas|triduum|holy-week|easter)[\w-]*)"')
+ABBEY_HOLY_WEEK = "/triduum"
+ABBEY_MASS = re.compile(r"\b(?:mass|eucharist)\b(?!.*\bmidday prayer\b)", re.I)  # with Midday Prayer: the weekday Mass
+
+
+def abbey_items(page, url, entry, src, today):
+    """A season page's services. Holy Week's has a line for the day and time ("Holy Thursday, April 2, 8:00 p.m."), its year
+    the one with that weekday, then the service's name, then its words. Christmas's names the day ("Christmas Eve") over
+    a line for each prayer, of which the Masses are kept ("10:00 pm – Solemn Christmas Eucharist")."""
+    rows = []
+    for block in re.findall(r'class="sqs-html-content"[^>]*>(.*?)</div>', page, re.S):
+        christmas = row = None
+        for line in filter(None, map(plain, re.split(r"</(?:h\d|p)>|<br\s*/?>", block))):
+            dated, clock, feast = MUSIC_DAY.search(line), CLOCK.search(line), re.fullmatch(r"Christmas (Eve|Day)", line)
+            if feast:
+                christmas = date(today.year, 12, 24 if feast[1] == "Eve" else 25)
+            elif dated and clock:
+                row = [music_day(dated, today), clock, None, []]
+                rows.append(row)
+            elif christmas and clock and clock.start() == 0 and ABBEY_MASS.search(line):
+                rows.append([christmas, clock, line[clock.end():].strip(" –-"), []])
+            elif row and not row[2]:
+                row[2] = line
+            elif row:  # a time has its own line on the Event page, never in the About
+                row[3] += [s for s in SENTENCE_END.split(line) if not CLOCK.search(s)]
+    return [judged(entry, src, title=title, start=music_at(day, clock), place="Abbey Church", town="Collegeville",
+                   blurb=" ".join(words) or None, source_url=url)
+            for day, clock, title, words in rows if day and title and ahead(day, today)]
+
+
+def read_abbey(src, entry, today):
+    page, out = fetch(src["url"])[1], []
+    for path in dict.fromkeys([*ABBEY_SEASON.findall(page), ABBEY_HOLY_WEEK]):
+        url = urljoin(src["url"], path)
+        try:
+            out += abbey_items(fetch(url)[1], url, entry, src, today)
+        except urllib.error.HTTPError as ex:
+            if path != ABBEY_HOLY_WEEK or ex.code != 404:  # Holy Week's page not up yet
+                raise
+    return out
+
+
 # CSB/SJU Athletics: SIDEARM's calendar feeds (BP app sourcing-costs 04) ---------------------------------------------
 
 # gojohnnies.com and gobennies.com run on SIDEARM Sports, whose calendar.ashx/calendar.ics lists the whole season: each
@@ -741,13 +788,14 @@ def sidearm_items(text, entry, src, today, portal=None):
                    "through": (today + timedelta(DAYS_AHEAD)).isoformat(), "sources": [host]}]
 
 
-SIDEARM_SCORE = re.compile(r"^([WLT]) (\d+)-(\d+)\b", re.M)
+SIDEARM_SCORE = re.compile(r"^([WLT]) (\d+)-(\d+)\b(?: \((?:[^;()\n]*; )?((?!OT\b)[A-Za-z][^,;()\n]*), (\d+)-(\d+)(?![-\d])[^)\n]*\))?", re.M)
 
 
 def sidearm_results(text, today, days=3):
     """Each game of the last `days` days its feed gives a result for: its uid, as sidearm_items gives it, -> (the
-    college's score, the other team's). SIDEARM writes the college's own first ("L 117-176"); a meet's place ("Third
-    (11 teams)") is no score (BP app sourcing-costs 05)."""
+    college's score, the other team's, its shootout). SIDEARM writes the college's own first ("L 117-176"); a meet's
+    place ("Third (11 teams)") is no score (BP app sourcing-costs 05). A tie's shootout is who won it and the count,
+    the winner's first: ("SJU", 1, 0) of "T 1-1 (OT; SJU, 1-0)", else None (BP app game-card 50)."""
     out = {}
     for ev in parse_ics(text):
         if "DTSTART" not in ev or "UID" not in ev:
@@ -757,7 +805,8 @@ def sidearm_results(text, today, days=3):
             continue
         m = SIDEARM_SCORE.search(unescape(ev.get("DESCRIPTION", ("", ""))[1]))
         if m:
-            out[f"sidearm:{ev['UID'][1].strip()}"] = (int(m[2]), int(m[3]))
+            won = sorted((int(m[5]), int(m[6])), reverse=True) if m[1] == "T" and m[4] else None
+            out[f"sidearm:{ev['UID'][1].strip()}"] = (int(m[2]), int(m[3]), won and won[0] > won[1] and (m[4], *won) or None)
     return out
 
 def read_sidearm(src, entry, today):
@@ -2028,6 +2077,7 @@ def read_tix(src, entry, today):
 READERS = {"ical": read_ical, "pathify": read_pathify, "cars511": read_roads,
            "finalsite-calendar": read_finalsite_calendar, "finalsite-news": read_finalsite_news,
            "csbsju-music": read_csbsju_music,
+           "abbey": read_abbey,
            "civicplus-hcms": read_hcms, "rec1": read_rec1, "mshsl": read_league, "gobound": read_bound,
            "diocese": read_diocese, "hometeamsonline": read_hometeamsonline, "igniter": read_igniter,
            "tix": read_tix, "sidearm": read_sidearm}
@@ -2629,6 +2679,41 @@ def t_csbsju_music():
     assert (vpw["start"], vpw["end"], vpw["activity_name"]) == ("2026-10-29T19:30:00-05:00", "2026-10-31",
                                                                 "Vocal Performance Workshop"), vpw
     assert (mingle["start"], mingle["end"]) == ("2027-02-19T19:00:00-06:00", "2027-02-19T21:00:00-06:00"), mingle
+
+
+def t_abbey():
+    """Saint John's Abbey's season pages (BP app watch-every-place 90): Holy Week's services and Christmas's Masses, never
+    the daily prayers or the weekday Mass; last year's page still up gives nothing."""
+    abbey, src = {"_name": "Saint John's Abbey"}, {"url": "https://saintjohnsabbey.org/liturgy-schedule", "trust": "official"}
+    pages = {src["url"]: sample("abbey-christmas-2026.html"),  # the schedule page carries the same menu
+             "https://saintjohnsabbey.org/christmas-liturgy-schedule": sample("abbey-christmas-2026.html"),
+             "https://saintjohnsabbey.org/triduum": sample("abbey-triduum-2026.html")}
+
+    def get(url, **_):
+        if url not in pages:
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        return 200, pages[url]
+
+    real, globals()["fetch"] = fetch, get
+    try:
+        row = lambda i: (i["start"], i["title"], i["blurb"])  # noqa: E731
+        week = read_abbey(src, abbey, date(2026, 3, 20))
+        assert [row(i) for i in week] == [
+            ("2026-04-02T20:00:00-05:00", "Mass of the Lord’s Supper",
+             "Members of the congregation are invited to wash each other’s feet."),
+            ("2026-04-03T15:00:00-05:00", "Celebration of the Lord’s Passion", "With Adoration of the Cross and Holy Communion."),
+            ("2026-04-04T21:00:00-05:00", "Easter Vigil Mass",
+             "With the Lighting of the Easter Fire, Vigil of Readings, and Blessing of the Easter Water."),
+            ("2026-04-05T10:30:00-05:00", "Mass of the Lord’s Resurrection", None)], week
+        assert (week[0]["place"], week[0]["town"], week[0]["source_url"]) == (
+            "Abbey Church", "Collegeville", "https://saintjohnsabbey.org/triduum"), week[0]
+        assert read_abbey(src, abbey, date(2027, 3, 1)) == [], "last year's page, still up"
+        del pages["https://saintjohnsabbey.org/triduum"]
+        assert [row(i) for i in read_abbey(src, abbey, date(2026, 12, 10))] == [
+            ("2026-12-24T22:00:00-06:00", "Solemn Christmas Eucharist", None),
+            ("2026-12-25T10:30:00-06:00", "Abbey Christmas Day Eucharist", None)], "no Holy Week page yet is no error"
+    finally:
+        globals()["fetch"] = real
 
 
 def t_kennedy_news():
@@ -3420,7 +3505,13 @@ def t_sidearm():
     assert sidearm_items("BEGIN:VCALENDAR\nEND:VCALENDAR", {"_name": "x"}, {"url": "https://gobennies.com/x"}, day) == [], \
         "an empty feed calls nothing off"
     played = sidearm_results(sample("sidearm-gojohnnies.ics"), date(2026, 11, 1))
-    assert played == {"sidearm:vcal_9555-gojohnnies.com": (4, 2)}, played  # Oct 30, "W 4-2"; the rest still to play
+    assert played == {"sidearm:vcal_9555-gojohnnies.com": (4, 2, None)}, played  # Oct 30, "W 4-2"; the rest still to play
+    result = lambda said: sidearm_results("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:g\nDTSTART:20261205T010000Z\nSUMMARY:x\n"  # noqa: E731
+                                          f"DESCRIPTION:x\\n{said}\\nTickets: x\nEND:VEVENT\nEND:VCALENDAR", date(2026, 12, 5))["sidearm:g"]
+    assert result("T 1-1 (OT; SJU, 1-0)") == (1, 1, ("SJU", 1, 0)), "SJU vs St. Scholastica, Dec 4, as the feed has it"
+    assert result("T 2-2 (St. Olaf, 3-1)") == (2, 2, ("St. Olaf", 3, 1)), "no OT word, the other team's"
+    assert [result(s)[2] for s in ("T 1-1 (OT)", "T 1-1", "W 2-1 (OT; SJU, 1-0)", "T 1-1 (OT; SJU, 1-1)", "T 1-1 (OT, 1-0)",
+                                          "T 1-1 (4-3-3, 1-0-2 MIAC)")] == [None] * 6, "a plain tie, a win, a level count, a record"
     assert sidearm_results(sample("sidearm-gojohnnies.ics"), date(2026, 11, 5)) == {}, "older than 3 days: left alone"
     meet = csb["CSB Swim and Dive vs Rochester Invite"]
     assert meet["followers_only"] and meet["all_day"] and "game" not in meet and meet["blurb"] is None, "a meet away"
@@ -3840,7 +3931,7 @@ def t_town_teams():
         page[0]["source_uid"].split(":")[1], "a game opens its own ticket page, not the list's data (51)"
 
 
-TESTS = [t_a_game_is_its_own_schools, t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
+TESTS = [t_a_game_is_its_own_schools, t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_abbey, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_renamed_venue, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
          t_league_river_lakes_hosts, t_league_school_rinks_have_a_home_team, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
          t_bound_two_varsity_games_one_day,

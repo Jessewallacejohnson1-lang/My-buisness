@@ -84,6 +84,15 @@ final class NewsPostCardTests: XCTestCase {
         XCTAssertTrue(spoken.hasSuffix(" on Instagram"), spoken)
     }
 
+    /// With no photo the header's grey line says where it was posted too (post-card 12), an Area news's town in News's place.
+    func testANoPhotoPostsLineSaysWhere() throws {
+        let news = try line(poster: nil, image: nil)
+        let now = try XCTUnwrap(news.published).addingTimeInterval(2 * 86_400)
+        XCTAssertEqual(news.whenAndWhere(now: now), "News · 2d · Instagram")
+        let sartell = try line(poster: #"{"town":"Sartell"}"#, image: nil)
+        XCTAssertEqual(sartell.whenAndWhere(now: now), "Sartell · 2d · Instagram")
+    }
+
     /// The viewer swipes every photo of the post, else its one.
     func testTheViewerHasThePostsPhotos() throws {
         XCTAssertEqual(try line(poster: nil).viewerPhotos.map(\.url.absoluteString), ["https://x/p.webp"])

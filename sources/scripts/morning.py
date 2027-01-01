@@ -32,7 +32,11 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             their post's News (BP app smooth-mornings 05), the pairs the writer kept apart under "Maybe
             the same", and the morning's also tells yesterday's SJU and CSB games: how far each live score got
             and where its final came from (Jesse, 2026-10-29). The summary waits in report.json for finish, and a second save the same morning
-            writes nothing again (Oct 22's job wrote twice). Then it lays out the helpers' work: the Events
+            writes nothing again (Oct 22's job wrote twice). A new Event waits, unseen: save ends by laying out its check
+            for two helpers (event_check.py; Jesse, 2026-12-31, BP app watch-every-place 92). A social check (social.py
+            prepare) only writes
+  checked   once both have answered: put live each new Event both called right on every part, name in the report each that
+            waits and why, then lay out the helpers' work on the Events that are live: those
             no tagger has read yet (or that have no words saying what they are), upcoming or
             still running, in batches of 40 for the cheap model (town-feed tickets 33 and 34, BP app
             event-card 05; sources/models/tag.md), and the upcoming Events found in the last two days whose
@@ -41,7 +45,7 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             2026-10-24), never a game (write_judged.is_game: its reader wrote its About) or an Event laid
             out before (smooth-mornings 06), and each campus Event linking to its sign-up page once even with a
             full About (event-details), each with the text of its own link, read politely within the
-            rest of the part's 6 minutes (Jesse, 2026-10-29). A social check (social.py prepare) only writes
+            rest of the part's 6 minutes (Jesse, 2026-10-29)
   today     once every helper has answered: lay out today's Events as the Town feed takes them, with the
             helpers' tags and Abouts not saved yet, for the routine's model to pick the day's standouts (BP
             app docs/plans/daily-tab, ticket 14; sources/models/standouts.md)
@@ -73,11 +77,12 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
 
 Everything lands in .runs/morning/, which morning_run.py owns: each step takes a Run (its folder, day,
 town, part's clock and database). Every command needs SUPABASE_URL and a key in the environment (db.py);
-`save --dry-run`, then `finish --dry-run`, write nothing.
+`save --dry-run`, `checked --dry-run`, then `finish --dry-run`, write nothing.
 
   python3 sources/scripts/morning.py prepare [--today YYYY-MM-DD] [--town T]
   python3 sources/scripts/morning.py titles
   python3 sources/scripts/morning.py save [--dry-run] [--town T]
+  python3 sources/scripts/morning.py checked [--dry-run]
   python3 sources/scripts/morning.py today
   python3 sources/scripts/morning.py finish [--dry-run] [--town T]
   python3 sources/scripts/morning.py --selftest
@@ -113,6 +118,7 @@ import venue_spots
 import audience
 import card_tags
 import importance
+import event_check
 import event_parts
 import feed_judge
 import learned
@@ -573,7 +579,7 @@ def repeat_check_lines(result, today=None):
     lines += [f"- One event: {d}" for d in joined]
     if result.get("ask_events"):
         lines.append(f"- Same-event check not answered for {len(result['ask_events'])} Events: "
-                     + "; ".join(row["title"] for row, _ in result["ask_events"]) + " (they went up)")
+                     + "; ".join(row["title"] for row, _ in result["ask_events"]) + " (they wait for their check)")
     return lines
 
 
@@ -1788,9 +1794,9 @@ def standouts(run, dry_run):
 
 
 def save(run, dry_run):
-    """write, once a morning, then lay out the helpers' work within the rest of the part's minutes. The
-    summary waits in report.json for finish; a save run again the same morning writes nothing again (the
-    Oct 22 job wrote twice) and only lays the batches out again."""
+    """write, once a morning, then lay out the new Events' check within the rest of the part's minutes: they wait, unseen,
+    until `checked` (BP app watch-every-place 92). The summary waits in report.json for finish; a save run again the same
+    morning writes nothing again (the Oct 22 job wrote twice) and only lays the check out again."""
     kept = kept_report(run, dry_run)
     if kept.saved is not None and not dry_run:
         print("[morning] saved already this morning: nothing written again; finish prints its summary")
@@ -1799,8 +1805,17 @@ def save(run, dry_run):
                  "again (a second save writes, skipping any still wrong):\n" + "\n".join(bad))
     else:
         kept.save(write(run, dry_run, fetch))
-    if run.summary().get("run"):
-        return  # a social check: social.py done finishes it
+    if not dry_run:
+        try:
+            event_check.prepare(run)
+        except Exception as e:  # the items are saved: the new Events wait, and `checked` says so
+            print(f"[event check] failed: {' '.join(str(e).split())[:300]}")
+
+
+def checked(run, dry_run):
+    """Puts live what the check's two helpers both called right, then lays out the Events for the tag and describe helpers:
+    those live now, never one that waits. The check's lines wait in its folder for finish."""
+    print("\n".join(event_check.keep(run, dry_run)))
     untagged(run)
     thin(run)
 
@@ -1843,7 +1858,8 @@ def finish(run, dry_run):
     # Event's spot on the map, and the ones with none listed (BP app references/map-reset),
     # then the places Apple Maps calls closed for good, hidden (Jesse, 2026-11-01). A team's logo the
     # helper said yes to goes live, and each team still waiting says why (game-card 17).
-    for what, step in (("tags", lambda: tag(run, dry_run)), ("Abouts", lambda: describe(run, dry_run)),
+    for what, step in (("event check", lambda: event_check.keep(run, dry_run)),
+                       ("tags", lambda: tag(run, dry_run)), ("Abouts", lambda: describe(run, dry_run)),
                        ("standouts", lambda: standouts(run, dry_run)),
                        ("team logos", lambda: team_logos.keep(run, dry_run)),
                        ("game photos", lambda: game_photos.keep(run, dry_run)),
@@ -1911,7 +1927,9 @@ def finish(run, dry_run):
 def away_finals(run, dry_run, get=None):
     """The final score of each SJU and CSB game of the last three days that has none, from the colleges' SIDEARM feeds
     (BP app sourcing-costs 05): the away games the live scores never follow. A score already there, from the
-    15-minute check (private.read_finals), stays. The home team's score first, as club_events.final_score is."""
+    15-minute check (private.read_finals), stays. The home team's score first, as club_events.final_score is.
+    A tie's shootout goes in too, on a final already there as well: a hockey game's own file has no word of its shootout
+    (all 203 plays of SJU's Dec 4 one), so private.sidearm_shootout calls it a draw (BP app game-card 50)."""
     from read_events import SIDEARM_HOSTS, SIDEARM_TEAMS, sidearm_results
     import run as runner  # read_page, as the watch reads every page: its robots rules and turns
     get = get or (lambda url: runner.read_page(url, "ical")[:2])
@@ -1927,7 +1945,7 @@ def away_finals(run, dry_run, get=None):
     rows = []
     if scores:
         uids = quote(",".join(f'"{u}"' for u in scores))
-        ask = "club_events?select=id,title,source_uid,team_ids&final_score=is.null&team_ids=not.is.null&cancelled_at=is.null"
+        ask = "club_events?select=id,title,source_uid,team_ids,final_score,live_score&team_ids=not.is.null&cancelled_at=is.null"
         rows = run.db.rest("GET", f"{ask}&source_uid=in.({uids})") or []
         # A home game the portal listed first holds SIDEARM's id as a mention.
         owner = {m["event_id"]: m["source_uid"] for m in
@@ -1941,12 +1959,25 @@ def away_finals(run, dry_run, get=None):
         team = ours.get(uid)
         if team not in (r["team_ids"] or []):
             continue
-        us, them = scores[uid]
-        final = [us, them] if r["team_ids"][0] == team else [them, us]
-        if not dry_run:
+        us, them, shootout = scores[uid]
+        home = r["team_ids"][0] == team
+        final, live, said = [us, them] if home else [them, us], r.get("live_score") or {}, ""
+        if shootout and not live.get("shootout") and (r.get("final_score") or final) == final:
+            who, most, fewest = shootout
+            ours_won = who == next(short for t, _, short in SIDEARM_TEAMS.values() if t == team)
+            count = [most, fewest] if home == ours_won else [fewest, most]
+            said = f", {who} {most}-{fewest} in the shootout"
+        if r.get("final_score") and not said:
+            continue
+        if not r.get("final_score") and not dry_run:
             run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&final_score=is.null", {"final_score": final},
                         prefer="return=minimal")
-        saved.append(f"{r['title']} {final[0]}-{final[1]}")
+        if said and not dry_run:  # after the final, whose alert would call it penalties; the app reads no live score
+            # without a score and a period
+            run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&live_score->>shootout=is.null",
+                        {"live_score": {"score": final, "period": "OT", "complete": True, **live,
+                                        "shootout": {"score": count, "who": who}}}, prefer="return=minimal")
+        saved.append(f"{r['title']} {final[0]}-{final[1]}{said}")
     if not saved and not failed:
         return []  # nothing played, or every final already in
     word = "to save" if dry_run else "saved"
@@ -2302,11 +2333,26 @@ def selftest():
                                       f"DESCRIPTION:x\\n{score}\\n\nEND:VEVENT\n")
     johnnies = ("BEGIN:VCALENDAR\n" + feed("vcal_1-gojohnnies.com", "20261129T010000Z", "L 2-3")
                 + feed("vcal_2-gojohnnies.com", "20261129T190000Z", "W 70-61")
-                + feed("vcal_3-gojohnnies.com", "20261129T190000Z", "W 1-0") + "END:VCALENDAR")
+                + feed("vcal_3-gojohnnies.com", "20261129T190000Z", "W 1-0")
+                + feed("vcal_4-gojohnnies.com", "20261129T190000Z", "T 1-1 (OT; SJU, 1-0)")
+                + feed("vcal_5-gojohnnies.com", "20261129T190000Z", "T 2-2 (OT; SJU, 2-1)")
+                + feed("vcal_6-gojohnnies.com", "20261129T190000Z", "T 3-3 (OT; CSS, 1-0)")
+                + feed("vcal_7-gojohnnies.com", "20261129T190000Z", "W 4-1") + "END:VCALENDAR")
     rows = {"a": {"id": "a", "title": "St. Olaf Hockey vs SJU", "source_uid": "sidearm:vcal_1-gojohnnies.com",
                   "team_ids": ["st-olaf", "saint-johns"]},
             "b": {"id": "b", "title": "SJU Basketball vs Hamline", "source_uid": "4852651", "team_ids": ["saint-johns", "hamline"]},
-            "c": {"id": "c", "title": "Odd row", "source_uid": "sidearm:vcal_3-gojohnnies.com", "team_ids": ["x", "y"]}}
+            "c": {"id": "c", "title": "Odd row", "source_uid": "sidearm:vcal_3-gojohnnies.com", "team_ids": ["x", "y"]},
+            # Shootouts (game-card 50): a draw by the game's file, one its row has already, one lost at home with no live score.
+            "d": {"id": "d", "title": "SJU Hockey vs St. Scholastica", "source_uid": "sidearm:vcal_4-gojohnnies.com",
+                  "team_ids": ["saint-johns", "st-scholastica"], "final_score": [1, 1],
+                  "live_score": {"score": [1, 1], "period": "OT", "shots": [30, 32], "shootout": None}},
+            "e": {"id": "e", "title": "Concordia Hockey vs SJU", "source_uid": "sidearm:vcal_5-gojohnnies.com",
+                  "team_ids": ["concordia", "saint-johns"], "final_score": [2, 2],
+                  "live_score": {"score": [2, 2], "period": "OT", "shootout": {"score": [1, 2], "who": "SJU"}}},
+            "f": {"id": "f", "title": "SJU Hockey vs CSS", "source_uid": "sidearm:vcal_6-gojohnnies.com",
+                  "team_ids": ["saint-johns", "st-scholastica"]},
+            "g": {"id": "g", "title": "SJU Hockey vs X", "source_uid": "sidearm:vcal_7-gojohnnies.com",
+                  "team_ids": ["saint-johns", "x"], "final_score": [4, 1]}}
     patched = []
 
     def rest(method, path, body=None, prefer=None):
@@ -2324,13 +2370,22 @@ def selftest():
         return 200, johnnies
     finals_run = type("Run", (), {"db": type("Db", (), {"rest": staticmethod(rest)}), "today": date(2026, 11, 30)})
     lines = away_finals(finals_run, False, get)
-    checks.append((sorted(patched) == [("club_events?id=eq.a&final_score=is.null", {"final_score": [3, 2]}),
-                                       ("club_events?id=eq.b&final_score=is.null", {"final_score": [70, 61]})]
-                   and lines == ["- Away finals: 2 saved (St. Olaf Hockey vs SJU 3-2, SJU Basketball vs Hamline 70-61); "
-                                 "gobennies.com not read (timed out)"],
-                   f"away finals: the home team's score first, found by mention too ({lines}, {patched})"))
+    checks.append((sorted(patched, key=lambda p: p[0]) == [
+        ("club_events?id=eq.a&final_score=is.null", {"final_score": [3, 2]}),
+        ("club_events?id=eq.b&final_score=is.null", {"final_score": [70, 61]}),
+        ("club_events?id=eq.d&live_score->>shootout=is.null",
+         {"live_score": {"score": [1, 1], "period": "OT", "complete": True, "shots": [30, 32],
+                         "shootout": {"score": [1, 0], "who": "SJU"}}}),
+        ("club_events?id=eq.f&final_score=is.null", {"final_score": [3, 3]}),
+        ("club_events?id=eq.f&live_score->>shootout=is.null",
+         {"live_score": {"score": [3, 3], "period": "OT", "complete": True, "shootout": {"score": [0, 1], "who": "CSS"}}})]
+                   and lines == ["- Away finals: 4 saved (St. Olaf Hockey vs SJU 3-2, SJU Hockey vs St. Scholastica 1-1, "
+                                 "SJU 1-0 in the shootout, SJU Hockey vs CSS 3-3, CSS 1-0 in the shootout, "
+                                 "SJU Basketball vs Hamline 70-61); gobennies.com not read (timed out)"],
+                   f"away finals: the home team's score first, found by mention too; a shootout on a final already in "
+                   f"({lines}, {patched})"))
     patched.clear()
-    checks.append((away_finals(finals_run, True, get)[0].startswith("- Away finals: 2 to save") and not patched,
+    checks.append((away_finals(finals_run, True, get)[0].startswith("- Away finals: 4 to save") and not patched,
                    "a dry run saves nothing"))
     # League finals (data-audit 05, GM-06): a score Kimball posted late, and Bound's away game found on Apollo's league
     # schedule by its day and two teams; a JV game, a blank score and a game that day's schedule lacks are left alone.
@@ -2457,7 +2512,7 @@ def selftest():
                              "ask_events": [({"title": "BLT Band at Sal's Bar"}, [])]})
          == ["- Same-event check: 2 of 3 new Events read by the model, 1 joined to one already there",
              "- One event: into 'Black Friday' 2026-11-27 (already listed) (the model says)",
-             "- Same-event check not answered for 1 Events: BLT Band at Sal's Bar (they went up)"],
+             "- Same-event check not answered for 1 Events: BLT Band at Sal's Bar (they wait for their check)"],
          "the report says what the same-event check did"),
         (told_before([{"kind": "news", "source_name": "Sal's"}], date(2026, 11, 9),
                      type("Db", (), {"rest": lambda self, *a, **k: 1 / 0})()) is None, "a failed read skips the check, not the save"),
@@ -4027,6 +4082,7 @@ def steps_alone():
             db.answers["rpc/apply_judged"] = added
             first, second = said(save, run(), False), said(save, run(), False)
             applied, moved = len(db.writes("rpc/apply_judged")), db.rows["milk|https://m/events"]["last_hash"]
+            said(checked, run(), False)
             laid = [len(json.loads((out / d / "events.json").read_text())) for d in ("tag", "describe")]
 
             (out / "tags.jsonl").write_text("".join(json.dumps({"id": r["id"], "interests": ["dining"], "what": "Supper"}) + "\n"
@@ -4420,14 +4476,19 @@ def whole_morning():
                 self.reports[body["day"]] = body["report"]
             elif path.startswith("club_events"):
                 return [dict(e) for e in self.events if "status=eq.waiting_logo" not in path and "event_date=lt." not in path and
+                        (e["status"] == "pending") == ("status=eq.pending" in path) and
                         ("event_date=eq.2026-11-03" not in path or e["event_date"] == "2026-11-03")
                         and ("described_at=is.null" not in path or not e["described_at"])
                         and ("interests_tagged_at.is.null" not in path or not (e["interests_tagged_at"] and e["what"]))]
             return []
 
-    def save_items(p):  # apply_judged: every Event and News new
+    def save_items(p):  # apply_judged: every Event and News new, or the waiting Events its check puts live
+        if p["p_upgrades"]:
+            for e in Db.events:
+                e["status"] = "approved" if e["id"] in p["p_upgrades"] else e["status"]
+            return {"published_by_mention": len(p["p_upgrades"])}
         Db.saves.append(p)
-        Db.events += [dict(row, id=f"e{len(Db.events) + i}", status="approved", clubs=None, interests=None,
+        Db.events += [dict(row, id=f"e{len(Db.events) + i}", clubs=None, interests=None,
                                interests_tagged_at=None, importance=None, what=None, described_at=None)
                           for i, row in enumerate(p["p_events"])]
         return {"events": len(p["p_events"]), "news": len(p["p_news"]), "mentions": 0, "published_by_mention": 0,
@@ -4503,9 +4564,14 @@ def whole_morning():
             listed = (out / "titles.txt").read_text() if (out / "titles.txt").exists() else ""
             (out / "titles.json").write_text(json.dumps({"Anniversary of the Dedication of Sacred Heart Chapel":
                                                          "Sacred Heart Chapel Anniversary"}))
-            dry = [command("save", "--dry-run"), command("finish", "--dry-run")]
+            dry = [command("save", "--dry-run") + command("checked", "--dry-run"), command("finish", "--dry-run")]
             dry_wrote = bool(Db.saves or Db.writes) or (out / "report.json").exists()
             saves = [command("save"), command("save")]
+            hidden = [e["status"] for e in Db.events]
+            to_check = [e for f in sorted((out / "event-check").glob("batch-*.txt")) for e in read_items(f)] if (out / "event-check").exists() else []
+            for name in event_check.READINGS:
+                (out / name).write_text("".join(json.dumps({"id": e["id"], **{p: ["agree", "seen"] for p in event_check.PARTS}}) + "\n" for e in to_check))
+            now_live = command("checked"), {e["status"] for e in Db.events}
             given = lambda d: json.loads((out / d / "events.json").read_text()) if (out / d / "events.json").exists() else []
             is_supper = lambda e: e["title"] == "Harvest Supper"
             about = "A harvest supper of roast turkey and pie, open to all; $12 a plate, kids under 10 free."
@@ -4566,12 +4632,15 @@ def whole_morning():
          f"Prepare takes two parts and says run again between: {prepared}"),
         (titled.startswith("[morning] 1 titles over 40") and listed == "Anniversary of the Dedication of Sacred Heart Chapel\n",
          f"the titles step lists the feed's long title: {titled}"),
-        ("saved already this morning" in saves[1] and "Morning watch, 2026-11-03" in saves[0] and "events to tag in 1 batches" in saves[0]
-         and "events to describe in 1 batches, 1 with their own page read" in saves[0],
-         f"Save writes once, then lays out the tag and describe batches; run again it writes nothing: {saves}"),
+        ("saved already this morning" in saves[1] and "Morning watch, 2026-11-03" in saves[0] and "4 new Events to check in 1 batches" in saves[0]
+         and hidden == ["pending"] * 4,
+         f"Save writes once, every new Event waiting, then lays out their check; run again it writes nothing: {saves} {hidden}"),
+        (now_live[0].startswith("[event check] 4 of 4 Events checked are live, 0 wait\n") and "events to tag in 1 batches" in now_live[0]
+         and "events to describe in 1 batches, 1 with their own page read" in now_live[0] and now_live[1] == {"approved"},
+         f"once two helpers called them right they are live, and the tag and describe batches are laid out: {now_live}"),
         (not dry_wrote and "Morning watch, 2026-11-03" in dry[0] and dry[1].startswith("Morning watch, 2026-11-03")
          and "(dry run: nothing written)" in dry[1] and "Apify: $4.20" in dry[1],
-         f"a dry save and a dry finish chain, write nothing, and leave the real save to write: {dry}"),
+         f"a dry save, checked and finish chain, write nothing, and leave the real save to write: {dry}"),
         (laid.startswith("[morning] 1 events today") and [(e["title"], e["interests"], e["importance"], e["about"][:16]) for e in today_txt]
          == [("Harvest Supper", ["dining"], 4, "A harvest supper")],
          f"today's Events carry the helpers' tags, levels and Abouts before finish saves them: {today_txt}"),
@@ -4617,6 +4686,7 @@ def whole_morning():
                     "Notes:",
                     "- interest 'bars' is not on the list ('Holiday Market'): left empty",
                     "- interest 'bars' is not on the list ('Holiday Market Bake Sale'): left empty",
+                    "[event check] 4 of 4 Events checked are live, 0 wait",
                     "[morning] tagged 4 events (0 with no interest), 4 with what they are in words, "
                     "0 left for tomorrow",
                     "[morning] described 3 of 4 events given",
@@ -4651,7 +4721,7 @@ def whole_morning():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", nargs="?", choices=["prepare", "titles", "save", "today", "finish"])
+    ap.add_argument("step", nargs="?", choices=["prepare", "titles", "save", "checked", "today", "finish"])
     ap.add_argument("--today", help="YYYY-MM-DD; default today in Chicago")
     ap.add_argument("--dry-run", action="store_true", help="save, finish: print what would be written, write nothing")
     ap.add_argument("--town", default=DEFAULT, help="prepare, save, finish: the town (a sources/towns/ file's name)")
@@ -4660,7 +4730,7 @@ def main(argv=None):
     if args.selftest:
         return selftest()
     if not args.step:
-        ap.error("prepare, titles, save, today or finish")
+        ap.error("prepare, titles, save, checked, today or finish")
     lookup(args.town)
     today = date.fromisoformat(args.today) if args.today else datetime.now(LOCAL).date()
     run = Run(find_root() / ".runs" / "morning", today, Supabase(), args.town)
@@ -4673,6 +4743,8 @@ def main(argv=None):
         repeat_questions(run)
     elif args.step == "save":
         save(run, args.dry_run)
+    elif args.step == "checked":
+        checked(run, args.dry_run)
     elif args.step == "today":
         lay_out_today(run)
     else:
