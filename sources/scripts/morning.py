@@ -1911,7 +1911,9 @@ def finish(run, dry_run):
 def away_finals(run, dry_run, get=None):
     """The final score of each SJU and CSB game of the last three days that has none, from the colleges' SIDEARM feeds
     (BP app sourcing-costs 05): the away games the live scores never follow. A score already there, from the
-    15-minute check (private.read_finals), stays. The home team's score first, as club_events.final_score is."""
+    15-minute check (private.read_finals), stays. The home team's score first, as club_events.final_score is.
+    A tie's shootout goes in too, on a final already there as well: a hockey game's own file has no word of its shootout
+    (all 203 plays of SJU's Dec 4 one), so private.sidearm_shootout calls it a draw (BP app game-card 50)."""
     from read_events import SIDEARM_HOSTS, SIDEARM_TEAMS, sidearm_results
     import run as runner  # read_page, as the watch reads every page: its robots rules and turns
     get = get or (lambda url: runner.read_page(url, "ical")[:2])
@@ -1927,7 +1929,7 @@ def away_finals(run, dry_run, get=None):
     rows = []
     if scores:
         uids = quote(",".join(f'"{u}"' for u in scores))
-        ask = "club_events?select=id,title,source_uid,team_ids&final_score=is.null&team_ids=not.is.null&cancelled_at=is.null"
+        ask = "club_events?select=id,title,source_uid,team_ids,final_score,live_score&team_ids=not.is.null&cancelled_at=is.null"
         rows = run.db.rest("GET", f"{ask}&source_uid=in.({uids})") or []
         # A home game the portal listed first holds SIDEARM's id as a mention.
         owner = {m["event_id"]: m["source_uid"] for m in
@@ -1941,12 +1943,24 @@ def away_finals(run, dry_run, get=None):
         team = ours.get(uid)
         if team not in (r["team_ids"] or []):
             continue
-        us, them = scores[uid]
-        final = [us, them] if r["team_ids"][0] == team else [them, us]
-        if not dry_run:
+        us, them, shootout = scores[uid]
+        home = r["team_ids"][0] == team
+        final, live, said = [us, them] if home else [them, us], r.get("live_score") or {}, ""
+        if shootout and not live.get("shootout") and (r.get("final_score") or final) == final:
+            who, most, fewest = shootout
+            ours_won = who == next(short for t, _, short in SIDEARM_TEAMS.values() if t == team)
+            count = [most, fewest] if home == ours_won else [fewest, most]
+            said = f", {who} {most}-{fewest} in the shootout"
+            if not dry_run:  # the app reads no live score without a score and a period
+                run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&live_score->>shootout=is.null",
+                            {"live_score": {"score": final, "period": "OT", "complete": True, **live,
+                                            "shootout": {"score": count, "who": who}}}, prefer="return=minimal")
+        if r.get("final_score") and not said:
+            continue
+        if not r.get("final_score") and not dry_run:
             run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&final_score=is.null", {"final_score": final},
                         prefer="return=minimal")
-        saved.append(f"{r['title']} {final[0]}-{final[1]}")
+        saved.append(f"{r['title']} {final[0]}-{final[1]}{said}")
     if not saved and not failed:
         return []  # nothing played, or every final already in
     word = "to save" if dry_run else "saved"
@@ -2302,11 +2316,26 @@ def selftest():
                                       f"DESCRIPTION:x\\n{score}\\n\nEND:VEVENT\n")
     johnnies = ("BEGIN:VCALENDAR\n" + feed("vcal_1-gojohnnies.com", "20261129T010000Z", "L 2-3")
                 + feed("vcal_2-gojohnnies.com", "20261129T190000Z", "W 70-61")
-                + feed("vcal_3-gojohnnies.com", "20261129T190000Z", "W 1-0") + "END:VCALENDAR")
+                + feed("vcal_3-gojohnnies.com", "20261129T190000Z", "W 1-0")
+                + feed("vcal_4-gojohnnies.com", "20261129T190000Z", "T 1-1 (OT; SJU, 1-0)")
+                + feed("vcal_5-gojohnnies.com", "20261129T190000Z", "T 2-2 (OT; SJU, 2-1)")
+                + feed("vcal_6-gojohnnies.com", "20261129T190000Z", "T 3-3 (OT; CSS, 1-0)")
+                + feed("vcal_7-gojohnnies.com", "20261129T190000Z", "W 4-1") + "END:VCALENDAR")
     rows = {"a": {"id": "a", "title": "St. Olaf Hockey vs SJU", "source_uid": "sidearm:vcal_1-gojohnnies.com",
                   "team_ids": ["st-olaf", "saint-johns"]},
             "b": {"id": "b", "title": "SJU Basketball vs Hamline", "source_uid": "4852651", "team_ids": ["saint-johns", "hamline"]},
-            "c": {"id": "c", "title": "Odd row", "source_uid": "sidearm:vcal_3-gojohnnies.com", "team_ids": ["x", "y"]}}
+            "c": {"id": "c", "title": "Odd row", "source_uid": "sidearm:vcal_3-gojohnnies.com", "team_ids": ["x", "y"]},
+            # Shootouts (game-card 50): a draw by the game's file, one its row has already, one lost at home with no live score.
+            "d": {"id": "d", "title": "SJU Hockey vs St. Scholastica", "source_uid": "sidearm:vcal_4-gojohnnies.com",
+                  "team_ids": ["saint-johns", "st-scholastica"], "final_score": [1, 1],
+                  "live_score": {"score": [1, 1], "period": "OT", "shots": [30, 32], "shootout": None}},
+            "e": {"id": "e", "title": "Concordia Hockey vs SJU", "source_uid": "sidearm:vcal_5-gojohnnies.com",
+                  "team_ids": ["concordia", "saint-johns"], "final_score": [2, 2],
+                  "live_score": {"score": [2, 2], "period": "OT", "shootout": {"score": [1, 2], "who": "SJU"}}},
+            "f": {"id": "f", "title": "SJU Hockey vs CSS", "source_uid": "sidearm:vcal_6-gojohnnies.com",
+                  "team_ids": ["saint-johns", "st-scholastica"]},
+            "g": {"id": "g", "title": "SJU Hockey vs X", "source_uid": "sidearm:vcal_7-gojohnnies.com",
+                  "team_ids": ["saint-johns", "x"], "final_score": [4, 1]}}
     patched = []
 
     def rest(method, path, body=None, prefer=None):
@@ -2324,13 +2353,22 @@ def selftest():
         return 200, johnnies
     finals_run = type("Run", (), {"db": type("Db", (), {"rest": staticmethod(rest)}), "today": date(2026, 11, 30)})
     lines = away_finals(finals_run, False, get)
-    checks.append((sorted(patched) == [("club_events?id=eq.a&final_score=is.null", {"final_score": [3, 2]}),
-                                       ("club_events?id=eq.b&final_score=is.null", {"final_score": [70, 61]})]
-                   and lines == ["- Away finals: 2 saved (St. Olaf Hockey vs SJU 3-2, SJU Basketball vs Hamline 70-61); "
-                                 "gobennies.com not read (timed out)"],
-                   f"away finals: the home team's score first, found by mention too ({lines}, {patched})"))
+    checks.append((sorted(patched, key=lambda p: p[0]) == [
+        ("club_events?id=eq.a&final_score=is.null", {"final_score": [3, 2]}),
+        ("club_events?id=eq.b&final_score=is.null", {"final_score": [70, 61]}),
+        ("club_events?id=eq.d&live_score->>shootout=is.null",
+         {"live_score": {"score": [1, 1], "period": "OT", "complete": True, "shots": [30, 32],
+                         "shootout": {"score": [1, 0], "who": "SJU"}}}),
+        ("club_events?id=eq.f&final_score=is.null", {"final_score": [3, 3]}),
+        ("club_events?id=eq.f&live_score->>shootout=is.null",
+         {"live_score": {"score": [3, 3], "period": "OT", "complete": True, "shootout": {"score": [0, 1], "who": "CSS"}}})]
+                   and lines == ["- Away finals: 4 saved (St. Olaf Hockey vs SJU 3-2, SJU Hockey vs St. Scholastica 1-1, "
+                                 "SJU 1-0 in the shootout, SJU Hockey vs CSS 3-3, CSS 1-0 in the shootout, "
+                                 "SJU Basketball vs Hamline 70-61); gobennies.com not read (timed out)"],
+                   f"away finals: the home team's score first, found by mention too; a shootout on a final already in "
+                   f"({lines}, {patched})"))
     patched.clear()
-    checks.append((away_finals(finals_run, True, get)[0].startswith("- Away finals: 2 to save") and not patched,
+    checks.append((away_finals(finals_run, True, get)[0].startswith("- Away finals: 4 to save") and not patched,
                    "a dry run saves nothing"))
     # League finals (data-audit 05, GM-06): a score Kimball posted late, and Bound's away game found on Apollo's league
     # schedule by its day and two teams; a JV game, a blank score and a game that day's schedule lacks are left alone.
