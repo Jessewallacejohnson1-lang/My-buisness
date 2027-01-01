@@ -9,21 +9,22 @@ import SwiftUI
 /// 2026-09-29, Jesse; Friends came into the middle on 2026-11-01, BP app docs/plans/five-tabs;
 /// the Block Party tab left on 2026-12-10, five-tabs 17, and You on 2026-12-17 for the round button at the top right,
 /// you-tab 17: a neighbour's bar is three tabs, an Owner's keeps Insights in Friends' place, `bar(business:)`;
-/// Friends and Search traded places on 2026-12-24, Jesse: "flip flop the friends and search tab").
+/// Search was in the middle from 2026-12-24 to 2026-12-30, when Jesse traded them back: "flip flop seach and
+/// people tab", BP app backlog 165).
 /// `Int`-backed because the page
 /// slide derives its direction from the order: moving right through the bar slides
 /// the content the way a thumb expects.
 enum Tab: Int, CaseIterable, Identifiable {
     /// The town feed — everything happening on the block, for everyone.
     case town
-    /// Search, in the middle (2026-12-24): the magnifier that sat at the Town bar's leading edge until 2026-09-29.
-    case search
-    /// An Owner's Insights (Jesse, 2026-12-06, BP app business-accounts 11), in Friends' place at the bar's
-    /// end. A neighbour's bar has no such tab.
+    /// An Owner's Insights (Jesse, 2026-12-06, BP app business-accounts 11), in Friends' place in the
+    /// middle. A neighbour's bar has no such tab.
     case insights
-    /// Friends, at the bar's end (2026-12-24): neighbours, requests, what friends are going to, and Groups.
+    /// Friends, in the middle (2026-12-30): neighbours, requests, what friends are going to, and Groups.
     /// It was a page pushed from the Town bar's friends mark until 2026-11-01.
     case friends
+    /// Search, at the bar's end (2026-12-30): the magnifier that sat at the Town bar's leading edge until 2026-09-29.
+    case search
 
     var id: Int { rawValue }
 
@@ -54,8 +55,8 @@ enum Tab: Int, CaseIterable, Identifiable {
     /// A magnifier has no fill: selected, it thickens instead (`MagnifierGlyph.bold`).
     var selectedSymbol: String { self == .search ? symbol : symbol + ".fill" }
 
-    /// The tabs a bar shows, in order: an Owner's is Town, Search and Insights (the Create tab in Friends' slot
-    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Search and Friends (2026-12-24).
+    /// The tabs a bar shows, in order: an Owner's is Town, Insights and Search (the Create tab in Friends' slot
+    /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Friends and Search (2026-12-30).
     /// Your Profile is the round button at the top right of Town and Search (you-tab 17).
     static func bar(business: Bool) -> [Tab] {
         allCases.filter { $0 != (business ? .friends : .insights) }
@@ -68,8 +69,8 @@ struct RootView: View {
     /// and handed to the shell's `AppSession`; every screen finds it in the environment.
     @State private var profile = ProfileModel()
 
-    /// The neighbour's System / Light / Dark choice (its switch went with the town
-    /// menu on 2026-10-25; a saved choice still applies). Held
+    /// The neighbour's System / Light / Dark choice, from Settings' Appearance page
+    /// (BP app settings-appearance 02; the town menu's until 2026-10-25). Held
     /// here because THIS is the root of the presentation `.preferredColorScheme`
     /// acts on — the request has to be made once, at the top, or a sheet and the
     /// screen behind it can disagree about what appearance they are in.
@@ -119,8 +120,8 @@ struct RootView: View {
             }
         }
         #if DEBUG
-        // `-appearance <state>` / `-appearance-demo` set an appearance for screenshots;
-        // nothing in the app sets one since the town menu went (2026-10-25).
+        // `-appearance <state>` / `-appearance-demo` set an appearance for screenshots,
+        // through the setter Settings' Appearance page uses.
         .task { appearance.applyDebugLaunchArguments() }
         #endif
     }
@@ -193,7 +194,11 @@ struct RootView: View {
                     .transition(.opacity)
             } else {
                 MainTabsView(profile: profile, waiting: $waiting, welcoming: onboarding.welcoming,
-                             welcomeOwed: onboarding.welcomeOwed, setupClosed: onboarding.setupClosed).transition(.opacity)
+                             welcomeOwed: onboarding.welcomeOwed, setupClosed: onboarding.setupClosed,
+                             firstVisit: FirstVisitAsk(owed: onboarding.firstVisitOwed, next: onboarding.firstVisitNext,
+                                                       color: onboarding.color.flatMap(OnboardingColor.init(rawValue:)),
+                                                       seen: onboarding.firstVisitSeen))
+                    .transition(.opacity)
             }
         }
         .animation(.smooth(duration: 0.35), value: flowUp)
@@ -265,14 +270,20 @@ struct MainTabsView: View {
     private let welcomeOwed: Bool
     /// The setup's cover went down.
     private let setupClosed: () -> Void
+    /// Town's first-visit page, as onboarding owes it (BP app intro-sheets 02).
+    private let firstVisit: FirstVisitAsk
+    /// What its page and the Event of the day's poster share.
+    @State private var townVisit: TownFirstVisit
     private let launch = LaunchStage.shared
 
     init(profile: ProfileModel, waiting: Binding<Opener.Waiting>, welcoming: Bool, welcomeOwed: Bool,
-         setupClosed: @escaping () -> Void) {
+         setupClosed: @escaping () -> Void, firstVisit: FirstVisitAsk) {
         _waiting = waiting
         self.welcoming = welcoming
         self.welcomeOwed = welcomeOwed
         self.setupClosed = setupClosed
+        self.firstVisit = firstVisit
+        _townVisit = State(initialValue: TownFirstVisit(watching: firstVisit.owed))
         // Town, or a DEBUG screenshot run's first tab (`Opener.launchTab`).
         _tabs = State(initialValue: TabSelection(MainTabsView.firstTab))
         let session = AppSession(profile: profile)
@@ -474,6 +485,15 @@ struct MainTabsView: View {
         .reports()
         // Send to went: "Sent" drops from the top as the share sheet goes down (backlog 48).
         .overlay(alignment: .top) { SentPill() }
+        // Town's first-visit page, over the tabs and their bar: after a business's setup, before the welcome.
+        .overlay {
+            if firstVisit.next {
+                TownFirstVisitPage(visit: townVisit, ready: { [self] in townBare },
+                                   onTown: { [self] in tab == .town && opener.path.isEmpty }, color: firstVisit.color,
+                                   done: firstVisit.seen)
+            }
+        }
+        .environment(townVisit)
         // The iPhone Calendar follows the Going (ticket 05).
         .background { CalendarFollower(sync: calendarSync) }
         // Outside the stack, so pushed pages and sheets read the same one.
@@ -595,6 +615,12 @@ struct MainTabsView: View {
 
     private var codeReady: Bool { launch.finished && !welcoming }
 
+    /// Town at its root with nothing over it, the launch over: Town's first-visit page may come up. Asked by that
+    /// page as it waits, never read in `body`, so a tab switch still redraws only the tab stack and the bar.
+    private var townBare: Bool {
+        codeReady && tab == .town && opener.path.isEmpty && session.owner.setup == nil && !Self.sheetUp
+    }
+
     private var shell: some View {
         ZStack(alignment: .bottom) {
             Hue.paper.ignoresSafeArea()
@@ -696,7 +722,7 @@ struct MainTabsView: View {
         // An Owner's Insights (Jesse, 2026-12-06; BP app business-accounts 11). Only an Owner's bar has the tab.
         case .insights:
             // A neighbour put back on this tab's number (LeftOff keeps the number, and the numbers moved on
-            // 2026-12-24): nothing until the Claim read sends them to Town.
+            // 2026-12-24 and 2026-12-30): nothing until the Claim read sends them to Town.
             if session.owner.business { InsightsTab() }
         // Neighbours and Groups (five-tabs 02): the Friends page as a tab; on top the Block Party tab's old top, the
         // wordmark, Joetown's logo and the Week (five-tabs 17).

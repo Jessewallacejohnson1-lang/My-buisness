@@ -344,12 +344,12 @@ private struct GoingCard: View {
     private var picture: some View {
         HStack(spacing: 0) {
             Color.clear
-                .overlay { photo.pictureGrows() }
+                .overlay { photo(whole: 0).pictureGrows() }
                 .frame(width: Metric.photo)
                 .clipped()
             Color.clear
                 .overlay {
-                    photo
+                    photo(whole: nil)
                         .blur(radius: Metric.blur, opaque: true)
                         .saturation(Metric.saturation)
                         .contrast(Metric.light)
@@ -371,9 +371,10 @@ private struct GoingCard: View {
         .accessibilityHidden(true)
     }
 
-    /// The Event's own, else its place's; with neither, the place's logo on the light fill.
-    private var photo: some View {
-        PhotoOr(event.photo, loadingFill: Hue.chatFill) {
+    /// The Event's own, else its place's, whole at the left (BP app event-photos 39) and filling the glass; with
+    /// neither, the place's logo on the light fill.
+    private func photo(whole: CGFloat?) -> some View {
+        PhotoOr(event.photo, loadingFill: Hue.chatFill, whole: whole) {
             Hue.chatFill.overlay {
                 if let logo = event.item.image.logo { CastLogo(logo: logo, side: Metric.card / 2) }
             }

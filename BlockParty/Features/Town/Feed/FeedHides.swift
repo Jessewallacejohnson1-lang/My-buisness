@@ -84,7 +84,8 @@ final class FeedHides {
     func isHidden(_ item: TownFeedItem) -> Bool {
         switch item {
         case .event(let card), .again(let card, _): isHidden(card)
-        case .news(let news): isHidden(id: news.id, host: news.place)
+        // A mute never hides a live warning (friends 35): the next one may be a tornado.
+        case .news(let news): isHidden(id: news.id, host: news.warning == nil ? news.place : "")
         case .post(let post): isHidden(post)
         default: false
         }

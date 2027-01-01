@@ -110,6 +110,14 @@ carry on with the rest.
      file lists, whoever posts it. Jesse, 2026-11-16, on Tech senior Steven Zheng's math award from District 742's
      page: "We show news for all the schools in the area." This rule wins over the drop above.
 
+**Check.** The new Events are hidden until two helpers call them right (`sources/models/morning.md`'s **Check**; BP app
+   watch-every-place 92). Run `python3 sources/scripts/event_check.py prepare`; `0 new Events to check` skips to Photos. For each
+   `.runs/morning/event-check/batch-N.txt`, start two helpers on your own model, at most 10 at once, each on its own and with
+   the same words: "Read `sources/models/event-check.md` and follow it for `.runs/morning/event-check/batch-N.txt`. Answer
+   with the JSON lines only." The first's lines go to `.runs/morning/event-check.jsonl`, the second's to
+   `.runs/morning/event-check-2.jsonl`; never answer for them. Then run `python3 sources/scripts/event_check.py keep`. A
+   failure here is a line, and the Events wait for the next check: go on.
+
 **Photos.** Run `python3 sources/scripts/event_photos.py prepare`. For each
    `.runs/morning/photos/batch-N.txt`, start one helper on your own model, at most 10 at once (Jesse, 2026-11-07:
    Sonnet picks every photo, BP app dig-deeper 08), with:
@@ -154,7 +162,7 @@ carry on with the rest.
    one starts after them; runs a check stopped before this line on (a usage limit, a failure)
    are read by the next. Run it once, at the end, and never before the write.
 
-**Answer** with the summary as `save` printed it, keep's `[photos]` line, the `[importance]` News lines, the `[feed judge]` lines, the `[live news]` lines, the `[share cards]` line, `done`'s lines (the pictures line is what
+**Answer** with the summary as `save` printed it, the `[event check]` lines and each Event under them that waits, keep's `[photos]` line, the `[importance]` News lines, the `[feed judge]` lines, the `[live news]` lines, the `[share cards]` line, `done`'s lines (the pictures line is what
    reading pictures added to the cost), every `[social] FAILED`, `[social] Events tab lists events` and `[social] Hosts a found Event` line
    from Prepare, any `[helpers]` line (Wait in the turn), then one line per flag you dropped that a neighbour might have wanted, and why. After Prepare's
    `[social] stories:` line, say what each `stories-` page became: the Event or News title it gave (or the one it
@@ -177,6 +185,6 @@ carry on with the rest.
   picture is shown, uploaded or kept past this check. `.runs/` goes with the copy.
 - Apify's own schedules start every paid run, each task with its own spending cap; the routine
   starts none. A run that failed or is still going is a line in the answer.
-- The database is written only by `morning.py save`, `event_photos.py keep`, `importance.py news-keep`, `feed_judge.py keep`,
+- The database is written only by `morning.py save`, `event_check.py keep`, `event_photos.py keep`, `importance.py news-keep`, `feed_judge.py keep`,
   `live_news.py keep` and `share_cards.py news`. SQL by hand stays unused.
 - Nothing is committed or pushed; `.runs/` is scratch.

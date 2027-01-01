@@ -388,6 +388,22 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(feed.views.unsent.last, FeedAction(itemID: "n1", kind: .link, onNews: true))
     }
 
+    /// A Newsroom's website story opens its page at once, its summary read or not (news 07); a business's website still
+    /// opens the site.
+    func testANewsroomsWebsiteStoryOpensItsPage() async {
+        let (opener, _, _, _, box) = await made()
+        opener.hasWords = { _ in false }
+        let site = URL(string: "https://knsiradio.com/2026/12/31/tree-pickup/")!
+        var story = TownNews(id: "s1", place: "KNSI", words: "Put it out by 7 AM.", post: site, leavesAt: .distantFuture)
+        XCTAssertNil(opener.open(.news(story)))
+        XCTAssertEqual(opener.last, .link(site), "a business's website")
+        XCTAssertEqual(box.links, [site])
+        story.newsroom = true
+        XCTAssertNil(opener.open(.news(story)), "the page waits on no read")
+        XCTAssertEqual(opener.last, .push(NewsRoute(news: story)))
+        XCTAssertEqual(box.links, [site], "the outlet's site stays shut")
+    }
+
     /// The hello pill: an Event while the Town feed has it, at once with no read, though a page is known; gone, with no
     /// page known, Town (added-pill 03).
     func testTheHelloPillOpensWhatItNames() async {

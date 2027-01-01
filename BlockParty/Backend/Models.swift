@@ -56,9 +56,9 @@ struct ClubRow: Codable, Identifiable, Hashable {
 
 /// One group as `get_groups` sends it (supabase/migrations/*_groups.sql, BP app
 /// docs/plans/rsvp-and-groups ticket 05): what the Search tab's Groups shelf and a Group page
-/// show. Its pictures are worked out on the server: its own photos, else its meeting place's,
-/// and a logo for when there is none. A photo or meeting that doesn't decode is left out; it
-/// never costs the group.
+/// show. Its pictures are worked out on the server: its own photos, never its meeting place's
+/// (place-photos 13), and a logo for when there is none. A photo or meeting that doesn't decode
+/// is left out; it never costs the group.
 nonisolated struct TownGroup: Decodable, Hashable, Identifiable, Sendable {
     /// A get-together `get_groups` worked out from the group's meeting rules.
     struct Meeting: Decodable, Hashable, Sendable {
@@ -220,6 +220,9 @@ nonisolated struct UpcomingEvent: Identifiable, Hashable {
     /// it with no read. nil for a Group's Event (its card opens the Group), one with no host, and a card read before it
     /// carried one.
     var host: FollowRow? = nil
+    /// The local teams that play in it (the card's `teams`, `private.event_teams`, BP app team-pages 15), the rows under
+    /// its page's Host. Empty for none, and on a card read before it said so.
+    var teams: [EventTeam] = []
     /// The organizer's own words (`club_events.description`), the Event page's About: nil for
     /// an event without them (a game), and on rows read before the feeds sent them.
     var description: String? = nil
@@ -465,6 +468,8 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     /// Area news (BP app area-news 04): the town or area its outlet's story happened in, which its card says in place of
     /// "News"; nil for the Town's own News.
     var town: String? = nil
+    /// A live warning for the area (BP app friends 35): the Community tab draws it as the mock's warning card, on top.
+    var warning: TownWarning? = nil
 
     /// A business's, a school's or a team's News with its own photo draws as a post, its Strip under the photo; a
     /// Newsroom's keeps the News card (BP app post-card 02).
@@ -493,6 +498,38 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     /// The words under a graphic with no headline over it (town-feed 77): its facts whole, as nothing above says
     /// them; nil when it has only its title.
     var flyerWords: String? { words == headline ? nil : words }
+}
+
+/// A Weather Service warning on now (BP app friends 35, mock `references/community-news/`): the area it is for and its
+/// end, nil when the alert gave none.
+nonisolated struct TownWarning: Hashable, Sendable {
+    let area: String
+    var ends: Date? = nil
+
+    /// "Stearns County · Until 11 AM" today; "Until Fri 6 PM" another day; no end given: the area alone.
+    func line(now: Date = .now, calendar: Calendar = .current) -> String {
+        guard let ends else { return area }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = calendar.timeZone
+        let hour = calendar.component(.minute, from: ends) == 0 ? "h a" : "h:mm a"
+        format.dateFormat = calendar.isDate(ends, inSameDayAs: now) ? hour : "EEE \(hour)"
+        return [area, "Until \(format.string(from: ends))"].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// The sign, an SF Symbol by the warning's name (friends 35's list, first match wins).
+    static func symbol(_ name: String) -> String {
+        let name = name.lowercased()
+        let signs: [([String], String)] = [
+            (["fog"], "cloud.fog"), (["snow", "blizzard", "winter"], "cloud.snow"), (["ice", "freezing"], "cloud.sleet"),
+            (["cold", "wind chill", "frost"], "thermometer.snowflake"), (["heat"], "thermometer.sun"),
+            (["thunderstorm"], "cloud.bolt.rain"), (["tornado"], "tornado"), (["flood"], "water.waves"), (["wind"], "wind"),
+            (["fire", "red flag"], "flame"),
+        ]
+        // Each from a word's start: "ice" is not in "police".
+        return signs.first { $0.0.contains { name.range(of: "\\b\($0)", options: .regularExpression) != nil } }?.1
+            ?? "exclamationmark.triangle"
+    }
 }
 
 /// Whether News's second line says something its headline doesn't (Jesse, 2026-11-06, BP app
@@ -790,6 +827,15 @@ struct TownPageRow: Decodable, Equatable {
     let pictureKind: String?
     /// Its spot in line in Follow 3 (`town_pages.follow_spot`); nil for most.
     var followSpot: FollowSpot? = nil
+    /// The page it is a part of (`town_pages.part_of`): the college's Music is a part of CSB SJU. nil for most.
+    var partOf: String? = nil
+}
+
+/// What has an Event or News in the app, coming or past (`follow_items`, BP app onboarding 79): a Place by its
+/// registry entry, a Town page by the source it names.
+struct FollowItems: Decodable, Equatable {
+    var entries: Set<String> = []
+    var sources: Set<String> = []
 }
 
 /// A local team's page (`team_page`, hello-drop 03).

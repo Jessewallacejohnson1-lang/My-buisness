@@ -98,7 +98,7 @@ final class Opener {
     /// The Event page put back after a restart (`LeftOff`): the same open, so not counted again.
     @ObservationIgnored var reopened: String?
     @ObservationIgnored private(set) var last: Move = .nothing
-    /// The Town card just tapped, for its page's zoom (`CardZoom`).
+    /// The Town or News card just tapped, for its page's zoom (`CardZoom`).
     @ObservationIgnored var zoomFrom: (key: UUID, id: String, at: Date)?
 
     /// The tab on screen and the shell's switch to another, set by the shell.
@@ -235,6 +235,8 @@ final class Opener {
             askFriendsTab = pill
             open(.tab(.friends))
         case .news(let post):
+            // A Newsroom's website story has its page whether its summary is read or not (news 07).
+            if post.opensStoryPage { push(NewsRoute(news: post)); return nil }
             // A post with no words read is its post; one whose words may be read waits to know.
             guard post.via != nil else { openNewsLink(post); return nil }
             return Task {
