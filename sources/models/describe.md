@@ -35,7 +35,8 @@ of a site the About names ("to get tickets, visit spirit929.com"), read this mor
   history (Jesse, 2026-10-24).
 - Describe this St. Joseph, MN Event: there are many St. Josephs, and chains have other towns.
 - A series (weekly Mass, city meetings): research it once and reuse the text, changing what
-  differs per date (the agenda).
+  differs per date (the agenda). `other_date`, when there, is the About we already have for another date of the same
+  Event, read by two helpers: answer with it word for word unless this date's own page differs.
 
 ## Writing
 
@@ -67,7 +68,7 @@ of a site the About names ("to get tickets, visit spirit929.com"), read this mor
   unless a source says so.
 - Keep the good facts in `about`. When you can't be certain what the Event is, answer with `about` as it is.
 - **An `about` that is a listing's text pasted whole** (its date, time, address, sponsors or "to get tickets,
-  visit …" in it): write a clean About of what it is and what to expect, and send `"cleaned": true`, so the
+  visit …" in it), or that talks of where it was found: write a clean About of what it is and what to expect, and send `"cleaned": true`, so the
   shorter one is written (BP app watch-every-place 59).
 - Say who hosts only when a source names them. A school calendar lists its teams' away meets too, so a
   school at another school's `place` is taking part: "at Litchfield High School, with Tech on the schedule".
