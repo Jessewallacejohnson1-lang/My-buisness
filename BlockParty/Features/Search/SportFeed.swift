@@ -432,6 +432,10 @@ struct SportLevels: View {
                     .font(.sansSemibold(12))
                     .foregroundStyle(Hue.weekday)
                     .rotationEffect(.degrees(open ? 180 : 0))
+            } else {
+                // It opens the game, so it ends as the rows do (Jesse, 2027-01-01).
+                Spacer(minLength: 0)
+                FoldedRow.chevron
             }
         }
         .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)

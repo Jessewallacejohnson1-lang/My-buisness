@@ -138,12 +138,17 @@ struct FoldedRow: View {
                 .font(.sans(15))
                 .lineLimit(1)
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(.sansSemibold(12))
-                .foregroundStyle(Hue.weekday)
+            Self.chevron
         }
         .frame(minHeight: PageMetric.tapMin)
         .contentShape(Rectangle())
+    }
+
+    /// At the right of what opens an Event.
+    static var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.sansSemibold(12))
+            .foregroundStyle(Hue.weekday)
     }
 }
 
