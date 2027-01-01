@@ -96,6 +96,8 @@ struct GroupPage: View {
     @State private var inviting = false
     /// The Calendar's page, from a Coming up row.
     @State private var showingCalendar = false
+    /// The week's day a tap opened the Calendar on; nil for a row, which opens on the next plan.
+    @State private var calendarDay: Date?
     /// The faces under Members (`get_group_faces`): none until read, and none for anyone not inside the Group.
     @State private var faces = GroupFaces()
     /// The page has scrolled: Apple's soft edge comes in under the glass circles, as the mock's.
@@ -513,10 +515,13 @@ struct GroupPage: View {
         #endif
         let read = await groups.calendar(group.id)
         if read.events != nil, read.calendar != nil { calendarWhole = true }
-        if let found = read.events { events = found }
-        if let read = read.calendar {
-            calendar = read
-            calendarRead = true
+        // Coming up is the first card, so one that arrives with the read eases About down instead of shoving it.
+        withAnimation(reduceMotion ? nil : Motion.smooth) {
+            if let found = read.events { events = found }
+            if let read = read.calendar {
+                calendar = read
+                calendarRead = true
+            }
         }
         if inside, !locked, let next = GroupCards.next(meetings, now: .now) {
             GroupAgenda.shared.shown(group, next)
@@ -962,7 +967,8 @@ struct GroupPage: View {
     /// The week, a dot under each day with something on, over up to three rows, Events and get-togethers alike; a day and
     /// a row each open the Calendar. With none, the week, whose days open New event, and Plan an Event.
     private var comingUpCard: some View {
-        let rows = upcoming
+        let all = plans
+        let rows = Self.comingUp(all, now: .now)
         return card {
             if rows.isEmpty {
                 week(dots: nil) { day in
@@ -971,7 +977,10 @@ struct GroupPage: View {
                 }
                 planRow
             } else {
-                week(dots: Self.busy(plans, now: .now)) { _ in showingCalendar = true }
+                week(dots: Self.busy(all, now: .now)) { day in
+                    calendarDay = day
+                    showingCalendar = true
+                }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, plan in
                     if index > 0 { separator }
                     planRow(plan)
@@ -983,7 +992,10 @@ struct GroupPage: View {
     private func planRow(_ plan: DailyEvent) -> some View {
         let tile = Self.tile(Town.day(plan.starts))
         let line = Self.planLine(plan)
-        return Button { showingCalendar = true } label: {
+        return Button {
+            calendarDay = nil
+            showingCalendar = true
+        } label: {
             HStack(spacing: 12) {
                 VStack(spacing: 0) {
                     Text(tile.month)
@@ -1221,7 +1233,7 @@ struct GroupPage: View {
             GroupCalendarView(plans: plans, adds: calendar.adds, admin: group.isAdmin,
                               meets: group.schedule != nil || calendar.rule != nil, takesOff: calendar.takesOff,
                               add: { newEventDay = nil; newEvent = true }, setMeets: setMeets,
-                              open: { opener?.push($0) }, takeOff: takeOff)
+                              open: { opener?.push($0) }, takeOff: takeOff, start: calendarDay)
                 .padding(.horizontal, EventPage.Metric.inset)
                 .padding(.bottom, EventPage.Metric.contentBottom)
         }
