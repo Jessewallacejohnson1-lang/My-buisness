@@ -81,7 +81,8 @@ struct TownNewsCard: View {
 
     var body: some View {
         Group {
-            if pageRow { row } else if adRow { smallRow } else if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
+            if pageRow { row } else if adRow { smallRow } else if nextdoor, let warning = news.warning { warningCard(warning) }
+            else if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
             else if nextdoor { newsroomCard } else { classic }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -294,6 +295,74 @@ struct TownNewsCard: View {
                                story: { Self.story(news) }))
         .padding(.horizontal, inset)
         .accessibilityIdentifier(news.large ? "news-card-large" : "news-card-small")
+    }
+
+    // MARK: - A live warning (BP app friends 35)
+
+    /// The mock's first card (`references/community-news/mock.html`, Jesse's yes 2026-12-31): the sign in a BP yellow
+    /// circle where a logo goes, the warning's name, "Stearns County · Until 11 AM", its words, then a News card's row.
+    /// Built on the newsroom card's measures; a tap does what it does on a small News card.
+    private func warningCard(_ warning: TownWarning) -> some View {
+        let line = warning.line()
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: NewsCardMetric.markGap) {
+                    Image(systemName: TownWarning.symbol(news.headline))
+                        .font(.glyph(NewsCardMetric.sign, weight: .semibold))
+                        .foregroundStyle(Hue.onBrandDisc)
+                        .frame(width: NewsCardMetric.mark, height: NewsCardMetric.mark)
+                        .background(Hue.brandDisc, in: Circle())
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(news.headline)
+                            .font(.sansSemibold(17))
+                            .foregroundStyle(Hue.ink)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(line)
+                            .font(.sans(15))
+                            .foregroundStyle(Hue.inkSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                if news.words != news.headline {
+                    Text(news.words)
+                        .appleFont(15)
+                        .foregroundStyle(Hue.ink)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, NewsCardMetric.warningWordsTop)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: open)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(news.headline), \(line). \(news.words == news.headline ? "" : news.words)")
+            .accessibilityHint("Opens the Weather Service page")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { open() }
+            actionRow
+                .padding(.top, NewsCardMetric.rowTop)
+        }
+        .padding(.horizontal, NewsCardMetric.side)
+        .padding(.top, NewsCardMetric.top)
+        .padding(.bottom, NewsCardMetric.bottom)
+        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
+                .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
+        }
+        .background {
+            RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
+                .fill(Hue.surface)
+                .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2,
+                        y: PostCardMetric.shadowY)
+        }
+        .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
+                               story: { Self.story(news) }))
+        .padding(.horizontal, inset)
+        .accessibilityIdentifier("warning-card")
     }
 
     // MARK: - The post card (post-card 02)
@@ -837,6 +906,9 @@ enum NewsCardMetric {
     static let bottom: CGFloat = 13
     static let mark: CGFloat = 40
     static let markGap: CGFloat = 8
+    /// A warning's sign in its 40 pt circle, and its words under the name (the mock's 24 px icon and 9 px gap).
+    static let sign: CGFloat = 20
+    static let warningWordsTop: CGFloat = 9
     static let headlineTop: CGFloat = 12
     /// SF Semibold 17 on 19 (Jesse picked SF over Dubai for these cards, round 3).
     static let headlineLine: CGFloat = 19.0 / 17.0
