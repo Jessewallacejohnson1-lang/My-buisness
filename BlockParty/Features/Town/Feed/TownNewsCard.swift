@@ -614,7 +614,6 @@ struct TownNewsCard: View {
     /// Its share card's headline, line and photo.
     static func story(_ news: TownNews) -> ShareStory {
         ShareStory(title: news.headline, line: "News · \(news.place)", photo: news.photo,
-                   flyer: news.photo != nil && news.photoIsFlyer,
                    mark: .of(news.picture?.kind == .logo ? news.picture : nil, name: news.place))
     }
 }

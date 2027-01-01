@@ -8,7 +8,7 @@ import SwiftUI
 
 /// The share card, Luma's (Jesse, 2026-12-26: "copy lumas and their font", BP app framed-card 09,
 /// `references/share-card-simpler/SPEC.md`): the picture near the card's edges, the title and one line under it in
-/// Google Sans, on the picture's own colour. A photo is cut square; a flyer keeps its shape (`ShareShape`). Plain views
+/// Google Sans, on the picture's own colour. A photo or flyer keeps its shape (`ShareShape`). Plain views
 /// only, so `ImageRenderer` draws exactly what the sheet shows.
 struct ShareCard: View {
     let story: ShareStory
@@ -23,7 +23,7 @@ struct ShareCard: View {
     var sent = false
 
     /// The picture's room on the card.
-    private var picture: CGSize { ShareShape.picture(aspect: story.flyer ? ShareShape.aspect(of: photo) : nil) }
+    private var picture: CGSize { ShareShape.picture(aspect: story.photo == nil ? nil : ShareShape.aspect(of: photo)) }
 
     /// The card's own size, as one number a side. Left to add its parts up, SwiftUI could come out a hair over a pixel
     /// on a tall flyer, and the picture that's sent got a see-through last column (2026-12-27). The picture that's sent is
@@ -31,11 +31,11 @@ struct ShareCard: View {
     private var size: CGSize {
         func whole(_ side: CGFloat) -> CGFloat { (side * 3).rounded() / 3 }
         let height = whole(ShareMetric.pad + picture.height + (sent ? ShareMetric.sentWords : ShareMetric.words))
-        let width = picture.width + ShareMetric.pad * 2
+        let width = max(picture.width, ShareShape.narrowest) + ShareMetric.pad * 2
         return CGSize(width: whole(sent ? max(width, height * ShareShape.sentNarrowest) : width), height: height)
     }
 
-    /// The card between its sides: the words' room, and a photo's or a mark's; a flyer keeps its shape in the middle.
+    /// The card between its sides: the words' room, and a mark's; a photo or flyer keeps its shape in the middle.
     private var room: CGFloat { size.width - ShareMetric.pad * 2 }
 
     var body: some View {
@@ -62,7 +62,7 @@ struct ShareCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The photo, filling its room with its ends cut; a shimmer while it loads; with none, the mark on its Search backdrop.
+    /// The photo in its own shape; a shimmer while it loads; with none, the mark on its Search backdrop.
     private var pictureView: some View {
         ZStack {
             if story.photo == nil {
@@ -79,7 +79,7 @@ struct ShareCard: View {
                 SkeletonBlock(cornerRadius: 0).shimmering()
             }
         }
-        .frame(width: story.flyer ? picture.width : room, height: picture.height)
+        .frame(width: story.photo == nil ? room : picture.width, height: picture.height)
         .clipShape(RoundedRectangle(cornerRadius: Radius.shareFace, style: .continuous))
     }
 
@@ -349,12 +349,12 @@ nonisolated enum ShareMetric {
     static let copiedHold: Duration = .seconds(1.5)
 }
 
-/// The share card's shape, Luma's (BP app framed-card 09): a photo is cut square. A flyer keeps its own shape between
-/// 9:16 and 2:1, its ends cut past that, no wider than the square and no taller: a tall one makes the card narrower, a
-/// wide one shorter.
+/// The share card's shape, Luma's (BP app framed-card 09): a mark stands in a square. A photo or flyer shows
+/// whole (Jesse, 2027-01-01, BP app event-photos 43), no wider than the square and no taller: a wide one makes the card
+/// shorter, a tall one narrower, as far as its words have room.
 nonisolated enum ShareShape {
-    static let tallest: CGFloat = 9.0 / 16
-    static let widest: CGFloat = 2
+    /// The least room the words need, a 9:16 picture's width; a taller picture stands in the middle of it.
+    static let narrowest: CGFloat = (ShareMetric.picture * 9 / 16 * 3).rounded() / 3
     /// The narrowest picture we send, width over height. Messages cuts the ends off one narrower than about 0.765
     /// (Jesse's iPhone, 2026-12-28, BP app `references/news-link/SPEC.md`), and our name is at the foot.
     static let sentNarrowest: CGFloat = 4.0 / 5
@@ -364,12 +364,11 @@ nonisolated enum ShareShape {
         return CGFloat(image.width) / CGFloat(image.height)
     }
 
-    /// The picture's room for a flyer this shape (width over height); nil, a photo's square.
+    /// The room for a picture this shape (width over height); nil, a mark's square.
     static func picture(aspect: CGFloat?) -> CGSize {
         let side = ShareMetric.picture
         guard let aspect, aspect > 0 else { return CGSize(width: side, height: side) }
-        let shape = min(widest, max(tallest, aspect))
         // To the pixel at 3x, as the card's measures.
-        return CGSize(width: (side * min(1, shape) * 3).rounded() / 3, height: (side / max(1, shape) * 3).rounded() / 3)
+        return CGSize(width: (side * min(1, aspect) * 3).rounded() / 3, height: (side / max(1, aspect) * 3).rounded() / 3)
     }
 }

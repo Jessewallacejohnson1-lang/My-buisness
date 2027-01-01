@@ -117,6 +117,32 @@ final class FriendsPillsTests: XCTestCase {
         }
     }
 
+    /// Going chats lead with the Event's picture whoever is Going (Jesse, 2027-01-01, event-photos 43); Chats, and an
+    /// Event with no picture, keep the heap of faces.
+    func testAGoingChatsPictureComesBeforeItsFaces() {
+        func card(photo: String?, friends: [FeedFriend]) -> FeedCardItem {
+            var card = FeedCardItem(UpcomingEvent(id: "g1", title: "Trivia", eventDate: "2033-12-06", startTime: "7:00 PM",
+                                                  location: "Minnesota St", goingCount: 1, createdAt: "2033-11-01T12:00:00Z",
+                                                  imageUrl: photo, rsvpd: true))
+            card.friendsGoing = friends
+            return card
+        }
+        let sam = FeedFriend(name: "Sam", photo: URL(string: "https://x/sam.jpg"))
+        let pictured = card(photo: "https://x/a.jpg", friends: [sam])
+        XCTAssertTrue(FriendsChatWords.pictureLeads(pictured, going: true))
+        XCTAssertFalse(FriendsChatWords.pictureLeads(pictured, going: false), "Chats: the faces")
+        var cover = pictured
+        cover.place = cover.image
+        cover.placeCover = true
+        XCTAssertFalse(FriendsChatWords.pictureLeads(cover, going: true), "its place's cover is no picture of it: the faces")
+        XCTAssertFalse(FriendsChatWords.pictureLeads(card(photo: nil, friends: [sam]), going: true), "no picture: the faces")
+        XCTAssertTrue(FriendsChatWords.pictureLeads(card(photo: nil, friends: []), going: true), "no picture, no faces: its stand-in")
+
+        let ana = FeedFriend(name: "Ana", photo: nil)
+        XCTAssertEqual(FriendsChatWords.smallFaces(card(photo: "https://x/a.jpg", friends: [ana, sam])), [sam], "no blank face")
+        XCTAssertEqual(FriendsChatWords.smallFaces(card(photo: nil, friends: [sam])), [], "the heap has them")
+    }
+
     func testGoingChatsHasNoTabUntilYouAreGoing() {
         XCTAssertEqual(FriendsPill.tabs(starred: [], going: false), [.community, .chats, .friends, .groups])
         XCTAssertEqual(FriendsPill.tabs(starred: ["a"], going: false), [.community, .chats, .friends, .groups, .program("a")])
