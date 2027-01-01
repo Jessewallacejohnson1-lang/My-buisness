@@ -383,9 +383,12 @@ enum YouCalendar {
             // with no photo, who shows their initial (ticket 07).
             let friends: [(String, String?)] = index == 2 ? [("Sam", "centennial-park"), ("Marlene", "memorial-park")]
                 : index == 3 ? [("Dale", nil)] : []
+            // `-whole-flyer`: Rocktoberfest wears it, for Going chats (BP app event-photos 39).
+            let flyer = index == 4 ? TownFixtures.wholeFlyerRow : nil
+            let own = flyer == nil ? photo(row.3) : nil
             return ["id": "you-sample-\(index)", "title": row.2, "event_date": soon.map(Town.day) ?? Town.day(date),
                     "start_time": soon.map { TownFixtures.townClock("h:mm a", $0) } ?? (store && index == 4 ? "7 PM" : row.1), "location": row.4,
-                    "going_count": 3, "created_at": "", "live_kind": true, "image_url": photo(row.3) ?? NSNull(), "going": true,
+                    "going_count": 3, "created_at": "", "live_kind": true, "image_url": own ?? NSNull(), "place_picture": flyer ?? NSNull(), "going": true,
                     "category": row.5.rawValue, "cancelled": index == 4 && cancelledSample,
                     "friends_going": friends.map { ["name": $0.0, "photo": photo($0.1) ?? NSNull()] as [String: Any] }] as [String: Any]
         }

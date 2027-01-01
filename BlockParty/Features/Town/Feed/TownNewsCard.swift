@@ -17,7 +17,8 @@
 //  `references/news-small-big/`): a white card, the place's logo, name and "News · 2d", the
 //  headline, then its post's own photo edge to edge with the place's name on it (large), else its short line
 //  (small); under them a post's heart and comment pills and share (comments: news 03). Liked keeps the photo or
-//  white card.
+//  white card. A tap on it grows the card into its page, its website's story too, whose site opens from the page's Read
+//  article button (BP app news 07, mock `references/news-card-grows/`).
 //
 //  A business's, a school's or a team's News with its own photo is a post instead, in the Town feed and Liked alike
 //  (BP app post-card 02, mock `references/post-opens-page/`): the photo card on top, and under it, on the same rounded
@@ -59,6 +60,8 @@ struct TownNewsCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The shell's stack, where its News page goes; nil where nothing can push.
     @Environment(\.hostOpener) private var opener
+    /// The shell's own, which the zoom's mark is kept on.
+    @Environment(Opener.self) private var shell: Opener?
     @Environment(\.openURL) private var openURL
     private var words: NewsPostWords { .shared }
     @State private var link: SafariLink?
@@ -73,6 +76,8 @@ struct TownNewsCard: View {
     @State private var photoShown = false
     @State private var likeBurst = FeedLikeBurst()
     @Namespace private var zoom
+    /// This card's own key as its page's zoom source: the same News can show twice (`CardZoom`).
+    @State private var zoomKey = UUID()
 
     var body: some View {
         Group {
@@ -224,6 +229,7 @@ struct TownNewsCard: View {
                 Text(news.headline)
                     .font(.sansSemibold(17))
                     .lineHeight(.multiple(factor: NewsCardMetric.headlineLine))
+                    .textRenderer(WholeLetters())
                     .foregroundStyle(Hue.ink)
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
@@ -234,9 +240,19 @@ struct TownNewsCard: View {
                         .padding(.horizontal, -NewsCardMetric.side)
                         .padding(.top, NewsCardMetric.photoTop)
                 } else if let facts = news.facts {
-                    // A long line (a deal's every price) folds at two lines with "… more"; a tap opens and closes it.
-                    StripWords(text: Text(facts), size: 15, color: Hue.inkSecondary, lineFactor: nil)
-                        .padding(.top, NewsCardMetric.lineTop)
+                    if news.opensStoryPage {
+                        // A tap anywhere opens the page, which says the rest: nothing here unfolds.
+                        Text(facts)
+                            .appleFont(15)
+                            .foregroundStyle(Hue.inkSecondary)
+                            .lineLimit(PostCardMetric.lines)
+                            .multilineTextAlignment(.leading)
+                            .padding(.top, NewsCardMetric.lineTop)
+                    } else {
+                        // A long line (a deal's every price) folds at two lines with "… more"; a tap opens and closes it.
+                        StripWords(text: Text(facts), size: 15, color: Hue.inkSecondary, lineFactor: nil)
+                            .padding(.top, NewsCardMetric.lineTop)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -259,16 +275,20 @@ struct TownNewsCard: View {
         .padding(.horizontal, NewsCardMetric.side)
         .padding(.top, NewsCardMetric.top)
         .padding(.bottom, NewsCardMetric.bottom)
-        // The shadow is the card's alone: on the whole view, its logo and words cast one too.
+        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
+                .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
+        }
+        // Its page grows out of the whole card and shrinks back into it (news 07).
+        .cardZoomSource(zoomKey, corner: Radius.newsCard)
+        // The shadow is the card's alone, on its own shape: on the whole view its logo and words cast one too, and inside
+        // the zoom source its corner cuts the shadow off.
         .background {
             RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
                 .fill(Hue.surface)
                 .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2,
                         y: PostCardMetric.shadowY)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
-                .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
         }
         .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
                                story: { Self.story(news) }))
@@ -558,17 +578,24 @@ struct TownNewsCard: View {
                     trailingRoom: room)
     }
 
-    /// Its own words are read and the shell can push: a tap opens its News page.
-    private var opensPage: Bool { opener != nil && words.words[news.id] != nil }
+    /// A Newsroom's website story opens its page, its summary read or not (news 07); a row of the Newsroom's own page
+    /// still opens its site.
+    private var opensStory: Bool { news.opensStoryPage && !pageRow }
+
+    /// Its own words are read, or it is a Newsroom's website story, and the shell can push: a tap opens its News page.
+    private var opensPage: Bool { opener != nil && (opensStory || words.words[news.id] != nil) }
 
     /// The post in its own app, Instagram or Facebook, when that app is on the phone; else in
     /// Apple's in-app browser. Jesse at Check-in 2, after Instagram's web page showed "Watch this
     /// reel in the app" instead of the reel: "open the post in the Instagram or Facebook app when
     /// it's on the phone, else the in-app browser".
     private func open() {
-        guard let opener, news.via != nil, !opensPost else { return openPost() }
-        tap.open(read: opensPage, words: { await words.caption(news.id) != nil },
-                 page: { opener.push(NewsRoute(news: news)) }, post: openPost)
+        guard let opener, news.via != nil || opensStory, !opensPost else { return openPost() }
+        tap.open(read: opensPage, words: { await words.caption(news.id) != nil }, page: {
+            // Marked as it goes, not at the tap: the wait for a post's words can outlast the mark (`zoomFresh`).
+            if nextdoor { shell?.markZoom(zoomKey, for: news.id) }
+            opener.push(NewsRoute(news: news))
+        }, post: openPost)
     }
 
     private func openPost() {
@@ -605,7 +632,6 @@ struct TownNewsCard: View {
     /// Its share card's headline, line and photo.
     static func story(_ news: TownNews) -> ShareStory {
         ShareStory(title: news.headline, line: "News · \(news.place)", photo: news.photo,
-                   flyer: news.photo != nil && news.photoIsFlyer,
                    mark: .of(news.picture?.kind == .logo ? news.picture : nil, name: news.place))
     }
 }
@@ -827,6 +853,16 @@ enum NewsCardMetric {
     static let chip: CGFloat = 26
     static let chipSide: CGFloat = 11
     static let chipBottom: CGFloat = 10
+}
+
+/// Draws a text's letters past its box: at a line height under the font's own, Text cuts the tails of its last line (the p of
+/// "pickup" on a News card's headline, news 07).
+private nonisolated struct WholeLetters: TextRenderer {
+    var displayPadding: EdgeInsets { EdgeInsets(top: 0, leading: 0, bottom: 16, trailing: 0) }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        for line in layout { context.draw(line) }
+    }
 }
 
 /// A large News card's photo (news 02): edge to edge in the card at 16:9, a flyer whole in its own shape over its blur (taste

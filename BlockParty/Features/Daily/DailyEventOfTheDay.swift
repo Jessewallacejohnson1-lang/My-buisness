@@ -27,10 +27,13 @@ struct DailyEvent: Identifiable {
 
     var id: String { item.id }
 
-    /// Its square's photo: the Town card's pick (`FeedCardItem.image`, its own photo first, else
-    /// its place's), so an Event whose only photo is its place's never shows the grey square on
-    /// the Agenda or in Liked. nil for a logo and for none.
+    /// Its photo, its own first, else its place's (`FeedCardItem.image`). nil for a logo and for none. A list's square
+    /// leaves the place's out: `squarePhoto`.
     var photo: URL? { item.image.url }
+
+    /// The photo a list's square shows (`EventSquare`): never its place's cover, which isn't a photo of the Event, as on
+    /// the Town card and its page (town-feed 40, 72 and 110; Jesse, 2026-12-31). nil then, and the square is a logo.
+    var squarePhoto: URL? { item.coverOnly ? nil : photo }
 
     /// The card's time: "Now" while a real happening is on, as the Town card, and within the hour
     /// before it "In 20 min" (BP app happening-now 07), else when it starts ("9 AM", "7:30 PM"), in
