@@ -937,6 +937,7 @@ venue_at:
   "John Clark Elementary": [45.46954, -94.34333]
   "River Lakes Civic Arena": [45.44993, -94.52822]
   "river lakes": [45.44993, -94.52822]
+  "Koronis Civic Arena": [45.36528, -94.71031]
 at: [45.46426, -94.4285]
 ```
 Notes: Cold Spring, 8.7 miles from St. Joseph. "ROCORI" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan"). 2026-10-29: its hockey plays as the River Lakes co-op, at home in Richmond and at Koronis Civic Arena in Paynesville (Jesse); those rinks are its `venues` (BP app event-photos 10). 2026-12-23 (BP app news 04): Instagram @rocoridistrict is the district's own, not this place's, and is filed under `rocori-school-district` in the social watch's list; its posts wear that name. @rocorihighschoolmusical stays here.
@@ -967,6 +968,7 @@ sources:
 at: [45.60967, -94.12642]
 venue_at:
   "sauk rapids-rice high school": [45.60967, -94.12642]
+  "Sauk Rapids-Rice Middle School": [45.59261, -94.15154]
 ```
 Notes: Sauk Rapids, 9.8 miles from St. Joseph. "Sauk Rapids-Rice" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan"). 2026-12-23 (BP app news 04): Instagram @srrschoolsisd47 is the district's own, not this place's, and is filed under `sauk-rapids-rice-schools` in the social watch's list; its posts wear that name.
 
