@@ -7,11 +7,11 @@ import XCTest
 @testable import BlockParty
 
 final class GameShootoutTests: XCTestCase {
-    private func game(final: [Int]?, shootout: String?) -> Game {
+    private func game(_ sport: String = "Soccer", final: [Int]?, shootout: String?) -> Game {
         let finalJSON = final.map { "[\($0[0]), \($0[1])]" } ?? "null"
         let shootoutJSON = shootout.map { ", \"shootout\": \($0)" } ?? ""
         let json = """
-        {"sport": "Soccer", "occasion": null, "final": \(finalJSON),
+        {"sport": "\(sport)", "occasion": null, "final": \(finalJSON),
          "live": {"score": [1, 1], "period": "OT", "complete": true\(shootoutJSON)},
          "teams": [{"name": "Saint Benedict", "short": "Saint Ben's"}, {"name": "Macalester", "short": "Macalester"}]}
         """
@@ -32,6 +32,18 @@ final class GameShootoutTests: XCTestCase {
         XCTAssertEqual(game.winner, 1)
         XCTAssertEqual(game.shootout?.wins, "MAC wins 4–3", "the winner's count first")
         XCTAssertEqual(game.spoken, "Soccer, Saint Ben's 2, Macalester 2, final, Macalester wins 4 to 3 on penalties")
+    }
+
+    /// Hockey settles a tie in a shootout, never on penalties, which in hockey are two minutes in the box (game-card 51).
+    func testHockeySaysAShootout() throws {
+        let won = #"{"score": [1, 0], "who": "CSB"}"#
+        for sport in ["Hockey", "Girls Hockey"] {
+            let game = game(sport, final: [1, 1], shootout: won)
+            XCTAssertEqual(game.settled, "CSB wins 1–0 in a shootout")
+            XCTAssertEqual(game.spoken, "\(sport), Saint Ben's 1, Macalester 1, final, Saint Ben's wins 1 to 0 in a shootout")
+        }
+        XCTAssertEqual(game(final: [1, 1], shootout: kicks).settled, "CSB wins 5–4 on penalties")
+        XCTAssertNil(game("Hockey", final: [1, 1], shootout: nil).settled)
     }
 
     func testATieWithNoKicksStaysATie() throws {

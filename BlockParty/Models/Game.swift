@@ -22,7 +22,7 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
     /// Each period's score in `teams` order, as SIDEARM last sent them: volleyball's sets (ticket 05).
     /// Kept after the final, which the live score is not.
     private(set) var periods: [[Int]] = []
-    /// A tied final settled on penalty kicks (game-card 15); nil for every other game. Kept after the final, which
+    /// A tied final settled on penalty kicks (game-card 15) or in hockey's shootout (51); nil for every other game. Kept after the final, which
     /// the live score is not.
     private(set) var shootout: Shootout?
     /// Hockey's shots on goal in `teams` order (game-card 09); nil for any other sport. Kept after the final, which the
@@ -474,6 +474,11 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
     /// Hockey's page draws a power-play bar, shots on goal and the rink's lines (game-card 09).
     var isHockey: Bool { sport.localizedCaseInsensitiveContains("hockey") }
 
+    /// How this sport settles a tie, after the count: hockey's is a shootout, soccer's is penalties (game-card 51).
+    var settledBy: String { isHockey ? "in a shootout" : "on penalties" }
+    /// "CSB wins 5–4 on penalties", "SJU wins 1–0 in a shootout"; nil when no shootout settled it.
+    var settled: String? { shootout.map { "\($0.wins) \(settledBy)" } }
+
     /// Our team, in `teams` order: the one around St. Joseph; when both are, or neither, the home team, first
     /// (Jesse, game-card 12). Its color is the page's Attend.
     var ours: Int { teams.count == 2 && !teams[0].local && teams[1].local ? 1 : 0 }
@@ -587,7 +592,7 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
             let score = "\(sport), \(teams[0].short) \(final[0]), \(teams[1].short) \(final[1]), final"
             guard let shootout else { return score }
             let won = shootout.winner
-            return score + ", \(teams[won].short) wins \(shootout.score[won]) to \(shootout.score[1 - won]) on penalties"
+            return score + ", \(teams[won].short) wins \(shootout.score[won]) to \(shootout.score[1 - won]) \(settledBy)"
         }
         if let live {
             return "\(sport), \(teams[0].short) \(live.score[0]), \(teams[1].short) \(live.score[1]), \(live.period)"
