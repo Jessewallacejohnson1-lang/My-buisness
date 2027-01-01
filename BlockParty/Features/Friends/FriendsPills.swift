@@ -79,8 +79,9 @@ nonisolated enum FriendsCardMetric {
             ? CGSize(width: picture.width, height: picture.width / aspect)
             : CGSize(width: picture.height * aspect, height: picture.height)
     }
-    /// The friends Going, small under the words of a card whose picture leads (event-photos 43).
-    static let facesTop: CGFloat = 8
+    /// The friends Going, small beside the last word of a card whose picture leads (event-photos 43), and from the title
+    /// when nobody has written yet.
+    static let facesGap: CGFloat = 8
     /// Under the tabs, before the first card of Chats and Going chats, as on Groups.
     static let listTop: CGFloat = 16
     // Message on a Friends are going card (`.msg`), and how many of those cards show (picked).
@@ -459,9 +460,16 @@ enum FriendsChatWords {
     }
 
     /// The Event's picture is the card's big one, not the heap of faces: on Going chats whoever is Going (Jesse,
-    /// 2027-01-01, BP app event-photos 43), in Chats while there is no face to show.
+    /// 2027-01-01, BP app event-photos 43), in Chats while there is no face to show. Its place's cover is no picture of
+    /// the Event (`FeedCardItem.coverOnly`), so faces still come before it.
     static func pictureLeads(_ card: FeedCardItem, going: Bool) -> Bool {
-        (going && card.image.url != nil) || goingFaces(card).faces.isEmpty
+        (going && card.image.url != nil && !card.coverOnly) || goingFaces(card).faces.isEmpty
+    }
+
+    /// The friends Going who sit small beside a Going chats card's words: those with a photo, as in the heap, while the
+    /// picture leads.
+    static func smallFaces(_ card: FeedCardItem) -> [FeedFriend] {
+        pictureLeads(card, going: true) ? card.friendsGoing.filter { $0.photo != nil } : []
     }
 }
 
@@ -475,6 +483,7 @@ struct ChatCard: View {
     var isHost = false
     var now = Date()
     @Environment(GroupsModel.self) private var townGroups: GroupsModel?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var unread: Bool { chat?.unread ?? false }
 
@@ -486,16 +495,19 @@ struct ChatCard: View {
             } content: {
                 if going, let card {
                     FriendsCardText.title(card.title, unread: unread)
-                    if let chat {
-                        Text(ChatWords.preview(chat))
-                            .appleFont(15)
-                            .foregroundStyle(Hue.cardLabel)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .padding(.top, FriendsCardMetric.whenTop)
-                    }
-                    if card.image.url != nil, !card.friendsGoing.isEmpty {
-                        FriendFaces(friends: card.friendsGoing, ring: ring).padding(.top, FriendsCardMetric.facesTop)
+                    let friends = FriendsChatWords.smallFaces(card)
+                    if chat != nil || !friends.isEmpty {
+                        facesRow {
+                            if !friends.isEmpty { FriendFaces(friends: friends, ring: ring) }
+                            if let chat {
+                                Text(ChatWords.preview(chat))
+                                    .appleFont(15)
+                                    .foregroundStyle(Hue.cardLabel)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                        }
+                        .padding(.top, chat == nil ? FriendsCardMetric.facesGap : FriendsCardMetric.whenTop)
                     }
                 } else if let chat {
                     FriendsCardText.title(ChatWords.preview(chat), unread: unread)
@@ -509,6 +521,13 @@ struct ChatCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// The small faces beside the last word, so the card keeps its height; over it at the largest text sizes, where the
+    /// words need the whole width.
+    private var facesRow: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: FriendsCardMetric.facesGap))
+                                     : AnyLayout(HStackLayout(spacing: FriendsCardMetric.facesGap))
     }
 
     private var route: ChatRoute {
@@ -566,7 +585,9 @@ struct ChatCard: View {
         }
         let said = chat.map { ChatWords.preview($0) }
         let when = chat.map { ChatWords.agoSpoken($0.lastDate) }
-        return [going ? card?.title : nil, labelWords, tag, unread ? "Unread" : nil, said, when]
+        // The faces say who is Going to the eye alone.
+        let friends = going ? RSVPWords.friendsLine(card?.friendsGoing.map(\.name) ?? [], bar: false) : nil
+        return [going ? card?.title : nil, labelWords, tag, unread ? "Unread" : nil, friends, said, when]
             .compactMap { $0 }.joined(separator: ", ")
     }
 }

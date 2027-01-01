@@ -131,8 +131,16 @@ final class FriendsPillsTests: XCTestCase {
         let pictured = card(photo: "https://x/a.jpg", friends: [sam])
         XCTAssertTrue(FriendsChatWords.pictureLeads(pictured, going: true))
         XCTAssertFalse(FriendsChatWords.pictureLeads(pictured, going: false), "Chats: the faces")
+        var cover = pictured
+        cover.place = cover.image
+        cover.placeCover = true
+        XCTAssertFalse(FriendsChatWords.pictureLeads(cover, going: true), "its place's cover is no picture of it: the faces")
         XCTAssertFalse(FriendsChatWords.pictureLeads(card(photo: nil, friends: [sam]), going: true), "no picture: the faces")
         XCTAssertTrue(FriendsChatWords.pictureLeads(card(photo: nil, friends: []), going: true), "no picture, no faces: its stand-in")
+
+        let ana = FeedFriend(name: "Ana", photo: nil)
+        XCTAssertEqual(FriendsChatWords.smallFaces(card(photo: "https://x/a.jpg", friends: [ana, sam])), [sam], "no blank face")
+        XCTAssertEqual(FriendsChatWords.smallFaces(card(photo: nil, friends: [sam])), [], "the heap has them")
     }
 
     func testGoingChatsHasNoTabUntilYouAreGoing() {
