@@ -69,11 +69,7 @@ final class NewsPostPillUITests: XCTestCase {
             from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: by)))
         }
         line.tap()
-        // Apple's in-app browser names its address "URL"; the sample post is WELL & Company's on Facebook.
-        let address = app.descendants(matching: .any).matching(identifier: "URL").firstMatch
-        XCTAssertTrue(address.waitForExistence(timeout: 10), "a tap on the posted line didn't open the post")
-        let asked = address.value as? String ?? ""
-        XCTAssertTrue(asked.contains("facebook.com"), "the browser was asked for \(asked), not the post's link")
+        opensThePost()
     }
 
     /// A News with no photo (post-card 12): the grey line under the name, "News · 22h · Facebook", opens the post, from
@@ -118,7 +114,7 @@ final class NewsPostPillUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
     }
 
-    /// Apple's in-app browser came up on the sample's post, WELL & Company's on Facebook.
+    /// Apple's in-app browser, which names its address "URL", came up on the sample's post, WELL & Company's on Facebook.
     private func opensThePost() {
         let address = app.descendants(matching: .any).matching(identifier: "URL").firstMatch
         XCTAssertTrue(address.waitForExistence(timeout: 10), "the tap didn't open the post")

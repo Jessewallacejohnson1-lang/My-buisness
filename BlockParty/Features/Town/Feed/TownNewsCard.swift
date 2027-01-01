@@ -451,6 +451,8 @@ struct TownNewsCard: View {
                 }
                 .buttonStyle(.press(.dim))
                 .accessibilityLabel(news.postedSpoken())
+                // Voice Control's "tap News" says what the screen shows.
+                .accessibilityInputLabels([news.whenAndWhere(), news.town ?? "News"])
                 .accessibilityHint("Opens the post")
             }
             Spacer(minLength: 0)
