@@ -75,7 +75,7 @@ allowlist of the palettes named below). A call split across lines is still caugh
   labels (2026-09-27).
   - **Faces.** Every title and heading, Event, News and game card titles included, is **Font
     Dubai** (the app's own, one weight, `scripts/font-dubai/`) via `Font.display`, but for the Town
-    feed's small Event row (SF Medium 17, town-feed 87) and News card (SF Semibold 17, news 02); button words and
+    feed's small Event row (SF Medium 17, town-feed 87) and News card (SF Semibold 17, news 02) and a Group page's name (SF Bold 28, start-a-group 15); button words and
     smaller headers are **Inter Tight** SemiBold via `Font.displaySemi` (OFL licence alongside;
     Jesse, 2026-11-02 and 2026-12-01); body/UI/data are Apple's **SF
     Pro** via `Font.sans*`/`Font.mono*`, with numbers tabular via `.monospacedDigit()` (BP Body,

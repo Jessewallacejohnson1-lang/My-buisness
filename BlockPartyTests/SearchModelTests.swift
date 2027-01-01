@@ -1150,10 +1150,9 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(model.matches(for: "mini storage", in: .all).first?.name, "St Joe Mini-Storage", "typing finds it")
         XCTAssertEqual(model.matches(for: "storage", in: .businesses).first?.placeID, "a", "its page opens from the row")
 
-        let follow = FollowSuggestions.ordered(FollowSuggestions.build(places: pois, schools: [], pages: [], events: []),
-                                               picked: [])
-        XCTAssertEqual(FollowSuggestions.circles(follow).map(\.name), ["Bruno Press"])
-        XCTAssertEqual(FollowSuggestions.search(follow, "storage").map(\.name), ["St Joe Mini-Storage"])
+        let all = FollowSuggestions.build(places: pois, schools: [], pages: [], events: [])
+        XCTAssertFalse(FollowSuggestions.grid(all, picked: []).contains { $0.name == "St Joe Mini-Storage" }, "a logo, and still no circle")
+        XCTAssertEqual(FollowSuggestions.search(FollowSuggestions.ordered(all, picked: []), "storage").map(\.name), ["St Joe Mini-Storage"])
     }
 
     /// Newest first, no repeats, eight at most, and kept between launches.

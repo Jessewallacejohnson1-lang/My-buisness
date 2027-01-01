@@ -79,6 +79,9 @@ nonisolated enum FriendsCardMetric {
             ? CGSize(width: picture.width, height: picture.width / aspect)
             : CGSize(width: picture.height * aspect, height: picture.height)
     }
+    /// The friends Going, small beside the last word of a card whose picture leads (event-photos 43), and from the title
+    /// when nobody has written yet.
+    static let facesGap: CGFloat = 8
     /// Under the tabs, before the first card of Chats and Going chats, as on Groups.
     static let listTop: CGFloat = 16
     // Message on a Friends are going card (`.msg`), and how many of those cards show (picked).
@@ -455,6 +458,19 @@ enum FriendsChatWords {
         let shown = Array(faces.prefix(FriendsCardMetric.crowdSpots.count))
         return (shown, max(max(card.goingCount, faces.count) - shown.count, 0))
     }
+
+    /// The Event's picture is the card's big one, not the heap of faces: on Going chats whoever is Going (Jesse,
+    /// 2027-01-01, BP app event-photos 43), in Chats while there is no face to show. Its place's cover is no picture of
+    /// the Event (`FeedCardItem.coverOnly`), so faces still come before it.
+    static func pictureLeads(_ card: FeedCardItem, going: Bool) -> Bool {
+        (going && card.image.url != nil && !card.coverOnly) || goingFaces(card).faces.isEmpty
+    }
+
+    /// The friends Going who sit small beside a Going chats card's words: those with a photo, as in the heap, while the
+    /// picture leads.
+    static func smallFaces(_ card: FeedCardItem) -> [FeedFriend] {
+        pictureLeads(card, going: true) ? card.friendsGoing.filter { $0.photo != nil } : []
+    }
 }
 
 /// A chat as a card. In Chats: its name over the last word, and when. In Going chats: the Event's day and place over
@@ -467,6 +483,7 @@ struct ChatCard: View {
     var isHost = false
     var now = Date()
     @Environment(GroupsModel.self) private var townGroups: GroupsModel?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var unread: Bool { chat?.unread ?? false }
 
@@ -478,13 +495,19 @@ struct ChatCard: View {
             } content: {
                 if going, let card {
                     FriendsCardText.title(card.title, unread: unread)
-                    if let chat {
-                        Text(ChatWords.preview(chat))
-                            .appleFont(15)
-                            .foregroundStyle(Hue.cardLabel)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .padding(.top, FriendsCardMetric.whenTop)
+                    let friends = FriendsChatWords.smallFaces(card)
+                    if chat != nil || !friends.isEmpty {
+                        facesRow {
+                            if !friends.isEmpty { FriendFaces(friends: friends, ring: ring) }
+                            if let chat {
+                                Text(ChatWords.preview(chat))
+                                    .appleFont(15)
+                                    .foregroundStyle(Hue.cardLabel)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                        }
+                        .padding(.top, chat == nil ? FriendsCardMetric.facesGap : FriendsCardMetric.whenTop)
                     }
                 } else if let chat {
                     FriendsCardText.title(ChatWords.preview(chat), unread: unread)
@@ -500,6 +523,13 @@ struct ChatCard: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// The small faces beside the last word, so the card keeps its height; over it at the largest text sizes, where the
+    /// words need the whole width.
+    private var facesRow: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: FriendsCardMetric.facesGap))
+                                     : AnyLayout(HStackLayout(spacing: FriendsCardMetric.facesGap))
+    }
+
     private var route: ChatRoute {
         if let chat { return .chat(chat) }
         if let card { return .going(card, isHost: isHost) }
@@ -512,7 +542,7 @@ struct ChatCard: View {
         let side = FriendsCardMetric.labelPicture
         if let card {
             // On Going chats not a second time beside its big one: the place gets the room (event-photos 39).
-            if !going || !FriendsChatWords.goingFaces(card).faces.isEmpty { ChatEventFace(card: card, size: side) }
+            if !going || !FriendsChatWords.pictureLeads(card, going: going) { ChatEventFace(card: card, size: side) }
         } else if let club = chat?.clubId {
             ChatGroupFace(group: townGroups?.group(club), name: chat?.name, size: side)
         }
@@ -528,11 +558,11 @@ struct ChatCard: View {
     @ViewBuilder private var crowd: some View {
         let m = FriendsCardMetric.self
         if let card {
-            let going = FriendsChatWords.goingFaces(card)
-            if going.faces.isEmpty {
+            if FriendsChatWords.pictureLeads(card, going: going) {
                 OnePicture(card: card).id(card.image.url)
             } else {
-                FaceCrowd(faces: going.faces, more: going.more, ring: ring)
+                let heap = FriendsChatWords.goingFaces(card)
+                FaceCrowd(faces: heap.faces, more: heap.more, ring: ring)
             }
         } else if let chat, let club = chat.clubId {
             OneFace { ChatGroupFace(group: townGroups?.group(club), name: chat.name, size: m.oneFace) }
@@ -555,7 +585,9 @@ struct ChatCard: View {
         }
         let said = chat.map { ChatWords.preview($0) }
         let when = chat.map { ChatWords.agoSpoken($0.lastDate) }
-        return [going ? card?.title : nil, labelWords, tag, unread ? "Unread" : nil, said, when]
+        // The faces say who is Going to the eye alone.
+        let friends = going ? RSVPWords.friendsLine(card?.friendsGoing.map(\.name) ?? [], bar: false) : nil
+        return [going ? card?.title : nil, labelWords, tag, unread ? "Unread" : nil, friends, said, when]
             .compactMap { $0 }.joined(separator: ", ")
     }
 }

@@ -495,22 +495,24 @@ final class EventPageTests: XCTestCase {
                        "a tall flyer shown whole fits the card's height, no bigger")
     }
 
-    /// An Event page's picture is a card 20 pt in from each side (BP app card-opens-luma 01): a photo keeps its own
-    /// shape between 1.91:1 and 4:5; a flyer never crops, full width up to 4:5 tall, narrower and centred past it.
+    /// An Event page's picture is a card 20 pt in from each side (BP app card-opens-luma 01): a photo or flyer is
+    /// whole in its own shape, full width up to 4:5 tall, narrower and centred past it (event-photos 43).
     func testThePictureIsACardOfItsOwnShape() {
-        XCTAssertEqual(EventLook.card(aspect: 4.0 / 3, flyer: false, width: 402), CGSize(width: 362, height: 271.5))
-        XCTAssertEqual(EventLook.card(aspect: 3, flyer: false, width: 402).height, 362 / 1.91, accuracy: 0.01,
-                       "a panorama crops to 1.91:1")
-        XCTAssertEqual(EventLook.card(aspect: 0.5, flyer: false, width: 402), CGSize(width: 362, height: 452.5),
-                       "a tall photo crops to 4:5")
-        XCTAssertEqual(EventLook.card(aspect: 0.8, flyer: true, width: 402), CGSize(width: 362, height: 452.5),
-                       "a 4:5 flyer fills the width")
-        XCTAssertEqual(EventLook.card(aspect: 0.5, flyer: true, width: 402), CGSize(width: 226.25, height: 452.5),
-                       "a taller flyer stays whole, narrower")
-        XCTAssertEqual(EventLook.card(aspect: 2, flyer: true, width: 402), CGSize(width: 362, height: 181),
-                       "a wide flyer stays whole too")
-        XCTAssertEqual(EventLook.card(aspect: 0, flyer: false, width: 402), CGSize(width: 362, height: 362),
+        XCTAssertEqual(EventLook.card(aspect: 4.0 / 3, width: 402), CGSize(width: 362, height: 271.5))
+        XCTAssertEqual(EventLook.card(aspect: 0.8, width: 402), CGSize(width: 362, height: 452.5), "4:5 fills the width")
+        XCTAssertEqual(EventLook.card(aspect: 0.5, width: 402), CGSize(width: 226.25, height: 452.5),
+                       "a taller one stays whole, narrower")
+        XCTAssertEqual(EventLook.card(aspect: 2, width: 402), CGSize(width: 362, height: 181), "a wide one is shorter")
+        XCTAssertEqual(EventLook.card(aspect: 4, width: 402), CGSize(width: 362, height: 90.5), "a panorama whole too")
+        XCTAssertEqual(EventLook.card(aspect: 0, width: 402), CGSize(width: 362, height: 362),
                        "no shape yet: square")
+    }
+
+    /// The dots' pill, so a photo's credit ends before it on a narrow card (event-photos 43): never more than its window.
+    func testTheDotsPillIsAsWideAsItsDots() {
+        XCTAssertEqual(EventPageDots.width(count: 2), 28)
+        XCTAssertEqual(EventPageDots.width(count: 3), 38)
+        XCTAssertEqual(EventPageDots.width(count: 12), EventPageDots.width(count: 9))
     }
 
     /// A photo stretched past 1.10 times to fill the Event page's top shows whole, as a flyer (Jesse, 2026-11-17).
