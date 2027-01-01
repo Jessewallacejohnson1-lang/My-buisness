@@ -638,20 +638,33 @@ private struct FriendToChatRow: View {
 }
 
 /// An Event in a Going chat's row and bar: its photo whole over its own blur (BP app event-photos 39), else its place's
-/// logo, in a rounded square.
+/// logo, in a rounded square; with neither, what its small card shows, its host's logo or the initials circle, never an
+/// empty grey square (Jesse, 2026-12-28).
 struct ChatEventFace: View {
     let card: FeedCardItem
     var size = ChatMetric.face
+    /// nil: in step with its size.
+    var corner: CGFloat? = nil
 
     var body: some View {
+        let corner = corner ?? size * ChatMetric.eventFaceCorner / ChatMetric.face
+        PhotoOr(card.image.url) { url, failed in
+            square(corner) { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.chatFill, whole: 0) }
+        } fallback: {
+            if let logo = card.image.logo {
+                square(corner) { CastLogo(logo: logo, side: size) }
+            } else {
+                SmallCardPicture(photo: nil, logo: card.squareLogo, name: card.squareFace(on: nil).name, size: size,
+                                 corner: corner)
+            }
+        }
+    }
+
+    private func square(_ corner: CGFloat, @ViewBuilder _ picture: () -> some View) -> some View {
         Hue.chatFill
             .frame(width: size, height: size)
-            .overlay {
-                PhotoOr(card.image.url, loadingFill: Hue.chatFill, whole: 0) {
-                    if let logo = card.image.logo { CastLogo(logo: logo, side: size) }
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: size * ChatMetric.eventFaceCorner / ChatMetric.face, style: .continuous))
+            .overlay(content: picture)
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
     }
 }
 

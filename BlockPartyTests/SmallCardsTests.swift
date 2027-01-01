@@ -220,6 +220,11 @@ final class SmallCardsTests: XCTestCase {
         // Near the circle's left edge, clear of the letters.
         context.draw(shot, in: CGRect(x: -4, y: -28, width: 56, height: 56))
         XCTAssertGreaterThan(Int(pixel[0...2].max()!) - Int(pixel[0...2].min()!), 60, "a colour, not grey: \(pixel)")
+        // Nor on Going chats, Messages and Send an Event (event-photos 39).
+        let face = try XCTUnwrap(ImageRenderer(content: ChatEventFace(card: item, size: 56)).cgImage)
+        context.clear(CGRect(x: 0, y: 0, width: 1, height: 1))
+        context.draw(face, in: CGRect(x: -4, y: -28, width: 56, height: 56))
+        XCTAssertGreaterThan(Int(pixel[0...2].max()!) - Int(pixel[0...2].min()!), 60, "a colour, not grey: \(pixel)")
     }
 
     /// Only the Town feed cuts an Event's picture to fill its square: every other list shows it whole, its two ends too
@@ -233,8 +238,10 @@ final class SmallCardsTests: XCTestCase {
             UIColor.red.setFill()
             $0.fill(CGRect(x: 0, y: 0, width: 60, height: 100))
         }.cgImage)
+        XCTAssertNil(FeedCardImageLoader.shared.shape(of: url))
         FeedCardImageLoader.shared.showing(url, banner)
         defer { FeedCardImageLoader.shared.gone(url, banner) }
+        XCTAssertEqual(FeedCardImageLoader.shared.shape(of: url), 3, "a photo sent with no shape takes the one it decoded to")
         func leftEdgeIsRed(_ view: some View) throws -> Bool {
             let shot = try XCTUnwrap(ImageRenderer(content: view).cgImage)
             var pixel = [UInt8](repeating: 0, count: 4)

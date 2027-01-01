@@ -414,16 +414,23 @@ struct OneFace<Face: View>: View {
 /// An Event's photo in the heap's place, whole in its own shape (Jesse, 2026-12-31, BP app event-photos 39).
 struct OnePicture: View {
     let card: FeedCardItem
+    /// A neighbour's own photo comes with no shape: a square until it lands, then the one it decoded to.
+    @State private var decoded: CGFloat?
 
     var body: some View {
         let m = FriendsCardMetric.self
-        let size = m.picture(aspect: CGFloat(card.image.ownAspect))
-        PhotoOr(card.image.url, loadingFill: Hue.chatFill, whole: 0) { Hue.chatFill }
-            .frame(width: size.width, height: size.height)
-            .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
-            .frame(height: m.picture.height)
-            .padding(.trailing, m.pictureTrail)
-            .accessibilityHidden(true)
+        let size = m.picture(aspect: decoded ?? CGFloat(card.image.ownAspect))
+        PhotoOr(card.image.url) { url, failed in
+            FeedCardURLPhoto(url: url, onReady: { decoded = decoded ?? FeedCardImageLoader.shared.shape(of: url) },
+                             onFailure: failed, loadingFill: Hue.chatFill, whole: 0)
+                .frame(width: size.width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                .frame(height: m.picture.height)
+                .padding(.trailing, m.pictureTrail)
+        } fallback: {
+            OneFace { ChatEventFace(card: card, size: m.oneFace) }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -522,10 +529,8 @@ struct ChatCard: View {
         let m = FriendsCardMetric.self
         if let card {
             let going = FriendsChatWords.goingFaces(card)
-            if going.faces.isEmpty, card.image.isPhoto {
-                OnePicture(card: card)
-            } else if going.faces.isEmpty {
-                OneFace { ChatEventFace(card: card, size: m.oneFace) }
+            if going.faces.isEmpty {
+                OnePicture(card: card).id(card.image.url)
             } else {
                 FaceCrowd(faces: going.faces, more: going.more, ring: ring)
             }
