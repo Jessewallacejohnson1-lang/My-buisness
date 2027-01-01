@@ -266,6 +266,26 @@ enum TownFixtures {
     static func newsSamples(now: Date) -> [TownFeedEntry] { entries(newsRows(now: now)) }
 
     /// `newsSamples`' rows, as `get_town_feed` sends a story.
+    /// Two live warnings as `get_community_stories` sends them (BP app friends 35), the Weather Service's own words.
+    static func warningRows(now: Date) -> [[String: Any]] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let at = { (days: Int, hour: Int) in calendar.date(byAdding: .hour, value: days * 24 + hour, to: today)! }
+        let friday = calendar.nextDate(after: now, matching: DateComponents(weekday: 6), matchingPolicy: .nextTime)!
+        let page = "https://forecast.weather.gov/showsigwx.php?warnzone=MNZ049&warncounty=MNC145"
+        return [
+            ("w1", "Dense fog advisory", "Visibility one quarter mile or less in dense fog. If driving, slow down, use your headlights, and leave plenty of distance ahead of you.",
+             at(0, 11)),
+            ("w2", "Wind chill warning", "Dangerously cold wind chills as low as 40 below zero. Avoid going outside.",
+             calendar.date(byAdding: .hour, value: 18, to: calendar.startOfDay(for: friday))!),
+        ].map { id, title, words, ends in
+            ["id": id, "kind": "news", "source_name": "National Weather Service", "title": title, "description": words,
+             "source_url": page, "created_at": stamp(now.addingTimeInterval(-3600)), "leaves_at": stamp(ends),
+             "heart_count": 0, "hearted": false, "poster": ["town": "Stearns County"],
+             "warning": ["area": "Stearns County", "ends_at": stamp(ends)]] as [String: Any]
+        }
+    }
+
     static func newsRows(now: Date) -> [[String: Any]] {
         let samples: [(String, String, String, String, String?)] = [
             ("JoeTown", "New Joetown merch",

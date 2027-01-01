@@ -43,7 +43,9 @@ enum SampleAnswers {
                 ["news": row.merging(["hearted": true, "description": "Fresh tees, sweatshirts, caps and hats."]) { $1 }]
                     as [String: Any]
             }
-        case "rpc/get_community_stories": TownFixtures.newsRows(now: now).map { ["news": $0] as [String: Any] }
+        case "rpc/get_community_stories":
+            (TownFixtures.warningRows(now: now).prefix(Int(LaunchFlags.value(.townWarnings) ?? "") ?? 0)
+                + TownFixtures.newsRows(now: now)).map { ["news": $0] as [String: Any] }
         // Marlene's sample post picked as a Community story (friends 24), with `-town-posts`, and read by its id.
         case "community_stories":
             LaunchFlags.has(.townPosts) ? [["post_id": "sample-post-1"]] : [[String: Any]]()

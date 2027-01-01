@@ -10,7 +10,7 @@ waitlist website.
   are in git history.
 - `functions/`: source of the live Edge Functions, among them `moderate-post` (Claude reviews a
   post), `live-scores` (a game card's live score) and `weather` (the weather tracker: school closings from WJON's
-  list, read often while a winter alert is out). Deploy from here with `supabase functions deploy <name>`; never edit only in the
+  list, read often while a winter alert is out, and the live warnings on Community, read every 15 minutes). Deploy from here with `supabase functions deploy <name>`; never edit only in the
   dashboard.
 - `config.toml`: the settings that deploy reads. `live-scores` and `weather` keep their login check off.
 - `tests/`: fixed stories for the database functions, run in PGlite (Postgres compiled to
@@ -125,6 +125,11 @@ when Jesse changes it.
   `published` (the Town feed, Following, a Newsroom's page) leaves it out, so a new read must choose. Local politics (who
   runs, who wins, a ballot question; `politics` in `sources/models/judge.md`) is always one, St. Joseph's too. A game
   story never is: it keeps its teams' followers, or stays `staging`.
+- 2027-01-01 — **A live warning sits on top of Community until it ends** (Jesse: "yes" to the plan, 2026-12-31; BP app friends 35,
+  `public.save_warnings`): every Weather Service alert on now for the town's zone, `status: Actual`, the non-weather ones too,
+  is a `community` News of category `warning`, one per event name, changed in place while it stays on. It leaves at its
+  `ends_at`, checked in the read, or when the list drops it; with no end given, 30 minutes after the last read that saw it.
+  Never on the Town feed, Following, the bell, Search or Big News; no phone alert.
 - 2026-12-22 — **An outlet's game story reaches its teams' followers** (Jesse: "yes" to the plan; BP app area-news 05, `board_items.team_ids`, `supabase/town_feed.sql`): the judge names a game story's teams; one with a team that has a page (`teams.local`) goes up at once, at home or in the area, and shows to those teams' and schools' followers at any level, to everyone at level 4 or 5 or when one of its teams played a Big game in the 3 days before. St. Joseph's own teams go by the same rule. A story with no such team stays under the Area bar.
 - 2026-11-29 — **News carries importance 1 to 5 too, and a real alert is must-know** (Jesse; BP app feed-learns 05): the same two
   Sonnet helpers rate it (`sources/models/news-importance.md`), the lower level wins; level 1 News reaches only its place's

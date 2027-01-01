@@ -468,6 +468,8 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     /// Area news (BP app area-news 04): the town or area its outlet's story happened in, which its card says in place of
     /// "News"; nil for the Town's own News.
     var town: String? = nil
+    /// A live warning for the area (BP app friends 35): the Community tab draws it as the mock's warning card, on top.
+    var warning: TownWarning? = nil
 
     /// A business's, a school's or a team's News with its own photo draws as a post, its Strip under the photo; a
     /// Newsroom's keeps the News card (BP app post-card 02).
@@ -496,6 +498,38 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
     /// The words under a graphic with no headline over it (town-feed 77): its facts whole, as nothing above says
     /// them; nil when it has only its title.
     var flyerWords: String? { words == headline ? nil : words }
+}
+
+/// A Weather Service warning on now (BP app friends 35, mock `references/community-news/`): the area it is for and its
+/// end, nil when the alert gave none.
+nonisolated struct TownWarning: Hashable, Sendable {
+    let area: String
+    var ends: Date? = nil
+
+    /// "Stearns County · Until 11 AM" today; "Until Fri 6 PM" another day; no end given: the area alone.
+    func line(now: Date = .now, calendar: Calendar = .current) -> String {
+        guard let ends else { return area }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = calendar.timeZone
+        let hour = calendar.component(.minute, from: ends) == 0 ? "h a" : "h:mm a"
+        format.dateFormat = calendar.isDate(ends, inSameDayAs: now) ? hour : "EEE \(hour)"
+        return [area, "Until \(format.string(from: ends))"].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// The sign, an SF Symbol by the warning's name (friends 35's list, first match wins).
+    static func symbol(_ name: String) -> String {
+        let name = name.lowercased()
+        let signs: [([String], String)] = [
+            (["fog"], "cloud.fog"), (["snow", "blizzard", "winter"], "cloud.snow"), (["ice", "freezing"], "cloud.sleet"),
+            (["cold", "wind chill", "frost"], "thermometer.snowflake"), (["heat"], "thermometer.sun"),
+            (["thunderstorm"], "cloud.bolt.rain"), (["tornado"], "tornado"), (["flood"], "water.waves"), (["wind"], "wind"),
+            (["fire", "red flag"], "flame"),
+        ]
+        // Each from a word's start: "ice" is not in "police".
+        return signs.first { $0.0.contains { name.range(of: "\\b\($0)", options: .regularExpression) != nil } }?.1
+            ?? "exclamationmark.triangle"
+    }
 }
 
 /// Whether News's second line says something its headline doesn't (Jesse, 2026-11-06, BP app
