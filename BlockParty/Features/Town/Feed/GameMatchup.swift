@@ -944,6 +944,8 @@ struct SplitGameCard: View {
     /// "vs" between the logos over a photo until there's a score: a school page's game today (BP app school-feed 02,
     /// Mock 4). The Town card has none.
     var vs = false
+    /// Under a day's words (a sport's feed): the chip says the time alone, as the small game card does there.
+    @Environment(\.gameUnderDay) private var underDay
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Our team's action photo (game-card 41): its look from the start, the photo fading in over the night once it's
@@ -1188,8 +1190,13 @@ struct SplitGameCard: View {
             return (Hue.live, line.isEmpty ? "Live" : "Live\u{2002}\(line)")
         }
         if item.isNow(at: date) { return (Hue.now, "Now") }
-        return item.whenLine(at: date).map { (nil, $0.text) }
+        return item.whenLine(at: date).map { (nil, underDay ? TodaySection.timeAlone($0, anyDay: true).text : $0.text) }
     }
+}
+
+extension EnvironmentValues {
+    /// The split game card sits under a day's words, which already say the day (`SportFeedRows`).
+    @Entry var gameUnderDay = false
 }
 
 /// One team's side of the split card: all of it left (0) or right (1) of the white line, which leans

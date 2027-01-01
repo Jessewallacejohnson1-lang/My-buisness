@@ -22,7 +22,8 @@ SAFE_FILES = {"AGENTS.md", "CLAUDE.md", "MEMORY.md", "DECISIONS.md", "DESIGN.md"
               "REVIEW.md", "ONBOARDING.md", "BlockPartyUITests/FLAKY.md"}
 # Files under a safe folder that a test reads, lower case, as a Mac ignores case. TownFilesTests checks the app's reads
 # against the town-files function's list (launch-ready 32).
-TESTS_READ = {"supabase/functions/town-files/requests.json"}
+# SportFeedTests checks the app's sport words against the sport_feed migration's list (school-search 15).
+TESTS_READ = {"supabase/functions/town-files/requests.json", "supabase/migrations/20261230183122_sport_feed.sql"}
 
 
 def safe(path):

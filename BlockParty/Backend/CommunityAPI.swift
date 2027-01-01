@@ -1612,6 +1612,31 @@ struct CommunityAPI {
         return try Supabase.decode(data, as: [Row].self).compactMap { row in row.card?.value.map { ($0, row.level ?? 1) } }
     }
 
+    /// A sport's own feed (`sport_feed`, BP app school-search 15), by the sport's words (`LocalSports.Sport.words`): its
+    /// coming games and its finals with their levels, its other Events with whether they are to watch, and its News, each
+    /// as the Town feed sends it. Read by anyone, as you when signed in.
+    func sportFeed(_ words: [String]) async throws -> SportFeed {
+        try Self.sportFeedRows(await db.rpc("sport_feed", ["p_words": words], anon: true))
+    }
+
+    /// `sport_feed`'s answer: a row that doesn't decode is left out, never the read.
+    static func sportFeedRows(_ data: Data) throws -> SportFeed {
+        struct Game: Decodable { let card: UpcomingEvent.Lenient?; let level: Int? }
+        struct Other: Decodable { let card: UpcomingEvent.Lenient?; let watch: Bool? }
+        struct Story: Decodable {
+            let value: TownNews?
+            init(from decoder: Decoder) {
+                if case .news(let news)? = (try? FeedRow(from: decoder))?.line { value = news } else { value = nil }
+            }
+        }
+        struct Read: Decodable { let games: [Game]; let scores: [Game]; let events: [Other]; let news: [Story] }
+        let read = try Supabase.decode(data, as: Read.self)
+        let games = { (rows: [Game]) in rows.compactMap { row in row.card?.value.map { SportCard($0, level: row.level ?? 1) } } }
+        return SportFeed(games: games(read.games), scores: games(read.scores),
+                         events: read.events.compactMap { row in row.card?.value.map { SportCard($0, watch: row.watch ?? false) } },
+                         news: read.news.compactMap(\.value))
+    }
+
     /// A page's Event cards, and how many rows it had: a card that doesn't decode is left out, never the read.
     @concurrent
     private nonisolated static func calendarRows(_ data: Data) async throws -> (events: [UpcomingEvent], rows: Int) {
