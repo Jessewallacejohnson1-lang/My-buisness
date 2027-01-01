@@ -27,20 +27,17 @@ struct ShareStory: Equatable {
     /// The photos to try, in order, when `photo` doesn't load: an Event's place's, as its page goes on to them
     /// (BP app break-it 10).
     var nextPhotos: [URL] = []
-    /// The picture is a flyer: it keeps its shape, so none of its words are cut (Jesse, 2026-12-26, framed-card 09).
-    var flyer = false
     /// A poll's choices: the card shows the poll in place of a picture (backlog 158). Empty for anything else.
     var choices: [String] = []
     /// What stands where the photo would be when there is none. No default, so no share forgets its own.
     var mark: ShareMark
 
-    /// The same card once its photo didn't load: on its next photo, cut square, and with none left, its
+    /// The same card once its photo didn't load: on its next photo, and with none left, its
     /// mark's picture, so no card shimmers without end (BP app break-it 10).
     var photoFailed: ShareStory {
         var story = self
         story.photo = nextPhotos.first
         story.nextPhotos = Array(nextPhotos.dropFirst())
-        story.flyer = false
         return story
     }
 
@@ -397,7 +394,7 @@ extension SharePayload {
                                          location: item.shareLocation)
         let picture = photo(item.image)
         payload.story = ShareStory(title: item.title, day: day(item), line: place(item), photo: picture,
-                                   nextPhotos: nextPhotos(item), flyer: picture != nil && item.whole, mark: mark(item))
+                                   nextPhotos: nextPhotos(item), mark: mark(item))
         payload.eventID = item.id
         payload.card = item
         return payload

@@ -7,7 +7,7 @@ nonisolated enum LaunchFlags {
     /// with no line.
     nonisolated enum Flag: String, CaseIterable {
         /// `-appearance system|light|dark` makes the same kept write a tap on the appearance choice would make, through
-        /// the real setter. The app has no appearance switch, so this flag is the only way to set it. Relaunch without
+        /// the real setter, Settings' Appearance page's. Relaunch without
         /// the flag to prove the choice stuck.
         case appearance = "-appearance"
         /// `-appearance-demo` walks the appearance through Dark, Light and System on a timer (1.8 s, 3.4 s and 5 s
@@ -302,8 +302,7 @@ nonisolated enum LaunchFlags {
         case onboarding = "-onboarding"
         /// `-onboarding-first-here` (with `-town-samples`, whose Contacts check otherwise finds the sample neighbours
         /// you could add as the phone's first contacts, with no account and no read) has the check find nobody, as a
-        /// town's first neighbours would, so only the Invite list shows under "You're one of the first here"
-        /// (onboarding 37).
+        /// town's first neighbours would, so every bubble is a contact to invite (onboarding 37, 52).
         case onboardingFirstHere = "-onboarding-first-here"
         /// `-onboarding-not-yet` holds onboarding's Next bar grey on every step, so its shake can be recorded.
         case onboardingNotYet = "-onboarding-not-yet"
@@ -724,6 +723,10 @@ nonisolated enum LaunchFlags {
         /// tab, and New post's @ row lists the sample friends. Pair it with `-feed-scrolled`, since the real feed may
         /// be too short to scroll that far.
         case townSamples = "-town-samples"
+        /// `-town-first-visit` (with `-skip-onboarding`) owes Town's first-visit page as a sign-up finished on this
+        /// phone does, so it comes up over Town once the Event of the day holds still (BP app intro-sheets 02). No
+        /// Done island follows its Got it: no sign-up finished.
+        case townFirstVisit = "-town-first-visit"
         /// `-town-shootout` (with `-town-games`) puts Saint Ben's 1-1 Macalester, won 5-4 on penalty kicks, in SJU vs
         /// Gustavus's place: the line under Final on its page and in Final's place on its card, Macalester faded
         /// (game-card 15); with `-town-live` it plays the end of overtime to that final, the line and the fade coming
@@ -784,7 +787,8 @@ nonisolated enum LaunchFlags {
         /// one. With `-daily-samples`, every Event of the day sample and the Event page it opens wear it (event-photos
         /// 16); with `-town-samples`, the first Town card (`e1`) wears it whole (town-feed 57); it wins over
         /// `-town-photo` in both places. The bell's sample Bad Habit Brewing added-Event row (`-notice-samples`) then
-        /// opens that first sample with the flyer as its thumbnail (event-photos 18).
+        /// opens that first sample with the flyer as its thumbnail (event-photos 18). Your sample plans' Rocktoberfest
+        /// wears it too, for Going chats, the Event calendar and the Agenda (event-photos 39).
         case wholeFlyer = "-whole-flyer"
     }
 

@@ -3,9 +3,10 @@
 //  Block Party — a group's own page (BP app docs/plans/rsvp-and-groups, ticket 05), pushed onto the shell's stack like
 //  the Event page. Since start-a-group 13 (mock `references/start-a-group-lex/r2/` 5, Jesse's "yes to all three",
 //  2026-12-16) it is Messages' group details in Block Party's look: Apple's glass back and ••• on white; the Group's
-//  picture in an 80 pt circle over a soft wash of it, its name in Dubai, the town, Private and its Kinds; for those
-//  inside, the round Chat, yellow Invite and Event buttons and Details | Group chat; then grey cards for About, Coming
-//  up, Members and Join requests. The Group chat is a tab (start-a-group 14, mock 6): the head shrinks to the small
+//  picture in an 80 pt circle over a soft wash of it, its name in Apple's bold, the town, Private and its Kinds; for those
+//  inside, the round Chat, yellow Invite and Event buttons and Details | Group chat; then grey cards for Coming up, About,
+//  Members and Join requests (Coming up first and the name's font: start-a-group 15, Jesse, 2026-12-31).
+//  The Group chat is a tab (start-a-group 14, mock 6): the head shrinks to the small
 //  picture, the name in a glass capsule and the tabs, and the thread scrolls under it; Messages keeps the full chat. Anyone outside keeps Meetup's charcoal Join group (or Ask to join) at the bottom,
 //  which joins in one tap (`RealLifeActions`).
 //
@@ -95,6 +96,8 @@ struct GroupPage: View {
     @State private var inviting = false
     /// The Calendar's page, from a Coming up row.
     @State private var showingCalendar = false
+    /// The week's day a tap opened the Calendar on; nil for a row, which opens on the next plan.
+    @State private var calendarDay: Date?
     /// The faces under Members (`get_group_faces`): none until read, and none for anyone not inside the Group.
     @State private var faces = GroupFaces()
     /// The page has scrolled: Apple's soft edge comes in under the glass circles, as the mock's.
@@ -149,9 +152,9 @@ struct GroupPage: View {
         static let circle: CGFloat = 44
         static let side: CGFloat = 16
         static let barTop: CGFloat = 5
-        /// The picture, the name 14 pt under it in Dubai 30, the line 6 pt under that, the Kinds 12 pt under that.
+        /// The picture, the name 14 pt under it in Apple's Bold 28, the line 6 pt under that, the Kinds 12 pt under that.
         static let picture: CGFloat = 80
-        static let name: CGFloat = 30
+        static let name: CGFloat = 28
         static let nameTop: CGFloat = 14
         static let nameSide: CGFloat = 24
         static let metaTop: CGFloat = 6
@@ -195,8 +198,13 @@ struct GroupPage: View {
         static let dateTileCorner: CGFloat = 12
         static let planRowPad: CGFloat = 10
         static let rows = 3
-        /// The week: 38 pt days, the weekday 6 pt over each, 12 pt over and 14 under, 8 pt in.
+        /// The week: 38 pt days, the weekday 6 pt over each, 12 pt over and 14 under, 8 pt in. Over the rows it is 10 pt
+        /// under, with a 6 pt dot 3 pt under each day that has something on.
         static let day: CGFloat = 38
+        static let weekDot: CGFloat = 6
+        static let weekDotTop: CGFloat = 3
+        static let weekBottom: CGFloat = 14
+        static let weekOverRows: CGFloat = 10
         static let planIcon: CGFloat = 30
         /// Members: 3 columns of 110 pt, 16 pt apart, 90 pt circles, the name 7 pt under, rows 18 pt apart, 4 pt under
         /// the header; 6 faces, then Invite; the invited at 55%.
@@ -211,14 +219,14 @@ struct GroupPage: View {
         static let joinRequestsTop: CGFloat = 26
         static let bottom: CGFloat = 40
         /// The Group chat tab's small head (mock 6, from messages-4): the picture 56 pt, its top 4 pt over the circles',
-        /// the name in Dubai 18 in a 34 pt glass capsule 16 pt in, over the picture's foot by 6 pt, the tabs 14 pt
+        /// the name in Apple's Bold 17 in a 34 pt glass capsule 16 pt in, over the picture's foot by 6 pt, the tabs 14 pt
         /// under. Scrolled to its oldest, the thread's first stamp has its letters 24 pt under the tabs, as messages-4's
         /// under its capsule (71 px at 3x): about 3 pt of the stamp's line over them, then its own 22 pt and the thread's
         /// 8 pt, so the bar ends 9 pt over the tabs' foot. The wash behind it at 16%.
         static let smallPicture: CGFloat = 56
         static let smallTop: CGFloat = barTop - 4
         static let capsule: CGFloat = 34
-        static let capsuleName: CGFloat = 18
+        static let capsuleName: CGFloat = 17
         static let capsulePad: CGFloat = 16
         static let capsuleOverlap: CGFloat = 6
         static let smallTabsTop: CGFloat = 14
@@ -390,7 +398,7 @@ struct GroupPage: View {
                     pictureCircle(Metric.smallPicture)
                         .matchedGeometryEffect(id: "picture", in: heads, isSource: onChat)
                     Text(group.name)
-                        .font(.display(Metric.capsuleName))
+                        .font(.sansBold(Metric.capsuleName))
                         .foregroundStyle(Hue.ink)
                         .lineLimit(1)
                         .padding(.horizontal, Metric.capsulePad)
@@ -507,10 +515,13 @@ struct GroupPage: View {
         #endif
         let read = await groups.calendar(group.id)
         if read.events != nil, read.calendar != nil { calendarWhole = true }
-        if let found = read.events { events = found }
-        if let read = read.calendar {
-            calendar = read
-            calendarRead = true
+        // Coming up is the first card, so one that arrives with the read eases About down instead of shoving it.
+        withAnimation(reduceMotion ? nil : Motion.smooth) {
+            if let found = read.events { events = found }
+            if let read = read.calendar {
+                calendar = read
+                calendarRead = true
+            }
         }
         if inside, !locked, let next = GroupCards.next(meetings, now: .now) {
             GroupAgenda.shared.shown(group, next)
@@ -607,8 +618,8 @@ struct GroupPage: View {
         .environment(\.colorScheme, .light)
     }
 
-    /// The picture blurred behind the top, scrolling with the page; none for its initials or under Reduce
-    /// Transparency.
+    /// The picture blurred behind the top, scrolling away with the page and stretching as it's pulled down (`wash(at:)`);
+    /// none for its initials or under Reduce Transparency.
     @ViewBuilder private var wash: some View {
         if !reduceTransparency, YouGroupPicture.draws(group) {
             picture(Metric.picture)
@@ -624,18 +635,18 @@ struct GroupPage: View {
                     LinearGradient(stops: [.init(color: .black, location: Metric.washSolid), .init(color: .clear, location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                 }
-                .offset(y: onChat ? 0 : -scrollY)
+                .scaleEffect(y: onChat ? 1 : Self.wash(at: scrollY).stretch, anchor: .top)
+                .offset(y: onChat ? 0 : Self.wash(at: scrollY).offset)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
     }
 
-    /// The Group's picture as the circle draws it: its logo first, else its photo, else where it meets, else its
-    /// initials.
+    /// The Group's picture as the circle draws it: its logo first, else its photo, else its initials.
     private func picture(_ size: CGFloat) -> some View {
         let scale = Metric.picture / YouMetric.highlightPhoto
-        return YouGroupPicture(group: group, side: size, logoSide: YouMetric.groupLogo * scale)
+        return YouGroupPicture(group: group, side: size, logoSide: YouMetric.groupLogo * scale, circle: true)
     }
 
     /// The picture in its circle, a hairline round it.
@@ -656,8 +667,7 @@ struct GroupPage: View {
                 .padding(.top, Metric.barTop)
 
             Text(group.name)
-                .font(.display(Metric.name))
-                .lineSpacing(Metric.name * 0.08)
+                .font(.sansBold(Metric.name))
                 .foregroundStyle(Hue.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -795,18 +805,18 @@ struct GroupPage: View {
     @ViewBuilder private var details: some View {
         let first = Metric.firstSection
         VStack(spacing: 0) {
+            if showsComingUp {
+                header("Coming up").padding(.top, first)
+                comingUpCard
+            }
             if hasAbout {
-                header("About").padding(.top, first)
+                header("About").padding(.top, showsComingUp ? Metric.section : first)
                 aboutCard
             }
             if locked {
                 MembersOnlyBox()
                     .padding(.horizontal, Metric.side)
                     .padding(.top, hasAbout ? Metric.section : first)
-            }
-            if showsComingUp {
-                header("Coming up").padding(.top, hasAbout ? Metric.section : first)
-                comingUpCard
             }
             if inside {
                 header(Self.membersTitle(actions.member(group).count))
@@ -940,9 +950,11 @@ struct GroupPage: View {
 
     // MARK: Coming up
 
-    private var upcoming: [DailyEvent] {
-        locked ? [] : Self.comingUp(GroupCalendar.plans(group, meetings: meetings, events: events), now: .now)
+    private var plans: [DailyEvent] {
+        locked ? [] : GroupCalendar.plans(group, meetings: meetings, events: events)
     }
+
+    private var upcoming: [DailyEvent] { Self.comingUp(plans, now: .now) }
 
     /// The get-togethers Coming up and the Calendar page list, one rule for both (`GroupCalendar.meetings`).
     private var meetings: [TownGroup.Meeting] {
@@ -952,15 +964,23 @@ struct GroupPage: View {
     /// With something coming up, or for whoever may add to it once the read says nothing is, as the Calendar card was.
     private var showsComingUp: Bool { !locked && (!upcoming.isEmpty || addsEvents && calendarRead) }
 
-    /// Up to three rows, Events and get-togethers alike, each opening the Calendar; with none, the week and Plan an
-    /// Event.
+    /// The week, a dot under each day with something on, over up to three rows, Events and get-togethers alike; a day and
+    /// a row each open the Calendar. With none, the week, whose days open New event, and Plan an Event.
     private var comingUpCard: some View {
-        let rows = upcoming
+        let all = plans
+        let rows = Self.comingUp(all, now: .now)
         return card {
             if rows.isEmpty {
-                week
+                week(dots: nil) { day in
+                    newEventDay = day
+                    newEvent = true
+                }
                 planRow
             } else {
+                week(dots: Self.busy(all, now: .now)) { day in
+                    calendarDay = day
+                    showingCalendar = true
+                }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, plan in
                     if index > 0 { separator }
                     planRow(plan)
@@ -972,7 +992,10 @@ struct GroupPage: View {
     private func planRow(_ plan: DailyEvent) -> some View {
         let tile = Self.tile(Town.day(plan.starts))
         let line = Self.planLine(plan)
-        return Button { showingCalendar = true } label: {
+        return Button {
+            calendarDay = nil
+            showingCalendar = true
+        } label: {
             HStack(spacing: 12) {
                 VStack(spacing: 0) {
                     Text(tile.month)
@@ -1017,15 +1040,14 @@ struct GroupPage: View {
         .accessibilityHint("Opens the calendar")
     }
 
-    /// The seven days from today, today in an ink circle; a tap opens New event on that day.
-    private var week: some View {
+    /// The seven days from today, today in an ink circle. `dots`: the days with something on, over the rows; nil with
+    /// nothing coming up, where a day plans an Event.
+    private func week(dots: Set<Date>?, pick: @escaping (Date) -> Void) -> some View {
         HStack(spacing: 0) {
             ForEach(Self.week(from: .now), id: \.self) { day in
                 let today = Town.gregorian.isDate(day, inSameDayAs: .now)
-                Button {
-                    newEventDay = day
-                    newEvent = true
-                } label: {
+                let busy = dots?.contains(day) == true
+                Button { pick(day) } label: {
                     VStack(spacing: 6) {
                         Text(Town.format(day, "EEE").uppercased())
                             .font(.displaySemi(12))
@@ -1037,18 +1059,25 @@ struct GroupPage: View {
                             .monospacedDigit()
                             .frame(width: Metric.day, height: Metric.day)
                             .background { if today { Circle().fill(Hue.ink) } }
+                            .padding(.bottom, dots == nil ? 0 : Metric.weekDotTop + Metric.weekDot)
+                            .overlay(alignment: .bottom) {
+                                if busy {
+                                    Circle().fill(Hue.dateTileMonth).frame(width: Metric.weekDot, height: Metric.weekDot)
+                                }
+                            }
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.press(.squish))
                 .accessibilityLabel(Town.format(day, "EEEEMMMMd"))
-                .accessibilityHint("Plans an Event on this day")
+                .accessibilityValue(busy ? "Something on" : "")
+                .accessibilityHint(dots == nil ? "Plans an Event on this day" : "Opens the calendar")
             }
         }
         .padding(.horizontal, 8)
         .padding(.top, 12)
-        .padding(.bottom, 14)
+        .padding(.bottom, dots == nil ? Metric.weekBottom : Metric.weekOverRows)
     }
 
     private var planRow: some View {
@@ -1204,7 +1233,7 @@ struct GroupPage: View {
             GroupCalendarView(plans: plans, adds: calendar.adds, admin: group.isAdmin,
                               meets: group.schedule != nil || calendar.rule != nil, takesOff: calendar.takesOff,
                               add: { newEventDay = nil; newEvent = true }, setMeets: setMeets,
-                              open: { opener?.push($0) }, takeOff: takeOff)
+                              open: { opener?.push($0) }, takeOff: takeOff, start: calendarDay)
                 .padding(.horizontal, EventPage.Metric.inset)
                 .padding(.bottom, EventPage.Metric.contentBottom)
         }
@@ -1344,6 +1373,21 @@ struct GroupPage: View {
     static func week(from now: Date) -> [Date] {
         let today = Town.gregorian.startOfDay(for: now)
         return (0..<7).compactMap { Town.gregorian.date(byAdding: .day, value: $0, to: today) }
+    }
+
+    /// The days of that week with something still to come on them, one that runs over days on each.
+    static func busy(_ plans: [DailyEvent], now: Date) -> Set<Date> {
+        let ahead = plans.filter { $0.ends > now }
+        return Set(week(from: now).filter { day in
+            guard let next = Town.gregorian.date(byAdding: .day, value: 1, to: day) else { return false }
+            return ahead.contains { $0.starts < next && ($0.ends > day || $0.starts >= day) }
+        })
+    }
+
+    /// Where the wash sits at a scroll of `y`: up with the page, and never down with a pull (`y` under 0), which showed the
+    /// white page over it (start-a-group 15); it keeps the top edge and stretches by the pull.
+    static func wash(at y: CGFloat) -> (offset: CGFloat, stretch: CGFloat) {
+        (-max(0, y), 1 + max(0, -y) / Metric.wash)
     }
 
     /// "Sam" of "Sam Rivera"; "" with no name.

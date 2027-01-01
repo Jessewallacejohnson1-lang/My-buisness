@@ -127,6 +127,8 @@ struct GroupCalendarView: View {
     let setMeets: () -> Void
     let open: (FeedCardItem) -> Void
     let takeOff: (FeedCardItem) -> Void
+    /// The day it opens on, a day of the Group page's week; nil opens on the next with a plan.
+    var start: Date? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown: Date?
@@ -142,11 +144,11 @@ struct GroupCalendarView: View {
             let today = EventCalendar.calendar.startOfDay(for: context.date)
             let months = GroupCalendar.months(plans, today: today)
             let first = GroupCalendar.first(plans, today: today)
-            let month = shown.flatMap { months.contains($0) ? $0 : nil }
+            let month = (shown ?? start.map { EventCalendar.month(of: $0) }).flatMap { months.contains($0) ? $0 : nil }
                 ?? first.map { EventCalendar.month(of: $0) } ?? months[0]
             let byDay = YouCalendar.byDay(plans)
             // The picked day while its month shows, else the month's next day with a plan.
-            let day = picked.flatMap { EventCalendar.month(of: $0) == month ? $0 : nil }
+            let day = (picked ?? start).flatMap { EventCalendar.month(of: $0) == month ? $0 : nil }
                 ?? PlaceEvents.landing(month, events: plans, today: today)
             VStack(alignment: .leading, spacing: 0) {
                 head(month, months: months, today: today)

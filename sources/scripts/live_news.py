@@ -39,7 +39,7 @@ def live(db, now):
     """Every News the feed can show now, oldest first."""
     since = quote((now - timedelta(days=write_judged.NEWS_MOST + 1)).isoformat())
     # ponytail: 1,000 rows at most, about 130 in Dec 2026; past a few hundred, lay them out in overlapping batches.
-    rows = db.rest("GET", f"board_items?select={NEWS}&status=eq.published&published_at=gte.{since}&order=published_at&limit=1000") or []
+    rows = db.rest("GET", f"board_items?select={NEWS}&status=in.(published,community)&published_at=gte.{since}&order=published_at&limit=1000") or []
     return [n for n in rows if write_judged.local(n["published_at"]) <= now < write_judged.news_times(n)[1]]
 
 

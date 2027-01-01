@@ -143,6 +143,7 @@ final class PollTests: XCTestCase {
         model.closePoll()
         XCTAssertNil(model.draft.poll, "a plain post")
         XCTAssertFalse(model.draft.friendsOnly, "always Public")
+        XCTAssertTrue(model.edited, "leaving New post asks first: the poll is still there to lose")
         model.openPoll()
         XCTAssertEqual(model.draft.poll?.choices, ["Pizza", "Burger"])
         XCTAssertTrue(model.draft.friendsOnly)

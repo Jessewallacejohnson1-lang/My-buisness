@@ -196,8 +196,8 @@ struct PostingCard: View {
             PhotoOr(posting.image.url) {
                 // Ink, matching the event card's undownloaded state — a pale box
                 // would read as a broken image rather than as the card's own
-                // fallback treatment.
-                Rectangle().fill(Hue.ink)
+                // fallback treatment. Its light ink in dark mode too, or the white words sit on cream.
+                Rectangle().fill(Hue.ink.onLightCanvas)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipped()

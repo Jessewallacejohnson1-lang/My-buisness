@@ -29,36 +29,49 @@ final class OnboardingTypedTests: XCTestCase {
         XCTAssertEqual(timed.ticks[6] - timed.ticks[5], 0.068, accuracy: 0.0001, "no tick on the space after What’s")
     }
 
-    func testTheWelcomeBreathesAfterHeyAndPausesBetweenParagraphs() {
+    func testTheWelcomeTellsHowBlockPartyBeganInTwoParagraphs() {
         let timed = TypedScript.timed(TypedScript.welcome, lead: TypedScript.lead)
-        let hey = timed.paragraphs[0].lines[0], welcome = timed.paragraphs[0].lines[1]
-        XCTAssertEqual(hey.start, 0.5, "0.5 s before the first letter")
-        XCTAssertEqual(welcome.start, 0.5 + 4 * 0.034 + 0.25, accuracy: 0.0001, "a 0.25 s breath after Hey!")
-        XCTAssertEqual(welcome.logoStart, welcome.start + 11 * 0.034, accuracy: 0.0001, "the name after Welcome to and a space")
-        let logoEnd = welcome.logoStart + 11 * 0.034
-        XCTAssertEqual(timed.paragraphs[0].sourceAt, logoEnd + 0.2, accuracy: 0.0001)
-        let need = timed.paragraphs[1].lines[0]
-        XCTAssertEqual(need.words, "Connecting socially is a human need.")
-        XCTAssertEqual(need.start, logoEnd + 1.35, accuracy: 0.0001, "1.35 s between paragraphs")
-        XCTAssertEqual(timed.paragraphs.count, 2, "the study has a page of its own")
-        XCTAssertEqual(timed.end, need.start + Double(need.words.count) * 0.034, accuracy: 0.0001)
+        let idea = timed.paragraphs[0].lines[0], built = timed.paragraphs[1].lines[0]
+        XCTAssertEqual(idea.words, "A 17-year-old from St.\u{00A0}Joseph, MN had an idea to make a positive impact on his community.",
+                       "Jesse's words, St. and Joseph held on one line")
+        XCTAssertEqual(built.words, "And decided to bring it to fruition.")
+        XCTAssertEqual(idea.start, 0.5, "0.5 s before the first letter")
+        XCTAssertEqual(built.start, 0.5 + Double(idea.words.count) * 0.034 + 1.35, accuracy: 0.0001, "1.35 s between paragraphs")
+        XCTAssertEqual(timed.paragraphs.count, 2, "the name and the study have pages of their own")
+        XCTAssertEqual(timed.end, built.start + Double(built.words.count) * 0.034, accuracy: 0.0001)
         let letters = TypedScript.welcome.flatMap(\.lines).reduce(0) { $0 + $1.words.filter { !$0.isWhitespace }.count }
-        XCTAssertEqual(timed.ticks.count, letters + 11, "each letter, and the name's 11")
+        XCTAssertEqual(timed.ticks.count, letters, "one tick for each letter, none for a space or the space that never breaks")
         XCTAssertEqual(timed.ticks, timed.ticks.sorted(), "in the order they fire")
+        XCTAssertFalse(TypedScript.welcome.flatMap(\.lines).contains { $0.logo }, "the name waits for its own page")
     }
 
-    func testTheStudyTypesAfterTheGreetingHasGoneAndIsTheLastWord() {
-        let greeting = TypedScript.timed(TypedScript.welcome, lead: TypedScript.lead, answerAfter: 0)
-        XCTAssertEqual(greeting.answer, greeting.end, "the hold counts from the greeting's last letter")
-        XCTAssertEqual(TypedScript.hold, 1.4)
+    func testTheNameShowsAloneAfterASecondOfBlackAtTheSplashScreensSize() {
+        let story = TypedScript.timed(TypedScript.welcome, lead: TypedScript.lead, answerAfter: 0)
+        XCTAssertEqual(story.answer, story.end, "the hold counts from the story's last letter")
+        XCTAssertEqual(TypedScript.hold, 1.4, "the story, and then the name, hold 1.4 s")
+        XCTAssertEqual(TypedScript.leave, 0.25, "each fades over 0.25 s")
+        XCTAssertEqual(TypedScript.blank, 1.0, "Jesse's second of black before the name")
+        XCTAssertEqual(TypedMetric.name, 36, "the Splash screen's BlockParty., 36 pt tall")
+        XCTAssertEqual(TypedMetric.name * BlockPartyWordmark.aspect, 179, accuracy: 0.5, "which is 179 pt wide")
+        XCTAssertEqual(TypedMetric.riseTime, 0.4, "it fades in over 0.4 s")
+    }
+
+    func testTheStudyTypesAfterTheNameHasGoneAndIsTheLastWord() {
         let timed = TypedScript.timed(TypedScript.study, lead: TypedScript.pageLead)
         let fact = timed.paragraphs[0]
-        XCTAssertEqual(fact.lines[0].start, 0.7, "0.7 s after the greeting starts to fade")
+        XCTAssertEqual(fact.lines[0].start, 0.7, "0.7 s after the name starts to fade")
         XCTAssertEqual(fact.source, "University College London, 2019 · adults 50+")
         XCTAssertEqual(fact.sourceAt, fact.lines[0].start + Double(fact.lines[0].words.count) * 0.034 + 0.2, accuracy: 0.0001)
         XCTAssertEqual(timed.paragraphs.count, 1, "the fact is the last paragraph: no \"Let’s find yours.\"")
         XCTAssertEqual(timed.answer, timed.end + 0.3, accuracy: 0.0001, "then Next")
-        XCTAssertTrue(TypedScript.welcomeSpoken.contains("Connecting socially is a human need. Going to a community event"))
+    }
+
+    func testWithEveryWordAtOnceTheWelcomeIsOnePageStoryNameStudy() {
+        let whole = TypedScript.welcome + TypedScript.name + TypedScript.study
+        XCTAssertEqual(whole.count, 4)
+        XCTAssertEqual(whole[2].lines, [TypedScript.Line(words: "", logo: true)], "the name on a line of its own")
+        XCTAssertEqual(whole[3].source, "University College London, 2019 · adults 50+")
+        XCTAssertEqual(TypedScript.welcomeSpoken, "A 17-year-old from St. Joseph, Minnesota had an idea to make a positive impact on his community. And decided to bring it to fruition. Block Party. Going to a community event once a month is linked to less loneliness and a 48% lower risk of depression. University College London, 2019. Adults over 50.")
     }
 
     func testALetterFadesInOver100Ms() {

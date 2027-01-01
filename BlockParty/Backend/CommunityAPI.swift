@@ -253,15 +253,6 @@ struct CommunityAPI {
         }
     }
 
-    func joinClub(_ clubId: String) async throws {
-        let uid = try db.userID
-        // ignore-duplicates: membership is presence-only and club_members has no
-        // UPDATE policy, so merge-duplicates (ON CONFLICT DO UPDATE) fails RLS on rejoin.
-        try await db.rest("club_members", method: "POST", [("on_conflict", "club_id,user_id")],
-                          body: ["club_id": clubId, "user_id": uid],
-                          prefer: "resolution=ignore-duplicates,return=minimal")
-    }
-
     /// A new Group (`start_group`, BP app start-a-group 02): pending, with you in it, until its checks say yes.
     /// `id` is made here so its photo, sent first by `uploadGroupPhoto`, can carry it. Its About and second Kind since
     /// start-a-group 11.
@@ -407,11 +398,6 @@ struct CommunityAPI {
                                                "p_on": on])
     }
 
-    func leaveClub(_ clubId: String) async throws {
-        let uid = try db.userID
-        try await db.rest("club_members", method: "DELETE", [("club_id", "eq.\(clubId)"), ("user_id", "eq.\(uid)")])
-    }
-
     // MARK: - Events (the map)
 
     /// Where each of these Events really is (`club_events.lat,lng`, set by the morning job
@@ -492,14 +478,14 @@ struct CommunityAPI {
 
     /// Each News's post's own words, by id (BP app town-feed 65): `board_items.post_words`, which the public key reads
     /// on a published News, and its place's `places.id`, so the page's logo opens the place's page. A News with no
-    /// words of its own isn't in the answer.
+    /// words of its own isn't in the answer. A website story comes with Block Party's summary of it (news 07).
     func getNewsWords(_ ids: [String]) async throws -> [String: NewsCaption] {
-        struct Row: Decodable { let id: String; let postWords: String?; let placeEntryId: String? }
+        struct Row: Decodable { let id: String; let postWords: String?; let summary: String?; let placeEntryId: String? }
         struct Place: Decodable { let id: String; let entryId: String }
         let ids = ids.filter { UUID(uuidString: $0) != nil }
         guard !ids.isEmpty else { return [:] }
         let rows: [Row] = try Supabase.decode(await db.rest("board_items", [
-            ("select", "id,post_words,place_entry_id"), ("id", "in.(\(ids.joined(separator: ",")))"),
+            ("select", "id,post_words,summary,place_entry_id"), ("id", "in.(\(ids.joined(separator: ",")))"),
         ], anon: true))
         let entries = Set(rows.compactMap(\.placeEntryId)).sorted()
         let places: [Place] = entries.isEmpty ? [] : try Supabase.decode(await db.rest("places", [
@@ -508,8 +494,8 @@ struct CommunityAPI {
         // A News with no words of its own comes with "" and its place's id, so its card's logo still opens the place.
         return Dictionary(rows.compactMap { row in
             let place = places.first { $0.entryId == row.placeEntryId }?.id
-            guard row.postWords != nil || place != nil else { return nil }
-            return (row.id, NewsCaption(text: row.postWords ?? "", placeID: place))
+            guard row.postWords != nil || row.summary != nil || place != nil else { return nil }
+            return (row.id, NewsCaption(text: row.postWords ?? "", placeID: place, summary: row.summary))
         }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -652,13 +638,39 @@ struct CommunityAPI {
         }
     }
 
-    func rsvpEvent(_ eventId: String) async throws {
+    /// A row that only says you are there: Going, an Event's heart, a story's heart (inside-cards 22), a Group's member.
+    enum Presence {
+        case going, heart, newsHeart, member
+
+        var table: String {
+            switch self {
+            case .going: "event_rsvps"
+            case .heart: "event_likes"
+            case .newsHeart: "news_likes"
+            case .member: "club_members"
+            }
+        }
+
+        var key: String {
+            switch self {
+            case .going, .heart: "event_id"
+            case .newsHeart: "item_id"
+            case .member: "club_id"
+            }
+        }
+    }
+
+    /// Sets your presence row on `id`, or deletes only yours. Signed out it throws 401 and sends nothing.
+    func setPresence(_ presence: Presence, _ id: String, _ on: Bool) async throws {
         let uid = try db.userID
-        // ignore-duplicates: an RSVP is presence-only and event_rsvps has no UPDATE
-        // policy, so merge-duplicates (ON CONFLICT DO UPDATE) fails RLS on re-RSVP —
-        // which the feed's join button hits whenever its optimistic state drifts.
-        try await db.rest("event_rsvps", method: "POST", [("on_conflict", "event_id,user_id")],
-                          body: ["event_id": eventId, "user_id": uid],
+        guard on else {
+            try await db.rest(presence.table, method: "DELETE", [(presence.key, "eq.\(id)"), ("user_id", "eq.\(uid)")])
+            return
+        }
+        // ignore-duplicates: these tables have no UPDATE policy, so merge-duplicates (ON CONFLICT DO UPDATE) fails RLS
+        // on a second tap, which the feed's buttons hit whenever their optimistic state drifts.
+        try await db.rest(presence.table, method: "POST", [("on_conflict", "\(presence.key),user_id")],
+                          body: [presence.key: id, "user_id": uid],
                           prefer: "resolution=ignore-duplicates,return=minimal")
     }
 
@@ -761,12 +773,8 @@ struct CommunityAPI {
         try Supabase.decode(await db.rest("feed_mutes", [("select", "host,name"), ("order", "at.desc")]))
     }
 
-    func unRsvpEvent(_ eventId: String) async throws {
-        let uid = try db.userID
-        try await db.rest("event_rsvps", method: "DELETE", [("event_id", "eq.\(eventId)"), ("user_id", "eq.\(uid)")])
-    }
-
     /// New event's rows, every date of a repeating one (backlog 100) in one insert, so a series saves whole or not at all.
+    /// Rows that all carry the phone's own ids, told they're already there, are a retry that landed: sent.
     func addEvents(_ inputs: [NewEventInput], clubId: String? = nil, status: ClubStatus = .pending,
                    asPlace: PostingAs? = nil) async throws {
         let uid = try db.userID
@@ -788,7 +796,9 @@ struct CommunityAPI {
             if let asPlace { b[asPlace.column] = asPlace.id }
             return b
         }
-        try await db.rest("club_events", method: "POST", body: rows, prefer: "return=minimal")
+        do {
+            try await db.rest("club_events", method: "POST", body: rows, prefer: "return=minimal")
+        } catch let error as SupabaseError where error.alreadyThere && inputs.allSatisfy({ $0.id != nil }) {}
     }
 
     /// A repeating Event whose first date the check turned down (backlog 100): its other dates, still waiting, go, and
@@ -836,23 +846,27 @@ struct CommunityAPI {
 
     /// A new Event's photo, in your own folder of `event-images` (BP app town-plus): where it can
     /// be read. A post's photo `n` after the first is `<id>-<n>.jpg` (town-feed 46), the name claim_submit accepts.
+    /// One already there is a retry that landed: its address all the same.
     func uploadEventPhoto(_ jpeg: Data, id: String, n: Int = 1) async throws -> URL {
-        let uid = try db.userID.lowercased()
-        return try await db.upload(bucket: "event-images", path: "\(uid)/\(Self.photoName(id: id, n: n))", jpeg, type: "image/jpeg")
+        let path = "\(try db.userID.lowercased())/\(Self.photoName(id: id, n: n))"
+        try await Self.once { _ = try await self.db.upload(bucket: "event-images", path: path, jpeg, type: "image/jpeg") }
+        return Supabase.publicURL(bucket: "event-images", path: path)
     }
 
     /// The first date's photo copied, in Storage, to another date of a repeating Event (backlog 100), so each date
     /// keeps its own: a date turned down or taken down takes only its own photo with it.
+    /// A copy already there is a retry that landed: its address all the same.
     func copyEventPhoto(from first: String, to id: String) async throws -> URL {
         let uid = try db.userID.lowercased()
-        return try await db.copy(bucket: "event-images", from: "\(uid)/\(Self.photoName(id: first, n: 1))",
-                                 to: "\(uid)/\(Self.photoName(id: id, n: 1))")
+        let path = "\(uid)/\(Self.photoName(id: id, n: 1))"
+        try await Self.once { _ = try await self.db.copy(bucket: "event-images", from: "\(uid)/\(Self.photoName(id: first, n: 1))", to: path) }
+        return Supabase.publicURL(bucket: "event-images", path: path)
     }
 
-    /// Where that photo is, once sent: for a retry told it's already there.
-    func eventPhotoURL(id: String, n: Int = 1) -> URL? {
-        guard let uid = try? db.userID.lowercased() else { return nil }
-        return SupabaseConfig.url.appendingPathComponent("storage/v1/object/public/event-images/\(uid)/\(Self.photoName(id: id, n: n))")
+    /// A send that may already have landed: an answer lost on the way back leaves the row or the file saved, and the
+    /// retry is told it already exists (`alreadyThere`, every 409 included). That counts as sent.
+    private static func once(_ send: () async throws -> Void) async throws {
+        do { try await send() } catch let error as SupabaseError where error.alreadyThere {}
     }
 
     /// Photo `n` of post `id`: the first `<id>.jpg`, as one photo always was; the rest `<id>-2.jpg` to `-10.jpg`.
@@ -872,13 +886,15 @@ struct CommunityAPI {
             "event_date": NSNull(), "start_time": NSNull(),
         ]
         if let asPlace = post.asPlace { b[asPlace.column] = asPlace.id }
-        try await db.rest("club_events", method: "POST", body: b, prefer: "return=minimal")
+        try await Self.once { _ = try await self.db.rest("club_events", method: "POST", body: b, prefer: "return=minimal") }
     }
 
     /// A post's poll (BP app backlog 95): its choices and length, put in while the post waits for its check (the
-    /// database's rule).
+    /// database's rule). One already there, a retry that landed, is sent.
     func addPoll(post id: String, choices: [String], days: Int) async throws {
-        try await db.rest("polls", method: "POST", body: ["post_id": id, "choices": choices, "days": days], prefer: "return=minimal")
+        try await Self.once {
+            _ = try await self.db.rest("polls", method: "POST", body: ["post_id": id, "choices": choices, "days": days], prefer: "return=minimal")
+        }
     }
 
     /// Your vote, then the poll as it is now; a poll that has just ended answers with its final results.

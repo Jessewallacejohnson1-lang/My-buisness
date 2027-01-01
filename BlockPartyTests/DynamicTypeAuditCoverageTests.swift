@@ -72,6 +72,7 @@ final class DynamicTypeAuditCoverageTests: XCTestCase {
         "ProfileView.swift:$editing": .notYetAudited(reason: "Edit profile. A form at AX5 is exactly where truncation hurts — high priority."),
         "SettingsPage.swift:$editingFromSettings": .notYetAudited(reason: "Edit profile from Settings' top card (BP app backlog 92): the same screen as ProfileView.swift:$editing, not yet audited either."),
         "SettingsPage.swift:$showAbout": .notYetAudited(reason: "About. Long copy."),
+        "OnboardingFlow.swift:$allContacts": .notYetAudited(reason: "All contacts, from See all contacts under Contacts' bubbles (BP app onboarding 52): the list the step drew before, in Apple's full sheet that scrolls; a row's name wraps. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "OnboardingSchools.swift:$opened": .notYetAudited(reason: "A school's pop-up on onboarding's Schools step (onboarding 61): the school page's crest, name, search and one-line activity rows, which truncate at the largest sizes. Text-size checks wait for Jesse (MEMORY.md, 2026-09-24)."),
         "ProfilePage.swift:$showingPhoto": .notYetAudited(reason: "A profile's photo, whole, with only a close button: no text to grow."),
         "BusinessPage.swift:$showingPhotos": .notYetAudited(reason: "A business's cover photos, whole (`CoverPhotoViewer`), with only a close button: no text to grow."),

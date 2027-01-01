@@ -1342,6 +1342,18 @@ final class OnboardingStoreTests: XCTestCase {
         XCTAssertFalse(allowed.finished)
     }
 
+    /// Contacts allowed, but the phone holds nobody to show: the step is skipped, on and back (BP app onboarding 52).
+    func testNoContactToShowSkipsContacts() {
+        let store = onContacts()
+        store.back()
+        store.answeredContacts(allowed: true, toShow: false)
+        XCTAssertEqual(store.step, .alerts, "past Contacts, to the ask")
+        store.back()
+        XCTAssertEqual(store.step, .friends, "and back past it")
+        store.answeredContacts(allowed: true, toShow: true)
+        XCTAssertEqual(store.step, .contacts, "a contact added since shows the step")
+    }
+
     // MARK: The alerts ask (BP app notifications 05)
 
     /// Every way to Done passes the ask while this phone hasn't answered Apple: Not now on Find your friends included,

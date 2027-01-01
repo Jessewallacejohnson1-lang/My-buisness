@@ -102,16 +102,21 @@ flashes). An outlet reports on the whole area, so each story comes in by what it
 never the outlet's.
 
 1. **Never in.** Drop it wherever it happened: crime and arrests, court cases, obituaries and death notices, state or
-   national politics and elections, crashes, opinion columns and letters, paid or sponsored posts, contests, national or
-   wire stories, classifieds, legal and public notices, the outlet's own promotions. One exception: a danger people must
-   act on today or tomorrow (a winter storm warning, a boil-water notice, a main road shut suddenly) is kept, and called
-   by its place like any story.
+   national politics and elections, crashes (a storm's crash count too, statewide or not: BP app area-news 17), opinion
+   columns and letters, paid or sponsored posts, contests, national or wire stories, classifieds, legal and public
+   notices, the outlet's own promotions. One exception: a danger people must act on today or tomorrow (a winter storm
+   warning, a boil-water notice, a main road shut suddenly) is kept, and called by its place like any story. An update
+   that adds Stearns County to a storm warning is kept too, called by the whole area the storm covers ("Central
+   Minnesota"), never by the one county.
 2. **About St. Joseph.** St. Joseph, or a St. Joseph place, school or person, is the story's subject: `town`
    "St. Joseph", `area` "town". A story about CSB or SJU, their teams and students included: `area` "campus". Keep
    every such story that is no never-in kind, however small or soft: a neighbour's profile, a feature, a review of a
    St. Joseph place, a city notice, a story weeks old in the feed. Its level decides how far it goes, not you. A passing
    mention is not the subject ("12 students honoured, one from St. Joseph"; a St. Cloud story quoting a St. Joseph
-   man): call that story by where it happens.
+   man): call that story by where it happens. A list of towns that gives St. Joseph its own dates, times or rules (tree
+   pickup, a spring clean-up, trick-or-treat hours) is St. Joseph's story: title and blurb give St. Joseph's part alone,
+   never the other towns'. KNSI's "Christmas tree pickup dates" sat hidden as "St. Cloud area" the week St. Joseph's
+   crews came (2026-12-24, BP app area-news 17).
 3. **Area.** Every other story: `area` "area", and `town` the one town it happens in, as a neighbour says it
    ("Sartell", "St. Cloud", "Cold Spring"). A story about a whole area takes the area's name: "Stearns County",
    "Benton County", "St. Cloud area", "Central Minnesota", or "Minnesota" for a statewide story that reaches St. Joseph
@@ -126,6 +131,14 @@ never the outlet's.
    for any other story.
 5. `source_url` is the story's own link, `trust` secondhand, and the `category` as for any News (`school` for a
    school's or a team's story). The title and blurb are your own words, never the headline copied or the story's text.
+6. **Local politics is in, marked.** Who runs, who wins, or a question on the ballot, for a city, a township, a county or
+   a school board: keep it, called by its place like any story, with `"politics": true` and the `category`
+   "announcement" (Jesse, 2026-12-31: "like someone's running for mayor or something", BP app friends 34). The writer
+   shows it on the Community tab alone. Title and blurb give the fact, never praise or blame, for one side no more than
+   for another ("Two run for Sartell mayor"); a story about one person in a race says how many run, when it says so.
+   Still never in: a race for the state or the nation (governor, the Legislature, Congress, president), an endorsement, a
+   campaign's own ad or event, an opinion or a letter. What a council or a board decides or plans (a levy, a road, a
+   hire) is no politics here: call it as any story, with no mark.
 
 ## Event size
 

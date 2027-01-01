@@ -117,6 +117,51 @@ test('Going or Hearted keeps a closed, college or middle school Event in the fee
   for (const reader of ['feed', 'calendar']) assert.ok((await readers[reader](COLLEGE)).includes('Paint night'), reader);
 });
 
+// A school's info night, visit day or registration night (town-feed 109; Jesse, 2026-12-31, who got District 742's
+// Middle Level Parent Info Night with no tie to its schools).
+test('a school visit is for families, its level, and its school\'s followers, not the whole town', async () => {
+  await reset();
+  const [PARENT, HIGH, FOLLOWER] = [5, 6, 7].map(id);
+  await people(db, PARENT, HIGH, FOLLOWER);
+  for (const [who, interests] of [[PARENT, ['families_kids']], [HIGH, ['high_school']], [FOLLOWER, []]]) {
+    await db.query('insert into public.town_profiles (user_id, interests) values ($1, $2)', [who, interests]);
+  }
+  await db.query(`insert into public.teams (id, name, short_name, school_name, local)
+                  values ('north-junior-high', 'North Junior High', 'North Jr. High', 'North Junior High School', true)
+                  on conflict (id) do nothing`);
+  await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
+                  select $1, 'team', uuid from public.teams where id = 'north-junior-high'`, [FOLLOWER]);
+  const night = await add('Middle Level Parent Info Night', { interests: ['talks', 'middle_school'] });
+  // Held at North, put on by the District: the school is its place's name, as the live one's.
+  await db.query(`update public.club_events set school_visit = true, source_name = 'District 742',
+                                                 location = 'North Junior High School, St. Cloud' where id = $1`, [night]);
+  // Its own twin with no mark stays everyone's: the rule reads the mark, never the words.
+  const open = await add('Open House Week', { interests: ['families_kids'] });
+  await db.query(`update public.club_events set source_name = 'North Junior High School' where id = $1`, [open]);
+  const sees = async (who) => {
+    const got = { feed: await readers.feed(who), calendar: await readers.calendar(who) };
+    for (const [reader, titles] of Object.entries(got)) assert.ok(titles.includes('Open House Week'), `${reader}: the open house is everyone's`);
+    assert.equal(got.feed.includes('Middle Level Parent Info Night'), got.calendar.includes('Middle Level Parent Info Night'),
+                 'the feed and the calendar agree');
+    return got.feed.includes('Middle Level Parent Info Night');
+  };
+  assert.deepEqual([await sees(ADULT), await sees(COLLEGE), await sees(HIGH)], [false, false, false],
+                   'no kids, no school followed; High school is not its level');
+  assert.deepEqual([await sees(PARENT), await sees(MIDDLE), await sees(FOLLOWER)], [true, true, true],
+                   'Families & kids, its level, and its school followed');
+  // Talks picked is no way in: the live one carried it.
+  await db.query(`update public.town_profiles set interests = '{talks}' where user_id = $1`, [ADULT]);
+  assert.equal(await sees(ADULT), false, 'Talks does not bring it in');
+  // Hearted, it stays.
+  await db.query('insert into public.event_likes (event_id, user_id) values ($1, $2)', [night, ADULT]);
+  assert.equal(await sees(ADULT), true, 'a Heart keeps it');
+  // Signed out: nobody's.
+  await db.exec('reset role; reset request.jwt.claims; set role anon');
+  const { rows } = await db.query(`select card->>'title' as title from public.get_town_feed(now())`);
+  await db.exec('reset role');
+  assert.deepEqual(rows.map((r) => r.title), ['Open House Week'], 'signed out, only the open house');
+});
+
 test('a muted host and every date of a series said Not interested to leave the feed and the calendar, only for the one who asked, and stay on the host\'s own page', async () => {
   await reset();
   await add('Bake sale');
