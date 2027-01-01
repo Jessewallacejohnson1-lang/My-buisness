@@ -2,7 +2,8 @@
 //  NewsPostPillUITests.swift
 //  Block Party — a business's News post card (BP app post-card 05): the place's logo and name on its photo open the
 //  place's page, and a tap on the photo beside them still opens the photos. The day and where it was posted, under its
-//  words, opens the post (post-card 11), and a web address in the words opens (post-card 13).
+//  words, opens the post (post-card 11), and a web address in the words opens (post-card 13). With no photo, the grey
+//  line under its name opens the post and the name the place's page (post-card 12).
 //
 
 import XCTest
@@ -15,8 +16,9 @@ final class NewsPostPillUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         // WELL & Company's sample post first in the Town feed, scrolled into view; its saved read brings its place's id.
-        app.launchArguments = ["-open-tab", "town", "-town-samples", "-town-news-flyer", "-ui-tests",
-                               "-feed-scrolled", "-feed-scrolled-y", "1150"]
+        app.launchArguments = ["-open-tab", "town", "-town-samples", "-town-news-flyer", "-ui-tests"]
+            // With no pictures it draws as a News with no photo (post-card 12), near the top.
+            + (name.contains("NoPhoto") ? ["-town-news-plain"] : ["-feed-scrolled", "-feed-scrolled-y", "1150"])
         app.launch()
     }
 
@@ -70,6 +72,56 @@ final class NewsPostPillUITests: XCTestCase {
         // Apple's in-app browser names its address "URL"; the sample post is WELL & Company's on Facebook.
         let address = app.descendants(matching: .any).matching(identifier: "URL").firstMatch
         XCTAssertTrue(address.waitForExistence(timeout: 10), "a tap on the posted line didn't open the post")
+        let asked = address.value as? String ?? ""
+        XCTAssertTrue(asked.contains("facebook.com"), "the browser was asked for \(asked), not the post's link")
+    }
+
+    /// A News with no photo (post-card 12): the grey line under the name, "News · 22h · Facebook", opens the post, from
+    /// 2 pt inside the top of its 44 pt, up over the name's last line. (Its frame is its touch area, the padding in.)
+    func testANoPhotoPostsLineOpensThePostFromItsTop() {
+        let line = noPhotoLine()
+        tap(line, CGPoint(x: line.frame.minX + 24, y: line.frame.minY + 2))
+        opensThePost()
+    }
+
+    /// ... and from 2 pt inside the bottom of its 44 pt, over the top of the words.
+    func testANoPhotoPostsLineOpensThePostFromItsBottom() {
+        let line = noPhotoLine()
+        tap(line, CGPoint(x: line.frame.minX + 24, y: line.frame.maxY - 2))
+        opensThePost()
+    }
+
+    /// ... while the place's name, 3 pt above the line's reach, opens the place's page.
+    func testANoPhotoPostsNameOpensThePlace() {
+        let line = noPhotoLine()
+        let name = app.buttons["WELL & Company"].firstMatch
+        XCTAssertTrue(name.exists, "the place's name is no button on the no-photo News")
+        tap(line, CGPoint(x: line.frame.minX + 24, y: line.frame.minY - 3))
+        XCTAssertTrue(app.buttons["Follow, WELL & Company St. Joseph"].waitForExistence(timeout: 5),
+                      "a tap on the name didn't open the place's page")
+    }
+
+    /// The no-photo News's grey line, in the screen's middle half.
+    private func noPhotoLine() -> XCUIElement {
+        let line = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Posted ")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 15), "the grey line is no button on the no-photo News")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "News from WELL")).firstMatch
+            .exists, "the sample News still has its photo")
+        bringToMiddle(line)
+        XCTAssertEqual(stillFrame(of: line).height, 44, accuracy: 1, "the grey line's touch area isn't 44 pt")
+        return line
+    }
+
+    /// A tap at a point on the screen, once the element there holds still.
+    private func tap(_ still: XCUIElement, _ point: CGPoint) {
+        _ = stillFrame(of: still)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+    }
+
+    /// Apple's in-app browser came up on the sample's post, WELL & Company's on Facebook.
+    private func opensThePost() {
+        let address = app.descendants(matching: .any).matching(identifier: "URL").firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 10), "the tap didn't open the post")
         let asked = address.value as? String ?? ""
         XCTAssertTrue(asked.contains("facebook.com"), "the browser was asked for \(asked), not the post's link")
     }

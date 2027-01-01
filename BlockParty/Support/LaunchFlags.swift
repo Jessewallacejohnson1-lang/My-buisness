@@ -610,6 +610,10 @@ nonisolated enum LaunchFlags {
         /// shows no headline, and its three pictures, read from the network, for the News page to swipe. It goes in
         /// place of `-town-news`'s posts.
         case townNewsFlyer = "-town-news-flyer"
+        /// `-town-news-plain` (with `-town-news-flyer`) takes WELL & Company's pictures off its post, so it draws as a News
+        /// with no photo (post-card 03) whose saved read still brings its place's id: its name opens the place's page and
+        /// its grey line the post (post-card 12).
+        case townNewsPlain = "-town-news-plain"
         /// `-town-now` (with `-town-samples`) starts the first sample card (`e1`, Music in Millstream Park, a photo
         /// card) and the photo-less City Council meeting (`e5`, a white card) an hour ago, so both say Now behind the
         /// green dot under their titles (inside-cards 26). Between midnight and 1 AM they start at 12:00 AM, so they
