@@ -238,8 +238,9 @@ def prepare(folder, db, today, days=1, site=from_site, social=None, scenes=from_
             dest = folder / f"{key}.jpg"
             try:
                 if c.get("cdn"):  # a post's picture on Meta's servers, fetched as the social watch fetches it
+                    import place_photos
                     import social as meta
-                    meta.fetch_picture(c["image"], dest)
+                    meta.fetch_picture(c["image"], dest, place_photos.LONG_SIDE)
                 else:
                     grab(c["image"], dest, owner_allows=urllib.parse.urlsplit(c["image"]).netloc in
                          {urllib.parse.urlsplit(s[0]).netloc for s in COLLEGES.values()})

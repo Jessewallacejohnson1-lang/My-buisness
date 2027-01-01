@@ -1064,10 +1064,10 @@ NEARBY = {
     "Royalton High School": ("Royalton", "Royalton High School"),
     "Saint John's University": ("Collegeville", None),
     "Sartell High School": ("Sartell", "Sartell High School"),
-    "Sauk Rapids Arena East": ("Sauk Rapids", None),
+    "Sauk Rapids Arena East": ("Sauk Rapids", "Sauk Rapids-Rice High School"),
     "Sauk Rapids-Rice High School": ("Sauk Rapids", "Sauk Rapids-Rice High School"),
     "Sauk Rapids-Rice Middle School": ("Sauk Rapids", "Sauk Rapids-Rice High School"),
-    "Scheels Athletic Complex": ("Sartell", None),
+    "Scheels Athletic Complex": ("Sartell", "Sartell High School"),
     "St Cloud State University": ("St. Cloud", None),
     "St John's University - Gagliardi Field and Skalicky Seasonal Dome": ("Collegeville", None),
     "St. Cloud Apollo High School": ("St. Cloud", "Apollo High School"),
@@ -2880,6 +2880,29 @@ def t_league_river_lakes_hosts():
          "ROCORI High School")], got
 
 
+def t_league_school_rinks_have_a_home_team():
+    """Sauk Rapids Arena East is Sauk Rapids-Rice's home rink and Scheels Sartell's, but NEARBY named no school for either: the
+    first school in the alphabet went first, its visitors as hosts, in 4 games of Jan 2027 (BP app watch-every-place 76)."""
+    listers = {"River Lakes": "Albany High School", "St. Cloud": "Apollo High School", "Sartell": "Sartell High School",
+               "Sauk Rapids-Rice": "Sauk Rapids-Rice High School", "Sartell/Sauk Rapids": "Sauk Rapids-Rice High School"}
+
+    def game(venue, visitors, home, activity=132, sport="Boys Hockey"):
+        both = [{"lister": listers[us], "page": listers[us], "activity": activity, "family": "Hockey", "sport": sport, "day": LEAGUE_DAY,
+                 "time": "7:00 PM", "team": us, "opponent": them, "named": False, "venue": venue, "n": 1}
+                for us, them in ((visitors, home), (home, visitors))]
+        i = games(both, LEAGUE_DAY)[0][0]
+        return i["title"], i["blurb"], i["source_name"], i["source_url"]
+    east, scheels = "Sauk Rapids Arena East", "Scheels Athletic Complex"
+    assert game(east, "River Lakes", "Sauk Rapids-Rice") == (
+        "Sauk Rapids Boys Hockey vs River Lakes", "Varsity boys hockey: Sauk Rapids-Rice hosts River Lakes.", *["Sauk Rapids-Rice High School"] * 2)
+    assert game(scheels, "St. Cloud", "Sartell") == (
+        "Sartell Boys Hockey vs St. Cloud", "Varsity boys hockey: Sartell hosts St. Cloud.", *["Sartell High School"] * 2)
+    # Two schools' one girls' team, on the other school's ice.
+    assert game(east, "River Lakes", "Sartell/Sauk Rapids", 133, "Girls Hockey")[::2] == ("Sartell Girls Hockey vs River Lakes", "Sauk Rapids-Rice High School")
+    # Two teams from elsewhere: a lent rink hosts nothing (83).
+    assert game(scheels, "River Lakes", "St. Cloud")[2] != "Sartell High School"
+
+
 def t_league_quad_is_a_meet():
     """Sauk Rapids-Rice's league page lists its wrestling quad as the opponent, "Sauk Rapids-Rice Wrestling Quad" (Dec 15):
     a meet, not a game against a team of that name (BP app data-audit 05, GM-07)."""
@@ -3819,7 +3842,7 @@ def t_town_teams():
 
 TESTS = [t_a_game_is_its_own_schools, t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_renamed_venue, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
-         t_league_river_lakes_hosts, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
+         t_league_river_lakes_hosts, t_league_school_rinks_have_a_home_team, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
          t_bound_two_varsity_games_one_day,
          t_league_collegeville_and_rocori_gyms, t_a_games_title_names_both_teams, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
          t_read_through_firecrawl, t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
