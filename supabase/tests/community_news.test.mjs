@@ -127,3 +127,61 @@ test('a judge takes a Community-only story out as any News', async () => {
   assert.equal(r, 'taken out');
   assert.equal(await has(id), false);
 });
+
+// A live warning (BP app friends 35): the weather function sends the alerts on now to save_warnings every 15 minutes.
+const FOG = { event: 'Dense Fog Advisory', title: 'Dense fog advisory', area: 'Stearns County',
+  words: 'Visibility one quarter mile or less in dense fog. If driving, slow down.', ends: '2027-01-10T19:00:00Z',
+  url: 'https://forecast.weather.gov/showsigwx.php?warnzone=MNZ049&warncounty=MNC145' };
+const warn = (alerts, at = NOW) =>
+  as('service', 'select public.save_warnings($1, $2, $3) as r', ['st-joseph-mn', JSON.stringify(alerts), at]).then((r) => r[0].r);
+const mins = (m) => new Date(Date.parse(NOW) + m * 60_000).toISOString();
+
+test('a warning sits on top of Community until it ends, changed in place while it stays on, in no other read', async () => {
+  await story('Older news', { days: 0.5 });
+  assert.deepEqual(await warn([FOG]), { new: 1, on: 0, ended: 0 });
+  const [first] = await community(SAM);
+  assert.equal(first.title, 'Dense fog advisory');
+  assert.equal(first.kind, 'news', 'an app from before it draws it as a News card');
+  assert.deepEqual(first.warning, { area: 'Stearns County', ends_at: '2027-01-10T19:00:00+00:00' });
+  assert.equal(first.source_url, FOG.url);
+  const id = first.id;
+
+  await as(SAM, 'insert into public.news_likes (user_id, item_id) values ($1, $2)', [SAM, id]);
+  await as(SAM, `insert into public.event_comments (id, news_id, user_id, body) values ('00000000-0000-0000-0002-0000000000f1', $1, $2, 'Slow going')`, [id, SAM]);
+  assert.deepEqual(await warn([{ ...FOG, ends: '2027-01-10T20:00:00Z', words: 'Now a half mile.' }], mins(15)), { new: 0, on: 1, ended: 0 });
+  const kept = (await community(SAM, mins(15)))[0];
+  assert.deepEqual([kept.id, kept.description, kept.hearted, kept.warning.ends_at], [id, 'Now a half mile.', true, '2027-01-10T20:00:00+00:00'],
+                   'the same row, its heart kept');
+
+  for (const who of [null, SAM]) {
+    const reads = {
+      feed: await as(who, 'select id from public.get_town_feed($1, true)', [NOW]),
+      later: await as(who, 'select id from public.get_town_feed($1, true, true)', [NOW]),
+      following: await as(who, 'select id from public.get_following_news($1)', [NOW]),
+      more: await as(who, 'select id from public.get_town_more(p_now => $1)', [NOW]),
+    };
+    for (const [read, rows] of Object.entries(reads)) assert.ok(!rows.some((r) => r.id === id), `${read} leaves it out`);
+  }
+  assert.equal((await as(SAM, 'select * from public.get_my_mentions()')).length, 0, 'the bell has nothing of it');
+  assert.equal((await as(SAM, 'select * from public.get_my_changes($1)', [NOW])).length, 0);
+
+  assert.equal(await has(id, SAM, '2027-01-10T20:01:00Z'), false, 'it leaves at its end with no read');
+  assert.deepEqual(await warn([], mins(30)), { new: 0, on: 0, ended: 1 });
+  assert.equal(await has(id, SAM, mins(31)), false, 'gone from the list: over now');
+  const again = await warn([FOG], mins(60));
+  assert.equal(again.new, 1, 'the same event on again later is a new card');
+  assert.notEqual((await community(null, mins(61)))[0].id, id);
+  await warn([], mins(90));
+});
+
+test('warnings come soonest to end first; one with no end stays while the reads see it; only the server may write them', async () => {
+  await warn([{ ...FOG, ends: '2027-01-11T02:00:00Z' }, { ...FOG, event: 'Wind Chill Warning', title: 'Wind chill warning', ends: '2027-01-10T22:00:00Z' },
+              { ...FOG, event: 'Shelter In Place Warning', title: 'Shelter in place warning', ends: null }]);
+  assert.deepEqual((await community()).slice(0, 3).map((s) => s.title), ['Shelter in place warning', 'Wind chill warning', 'Dense fog advisory']);
+  assert.equal((await community()).find((s) => s.title === 'Shelter in place warning').warning.ends_at, null, 'its card says no end');
+  assert.equal(await has((await community())[0].id, null, mins(29)), true);
+  assert.equal((await community(null, mins(31))).some((s) => s.title === 'Shelter in place warning'), false,
+               'no read for 30 minutes: it goes');
+  await assert.rejects(as(SAM, 'select public.save_warnings($1, $2)', ['st-joseph-mn', '[]']), /permission denied/);
+  await warn([], mins(5));
+});
