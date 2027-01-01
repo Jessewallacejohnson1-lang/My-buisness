@@ -198,7 +198,7 @@ struct SportPage: View {
     @State private var shown = SportFeed.Tab.all
     @State private var leaving = false
     @State private var swap: Task<Void, Never>?
-    private static let top = "top"
+    @State private var position = ScrollPosition(edge: .top)
 
     init(sport: SportShelf) {
         self.sport = sport
@@ -207,26 +207,26 @@ struct SportPage: View {
 
     var body: some View {
         let tabs = SportFeed.tabs(model.feed)
-        ScrollViewReader { proxy in
-            ZStack(alignment: .top) {
-                Hue.paper.ignoresSafeArea()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Color.clear.frame(height: 0).id(Self.top)
-                        TimelineView(.everyMinute) { context in
-                            feed(now: context.date)
-                        }
-                        .opacity(leaving ? 0 : 1)
+        ZStack(alignment: .top) {
+            Hue.paper.ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    TimelineView(.everyMinute) { context in
+                        feed(now: context.date)
                     }
-                    .padding(.top, PageMetric.bar + SportFeedMetric.tabs + SportFeedMetric.feedTop)
-                    .padding(.bottom, SearchMetric.tabBarClearance)
+                    // A new list for each tab, so the scroll holds on to none of the old one's rows.
+                    .id(shown)
+                    .opacity(leaving ? 0 : 1)
                 }
-                // Its own task: SwiftUI cancels a refresh's task as the page it refreshes changes under it (TeamPage).
-                .refreshable { await Task { await model.load() }.value }
-                VStack(spacing: 0) {
-                    PageBar(title: sport.name) { dismiss() }
-                    SportTabs(tabs: tabs, picked: tab) { pick($0, proxy: proxy) }
-                }
+                .padding(.top, PageMetric.bar + SportFeedMetric.tabs + SportFeedMetric.feedTop)
+                .padding(.bottom, SearchMetric.tabBarClearance)
+            }
+            .scrollPosition($position)
+            // Its own task: SwiftUI cancels a refresh's task as the page it refreshes changes under it (TeamPage).
+            .refreshable { await Task { await model.load() }.value }
+            VStack(spacing: 0) {
+                PageBar(title: sport.name) { dismiss() }
+                SportTabs(tabs: tabs, picked: tab) { pick($0) }
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -271,9 +271,9 @@ struct SportPage: View {
 
     /// A tap on another tab fades the old cards out, swaps them and fades the new in at the top; a tap on the picked one
     /// goes back to the top.
-    private func pick(_ picked: SportFeed.Tab, proxy: ScrollViewProxy) {
+    private func pick(_ picked: SportFeed.Tab) {
         guard picked != tab else {
-            withAnimation(reduceMotion ? nil : Motion.smooth) { proxy.scrollTo(Self.top, anchor: .top) }
+            withAnimation(reduceMotion ? nil : Motion.smooth) { position.scrollTo(edge: .top) }
             return
         }
         tab = picked
@@ -283,7 +283,7 @@ struct SportPage: View {
             try? await Task.sleep(for: .seconds(SportFeedMetric.swapOut))
             guard !Task.isCancelled else { return }
             shown = picked
-            proxy.scrollTo(Self.top, anchor: .top)
+            position.scrollTo(edge: .top)
             withAnimation(.easeOut(duration: SportFeedMetric.swapOut)) { leaving = false }
         }
     }
