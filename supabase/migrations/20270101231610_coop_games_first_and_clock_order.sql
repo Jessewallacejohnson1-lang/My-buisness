@@ -1,5 +1,5 @@
 -- A followed school's co-op games come first in a day's games, and a school's lists go by the clock (BP app
--- docs/plans/fast-reads, ticket 10; Jesse's yes 2026-12-30).
+-- docs/plans/fast-reads, ticket 10; Jesse's yes 2026-12-30 and 2027-01-01).
 --
 -- 1. Search's Sports page puts a followed team's games first (get_day_games), but counted only the activities its reader
 --    starred. A co-op is a team of its own, so a game of one never names the schools that share it: a school's follower
@@ -8,7 +8,7 @@
 --      private.my_activity_events   new. The kept Events of the activities the caller follows: each one starred, and
 --                                   those of a whole school followed that play under another team's name. Runs as its
 --                                   caller, through private.activity_events_of.
---      private.events_shown_to      from 20261230192233_calendar_reads_kept_pairs.sql. Asks it, where it had the same
+--      private.events_shown_to      from 20261231162825_school_visits.sql. Asks it, where it had the same
 --                                   lines itself; its answer does not change.
 --      public.get_day_games         from 20261230205110_activity_games_day_games_kept_pairs.sql. Asks it.
 --    The reads that need more than the Events' ids (the activity's name, or the team it plays as) keep their own.
@@ -117,13 +117,21 @@ begin
            or exists (select 1 from my_pages p where p.source = lower(e.source_name))
            or exists (select 1 from my_boards b where b.id = public.meeting_board(e))
            or x.mine)
-      -- Middle school: only for those who picked it, follow it (its school or activity, its place, page or Group, the
-      -- neighbour who posted it), or have a friend Going. Asked only of the few that are, in this order: cheap first.
-      and (not p_dated or not y.young or 'middle_school' = any(me.interests) or x.mine
+      -- Middle school's games: only for those who picked it, follow it (its school or activity, its place, page or Group,
+      -- the neighbour who posted it), or have a friend Going. A school visit (town-feed 109) the same, and for those who
+      -- picked Families & kids or the level it is for. Asked only of the few that are, in this order: cheap first.
+      and (not p_dated or not (y.young or e.school_visit) or x.mine
+           or (y.young and 'middle_school' = any(me.interests))
+           or (e.school_visit and ('families_kids' = any(me.interests)
+                                   or me.interests && array(select l from unnest(x.tags) l where l in ('middle_school', 'high_school'))))
            or exists (select 1 from private.friends_going(array[e.id]))
            or exists (select 1 from public.town_follows f join public.teams t on t.uuid = f.target_id
                       where f.follower_id = auth.uid() and f.target_type = 'team'
-                        and t.id = any((array_append(coalesce(e.team_ids, '{}'), e.activity_team) || coalesce(e.meet_teams, '{}'))))
+                        and (t.id = any((array_append(coalesce(e.team_ids, '{}'), e.activity_team) || coalesce(e.meet_teams, '{}')))
+                             -- A school visit names its school by its host or its place ("North Junior High School, St. Cloud").
+                             or (e.school_visit and exists (
+                                   select 1 from unnest(array[t.name, t.school_name] || t.aliases) n
+                                   where lower(n) in (lower(e.source_name), lower(btrim(split_part(e.location, ',', 1))))))))
            or e.id in (select k.id from my_kept k)
            or (e.submitted_by is distinct from auth.uid() and (
                  (e.club_id is null and exists (select 1 from private.my_followed_people() p where p.id = e.submitted_by))
