@@ -39,6 +39,27 @@ final class TownFirstVisitTests: XCTestCase {
         }
     }
 
+    /// "makesure it will work no matter the size and not bug out" (Jesse, round 4): the arrow runs from under the title to
+    /// the Event's chip, and the yellow lines stay on the phone and clear of the words.
+    func testTheArrowAndTheYellowLinesStayOnScreenOnEveryPhone() throws {
+        for phone in phones {
+            for height: CGFloat in [200, (phone.size.width - 32) * 470 / 370, 760] {
+                let layout = try XCTUnwrap(FirstVisitLayout(event: event(on: phone, height: height), screen: phone.size,
+                                                            safeTop: phone.safeTop))
+                let arrow = layout.arrow.boundingRect
+                XCTAssertGreaterThan(arrow.minY, layout.lit.minY - FirstVisitLayout.titleUp + 21, "under the title")
+                // Its tip: 29 pt down the Event, the chip's middle, and its head 5 pt under that.
+                XCTAssertLessThanOrEqual(arrow.maxY, layout.lit.minY + 29 * layout.scale + 5.01, "it ends at the chip")
+                XCTAssertGreaterThan(arrow.minX, layout.lit.minX, "\(phone.size) \(height)")
+                let sparks = layout.sparks.boundingRect
+                XCTAssertGreaterThanOrEqual(sparks.minX, 0, "\(phone.size) \(height)")
+                XCTAssertLessThanOrEqual(sparks.maxX, phone.size.width, "\(phone.size) \(height)")
+                XCTAssertGreaterThanOrEqual(sparks.minY, phone.safeTop, "\(phone.size) \(height)")
+                XCTAssertLessThan(sparks.maxY, layout.wordsTop, "\(phone.size) \(height)")
+            }
+        }
+    }
+
     func testAnEventThatFitsIsPushedInByEightPercent() throws {
         let phone = phones[1]
         let layout = try XCTUnwrap(FirstVisitLayout(event: event(on: phone, height: 470), screen: phone.size, safeTop: 62))

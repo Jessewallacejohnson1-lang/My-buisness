@@ -211,7 +211,8 @@ struct TownFirstVisitPage: View {
                     lineText.padding(.horizontal, TypedMetric.side - TypedMetric.pillSide)
                     ZStack {
                         if buttonUp {
-                            OnboardingNextBar(title: "Got it", glass: true, color: color, action: gotIt)
+                            OnboardingNextBar(title: "Got it", glass: true, color: color, id: "town-first-visit-got-it",
+                                              action: gotIt)
                                 .transition(reduceMotion ? .opacity : .offset(y: TypedMetric.rise).combined(with: .opacity))
                         }
                     }
