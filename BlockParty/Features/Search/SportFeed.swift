@@ -236,9 +236,10 @@ nonisolated enum SportFeedMetric {
     static let dayBottom: CGFloat = 4
     /// The feed's top under the tabs.
     static let feedTop: CGFloat = 6
-    /// The line of lower games: 28 and 6 under it on a small card, 40 under the photo card (school-search 17's mock).
+    /// The line of lower games: 28 and 6 under it on a small card, 40 under the photo card and 6 from it (school-search
+    /// 17's mock).
     static let levels: CGFloat = 28
-    static let levelsBottom: CGFloat = 6
+    static let levelsGap: CGFloat = 6
     static let levelsUnderPhoto: CGFloat = 40
     /// The tab swap: the old cards fade out over 0.14 s, the new fade in over the same.
     static let swapOut: Double = 0.14
@@ -305,6 +306,7 @@ struct SportFeedRows: View {
                     .padding(.top, TownFeedMetric.cardGap)
                 if !card.levels.isEmpty {
                     SportLevels(levels: card.levels, open: open(card), height: SportFeedMetric.levelsUnderPhoto)
+                        .padding(.top, SportFeedMetric.levelsGap)
                         .padding(.horizontal, SmallCardMetric.side)
                 }
             case .small(let card):
@@ -314,7 +316,7 @@ struct SportFeedRows: View {
                 }
                 if !card.levels.isEmpty {
                     SportLevels(levels: card.levels, open: open(card), height: SportFeedMetric.levels,
-                                bottom: SportFeedMetric.levelsBottom)
+                                bottom: SportFeedMetric.levelsGap)
                         // Under the card's words, past its picture.
                         .padding(.leading, SmallCardMetric.side + SmallGameMetric.picture + SmallCardMetric.gap)
                         .padding(.trailing, SmallCardMetric.side)
@@ -401,6 +403,8 @@ struct SportLevels: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) { Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider) }
+        // The rows show as the fold makes room for them, never through the next card; a pressed row's shade keeps its reach.
+        .clipShape(Rectangle().inset(by: -Press.rowReach.width))
     }
 
     private func line(folds: Bool) -> some View {
