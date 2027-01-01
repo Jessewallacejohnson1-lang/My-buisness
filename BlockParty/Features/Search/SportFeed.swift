@@ -270,6 +270,7 @@ struct SportFeedRows: View {
                 SportFeedHead(words: words)
             case .photo(let card):
                 FeedEventCard(item: newest(card.photo), onShare: { share(card) }, inset: TownFeedMetric.cardInset)
+                    .environment(\.gameUnderDay, underDay.contains(card.id))
                     .padding(.top, TownFeedMetric.cardGap)
             case .small(let card):
                 if let game = newest(card.item).game {
@@ -280,7 +281,7 @@ struct SportFeedRows: View {
                 if card.item.ownPicture {
                     SmallEventCard(item: card.item, now: now, onShare: { share(card) })
                 } else {
-                    SportEventRow(item: card.item, underDay: underDay.contains(card.id))
+                    SportEventRow(item: card.item, underDay: underDay.contains(card.id)) { share(card) }
                 }
             case .news(let news):
                 TownNewsCard(news: news, inset: TownFeedMetric.cardInset, nextdoor: true, opensPost: true)
@@ -340,12 +341,14 @@ struct SportFeedHead: View {
 
 /// An Event with no photo of its own (Jesse's pick A, 2026-12-30): the small game card's row with the Event page's date
 /// tile in the picture's place, the month in red over the day, then the title and its day, time and place on one line.
-/// It holds still under a finger as every Town card does; a tap opens the Event page.
+/// It holds still under a finger as every Town card does; a tap opens the Event page, a hold Apple's menu with Share.
 struct SportEventRow: View {
     let item: FeedCardItem
     /// Under a day's words: the line leaves the weekday out.
     var underDay = false
+    let onShare: () -> Void
     @Environment(Opener.self) private var opener: Opener?
+    @State private var menuPresented = false
 
     var body: some View {
         HStack(alignment: .top, spacing: SmallCardMetric.gap) {
@@ -363,10 +366,11 @@ struct SportEventRow: View {
                     .foregroundStyle(Hue.ink)
                     .lineLimit(1)
                     .frame(minHeight: SmallGameMetric.titleLine)
+                // Whole on the lines it takes, never cut (taste/town.md 2026-11-06).
                 Text(Self.line(item, underDay: underDay))
                     .font(.sansSemibold(15))
                     .foregroundStyle(Hue.inkSecondary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: SmallGameMetric.statusLine)
             }
             .frame(maxWidth: .infinity, minHeight: SmallGameMetric.picture, alignment: .leading)
@@ -384,6 +388,10 @@ struct SportEventRow: View {
         .accessibilityLabel("\(item.title), \(Self.line(item, underDay: underDay))")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { opener?.open(.event(item)) }
+        .modifier(TownCardHold(id: item.id, hostName: item.hostName, why: item.why, share: onShare,
+                               story: { SharePayload.event(item).story }, report: item.why == nil ? nil : $menuPresented,
+                               event: item))
+        .modifier(FeedCardMenuSheet(isPresented: $menuPresented, item: item, report: item.image.report(place: item.whereLine)))
     }
 
     /// "Tue · 7 PM · Kennedy Community School"; under a day's words "7 PM · Kennedy Community School".
