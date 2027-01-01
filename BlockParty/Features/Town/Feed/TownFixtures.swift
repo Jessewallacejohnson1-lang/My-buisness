@@ -645,10 +645,8 @@ enum TownFixtures {
         ]
         // `-whole-flyer` and `-town-photo <url>`: the first card wears that flyer or photo, for one no sample has (BP
         // app town-feed 57; inside-cards 26: the time under the title on Nov 6's pale gallery photo).
-        if id == "e1", let flyer = LaunchFlags.value(.wholeFlyer).flatMap(URL.init(string:)) {
-            let aspect = flyer.fragment.flatMap(Double.init) ?? 1
-            card["place_picture"] = ["url": flyer.absoluteString, "kind": "photo", "whole": true,
-                                     "w": Int(1000 * aspect), "h": 1000] as [String: Any]
+        if id == "e1", let flyer = wholeFlyerRow {
+            card["place_picture"] = flyer
         } else if id == "e1", let photo = LaunchFlags.value(.townPhoto) {
             card["image_url"] = photo
         } else if photo, let url = photoAddress(id) {
@@ -744,6 +742,13 @@ enum TownFixtures {
     static var wholeFlyer: FeedCardImageSource? {
         LaunchFlags.value(.wholeFlyer).flatMap { URL(string: $0) }
             .map { .placePhoto($0, credit: nil, aspect: $0.fragment.flatMap(Double.init)) }
+    }
+
+    /// That flyer as a card's `place_picture` sends one.
+    static var wholeFlyerRow: [String: Any]? {
+        guard let flyer = LaunchFlags.value(.wholeFlyer).flatMap(URL.init(string:)) else { return nil }
+        let aspect = flyer.fragment.flatMap(Double.init) ?? 1
+        return ["url": flyer.absoluteString, "kind": "photo", "whole": true, "w": Int(1000 * aspect), "h": 1000]
     }
 
     /// `-town-photo <url>`'s photo, as the Event's own.
