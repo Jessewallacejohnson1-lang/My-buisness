@@ -295,7 +295,7 @@ enum FollowSuggestions {
         }
     }
 
-    /// A whole's parts that have a circle, in the order they were read: what following it brings out.
+    /// A whole's parts that have a circle, in the order given (the grid's, so they stand as `grid` puts them): what following it brings out.
     static func parts(of target: FollowTarget, in all: [FollowSuggestion]) -> [FollowSuggestion] {
         all.filter { $0.partOf == target && !$0.takenOut }
     }
@@ -518,7 +518,8 @@ struct OnboardingFollowGrid: View {
         toggle(s.target)
         guard !following, let order else { return }
         let (next, moved) = FollowSuggestions.pull(order, after: s.target, follows: Set(follows + [s.target]),
-                                                   parts: FollowSuggestions.parts(of: s.target, in: suggestions ?? []))
+                                                   parts: FollowSuggestions.parts(of: s.target, in: FollowSuggestions.ordered(
+                                                       suggestions ?? [], picked: interests, under18: under18)))
         guard !moved.isEmpty, let at = next.firstIndex(where: { $0.target == s.target }) else { return }
         // Followed from a search: the grid behind it reorders unseen, and the results stay as they are.
         guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { self.order = next; return }
@@ -536,7 +537,8 @@ struct OnboardingFollowGrid: View {
         moves += 1
         let move = moves
         for (i, tile) in next.enumerated() where i >= order.count || order[i].target != tile.target { sliding[tile.target] = move }
-        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.spring) {
+        // Reduce Motion: nothing slides; what arrives fades in (`arrival`).
+        withAnimation(reduceMotion ? nil : Self.spring) {
             for target in moved { showing[target, default: 0] += 1 }
             self.order = next
         } completion: {
@@ -547,10 +549,10 @@ struct OnboardingFollowGrid: View {
 
     /// A pulled place grows out of the tile followed; anything else fades. Reduce Motion: only fades.
     private func arrival(_ target: FollowTarget) -> AnyTransition {
-        guard let a = arrivals[target], !reduceMotion else { return .opacity }
+        guard let a = arrivals[target] else { return .opacity }
+        guard !reduceMotion else { return .opacity.animation(.easeOut(duration: 0.15)) }
         return .asymmetric(
-            insertion: .modifier(active: Arrive(offset: a.offset, scale: 0.35, opacity: 0),
-                                 identity: Arrive(offset: .zero, scale: 1, opacity: 1))
+            insertion: .offset(a.offset).combined(with: .scale(scale: 0.35)).combined(with: .opacity)
                 .animation(Self.spring.delay(a.delay)),
             removal: .opacity)
     }
@@ -568,15 +570,6 @@ struct OnboardingFollowGrid: View {
     }
 }
 
-private struct Arrive: ViewModifier {
-    let offset: CGSize
-    let scale: CGFloat
-    let opacity: Double
-
-    func body(content: Content) -> some View {
-        content.scaleEffect(scale).offset(offset).opacity(opacity)
-    }
-}
 
 /// Follow 3's sizes, Spotify's, at the share of the width they have on its 393 pt phone (`references/follow-spotify/`):
 /// 112 pt circles 17 apart on a 402 pt phone, 168 from row to row. The Schools step's too (onboarding 61).
