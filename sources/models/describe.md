@@ -11,6 +11,7 @@ Each batch file gives the Events, one JSON object per line: `id`, `title`, `date
 says now, often empty), `price` (what it costs, as the app has it, often empty) and `page`: the text of
 that link, read this morning (empty when it couldn't be read). `host_page`, when there is one, is the text
 of a site the About names ("to get tickets, visit spirit929.com"), read this morning: the host's own page.
+`posts`, when there, are the host's own Facebook or Instagram words about it: as good as its page.
 
 ## Research
 

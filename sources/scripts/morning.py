@@ -1448,9 +1448,9 @@ def to_describe(db, today):
     named = ",".join('"' + t.replace("\\", "").replace('"', "") + '"' for t in sorted({e["title"] for e in events}))
     ours = db.rest("GET", "club_events?select=id,title,description,source_name,about_written_at,clubs(name)&status=eq.approved"
                           f"&about_written_at=not.is.null&title=in.({quote(named)})&order=about_written_at.desc&limit=1000") if events else []
-    said = {}
+    said, laid = {}, {e["id"] for e in events}
     for r in ours:
-        if r.get("about_written_at") and r.get("description"):
+        if r.get("about_written_at") and r.get("description") and r["id"] not in laid:
             said.setdefault((r["title"], host_of(r)), r["description"])
     return [{**e, **({"other_date": said[e["title"], e["host"]]} if (e["title"], e["host"]) in said else {})} for e in events]
 
@@ -1583,6 +1583,16 @@ def own_pages(events, get=None, stop=None):
     return sum(1 for e in events if e["page"] or e.get("host_page"))
 
 
+def host_posts(db, events):
+    """Gives each Event its host's own Facebook and Instagram words, saved by the social watch (event_mentions.host_words): robots keep
+    us off the post's page, so its helper had nothing to read (watch-every-place 93)."""
+    inside = ",".join(e["id"] for e in events)
+    for m in (db.rest("GET", f"event_mentions?select=event_id,host_words&host_words=not.is.null&event_id=in.({inside})") or []) if events else []:
+        for e in events:
+            if e["id"] == m.get("event_id") and m.get("host_words") and len(e.setdefault("posts", [])) < 3:
+                e["posts"].append(m["host_words"][:PAGE_MAX])
+
+
 def thin(run, get=None):
     d = run.folder / "describe"
     if d.exists():
@@ -1590,11 +1600,12 @@ def thin(run, get=None):
     d.mkdir(parents=True)
     events = to_describe(run.db, run.today)
     pages = own_pages(events, get, stop=run.stop)
+    host_posts(run.db, events)
     for i in range(0, len(events), DESCRIBE_BATCH):
         (d / f"batch-{i // DESCRIBE_BATCH + 1}.txt").write_text(
             "\n".join(json.dumps({k: v for k, v in e.items() if k != "written"}, ensure_ascii=False)
                       for e in events[i:i + DESCRIBE_BATCH]) + "\n")
-    (d / "events.json").write_text(json.dumps([{k: v for k, v in e.items() if k not in ("page", "host_page")} for e in events],
+    (d / "events.json").write_text(json.dumps([{k: v for k, v in e.items() if k not in ("page", "host_page", "posts")} for e in events],
                                               indent=1, ensure_ascii=False))
     print(f"[morning] {len(events)} events to describe in {len(list(d.glob('batch-*.txt')))} batches, "
           f"{pages} with their own page read ({d})")
@@ -3778,6 +3789,8 @@ def second_reads():
         def rest(self, method, path, body=None, prefer=None):
             if method == "PATCH":
                 next(r for r in rows if path == f"club_events?id=eq.{r['id']}").update(body)
+            elif path.startswith("event_mentions"):
+                return [{"event_id": "a", "host_words": "Come learn about the Catholic faith."}]
             else:
                 asks.append(path)
                 return [dict(r) for r in rows if "title=in.(" not in path or r.get("about_written_at")]
@@ -3799,8 +3812,9 @@ def second_reads():
     return [(set(laid) == set("abcdpm") and laid["m"]["other_date"].startswith("Mass, said again") and not any("other_date" in laid[i] for i in "abcdp")
              and "title=in.(" in asks[-1] and quote('"Mass"') in asks[-1],
              f"a pasted About is laid out with the thin ones, ours isn't; another date of a series brings our words for it: {sorted(laid)}"),
-            ([e["id"] for e in to_read] == list("abcdp") and to_read[0]["new_about"] == about and to_read[0]["new_price"] == "$5",
-             "the second helper reads each new About, its blank line kept, beside what the first was given"),
+            ([e["id"] for e in to_read] == list("abcdp") and to_read[0]["new_about"] == about and to_read[0]["new_price"] == "$5"
+             and laid["a"]["posts"] == to_read[0]["posts"] == ["Come learn about the Catholic faith."] and "posts" not in laid["b"],
+             "the second helper reads each new About, its blank line kept, beside what the first was given, the host's posts too"),
             ((r["a"]["description"], r["a"]["price"]) == (about, "$5") and r["b"]["description"] == cut and "price" not in r["b"]
              and r["p"]["description"] == "A supper of turkey and pie.",
              f"its yes saves the words; its no saves them only with sentences cut, and drops a price it can't find: {r['b']}"),
