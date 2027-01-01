@@ -416,6 +416,11 @@ sources:
     kind: website
     method: fetch
     trust: official
+  - url: https://saintjohnsabbey.org/liturgy-schedule
+    kind: website
+    method: fetch
+    trust: official
+    reader: abbey
   - url: https://abbeyguesthouse.org/
     kind: website
     method: fetch
@@ -426,7 +431,7 @@ venue_at:
   "Liturgical Press": [45.57925, -94.39548]
   "liturgical press": [45.57925, -94.39548]
 ```
-Notes: Proposed 2026-10-16 so events at the Abbey show its picture (`venues`). Watched since 2026-11-15: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 6 and 7 of 10, both above 5 (Jesse's rule, 2026-11-15: "rank them 1-10 and every above 5 gets added"): The Abbey Guesthouse lists 5 retreats not in the feed but changes only a few times a year; the Abbey's events page adds nothing the portal does not.
+Notes: Proposed 2026-10-16 so events at the Abbey show its picture (`venues`). Watched since 2026-11-15: Busy-place research 2026-11-15 (BP app watch-every-place 30) scored it 6 and 7 of 10, both above 5 (Jesse's rule, 2026-11-15: "rank them 1-10 and every above 5 gets added"): The Abbey Guesthouse lists 5 retreats not in the feed but changes only a few times a year; the Abbey's events page adds nothing the portal does not. Its schedule page joined on 2027-01-01 (Jesse, BP app watch-every-place 90: the 10 PM Christmas Eve Mass was missing): the `abbey` reader takes the season's own services from the page each season gets, Christmas's in the site's menu and Holy Week's at /triduum.
 
 ## CSB SJU events
 ```yaml
@@ -1325,6 +1330,7 @@ id: bruno-press
 status: active
 tier: watched
 added_by: agent:discover
+address: "154 5th Ave SE"
 sources:
   - url: https://www.mcbrunopress.com/bpevents
     kind: website
@@ -1334,8 +1340,9 @@ sources:
     kind: website
     method: fetch
     trust: official
+at: [45.56265, -94.30934]  # Overture's point; the state's address point is 23 m off, the Census geocoder's 70 m (watch-every-place 88)
 ```
-Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). Its address is its own contact page's (154 Southeast 5th Avenue, read 2027-01-01).
 
 ## CSB Athletic Activities
 ```yaml
@@ -2081,7 +2088,7 @@ sources:
     method: fetch
     trust: squishy
 ```
-Notes: Watched since 2026-10-16: one of the old town board curator's sites, kept when it retired
+Notes: No address on purpose: 32 First Ave NW is an old office, and its own page gives only PO Box 5054, St. Cloud (two checks, 2026-12-31; watch-every-place 94). Watched since 2026-10-16: one of the old town board curator's sites, kept when it retired
 (watch-every-place 07; Jesse, 2026-10-13). The St. Joseph section's feed, read like a page by the
 morning job (ADR-022). A newspaper reports on others, so its mentions are secondhand (`squishy`):
 an event it alone reports needs a second mention, and the judge writes its own one-line blurb,
@@ -2590,7 +2597,7 @@ at: [45.56532, -94.32355]
 venue_at:
   "schneider field": [45.56532, -94.32355]
 ```
-Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. The town baseball team (Class B, Sauk Valley League), home at Schneider Field in Memorial Park. Watched for its games since 2026-11-21 (Jesse, BP app school-search 11 and 12: town teams get their own team page); `team` is its row in public.teams. Its fish fry and camps on the same page are not read as games.
+Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. The town baseball team (Class B, Sauk Valley League), home at Schneider Field in Memorial Park. Watched for its games since 2026-11-21 (Jesse, BP app school-search 11 and 12: town teams get their own team page); `team` is its row in public.teams. Its fish fry and camps on the same page are not read as games. The address is the City's own for Memorial Park (stjosephmn.gov, read 2027-01-01); the team's site says 33 2nd Ave NW, the park's other side.
 
 ## Sartell Muskies
 ```yaml
@@ -9726,6 +9733,7 @@ sources:
     kind: website
     method: fetch
     trust: official
+at: [45.57008, -94.31773]  # Overture's point; the Lake Wobegon Trail Association's own map has it 17 m off (two checks, watch-every-place 88)
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists it open (confidence 0.98). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
 
