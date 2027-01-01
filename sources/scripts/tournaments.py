@@ -136,7 +136,7 @@ def make_site_events(db, t, text, teams, today, dry_run):
         first, last = min(its, key=lambda g: (g["day"], g["start"])), max(g["day"] for g in its)
         place = write_judged.place_of(name, t["host"], town)[0]
         there = [e for e in listed if e.get("place_entry_id") == place and not write_judged.is_game(e)]
-        live = lambda e: e["status"] == "approved" and not e.get("cancelled_at")
+        live = lambda e: (e["status"] == "approved" or write_judged.waits(e)) and not e.get("cancelled_at")
         old = next((e for e in there if t["url"] in (e.get("source_url"), *(m.get("source_url") for m in e.get("mentions") or []))), None) \
             or next((e for e in there if live(e) and not e.get("followers_only") and named <= write_judged.words(e["title"])
                      and abs((date.fromisoformat(str(e["event_date"])[:10]) - first["day"]).days) <= 7), None)
@@ -167,7 +167,7 @@ def make_site_events(db, t, text, teams, today, dry_run):
         elif what == "published":
             row = r["events"][0]["row"]
             yield (f"- Made: {row['title']} at {row['location']}, {show(first['day'])}, {row['start_time']}"
-                   + (f", to {show(last)}" if last > first["day"] else "") + f" ({t['url']})")
+                   + (f", to {show(last)}" if last > first["day"] else "") + f"; it waits for its check ({t['url']})")
         elif old and (fix := {k: v for k, v in (r["events"][0].get("change") or {}).items() if k in ("event_date", "start_time")}):
             yield f"- Fixed: {t['name']} at {old['location']}: {main_source.said(fix, old)}, on its page ({t['url']})"
 
@@ -311,16 +311,17 @@ def selftest():
         ("Granite City Classic: Girls Basketball", "2026-12-29", "10 AM", "2026-12-31T00:00:00-06:00", "CSB", "csb"),
         ("Granite City Classic: Boys Basketball", "2026-12-29", "12 PM", "2026-12-31T00:00:00-06:00", made[1]["location"], "sju")],
        f"one Event each for Saint Ben's and Saint John's, first game to last day: {[facts(e) for e in made]}")
-    ok(all(e["status"] == "approved" and not e["followers_only"] and not e["team_ids"] and not e["sport"]
-           and e["category"] == "watch_sports" and e["source_name"] == "Breakdown Sports USA" for e in made), "for everyone, no teams")
+    ok(all(e["status"] == "pending" and not e["followers_only"] and not e["team_ids"] and not e["sport"]
+           and e["category"] == "watch_sports" and e["source_name"] == "Breakdown Sports USA" for e in made), "for everyone, no teams, waiting for its check (event_check.py)")
     ok("girls basketball: 14 games" in made[0]["description"] and "boys basketball: 12 games" in made[1]["description"],
        f"the About counts its games: {[e['description'] for e in made]}")
-    ok(said == [f"- Made: Granite City Classic: {sex} Basketball at {p}, Tue Dec 29, {at}, to Wed Dec 30 ({t['url']})"
+    ok(said == [f"- Made: Granite City Classic: {sex} Basketball at {p}, Tue Dec 29, {at}, to Wed Dec 30; it waits for its check ({t['url']})"
                 for sex, p, at in (("Girls", "CSB", "10 AM"), ("Boys", made[1]["location"], "12 PM"))], f"the report names each: {said}")
     ok(make(today, dry_run=True) == (said, []), "a dry run names both and writes nothing")
     held = [dict(e, id=f"m{n}", cancelled_at=None, review_reason=None, found=True, about_written_at=None, judge_was={}, mentions=[])
             for n, e in enumerate(made)]
     ok(make(today, held) == ([], []), f"a second morning makes no copy: {make(today, held)}")
+    ok(make(today, [dict(e, status="approved") for e in held]) == ([], []), "nor once its check has put it live")
     # The Town feed shows one card for one host's Events of one title (private.series_key): two sites never share one.
     db = FakeDb(answers={"teams?": teams})
     alike = text.replace("(G)", "(B)")

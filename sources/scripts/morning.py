@@ -32,7 +32,11 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             their post's News (BP app smooth-mornings 05), the pairs the writer kept apart under "Maybe
             the same", and the morning's also tells yesterday's SJU and CSB games: how far each live score got
             and where its final came from (Jesse, 2026-10-29). The summary waits in report.json for finish, and a second save the same morning
-            writes nothing again (Oct 22's job wrote twice). Then it lays out the helpers' work: the Events
+            writes nothing again (Oct 22's job wrote twice). A new Event waits, unseen: save ends by laying out its check
+            for two helpers (event_check.py; Jesse, 2026-12-31, BP app watch-every-place 92). A social check (social.py
+            prepare) only writes
+  checked   once both have answered: put live each new Event both called right on every part, name in the report each that
+            waits and why, then lay out the helpers' work on the Events that are live: those
             no tagger has read yet (or that have no words saying what they are), upcoming or
             still running, in batches of 40 for the cheap model (town-feed tickets 33 and 34, BP app
             event-card 05; sources/models/tag.md), and the upcoming Events found in the last two days whose
@@ -41,7 +45,7 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             2026-10-24), never a game (write_judged.is_game: its reader wrote its About) or an Event laid
             out before (smooth-mornings 06), and each campus Event linking to its sign-up page once even with a
             full About (event-details), each with the text of its own link, read politely within the
-            rest of the part's 6 minutes (Jesse, 2026-10-29). A social check (social.py prepare) only writes
+            rest of the part's 6 minutes (Jesse, 2026-10-29)
   today     once every helper has answered: lay out today's Events as the Town feed takes them, with the
             helpers' tags and Abouts not saved yet, for the routine's model to pick the day's standouts (BP
             app docs/plans/daily-tab, ticket 14; sources/models/standouts.md)
@@ -73,11 +77,12 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
 
 Everything lands in .runs/morning/, which morning_run.py owns: each step takes a Run (its folder, day,
 town, part's clock and database). Every command needs SUPABASE_URL and a key in the environment (db.py);
-`save --dry-run`, then `finish --dry-run`, write nothing.
+`save --dry-run`, `checked --dry-run`, then `finish --dry-run`, write nothing.
 
   python3 sources/scripts/morning.py prepare [--today YYYY-MM-DD] [--town T]
   python3 sources/scripts/morning.py titles
   python3 sources/scripts/morning.py save [--dry-run] [--town T]
+  python3 sources/scripts/morning.py checked [--dry-run]
   python3 sources/scripts/morning.py today
   python3 sources/scripts/morning.py finish [--dry-run] [--town T]
   python3 sources/scripts/morning.py --selftest
@@ -113,6 +118,7 @@ import venue_spots
 import audience
 import card_tags
 import importance
+import event_check
 import event_parts
 import feed_judge
 import learned
@@ -573,7 +579,7 @@ def repeat_check_lines(result, today=None):
     lines += [f"- One event: {d}" for d in joined]
     if result.get("ask_events"):
         lines.append(f"- Same-event check not answered for {len(result['ask_events'])} Events: "
-                     + "; ".join(row["title"] for row, _ in result["ask_events"]) + " (they went up)")
+                     + "; ".join(row["title"] for row, _ in result["ask_events"]) + " (they wait for their check)")
     return lines
 
 
@@ -1788,9 +1794,9 @@ def standouts(run, dry_run):
 
 
 def save(run, dry_run):
-    """write, once a morning, then lay out the helpers' work within the rest of the part's minutes. The
-    summary waits in report.json for finish; a save run again the same morning writes nothing again (the
-    Oct 22 job wrote twice) and only lays the batches out again."""
+    """write, once a morning, then lay out the new Events' check within the rest of the part's minutes: they wait, unseen,
+    until `checked` (BP app watch-every-place 92). The summary waits in report.json for finish; a save run again the same
+    morning writes nothing again (the Oct 22 job wrote twice) and only lays the check out again."""
     kept = kept_report(run, dry_run)
     if kept.saved is not None and not dry_run:
         print("[morning] saved already this morning: nothing written again; finish prints its summary")
@@ -1799,8 +1805,17 @@ def save(run, dry_run):
                  "again (a second save writes, skipping any still wrong):\n" + "\n".join(bad))
     else:
         kept.save(write(run, dry_run, fetch))
-    if run.summary().get("run"):
-        return  # a social check: social.py done finishes it
+    if not dry_run:
+        try:
+            event_check.prepare(run)
+        except Exception as e:  # the items are saved: the new Events wait, and `checked` says so
+            print(f"[event check] failed: {' '.join(str(e).split())[:300]}")
+
+
+def checked(run, dry_run):
+    """Puts live what the check's two helpers both called right, then lays out the Events for the tag and describe helpers:
+    those live now, never one that waits. The check's lines wait in its folder for finish."""
+    print("\n".join(event_check.keep(run, dry_run)))
     untagged(run)
     thin(run)
 
@@ -1843,7 +1858,8 @@ def finish(run, dry_run):
     # Event's spot on the map, and the ones with none listed (BP app references/map-reset),
     # then the places Apple Maps calls closed for good, hidden (Jesse, 2026-11-01). A team's logo the
     # helper said yes to goes live, and each team still waiting says why (game-card 17).
-    for what, step in (("tags", lambda: tag(run, dry_run)), ("Abouts", lambda: describe(run, dry_run)),
+    for what, step in (("event check", lambda: event_check.keep(run, dry_run)),
+                       ("tags", lambda: tag(run, dry_run)), ("Abouts", lambda: describe(run, dry_run)),
                        ("standouts", lambda: standouts(run, dry_run)),
                        ("team logos", lambda: team_logos.keep(run, dry_run)),
                        ("game photos", lambda: game_photos.keep(run, dry_run)),
@@ -2496,7 +2512,7 @@ def selftest():
                              "ask_events": [({"title": "BLT Band at Sal's Bar"}, [])]})
          == ["- Same-event check: 2 of 3 new Events read by the model, 1 joined to one already there",
              "- One event: into 'Black Friday' 2026-11-27 (already listed) (the model says)",
-             "- Same-event check not answered for 1 Events: BLT Band at Sal's Bar (they went up)"],
+             "- Same-event check not answered for 1 Events: BLT Band at Sal's Bar (they wait for their check)"],
          "the report says what the same-event check did"),
         (told_before([{"kind": "news", "source_name": "Sal's"}], date(2026, 11, 9),
                      type("Db", (), {"rest": lambda self, *a, **k: 1 / 0})()) is None, "a failed read skips the check, not the save"),
@@ -4066,6 +4082,7 @@ def steps_alone():
             db.answers["rpc/apply_judged"] = added
             first, second = said(save, run(), False), said(save, run(), False)
             applied, moved = len(db.writes("rpc/apply_judged")), db.rows["milk|https://m/events"]["last_hash"]
+            said(checked, run(), False)
             laid = [len(json.loads((out / d / "events.json").read_text())) for d in ("tag", "describe")]
 
             (out / "tags.jsonl").write_text("".join(json.dumps({"id": r["id"], "interests": ["dining"], "what": "Supper"}) + "\n"
@@ -4459,14 +4476,19 @@ def whole_morning():
                 self.reports[body["day"]] = body["report"]
             elif path.startswith("club_events"):
                 return [dict(e) for e in self.events if "status=eq.waiting_logo" not in path and "event_date=lt." not in path and
+                        (e["status"] == "pending") == ("status=eq.pending" in path) and
                         ("event_date=eq.2026-11-03" not in path or e["event_date"] == "2026-11-03")
                         and ("described_at=is.null" not in path or not e["described_at"])
                         and ("interests_tagged_at.is.null" not in path or not (e["interests_tagged_at"] and e["what"]))]
             return []
 
-    def save_items(p):  # apply_judged: every Event and News new
+    def save_items(p):  # apply_judged: every Event and News new, or the waiting Events its check puts live
+        if p["p_upgrades"]:
+            for e in Db.events:
+                e["status"] = "approved" if e["id"] in p["p_upgrades"] else e["status"]
+            return {"published_by_mention": len(p["p_upgrades"])}
         Db.saves.append(p)
-        Db.events += [dict(row, id=f"e{len(Db.events) + i}", status="approved", clubs=None, interests=None,
+        Db.events += [dict(row, id=f"e{len(Db.events) + i}", clubs=None, interests=None,
                                interests_tagged_at=None, importance=None, what=None, described_at=None)
                           for i, row in enumerate(p["p_events"])]
         return {"events": len(p["p_events"]), "news": len(p["p_news"]), "mentions": 0, "published_by_mention": 0,
@@ -4542,9 +4564,14 @@ def whole_morning():
             listed = (out / "titles.txt").read_text() if (out / "titles.txt").exists() else ""
             (out / "titles.json").write_text(json.dumps({"Anniversary of the Dedication of Sacred Heart Chapel":
                                                          "Sacred Heart Chapel Anniversary"}))
-            dry = [command("save", "--dry-run"), command("finish", "--dry-run")]
+            dry = [command("save", "--dry-run") + command("checked", "--dry-run"), command("finish", "--dry-run")]
             dry_wrote = bool(Db.saves or Db.writes) or (out / "report.json").exists()
             saves = [command("save"), command("save")]
+            hidden = [e["status"] for e in Db.events]
+            to_check = [e for f in sorted((out / "event-check").glob("batch-*.txt")) for e in read_items(f)] if (out / "event-check").exists() else []
+            for name in event_check.READINGS:
+                (out / name).write_text("".join(json.dumps({"id": e["id"], **{p: ["agree", "seen"] for p in event_check.PARTS}}) + "\n" for e in to_check))
+            now_live = command("checked"), {e["status"] for e in Db.events}
             given = lambda d: json.loads((out / d / "events.json").read_text()) if (out / d / "events.json").exists() else []
             is_supper = lambda e: e["title"] == "Harvest Supper"
             about = "A harvest supper of roast turkey and pie, open to all; $12 a plate, kids under 10 free."
@@ -4605,12 +4632,15 @@ def whole_morning():
          f"Prepare takes two parts and says run again between: {prepared}"),
         (titled.startswith("[morning] 1 titles over 40") and listed == "Anniversary of the Dedication of Sacred Heart Chapel\n",
          f"the titles step lists the feed's long title: {titled}"),
-        ("saved already this morning" in saves[1] and "Morning watch, 2026-11-03" in saves[0] and "events to tag in 1 batches" in saves[0]
-         and "events to describe in 1 batches, 1 with their own page read" in saves[0],
-         f"Save writes once, then lays out the tag and describe batches; run again it writes nothing: {saves}"),
+        ("saved already this morning" in saves[1] and "Morning watch, 2026-11-03" in saves[0] and "4 new Events to check in 1 batches" in saves[0]
+         and hidden == ["pending"] * 4,
+         f"Save writes once, every new Event waiting, then lays out their check; run again it writes nothing: {saves} {hidden}"),
+        (now_live[0].startswith("[event check] 4 of 4 Events checked are live, 0 wait\n") and "events to tag in 1 batches" in now_live[0]
+         and "events to describe in 1 batches, 1 with their own page read" in now_live[0] and now_live[1] == {"approved"},
+         f"once two helpers called them right they are live, and the tag and describe batches are laid out: {now_live}"),
         (not dry_wrote and "Morning watch, 2026-11-03" in dry[0] and dry[1].startswith("Morning watch, 2026-11-03")
          and "(dry run: nothing written)" in dry[1] and "Apify: $4.20" in dry[1],
-         f"a dry save and a dry finish chain, write nothing, and leave the real save to write: {dry}"),
+         f"a dry save, checked and finish chain, write nothing, and leave the real save to write: {dry}"),
         (laid.startswith("[morning] 1 events today") and [(e["title"], e["interests"], e["importance"], e["about"][:16]) for e in today_txt]
          == [("Harvest Supper", ["dining"], 4, "A harvest supper")],
          f"today's Events carry the helpers' tags, levels and Abouts before finish saves them: {today_txt}"),
@@ -4656,6 +4686,7 @@ def whole_morning():
                     "Notes:",
                     "- interest 'bars' is not on the list ('Holiday Market'): left empty",
                     "- interest 'bars' is not on the list ('Holiday Market Bake Sale'): left empty",
+                    "[event check] 4 of 4 Events checked are live, 0 wait",
                     "[morning] tagged 4 events (0 with no interest), 4 with what they are in words, "
                     "0 left for tomorrow",
                     "[morning] described 3 of 4 events given",
@@ -4690,7 +4721,7 @@ def whole_morning():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", nargs="?", choices=["prepare", "titles", "save", "today", "finish"])
+    ap.add_argument("step", nargs="?", choices=["prepare", "titles", "save", "checked", "today", "finish"])
     ap.add_argument("--today", help="YYYY-MM-DD; default today in Chicago")
     ap.add_argument("--dry-run", action="store_true", help="save, finish: print what would be written, write nothing")
     ap.add_argument("--town", default=DEFAULT, help="prepare, save, finish: the town (a sources/towns/ file's name)")
@@ -4699,7 +4730,7 @@ def main(argv=None):
     if args.selftest:
         return selftest()
     if not args.step:
-        ap.error("prepare, titles, save, today or finish")
+        ap.error("prepare, titles, save, checked, today or finish")
     lookup(args.town)
     today = date.fromisoformat(args.today) if args.today else datetime.now(LOCAL).date()
     run = Run(find_root() / ".runs" / "morning", today, Supabase(), args.town)
@@ -4712,6 +4743,8 @@ def main(argv=None):
         repeat_questions(run)
     elif args.step == "save":
         save(run, args.dry_run)
+    elif args.step == "checked":
+        checked(run, args.dry_run)
     elif args.step == "today":
         lay_out_today(run)
     else:

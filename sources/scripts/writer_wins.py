@@ -41,7 +41,7 @@ TABLE = {
     "who it's for": "Age and gender: a source's when it says one, and describe's age; the audience helper's word only "
                     "where no age is (audience_at). The judge's age fix stands while the source says what it replaced. A "
                     "school visit is the audience helpers' alone, and turns followers only off for good (town-feed 109).",
-    "status": "write_judged.plan decides: pending -> approved on a found Event the writer left pending; a decline for a "
+    "status": "write_judged.plan decides: a new Event waits (pending) until event_check.py puts it live; a decline for a "
               "misread goes back to pending when the source changes its title, date, time or place; an admin's call stands.",
     "show-from day": "Kept unless the date moved; a show's never (event-lead-time).",
     "category": "The first one stands; the tag helper fills an empty one.",
@@ -376,7 +376,7 @@ def t_rules_moved_from_the_database():
     # Its status is the plan's: a misread its source changed goes back to Review, an admin's call stands.
     assert sent({"start": "2026-10-25T16:00:00-05:00"}, status="rejected", review_reason="wrong_when")["status"] == "pending"
     assert "status" not in sent({}, status="rejected", review_reason="other")
-    assert sent({}, status="pending")["status"] == "approved", "a found Event the writer left pending goes up"
+    assert "status" not in sent({}, status="pending"), "a re-read never puts a waiting Event live (event_check.py does)"
 
 
 def t_another_schools_copy_writes_the_listed_row():
