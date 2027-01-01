@@ -1951,15 +1951,16 @@ def away_finals(run, dry_run, get=None):
             ours_won = who == next(short for t, _, short in SIDEARM_TEAMS.values() if t == team)
             count = [most, fewest] if home == ours_won else [fewest, most]
             said = f", {who} {most}-{fewest} in the shootout"
-            if not dry_run:  # the app reads no live score without a score and a period
-                run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&live_score->>shootout=is.null",
-                            {"live_score": {"score": final, "period": "OT", "complete": True, **live,
-                                            "shootout": {"score": count, "who": who}}}, prefer="return=minimal")
         if r.get("final_score") and not said:
             continue
         if not r.get("final_score") and not dry_run:
             run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&final_score=is.null", {"final_score": final},
                         prefer="return=minimal")
+        if said and not dry_run:  # after the final, whose alert would call it penalties; the app reads no live score
+            # without a score and a period
+            run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&live_score->>shootout=is.null",
+                        {"live_score": {"score": final, "period": "OT", "complete": True, **live,
+                                        "shootout": {"score": count, "who": who}}}, prefer="return=minimal")
         saved.append(f"{r['title']} {final[0]}-{final[1]}{said}")
     if not saved and not failed:
         return []  # nothing played, or every final already in
