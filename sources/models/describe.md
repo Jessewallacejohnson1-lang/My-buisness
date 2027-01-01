@@ -11,7 +11,8 @@ Each batch file gives the Events, one JSON object per line: `id`, `title`, `date
 says now, often empty), `price` (what it costs, as the app has it, often empty) and `page`: the text of
 that link, read this morning (empty when it couldn't be read). `host_page`, when there is one, is the text
 of a site the About names ("to get tickets, visit spirit929.com"), read this morning: the host's own page.
-`posts`, when there, are the host's own Facebook or Instagram words about it: as good as its page.
+`posts`, when there, are Facebook or Instagram posts about it, each with the page it is `by`: the host's own are as good as its
+page, another group's are only a lead.
 
 ## Research
 
@@ -37,7 +38,8 @@ of a site the About names ("to get tickets, visit spirit929.com"), read this mor
 - Describe this St. Joseph, MN Event: there are many St. Josephs, and chains have other towns.
 - A series (weekly Mass, city meetings): research it once and reuse the text, changing what
   differs per date (the agenda). `other_date`, when there, is the About we already have for another date of the same
-  Event, read by two helpers: answer with it word for word unless this date's own page differs.
+  Event, read by two helpers for that date: answer with it word for word, unless this date's own page differs or a sentence is only about that
+  date ("held this time after a visit").
 
 ## Writing
 

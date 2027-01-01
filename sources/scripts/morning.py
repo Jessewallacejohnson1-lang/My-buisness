@@ -162,6 +162,7 @@ NAMED_SITE = re.compile(r"(?<![@\w.])((?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-
 # (watch-every-place 93). 92 later high school Events said "the Bound page lists ...".
 PASTED = re.compile(r"\bBound\b|\bMSHSL\b|\blisted (?:on|by|under|in)\b|\bcalendar lists\b|\bcheck back\b|\bnot been announced\b"
                     r"|\b(?:click here|join us|we|our|we're|we'll)\b", re.I)
+TWO_READ = "2026-12-31T17:00:00Z"  # from here on an About was written by one helper and read by a second (watch-every-place 93)
 LIST_MAX = 40  # new Events listed one by one; the rest as a count per source (a first read can add hundreds)
 FEEDS = {"ical"}  # the feed reader's; an RSS feed is posts, read like a page (run.py keeps their dates)
 
@@ -554,7 +555,7 @@ def not_recorded_lines(prep):
 def read_items(path):
     items = []
     if path.exists():
-        for ln in path.read_text().splitlines():
+        for ln in path.read_text().split("\n"):  # never splitlines: a post's own U+2028 would cut its JSON line in two
             if ln.strip():
                 try:
                     items.append(json.loads(ln))
@@ -1447,7 +1448,7 @@ def to_describe(db, today):
     # The About its other dates have, once ours: a weekly Mass says the same words each week (watch-every-place 93).
     named = ",".join('"' + t.replace("\\", "").replace('"', "") + '"' for t in sorted({e["title"] for e in events}))
     ours = db.rest("GET", "club_events?select=id,title,description,source_name,about_written_at,clubs(name)&status=eq.approved"
-                          f"&about_written_at=not.is.null&title=in.({quote(named)})&order=about_written_at.desc&limit=1000") if events else []
+                          f"&about_written_at=gte.{TWO_READ}&title=in.({quote(named)})&order=about_written_at.desc&limit=1000") if events else []
     said, laid = {}, {e["id"] for e in events}
     for r in ours:
         if r.get("about_written_at") and r.get("description") and r["id"] not in laid:
@@ -1584,13 +1585,15 @@ def own_pages(events, get=None, stop=None):
 
 
 def host_posts(db, events):
-    """Gives each Event its host's own Facebook and Instagram words, saved by the social watch (event_mentions.host_words): robots keep
-    us off the post's page, so its helper had nothing to read (watch-every-place 93)."""
+    """Gives each Event the Facebook and Instagram words the social watch saved about it (event_mentions.host_words), each with the page
+    it came from, since one in five is another group's: robots keep us off the post's page, so its helper had nothing to read
+    (watch-every-place 93)."""
     inside = ",".join(e["id"] for e in events)
-    for m in (db.rest("GET", f"event_mentions?select=event_id,host_words&host_words=not.is.null&event_id=in.({inside})") or []) if events else []:
+    for m in (db.rest("GET", "event_mentions?select=event_id,source_name,host_words&host_words=not.is.null"
+                                 f"&event_id=in.({inside})&order=first_seen.desc") or []) if events else []:
         for e in events:
             if e["id"] == m.get("event_id") and m.get("host_words") and len(e.setdefault("posts", [])) < 3:
-                e["posts"].append(m["host_words"][:PAGE_MAX])
+                e["posts"].append({"by": m.get("source_name"), "words": m["host_words"][:PAGE_MAX]})
 
 
 def thin(run, get=None):
@@ -1621,11 +1624,13 @@ def sentences(about):
     return [s for p in about.split("\n\n") for s in re.split(r"(?<=[.!?])\s+", p) if s]
 
 
-def second_read(writes, lines):
+def second_read(writes, lines, was, cleaned):
     """(the writes a second helper stands behind, the ids it refused). Each new About and price waits for its yes
     (watch-every-place 93; Jesse, 2026-12-31: "No guessing. It needs to be 100% certain."): of the first 85 Abouts one in four had a
     sentence that wasn't certain. On a no, `fix` may be the writer's own sentences without the failing ones, so both stand
-    behind every word; anything else isn't used. An Event the second helper never answered is in neither: it is laid out again."""
+    behind every word; anything else isn't used. An Event the second helper never answered is in neither: it is laid out again.
+    The old About (`was`: the Events as laid out) stays, as on a no, when a cut leaves less than it says (unless it was pasted or `cleaned`
+    holds the id), or when it names the cost and the price moved out of it got no yes."""
     said = {ln["id"]: ln for ln in lines if isinstance(ln, dict) and ln.get("id") in writes and isinstance(ln.get("ok"), bool)}
     kept, refused = {}, set()
     for i, ln in said.items():
@@ -1634,8 +1639,16 @@ def second_read(writes, lines):
             cut = bool(fix) and set(sentences(fix)) < set(sentences(write["description"]))
             write = {**write, "description": fix} if cut else {k: v for k, v in write.items() if k != "description"}
             refused |= set() if cut else {i}
-        if ln.get("price") is False:
+        if ln.get("price") is not True:
             write.pop("price", None)
+        if "description" in write:
+            old = was[i]["about"]
+            shorter = (not ln["ok"] and len(write["description"]) < len(old) and i not in cleaned
+                       and not (PASTED.search(old) and not was[i].get("written")))
+            cost_lost = "price" in writes[i] and "price" not in write and not was[i]["price"] and COST.search(old)
+            if shorter or cost_lost:
+                del write["description"]
+                refused.add(i)
         kept[i] = write
     return kept, refused
 
@@ -1694,7 +1707,9 @@ def checked_abouts(run):
     lines = read_items(run.folder / "describe.jsonl")
     writes, checks = plan_descriptions(lines, events)
     asked = {i: w for i, w in writes.items() if "description" in w or "price" in w}
-    kept, refused = second_read(asked, read_items(run.folder / "describe-check.jsonl"))
+    was = {e["id"]: e for e in events}
+    cleaned = {ln["id"] for ln in lines if isinstance(ln, dict) and ln.get("id") in was and ln.get("cleaned") is True}
+    kept, refused = second_read(asked, read_items(run.folder / "describe-check.jsonl"), was, cleaned)
     return events, lines, {**{i: w for i, w in writes.items() if i not in asked}, **kept}, refused, set(asked) - set(kept), checks
 
 
@@ -3774,7 +3789,8 @@ def described_once():
 
 def second_reads():
     """An About waits for a second helper's yes (watch-every-place 93): its no may only cut sentences, a price it can't find
-    goes, an unread one is laid out again; a pasted About is laid out, and a date of a series gets our words for the others."""
+    goes, an unread one is laid out again; a pasted About is laid out, and a date of a series gets our words for the others. The old
+    About stays when a cut leaves less than it says, or when its cost would be lost."""
     import io, tempfile
     about = "OCIA is how an adult becomes Catholic.\n\nClasses are fun for all. Call the parish office to join."
     row = lambda i, title, text, **kw: {"id": i, "title": title, "event_date": "2027-01-17", "start_time": "9 AM", "location": "Church", "description": text,
@@ -3782,7 +3798,9 @@ def second_reads():
     rows = [row(i, f"Class {i}", "") for i in "abcd"] + [
         row("p", "Supper", "Join us for a supper of roast turkey and pie in the parish hall after Mass, with a bake sale by the youth group, and games for the whole family."),
         row("w", "Mass", "Mass, said again each week by the same parish in the same church, with its choir and its readers, and coffee after. " * 2, about_written_at="x"),
-        row("m", "Mass", "")]
+        row("m", "Mass", ""),
+        row("e", "Soup", "Soup, bread and pie for the whole town. Tickets cost $20 at the door."),
+        row("f", "Writing", "Each person gets a journal. The group writes by hand, and reads aloud after.")]
     asks = []
 
     class Db:
@@ -3790,7 +3808,7 @@ def second_reads():
             if method == "PATCH":
                 next(r for r in rows if path == f"club_events?id=eq.{r['id']}").update(body)
             elif path.startswith("event_mentions"):
-                return [{"event_id": "a", "host_words": "Come learn about the Catholic faith."}]
+                return [{"event_id": "a", "source_name": "Parish", "host_words": "Come learn\u2028about the faith."}]
             else:
                 asks.append(path)
                 return [dict(r) for r in rows if "title=in.(" not in path or r.get("about_written_at")]
@@ -3799,27 +3817,32 @@ def second_reads():
         run = Run(out, date(2026, 12, 31), Db(), minutes=None)
         thin(run, get=lambda url: (200, ""))
         laid = {e["id"]: e for e in read_items(out / "describe" / "batch-1.txt")}
-        told = [{"id": i, "about": about, "price": "$5"} for i in "abcd"] + [{"id": "p", "about": "A supper of turkey and pie."}]
+        told = [{"id": i, "about": about, "price": "$5"} for i in "abcd"] + [
+            {"id": "p", "about": "A supper of turkey and pie."}, {"id": "e", "about": "Soup, bread and pie for the whole town.", "price": "$20"},
+            {"id": "f", "about": rows[-1]["description"] + " Bring a pen."}]
         (out / "describe.jsonl").write_text("".join(json.dumps(t) + "\n" for t in told))
         check_abouts(run)
         to_read = read_items(out / "describe" / "check-1.txt")
         cut = about.replace("Classes are fun for all. ", "")
         (out / "describe-check.jsonl").write_text("".join(json.dumps(x) + "\n" for x in [
             {"id": "a", "ok": True, "price": True}, {"id": "b", "ok": False, "fix": cut, "price": False},
-            {"id": "c", "ok": False, "fix": "OCIA is a class for grown-ups."}, {"id": "p", "ok": True}]))
+            {"id": "c", "ok": False, "fix": "OCIA is a class for grown-ups."}, {"id": "p", "ok": True},
+            {"id": "e", "ok": True, "price": False}, {"id": "f", "ok": False, "fix": "Each person gets a journal."}]))
         line = describe(run, False)[0]
     r = {x["id"]: x for x in rows}
-    return [(set(laid) == set("abcdpm") and laid["m"]["other_date"].startswith("Mass, said again") and not any("other_date" in laid[i] for i in "abcdp")
-             and "title=in.(" in asks[-1] and quote('"Mass"') in asks[-1],
+    return [(set(laid) == set("abcdpmef") and laid["m"]["other_date"].startswith("Mass, said again") and not any("other_date" in laid[i] for i in "abcdp")
+             and "title=in.(" in asks[-1] and quote('"Mass"') in asks[-1] and f"about_written_at=gte.{TWO_READ}" in asks[-1],
              f"a pasted About is laid out with the thin ones, ours isn't; another date of a series brings our words for it: {sorted(laid)}"),
-            ([e["id"] for e in to_read] == list("abcdp") and to_read[0]["new_about"] == about and to_read[0]["new_price"] == "$5"
-             and laid["a"]["posts"] == to_read[0]["posts"] == ["Come learn about the Catholic faith."] and "posts" not in laid["b"],
-             "the second helper reads each new About, its blank line kept, beside what the first was given, the host's posts too"),
+            ([e["id"] for e in to_read] == list("abcdpef") and to_read[0]["new_about"] == about and to_read[0]["new_price"] == "$5"
+             and laid["a"]["posts"] == to_read[0]["posts"] == [{"by": "Parish", "words": "Come learn\u2028about the faith."}] and "posts" not in laid["b"],
+             "the second helper reads each new About, its blank line kept, beside what the first was given, the host's posts too, whatever characters are in them"),
             ((r["a"]["description"], r["a"]["price"]) == (about, "$5") and r["b"]["description"] == cut and "price" not in r["b"]
              and r["p"]["description"] == "A supper of turkey and pie.",
              f"its yes saves the words; its no saves them only with sentences cut, and drops a price it can't find: {r['b']}"),
-            (r["c"]["description"] == "" and r["c"]["price"] == "$5" and r["c"]["described_at"] and "described_at" not in r["d"]
-             and line == "[morning] described 4 of 6 events given, 1 refused by the second helper, 1 not read by it, laid out again tomorrow",
+            ("Tickets cost $20" in r["e"]["description"] and "price" not in r["e"] and r["f"]["description"].endswith("aloud after."),
+             f"a cost is never lost to a price it can't find, nor an About to a cut that leaves less: {r['e']['description']!r}"),
+            (r["c"]["description"] == "" and "price" not in r["c"] and r["c"]["described_at"] and "described_at" not in r["d"]
+             and line == "[morning] described 3 of 8 events given, 3 refused by the second helper, 1 not read by it, laid out again tomorrow",
              f"new words in its fix are never used, and an About it never read waits for tomorrow: {line}")]
 
 
@@ -4732,7 +4755,7 @@ def whole_morning():
             for name, lines in (("tags.jsonl", tags), ("describe.jsonl", told), *zip(importance.READINGS, rated)):
                 (out / name).write_text("".join(json.dumps(x) + "\n" for x in lines))
             to_read = command("abouts"), [e for f in sorted((out / "describe").glob("check-*.txt")) for e in read_items(f)]
-            (out / "describe-check.jsonl").write_text("".join(json.dumps({"id": e["id"], "ok": True}) + "\n" for e in to_read[1]))
+            (out / "describe-check.jsonl").write_text("".join(json.dumps({"id": e["id"], "ok": True, "price": bool(e["new_price"])}) + "\n" for e in to_read[1]))
             laid = command("today")
             today_txt = [e for e in read_items(out / "today.txt") if isinstance(e, dict)]
             (out / "standouts.jsonl").write_text("".join(json.dumps({"id": e["id"], "why": "A church supper open to all"}) + "\n"
