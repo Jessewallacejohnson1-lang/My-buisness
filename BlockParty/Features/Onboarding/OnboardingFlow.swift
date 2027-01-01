@@ -205,9 +205,16 @@ final class OnboardingStore {
     private(set) var finishedHere = false
     /// The Done island is up: from a finish here until it closes. Never saved.
     var welcoming = false
-    /// A business sign-up's Done waits for its setup to close, so the welcome drops last (BP app business-accounts 27).
-    /// Never saved.
+    /// The Done island waits, so the welcome drops last: for Town's first-visit page (BP app intro-sheets 02) and, on a
+    /// business sign-up, for its setup to close first (BP app business-accounts 27). Never saved.
     private(set) var welcomeOwed = false
+    /// A business sign-up's setup has still to close. Never saved.
+    private var setupOwed = false
+    /// Town's first-visit page has still to show, or to give up: owed by every sign-up finished here, once. Never
+    /// saved, so a relaunch before it showed goes without.
+    private(set) var firstVisitOwed = false
+    /// Town's first-visit page is next: never over the business setup.
+    var firstVisitNext: Bool { firstVisitOwed && !setupOwed }
     /// Had the app before onboarding was switched on: in without it, so nothing to stamp (24).
     private(set) var arrivedBefore = false
     /// The way the last move went, so the next question slides in from the right side.
@@ -369,6 +376,7 @@ final class OnboardingStore {
         let before = !defaults.bool(forKey: Self.finishedKey)
             && defaults.double(forKey: HelloDrop.lastSeenKey) > 0 && !LaunchFlags.has(.onboarding)
         finished = defaults.bool(forKey: Self.finishedKey) || before
+        firstVisitOwed = LaunchFlags.has(.townFirstVisit)
         firstName = defaults.string(forKey: Self.firstKey) ?? ""
         lastName = defaults.string(forKey: Self.lastKey) ?? ""
         name = defaults.string(forKey: Self.nameKey) ?? ""
@@ -782,6 +790,8 @@ final class OnboardingStore {
         if account != .logIn && account?.takesCode != true { account = nil }
         welcoming = false
         welcomeOwed = false
+        setupOwed = false
+        firstVisitOwed = false
         finished = false
         finishedHere = false
         arrivedBefore = false
@@ -852,15 +862,31 @@ final class OnboardingStore {
 
     func finish() {
         finishedHere = true
-        // A business's yes: the setup opens first, and its close plays the welcome (`setupClosed`).
-        welcomeOwed = defaults.bool(forKey: Self.setupKey)
-        welcoming = !welcomeOwed
+        // A business's yes: the setup opens first (`setupClosed`). Then Town's first-visit page, and its Got it plays
+        // the welcome (`firstVisitSeen`).
+        setupOwed = defaults.bool(forKey: Self.setupKey)
+        firstVisitOwed = true
+        welcomeOwed = true
         markFinished()
     }
 
-    /// The business setup closed, a page found, sent or not: the welcome it held back drops now.
+    /// The business setup closed, a page found, sent or not.
     func setupClosed() {
-        guard welcomeOwed else { return }
+        guard setupOwed else { return }
+        setupOwed = false
+        dropWelcome()
+    }
+
+    /// Town's first-visit page went down on Got it, or gave up (no Event of the day, Town not on screen).
+    func firstVisitSeen() {
+        guard firstVisitOwed else { return }
+        firstVisitOwed = false
+        dropWelcome()
+    }
+
+    /// The welcome drops once nothing holds it back.
+    private func dropWelcome() {
+        guard welcomeOwed, !setupOwed, !firstVisitOwed else { return }
         welcomeOwed = false
         welcoming = true
     }
@@ -961,6 +987,18 @@ struct OnboardingFlow: View {
     @State private var bursting = false
     /// Shut by every move between steps, for its slide (`go`).
     @State private var sliding = SlideLock()
+    @State private var swipe = StepSwipe()
+
+    /// A swipe from the left edge does what the chevron does, or the phone screen's X (BP app backlog 157). None where
+    /// back signs out (the first question, a new password), on the Welcome or the typed welcome, while the server is
+    /// asked or a step still slides, nor under the launch, whose layer this gesture's view reaches past.
+    private var swipeBack: (() -> Void)? {
+        guard LaunchStage.shared.finished, !store.finished, sliding.open() else { return nil }
+        if let phone = flow.phone { return { phone.close(); go({ flow.closePhone() })() } }
+        let still: [OnboardingScreen] = [.step(.welcome), .step(.greeting), .step(store.firstQuestion), .account(.newPassword)]
+        guard !form.busy, !form.signingIn, !flow.closing, !still.contains(screen) else { return nil }
+        return go { flow.back() }
+    }
     /// Bumped by the Photo step's Add photo; the circle asks library or camera (onboarding 71).
     @State private var askPhoto = 0
     /// Contacts' check, held here so back to Find your friends and on again spends no second one of
@@ -1083,10 +1121,12 @@ struct OnboardingFlow: View {
             }
             if let phone = flow.phone {
                 PhoneSignInScreen(form: phone, close: go { flow.closePhone() }, done: { await flow.loggedIn(on: here) })
+                    .followsSwipe(swipe)
                     .zIndex(2)
-                    .transition(.opacity)
+                    .transition(swipe.on ? .move(edge: .trailing) : .opacity)
             }
         }
+        .swipesBack(swipe) { swipeBack }
         // The whole screen's height, keyboard or not, for the iPhone SE's Birthday (onboarding 47).
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: {
             screenHeight = $0
@@ -1199,11 +1239,12 @@ struct OnboardingFlow: View {
 
             if screen != .step(.welcome) {
                 question
+                    .followsSwipe(swipe)
                     .id(screen)
                     .transition(questionTransition)
                     // A page on its way out drops to the back of a ZStack, behind the backdrop, and is gone at once;
-                    // a typed page keeps its place over it, so its fade shows.
-                    .zIndex(screen.typed ? 1 : 0)
+                    // a typed page keeps its place over it, so its fade shows, and a swiped one its slide.
+                    .zIndex(screen.typed || swipe.on ? 1 : 0)
             }
 
             // While a tap step types its question, a tap anywhere shows the page whole (onboarding 76); the typed pages
@@ -1245,7 +1286,7 @@ struct OnboardingFlow: View {
             // Over a typed page, which takes a tap anywhere.
             .zIndex(2)
 
-            if screen == .step(.follow) || screen == .step(.schools) { foot.transition(.opacity) }
+            if screen == .step(.follow) || screen == .step(.schools) { foot.transition(.opacity).zIndex(swipe.on ? 1 : 0) }
 
             // The Photo step's Skip pill, top right (onboarding 57), level with the chevron: on without a photo, once
             // the question has typed (onboarding 76).
@@ -1300,6 +1341,8 @@ struct OnboardingFlow: View {
     /// the Reference's page change); the tap steps slide their question in 36 pt.
     private var questionTransition: AnyTransition {
         if reduceMotion { return .opacity }
+        // Under a finger: on out to the right. The one before comes in by its own transition, `on` being off by then.
+        if swipe.on { return .asymmetric(insertion: .identity, removal: .move(edge: .trailing)) }
         if screen.typed {
             return .asymmetric(insertion: .identity,
                                removal: .opacity.animation(.linear(duration: TypedScript.leave)))

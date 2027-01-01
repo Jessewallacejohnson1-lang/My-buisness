@@ -2,11 +2,12 @@
 // tickets 07 and 08; Jesse, 2026-11-13: "bp should have a weather tracker in backend").
 //
 // pg_cron's private.wake_weather calls this every 15 minutes. It reads the town's National Weather Service alerts
-// (api.weather.gov, free, no key) once an hour. While a winter alert is out it reads WJON's closings list (AM 1240,
+// (api.weather.gov, free, no key) every 15 minutes. While a winter alert is out it reads WJON's closings list (AM 1240,
 // St. Cloud) every 15 minutes from 7 to 10 PM and 5 AM to noon; otherwise once, at 6:15 AM. Last winter every
 // school-day change came with such an alert out at least 18 hours before the call (BP app
 // docs/plans/school-activities/assets/07-snow-days.md). Each day's list goes whole to public.apply_school_closings,
-// which writes the News and calls off that day's Events. The alerts stay in the backend: the app never shows them.
+// which writes the News and calls off that day's Events. Each alert on now goes to public.save_warnings, one News per
+// event name, which sits on top of the Friends tab's Community tab until it ends (BP app friends 35).
 //
 // The pacing is private.weather's (when the alerts and the list were last read), not the caller's, so a second call
 // from anyone reads nothing new: verify_jwt is off.
@@ -19,6 +20,9 @@ const UA = { "User-Agent": "BlockPartyBot/1.0 (+https://blockpartystjoe.com)" }
 const TZ = "America/Chicago"
 // ponytail: one town; loop over private.weather's rows when a second town has its zone.
 const TOWN = "st-joseph-mn"
+// What a warning's card says for the zone (MNZ049), and where a tap on it goes: the Weather Service's own page for it.
+const AREA = "Stearns County"
+const PAGE = "https://forecast.weather.gov/showsigwx.php?warnzone=MNZ049&warncounty=MNC145"
 // WJON files a day's list under Closings or under Weather (Dec 9 and Nov 25, 2025 were under Weather only).
 const FEEDS = ["https://wjon.com/category/closings/feed/", "https://wjon.com/category/weather/feed/"]
 const WINTER = /winter|blizzard|ice storm|extreme cold|cold weather|wind chill|freezing (rain|drizzle)|snow squall/i
@@ -27,7 +31,8 @@ const MINUTE = 60_000
 export type Kind = "closed" | "early" | "late" | "elearning"
 type District = { key: string; name: RegExp; teams: string[]; sources: string[];
                   news?: { source_name: string; place_entry_id: string } }
-export type Alert = { event: string; onset: string | null; ends: string | null }
+// `title` and `words` are what a warning's card says (BP app friends 35).
+export type Alert = { event: string; onset: string | null; ends: string | null; title: string; words: string }
 export type State = { zone: string; alerts: Alert[]; alerts_read_at: string | null; list_read_at: string | null }
 export type Line = { district: string; kind: Kind; words: string; title: string }
 type Rpc = (name: string, body: unknown) => Promise<unknown>
@@ -214,7 +219,7 @@ export function stormy(alerts: Alert[], now: Date): boolean {
   return alerts.some((a) => WINTER.test(a.event) && (!a.ends || Date.parse(a.ends) > now.getTime()))
 }
 
-export const alertsDue = (now: Date, s: State) => !s.alerts_read_at || now.getTime() - Date.parse(s.alerts_read_at) >= 55 * MINUTE
+export const alertsDue = (now: Date, s: State) => !s.alerts_read_at || now.getTime() - Date.parse(s.alerts_read_at) >= 13 * MINUTE
 
 // While a winter alert is out: every read 7 to 10 PM (the districts promise a night call by 9) and 5 AM to noon
 // (morning calls by 6, early dismissals mid-morning). Otherwise the 6:15 read alone, after District 742's 6:00
@@ -228,12 +233,46 @@ export function listDue(now: Date, storm: boolean, lastRead: string | null): boo
   return !(last && last.day === day && last.minutes >= 6 * 60 + 15)
 }
 
+const oneLine = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim()
+const sentenceCase = (s: string) => s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s
+// The first sentence, its full stop kept: "Visibility one quarter mile or less in dense fog."
+const opening = (s: string) => {
+  const first = oneLine(s).split(/(?<!\b(?:st|mt|ft|[ap]\.m|[a-z]))\.(?:\s|$)/i)[0].trim()
+  return first && !/[.!?]$/.test(first) ? `${first}.` : first
+}
+
+// A card's name: the event in sentence case ("Dense fog advisory"); a Special Weather Statement says its headline
+// instead, a poor name for a neighbour ("Potentially slick travel during this morning commute"). Its words: the
+// "* WHAT..." part's first sentence, else the description's, then the instruction's first sentence. No model writes any.
+export function cardOf(p: Record<string, unknown>): { title: string; words: string } {
+  const event = oneLine(p.event as string)
+  const headline = oneLine(((p.parameters as Record<string, string[]> | undefined)?.NWSheadline ?? [])[0])
+  const description = (p.description as string | null) ?? ""
+  const what = /\*\s*WHAT\.\.\.([\s\S]*?)(?:\n\s*\n|\n\s*\*|$)/.exec(description)?.[1] ?? description
+  return {
+    title: sentenceCase(event === "Special Weather Statement" && headline ? headline : event),
+    words: [opening(what), opening(p.instruction as string)].filter(Boolean).join(" "),
+  }
+}
+
+// Every alert on now, one per event name: an alert is sent again as an Update with a new id (the Dec 29 fog: 5 copies),
+// so the newest sent wins, and an event whose newest is a Cancel is over. Only real ones (`status: Actual`), the
+// non-weather ones too (Shelter In Place Warning, Child Abduction Emergency).
 export async function readAlerts(zone: string, get: Get): Promise<Alert[]> {
   const body = JSON.parse(await get(`https://api.weather.gov/alerts/active?zone=${zone}`))
-  return (body.features ?? []).map((f: { properties: Record<string, string | null> }) => f.properties)
-    .filter((p: Record<string, string | null>) => p.status === "Actual" && p.messageType !== "Cancel")
-    .map((p: Record<string, string | null>) => ({ event: p.event ?? "", onset: p.onset ?? null, ends: p.ends ?? p.expires ?? null }))
+  const newest = new Map<string, Record<string, unknown>>()
+  for (const p of (body.features ?? []).map((f: { properties: Record<string, unknown> }) => f.properties)) {
+    if (p.status !== "Actual" || !p.event) continue
+    const was = newest.get(p.event as string)
+    if (!was || Date.parse(p.sent as string) > Date.parse(was.sent as string)) newest.set(p.event as string, p)
+  }
+  return [...newest.values()].filter((p) => p.messageType !== "Cancel")
+    .map((p) => ({ event: p.event as string, onset: (p.onset as string) ?? null,
+                   ends: (p.ends as string) ?? (p.expires as string) ?? null, ...cardOf(p) }))
 }
+
+export const warnings = (alerts: Alert[]) =>
+  alerts.map((a) => ({ event: a.event, title: a.title, words: a.words, ends: a.ends, area: AREA, url: PAGE }))
 
 // Today's and tomorrow's lists. A day's posts are read together and sent as one list, each school at its strongest
 // kind (a second post for the same day must not take back the first's closings). A day whose post can't be read is
@@ -299,6 +338,7 @@ export async function run(rpc: Rpc, get: Get, now = new Date()) {
       alerts = await readAlerts(state.zone, get)
       await rpc("save_weather", { p_town: TOWN, p_alerts: alerts })
       did.alerts = alerts.length
+      did.warnings = await rpc("save_warnings", { p_town: TOWN, p_alerts: warnings(alerts) })
     } catch (e) { await failed(e) }
   }
   if (listDue(now, stormy(alerts, now), state.list_read_at)) {

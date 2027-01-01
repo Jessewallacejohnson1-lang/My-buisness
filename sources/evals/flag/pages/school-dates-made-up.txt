@@ -1,0 +1,21 @@
+PLACE: school-dates (school)
+URL: https://school.example/families
+
+Riverside School
+Home
+About
+Admissions
+Families
+Lunch Menu
+Contact
+Families
+Handbook
+Bus Routes
+Dates to Remember
+Oct 15-16 - No School
+Dec 23 - Jan 3 - Winter Break, No School
+Jan 28 - Kindergarten Open House, 5:30-7 pm, Commons
+Mar 19 - Spring Musical, 7 pm, Auditorium
+May 28 - Graduation, 7 pm, Gym
+Office Hours: 7:30 am-3:30 pm
+Privacy Policy

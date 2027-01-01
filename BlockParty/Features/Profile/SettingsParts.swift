@@ -169,15 +169,23 @@ struct SettingsRow: View {
 
     private var label: some View {
         SettingsLabel(icon: icon, title: title, subtitle: subtitle) {
-            if let value {
-                Text(value)
-                    .font(.sans(17))
-                    .monospacedDigit()
-                    .foregroundStyle(Hue.inkSecondary)
-                    .accessibilityHidden(true)      // the row's own value says it
-            }
+            if let value { SettingsValue(value) }
             accessory.view
         }
+    }
+}
+
+/// What a row is set to, in grey before its chevron.
+struct SettingsValue: View {
+    let value: String
+    init(_ value: String) { self.value = value }
+
+    var body: some View {
+        Text(value)
+            .font(.sans(17))
+            .monospacedDigit()
+            .foregroundStyle(Hue.inkSecondary)
+            .accessibilityHidden(true)      // the row's own value says it
     }
 }
 

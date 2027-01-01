@@ -361,7 +361,7 @@ private struct AgendaCard: View {
             if let group = event.group {
                 Color.clear
                     .frame(width: AgendaMetric.photo, height: AgendaMetric.photo)
-                    .overlay { PhotoOr(event.photo) { YouGroupPicture(group: group, side: AgendaMetric.photo) } }
+                    .overlay { PhotoOr(event.photo, whole: 0) { YouGroupPicture(group: group, side: AgendaMetric.photo) } }
                     .pictureGrows()
                     .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
             } else {
@@ -481,7 +481,7 @@ private struct AgendaCard: View {
 
     /// A card with no photo on it keeps its squish (framed-card 04): a game never shows one (backlog 47).
     static func press(_ event: DailyEvent) -> Press {
-        AgendaGameCard.game(of: event) == nil && (event.photo != nil || YouGroupPicture.isPhoto(event.group))
+        AgendaGameCard.game(of: event) == nil && (event.squarePhoto != nil || YouGroupPicture.isPhoto(event.group))
             ? .picture(corner: Radius.tile) : .squish
     }
 

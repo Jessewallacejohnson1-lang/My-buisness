@@ -580,7 +580,7 @@ struct EventPage: View {
         guard let first = photos.first, let url = first.url else { return nil }
         if item.whole, item.image.url == url { return url }
         guard item.flyer == nil, item.pieces.isEmpty, case .placePhoto(_, _, let aspect?, let height?) = first,
-              Self.tooSmall(aspect: aspect, height: height, frame: EventLook.card(aspect: aspect, flyer: false, width: width),
+              Self.tooSmall(aspect: aspect, height: height, frame: EventLook.card(aspect: aspect, width: width),
                             scale: displayScale) else { return nil }
         return url
     }
@@ -599,9 +599,7 @@ struct EventPage: View {
     /// A picture's shape, width over height: as it decoded, so a flyer never crops; before that as the database sent
     /// it, else square.
     private func aspect(of url: URL, _ picture: FeedCardImageSource) -> CGFloat {
-        if let image = FeedCardImageLoader.shared.largest(for: url), image.height > 0 {
-            return CGFloat(image.width) / CGFloat(image.height)
-        }
+        if let shape = FeedCardImageLoader.shared.shape(of: url) { return shape }
         if case .placePhoto(_, _, let aspect?, _) = picture { return aspect }
         return 1
     }
@@ -632,15 +630,15 @@ struct EventPage: View {
     }
 
     /// The card's size for a picture in the hero.
-    private func card(_ isFlyer: Bool, aspect: CGFloat) -> CGSize {
-        EventLook.card(aspect: aspect, flyer: isFlyer, width: width)
+    private func card(aspect: CGFloat) -> CGSize {
+        EventLook.card(aspect: aspect, width: width)
     }
 
     /// One picture as the hero shows it, the rounded card centred with its gap to the title under it, its heart and credit
     /// on it. In the pager (`chrome` false) the heart and credit sit over the set instead, still as the finger drags.
     private func heroPicture(url: URL, picture: FeedCardImageSource, isFlyer: Bool, aspect: CGFloat,
                              chrome: Bool = true, source: Bool = true) -> some View {
-        let size = card(isFlyer, aspect: aspect)
+        let size = card(aspect: aspect)
         let shape = RoundedRectangle(cornerRadius: EventLook.cardCorner, style: .continuous)
         // A button, so a finger down gives the Picture press (taste.md 2026-12-02); under the heart and credit, which keep
         // their own taps, and beside the pinch, the pager's swipe and the page's scroll (swift-traps: press by ButtonStyle).
@@ -679,6 +677,8 @@ struct EventPage: View {
             if chrome, !heroLifted, !isFlyer, let credit = picture.attribution, PhotoPager.isShown(url, in: shownPhotos) {
                 PhotoCredit(names: [credit], report: picture.report(place: item.whereLine), spoken: false)
                     .padding(.leading, EventLook.heartInset - PhotoCredit.edgeInset)
+                    // A tall photo's card is narrow: a long credit ends before the heart.
+                    .padding(.trailing, EventLook.heartInset + TownCardHeart.side)
                     .padding(.bottom, EventLook.creditAboveFoot - PhotoCredit.edgeInset)
             }
         }
@@ -725,7 +725,7 @@ struct EventPage: View {
     /// height to the flyer's as the finger drags, so the flyer stays its full size, and the page's colour goes from one
     /// picture's to the next with it; both turn back if the finger does. Dots level with the heart say which is on show.
     private func heroPager(_ pages: [HeroPage]) -> some View {
-        let cards = pages.map { card($0.flyer, aspect: $0.flyer ? swipeAspect : aspect(of: $0.url, $0.picture)) }
+        let cards = pages.map { card(aspect: $0.flyer ? swipeAspect : aspect(of: $0.url, $0.picture)) }
         let heights = cards.map { $0.height + EventLook.cardBottom }
         // Each heart's middle, down from the frame's top.
         let dots = zip(pages, cards).map { page, card in
@@ -748,6 +748,7 @@ struct EventPage: View {
                      hearts[at.page].1 + (hearts[at.page + 1].1 - hearts[at.page].1) * at.toward)
         let near = pages[shown]
         let credit = near.flyer || !PhotoPager.isShown(near.url, in: shownPhotos) ? nil : near.picture.attribution
+        let nearSide = (width - cards[shown].width) / 2
         return ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(Array(pages.enumerated()), id: \.element.url) { index, page in
@@ -788,7 +789,9 @@ struct EventPage: View {
         .overlay(alignment: .bottomLeading) {
             if !heroLifted, let credit {
                 PhotoCredit(names: [credit], report: near.picture.report(place: item.whereLine), spoken: false)
-                    .padding(.leading, EventLook.cardSide + EventLook.heartInset - PhotoCredit.edgeInset)
+                    .padding(.leading, nearSide + EventLook.heartInset - PhotoCredit.edgeInset)
+                    // A long credit ends before the dots in the middle.
+                    .padding(.trailing, (width + EventPageDots.width(count: pages.count)) / 2)
                     .padding(.bottom, EventLook.cardBottom + EventLook.creditAboveFoot - PhotoCredit.edgeInset)
                     .opacity(Double(max(0, 1 - abs(swipe - CGFloat(shown)) * 2)))
                     .id(near.url)
@@ -1055,6 +1058,7 @@ struct EventPage: View {
         let place = Self.placeText(item)
         let map = EventMapRoute.route(item)
         let hosts = EventHostRow.carried(item)
+        let teams = EventTeam.rows(item)
         return VStack(alignment: .leading, spacing: 0) {
             PagePart { musicTop }
             if let about = Self.aboutText(item.description, lineup: item.lineup ? item.hostName : nil) {
@@ -1065,8 +1069,9 @@ struct EventPage: View {
                 EventSectionHead(word: "Location")
                 location(place: place, map: map)
             }
-            if !hosts.isEmpty {
-                EventSectionHead(word: hosts.count > 1 ? "Hosts" : "Host")
+            if !hosts.isEmpty || !teams.isEmpty {
+                // The local teams that play sit under the Host (team-pages 15); with no Host the head is theirs.
+                EventSectionHead(word: hosts.isEmpty ? (teams.count > 1 ? "Teams" : "Team") : hosts.count > 1 ? "Hosts" : "Host")
                 EventHostRow(item: item, top: EventLook.lumaHostTop, plain: true, sun: true)
             }
             // A long Event's parts (happening-now 06): none, no section.

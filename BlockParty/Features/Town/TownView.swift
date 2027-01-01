@@ -225,6 +225,7 @@ struct TownView: View {
                                 // The poster comes, changes and goes, and the cards make room,
                                 // rather than popping.
                                 .animation(Motion.smooth, value: top)
+                                .environment(\.cutsPictures, true)
                         }
                         // A card whose time is up goes, and a series' next date
                         // comes in, rather than popping.

@@ -88,9 +88,10 @@ final class SmallGameLineTests: XCTestCase {
         XCTAssertEqual(line.text, "Final · Boys Hockey")
     }
 
+    /// The sample is hockey, so its tie is settled in a shootout (game-card 51); soccer's words are `GameShootoutTests`'.
     func testAFinalOnPenaltiesSaysWhoWon() {
         let extra = #", "final": [1, 1], "live": {"score": [1, 1], "period": "OT", "complete": true, "shootout": {"score": [5, 4], "who": "APO"}}"#
-        XCTAssertEqual(SmallGameCard.line(game(extra), item, at: at(22)).text, "APO wins 5–4 on penalties")
+        XCTAssertEqual(SmallGameCard.line(game(extra), item, at: at(22)).text, "APO wins 5–4 in a shootout")
     }
 }
 

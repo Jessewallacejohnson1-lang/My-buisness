@@ -7,7 +7,7 @@ nonisolated enum LaunchFlags {
     /// with no line.
     nonisolated enum Flag: String, CaseIterable {
         /// `-appearance system|light|dark` makes the same kept write a tap on the appearance choice would make, through
-        /// the real setter. The app has no appearance switch, so this flag is the only way to set it. Relaunch without
+        /// the real setter, Settings' Appearance page's. Relaunch without
         /// the flag to prove the choice stuck.
         case appearance = "-appearance"
         /// `-appearance-demo` walks the appearance through Dark, Light and System on a timer (1.8 s, 3.4 s and 5 s
@@ -605,11 +605,19 @@ nonisolated enum LaunchFlags {
         /// Liked lists it after the sample Events under `-town-samples` with or without this flag. Past "You're all
         /// caught up", Bo-Diddley's ad comes after 7 Events in each round (town-feed 108).
         case townNews = "-town-news"
+        /// `-town-warnings 1|2` (with `-town-samples -open-tab friends`) puts that many live warnings on top of the
+        /// Community tab (BP app friends 35): a dense fog advisory until 11 AM today, then a wind chill warning until
+        /// Friday 6 PM.
+        case townWarnings = "-town-warnings"
         /// `-town-news-flyer` (with `-town-samples`) puts WELL & Company's Black Friday News ("Black Friday Glow
         /// Offers") first, as the photo step saved it (town-feed 77): its post's own graphic on the card, so the card
         /// shows no headline, and its three pictures, read from the network, for the News page to swipe. It goes in
         /// place of `-town-news`'s posts.
         case townNewsFlyer = "-town-news-flyer"
+        /// `-town-news-plain` (with `-town-news-flyer`) takes WELL & Company's pictures off its post, so it draws as a News
+        /// with no photo (post-card 03) whose saved read still brings its place's id: its name opens the place's page and
+        /// its grey line the post (post-card 12).
+        case townNewsPlain = "-town-news-plain"
         /// `-town-now` (with `-town-samples`) starts the first sample card (`e1`, Music in Millstream Park, a photo
         /// card) and the photo-less City Council meeting (`e5`, a white card) an hour ago, so both say Now behind the
         /// green dot under their titles (inside-cards 26). Between midnight and 1 AM they start at 12:00 AM, so they
@@ -723,6 +731,10 @@ nonisolated enum LaunchFlags {
         /// tab, and New post's @ row lists the sample friends. Pair it with `-feed-scrolled`, since the real feed may
         /// be too short to scroll that far.
         case townSamples = "-town-samples"
+        /// `-town-first-visit` (with `-skip-onboarding`) owes Town's first-visit page as a sign-up finished on this
+        /// phone does, so it comes up over Town once the Event of the day holds still (BP app intro-sheets 02). No
+        /// Done island follows its Got it: no sign-up finished.
+        case townFirstVisit = "-town-first-visit"
         /// `-town-shootout` (with `-town-games`) puts Saint Ben's 1-1 Macalester, won 5-4 on penalty kicks, in SJU vs
         /// Gustavus's place: the line under Final on its page and in Final's place on its card, Macalester faded
         /// (game-card 15); with `-town-live` it plays the end of overtime to that final, the line and the fade coming
@@ -783,7 +795,8 @@ nonisolated enum LaunchFlags {
         /// one. With `-daily-samples`, every Event of the day sample and the Event page it opens wear it (event-photos
         /// 16); with `-town-samples`, the first Town card (`e1`) wears it whole (town-feed 57); it wins over
         /// `-town-photo` in both places. The bell's sample Bad Habit Brewing added-Event row (`-notice-samples`) then
-        /// opens that first sample with the flyer as its thumbnail (event-photos 18).
+        /// opens that first sample with the flyer as its thumbnail (event-photos 18). Your sample plans' Rocktoberfest
+        /// wears it too, for Going chats, the Event calendar and the Agenda (event-photos 39).
         case wholeFlyer = "-whole-flyer"
     }
 

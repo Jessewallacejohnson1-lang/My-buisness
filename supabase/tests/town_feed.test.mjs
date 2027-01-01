@@ -4209,7 +4209,11 @@ test('the mix spreads the ads: each once a round, at most 1 card in 15 over the 
   assert.ok(waited > 0, "Bo's waited at least once in 50 rounds");
   // Fewer than 14 Events: no ad, or it would be more than 1 card in 15.
   assert.ok((await mixWithAds(0, [...events.slice(0, 13), ...ads])).every((r) => r.kind === 'again'));
-  assert.equal((await mixWithAds(0, [...events.slice(20, 34), ...ads])).filter((r) => r.kind === 'news').length, 1);
+  // None of the 14 is Bo's: beside one, Bo's ad waits a round, and the feed's order moves with each run's new ids.
+  const { rows: bos } = await db.query(`select id from public.club_events where source_name = 'Bo''s'`);
+  const others = events.filter((id) => !bos.some((r) => r.id === id));
+  assert.equal(others.length, 54);
+  assert.equal((await mixWithAds(0, [...others.slice(0, 14), ...ads])).filter((r) => r.kind === 'news').length, 1);
   await db.exec('reset role');
   await people(db, ME);
   await db.query(`insert into public.feed_mutes (user_id, host, name) values ($1, 'Taproom', 'Taproom')`, [ME]);
@@ -4636,7 +4640,7 @@ test('the Town feed sends a bare Event card with empties, and none with news or 
     club_name: null, source_name: null, end_at: null, all_day: false, created_at: card.created_at,
     going_count: 0, going: false, heart_count: 0, hearted: false, cancelled: false, place_picture: null,
     host: { target_type: 'profile', target_id: ANNA, name: 'Anna Lee', kind: null, picture: null, picture_kind: 'photo' },
-    host_picture: null, collabs: [], description: null, price: null, ages: null, signup_by: null, lat: null, lng: null, no_place: false,
+    host_picture: null, teams: [], collabs: [], description: null, price: null, ages: null, signup_by: null, lat: null, lng: null, no_place: false,
     what: null, source_url: null, game: null, friends_going: [], live_kind: false, friends_going_at: null, recurrence: null, friends_only: false,
   });
   assert.ok(!Number.isNaN(Date.parse(card.created_at)));

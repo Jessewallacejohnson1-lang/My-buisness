@@ -4,7 +4,7 @@
 //  `references/event-list-luma/`): Luma's Home row. An 80 pt picture on the left, then the host's face and
 //  name, the title, when and the Place, a divider from the words to the screen's edge. Most Events are this;
 //  at most one in six keeps the big photo card (`SmallCards.big`). The Going section at the feed's top and
-//  the Going page list the same rows, as does the mix past "You're all caught up" (town-feed 92).
+//  the Going page list the same rows (a game: `SmallRow`), as does the mix past "You're all caught up" (town-feed 92).
 //
 //  It holds still under a finger as every Town card does (ticket 86); a tap opens the Event page and a hold
 //  opens Apple's menu (`TownCardHold`). No heart and no faces on the row.
@@ -127,8 +127,15 @@ struct SmallCardLayout<Picture: View, Words: View>: View {
     }
 }
 
-/// The 80 pt square: a photo cut from its middle, a flyer from its top; with none, a logo (`FeedCardItem.smallSquare`),
-/// else its name's initials on a circle (`InitialsCircle`), in the square's place, as when neither can load.
+extension EnvironmentValues {
+    /// The Town feed alone cuts an Event's picture to fill its square; everywhere else it shows whole over its own blur
+    /// (Jesse, 2026-12-31, BP app event-photos 39).
+    @Entry var cutsPictures = false
+}
+
+/// The 80 pt square: its photo or flyer whole, on the Town feed (`cutsPictures`) a photo cut from its middle and a flyer
+/// from its top; with none, a logo (`FeedCardItem.smallSquare`), else its name's initials on a circle
+/// (`InitialsCircle`), in the square's place, as when neither can load.
 struct SmallCardPicture: View {
     let photo: URL?
     var flyer = false
@@ -136,10 +143,12 @@ struct SmallCardPicture: View {
     let name: String
     var size = SmallCardMetric.picture
     var corner = SmallCardMetric.corner
+    @Environment(\.cutsPictures) private var cuts
 
     var body: some View {
         PhotoOr(photo) { url, failed in
-            FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.fill, centered: true, anchor: flyer ? .top : nil)
+            FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.fill, whole: cuts ? nil : 0, centered: true,
+                             anchor: flyer ? .top : nil)
                 .settlesAtLaunch()
                 .modifier(SmallCardSquare(size: size, corner: corner))
         } fallback: {
@@ -154,9 +163,9 @@ struct SmallCardPicture: View {
 }
 
 /// An Event's square in a list off the Town feed (the Event calendar, a Place page, an Event page's More this week, You's
-/// Agenda): its photo as that row draws it; with none, or one that can't load, what its small card shows there: its
-/// host's logo, its place's, a game's first team's, else the initials circle. Never an empty grey square (Jesse,
-/// 2026-12-28, town-feed 106).
+/// Agenda): its photo whole over its own blur (event-photos 39), never its place's cover (`DailyEvent.squarePhoto`); with
+/// none, or one that can't load, what its small card shows there: its host's logo, its place's, a game's first team's,
+/// else the initials circle. Never an empty grey square (Jesse, 2026-12-28, town-feed 106).
 struct EventSquare: View {
     let event: DailyEvent
     let size: CGFloat
@@ -165,16 +174,16 @@ struct EventSquare: View {
     var loading = Hue.fill
 
     var body: some View {
-        PhotoOr(event.photo) { url, failed in
+        PhotoOr(event.squarePhoto) { url, failed in
             ground
                 .frame(width: size, height: size)
-                .overlay { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: loading) }
+                .overlay { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: loading, whole: 0) }
                 .pictureGrows()
                 .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         } fallback: {
             let square = event.item.smallSquare
             let host = event.item.hostMark.name
-            SmallCardPicture(photo: event.photo == nil ? square.photo : nil,
+            SmallCardPicture(photo: event.squarePhoto == nil ? square.photo : nil,
                              logo: event.item.squareLogo,
                              name: host.isEmpty ? event.item.title : host, size: size, corner: corner)
                 .pictureGrows()
@@ -413,7 +422,7 @@ struct SmallEventCard: View {
     }
 
     /// On now, "HAPPENING NOW" in the small line's grey, as every Town card says it (BP app happening-now 08); a game,
-    /// which reaches a small card only as a Going row, says "Now" (BP app codebase-health-4 11).
+    /// which reaches a small card only on the Town page and a school's, says "Now" (BP app codebase-health-4 11).
     @ViewBuilder
     private func line(_ glyphName: String, _ text: String, tight: String?, now: Bool) -> some View {
         if now {
@@ -460,7 +469,7 @@ struct SmallEventCard: View {
     }
 }
 
-private extension VerticalAlignment {
+extension VerticalAlignment {
     /// The middle of a text's first line, and of anything else its own middle: where a line's glyph sits when its
     /// words wrap. One line's is its middle, as `.center`.
     private enum FirstLineMiddle: AlignmentID {

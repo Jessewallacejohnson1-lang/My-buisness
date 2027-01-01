@@ -158,6 +158,8 @@ struct TownFeedColumn: View {
             TodaySection(events: events, now: now, cardNow: cardNow ?? now, onCardOnScreen: onCardOnScreen)
         case .eventOfTheDay(let event):
             EventOfTheDayPoster(event: event, now: now)
+                // Town's first-visit page lights it where it lies (BP app intro-sheets 02).
+                .modifier(FirstVisitPoster())
                 .padding(.horizontal, TownFeedMetric.cardInset)
         case .news(let news):
             // Nextdoor's local news card: large with its post's own photo, small without (BP app news 02).

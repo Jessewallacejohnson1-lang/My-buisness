@@ -386,11 +386,11 @@ private enum HeaderBitmapError: Error {
     case contextCreationFailed
 }
 
-// MARK: - The appearance switch behind the bar's ⋮ button
+// MARK: - The appearance choice on Settings' Appearance page
 
 /// System / Light / Dark, the app's one preference. Its switch lived in the town
-/// menu, deleted on 2026-10-25; a saved choice still applies, so its rules stay
-/// locked down here.
+/// menu until 2026-10-25 and is back on Settings' Appearance page (BP app
+/// settings-appearance 02); its rules stay locked down here.
 @MainActor
 final class AppearancePreferenceTests: XCTestCase {
 
@@ -481,6 +481,21 @@ final class AppearancePreferenceTests: XCTestCase {
         store.releaseClock()
         XCTAssertFalse(store.holdsClock)
         XCTAssertNil(store.requestedScheme)
+    }
+
+    /// A switch that is on, where a page tints its controls: ink in light, Apple's green in dark. Ink there was
+    /// the dark ramp's cream, and Apple's white knob vanished on it (backlog 16, settings-appearance 02).
+    func testASwitchThatIsOnIsInkInLightAndGreenInDark() {
+        func hex(_ color: Color, _ style: UIUserInterfaceStyle) -> UInt32 {
+            let resolved = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            resolved.getRed(&r, green: &g, blue: &b, alpha: &a)
+            func channel(_ v: CGFloat) -> UInt32 { UInt32((v * 255).rounded()) }
+            return channel(r) << 16 | channel(g) << 8 | channel(b)
+        }
+        XCTAssertEqual(hex(Hue.switchOn, .light), 0x111111)
+        XCTAssertEqual(hex(Hue.switchOn, .dark), 0x30D158)
+        XCTAssertNotEqual(hex(Hue.switchOn, .dark), hex(Hue.ink, .dark), "never the cream ink in dark")
     }
 
     func testTheControlOffersExactlyThreeOptionsInMenuOrder() {

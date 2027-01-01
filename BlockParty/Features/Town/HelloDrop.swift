@@ -620,9 +620,10 @@ struct HelloDropView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { tapped() }
                 .gesture(drag)
-                .simultaneousGesture(DragGesture(minimumDistance: 0).updating($down) { value, down, _ in
-                    down = abs(value.translation.height) < 4 && abs(value.translation.width) < 10
-                })
+                .simultaneousGesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .updating($down) { value, down, _ in
+                        down = abs(value.translation.height) < 4 && abs(value.translation.width) < 10
+                    })
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(step == .message ? .isButton : [])
                 .accessibilityValue(rows == nil ? "" : expanded ? "Open" : "Closed")
@@ -856,7 +857,9 @@ struct HelloDropView: View {
     }
 
     private var drag: some Gesture {
-        DragGesture(minimumDistance: 4)
+        // In the screen's points: the pill moves with the finger, so its own would shift under it, and the pill jumped
+        // back down on every other step of a push up.
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { value in
                 // Up follows the finger; down only stretches a little, then stops.
                 let y = value.translation.height

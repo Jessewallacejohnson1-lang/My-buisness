@@ -62,6 +62,7 @@ extension FeedCardItem {
         )
         interest = event.interest
         friendsOnly = event.friendsOnly
+        teams = event.teams
     }
 
     private static func nonempty(_ value: String?) -> String? {

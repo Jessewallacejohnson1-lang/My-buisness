@@ -111,7 +111,7 @@ survives the monochrome system, because the map is content rather than chrome.
 
 | Helper | Maps to | Use |
 |---|---|---|
-| `Font.display(_)` | **Font Dubai** `FontDubai-Black` | Titles and headers: Event, News and game card titles, the Event page's, page titles, section headers, questions, page names. Not the Town feed's small Event row (SF Medium 17, BP app town-feed 87) nor its News card (SF Semibold 17, Jesse 2026-12-14, BP app news 02). Card titles take `.lineHeight(Font.cardTitleLine)` (1.08 em); a negative `lineSpacing` does nothing |
+| `Font.display(_)` | **Font Dubai** `FontDubai-Black` | Titles and headers: Event, News and game card titles, the Event page's, page titles, section headers, questions, page names. Not the Town feed's small Event row (SF Medium 17, BP app town-feed 87) nor its News card (SF Semibold 17, Jesse 2026-12-14, BP app news 02), nor a Group page's name (SF Bold 28, Jesse 2026-12-31, BP app start-a-group 15). Card titles take `.lineHeight(Font.cardTitleLine)` (1.08 em); a negative `lineSpacing` does nothing |
 | `Font.displaySemi(_)` | **Inter Tight** `InterTight-SemiBold` | Button words (Attend, Follow, Continue) and smaller headers |
 | `Font.shareTitle(_)` / `Font.shareLine(_)` | **Google Sans** `GoogleSans-SemiBold` / `GoogleSans-Medium` | The share card's words and nothing else: Luma's card (Jesse, 2026-12-26, BP app framed-card 09) |
 | `Font.sans(_)` | system regular | Body |
@@ -256,7 +256,7 @@ for Jesse, not a licence to ship coloured status chips.
 ## Bans (this project)
 
 - No accent colour beyond BP yellow. No cream/linen/sand body background, no green primary button.
-- No pill-shaped buttons; buttons are rounded squares at `Radius.button`. Recorded exceptions: Meetup's charcoal pill for RSVP, Invite and Join group (`MeetupPillStyle`, `DECISIONS.md` 2026-10-17) and the Event page's floating glass RSVP capsule (`DECISIONS.md` 2026-10-18).
+- No pill-shaped buttons; buttons are rounded squares at `Radius.button`. Recorded exceptions: Meetup's charcoal pill for RSVP, Invite and Join group (`MeetupPillStyle`, `DECISIONS.md` 2026-10-17) the Event page's floating glass RSVP capsule (`DECISIONS.md` 2026-10-18) and a news story's black Read article (Jesse's yes to the mock, 2026-12-31, BP app `references/news-card-grows/`).
 - No fabricated counts or seeded demo data in any surface.
 - No AI-drawn mascots/illustrations as final art (real photos or vector UI only).
 - No decorative gradient text, no side-stripe accent borders, no nested cards.

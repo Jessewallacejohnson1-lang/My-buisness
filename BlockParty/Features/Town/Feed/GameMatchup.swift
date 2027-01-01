@@ -190,8 +190,8 @@ struct GameMatchup: View {
                 NightChip(text: "Final")
                 // Wider than this column, in the room between the numbers, as Apple Sports' "VAN wins 4-2 Pens";
                 // in the scorers' look, which reads on the team colors (Jesse, game-card 15).
-                if let shootout = game.shootout {
-                    Text("\(shootout.wins) on penalties")
+                if let settled = game.settled {
+                    Text(settled)
                         .font(.sans(13))
                         .foregroundStyle(.white.opacity(Scorers.words))
                         .lineLimit(1)
@@ -944,6 +944,8 @@ struct SplitGameCard: View {
     /// "vs" between the logos over a photo until there's a score: a school page's game today (BP app school-feed 02,
     /// Mock 4). The Town card has none.
     var vs = false
+    /// Under a day's words (a sport's feed): the chip says the time alone, as the small game card does there.
+    @Environment(\.gameUnderDay) private var underDay
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Our team's action photo (game-card 41): its look from the start, the photo fading in over the night once it's
@@ -1181,15 +1183,20 @@ struct SplitGameCard: View {
     }
 
     private func status(at date: Date) -> (dot: Color?, text: String)? {
-        if let shootout = game.shootout { return (nil, "\(shootout.wins) on penalties") }
+        if let settled = game.settled { return (nil, settled) }
         if game.final != nil { return (nil, "Final") }
         if let live = game.live, live.isLive(at: date) {
             let line = live.line(at: date)
             return (Hue.live, line.isEmpty ? "Live" : "Live\u{2002}\(line)")
         }
         if item.isNow(at: date) { return (Hue.now, "Now") }
-        return item.whenLine(at: date).map { (nil, $0.text) }
+        return item.whenLine(at: date).map { (nil, underDay ? TodaySection.timeAlone($0, anyDay: true).text : $0.text) }
     }
+}
+
+extension EnvironmentValues {
+    /// The split game card sits under a day's words, which already say the day (`SportFeedRows`).
+    @Entry var gameUnderDay = false
 }
 
 /// One team's side of the split card: all of it left (0) or right (1) of the white line, which leans

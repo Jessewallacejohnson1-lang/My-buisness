@@ -153,7 +153,7 @@ struct BlockPartyTabBar: View {
     var friendsDot = false
     /// What VoiceOver reads for Friends when the dot says something.
     var friendsLabel: String? = nil
-    /// The Post button's room on the right (`PostButtonMetric.room`) while it shows, on Town;
+    /// The Post button's room on the right (`PostButtonMetric.room`) while it shows, on Town and Search;
     /// 0 elsewhere, where the bar stretches back into it (BP app backlog 45).
     var room: CGFloat = 0
 

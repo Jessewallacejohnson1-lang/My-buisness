@@ -95,6 +95,54 @@ final class FriendsPillsTests: XCTestCase {
 
     // MARK: The row and where it opens (BP app friends 30)
 
+    /// An Event sent in a chat: its photo in its own shape, at most 4:5 tall; a logo keeps its strip (event-photos 39).
+    func testAnEventInAChatTakesItsPhotosShape() throws {
+        let url = try XCTUnwrap(URL(string: "https://x/a.jpg"))
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(.placePhoto(url, credit: nil, aspect: 2)), 125)
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(.placePhoto(url, credit: nil, aspect: 0.5)), 312.5, "no taller than 4:5")
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(.eventPhoto(url)), 250, "a photo of unknown shape is square")
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(.eventPhoto(url), decoded: 2), 125, "until it lands")
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(.placeLogo(PlacePicture(url: url, kind: .logo))), ChatMetric.eventPhoto)
+    }
+
+    /// Whole in its own shape, as big as its room beside the words, never over it (event-photos 39).
+    func testAGoingChatsPictureKeepsItsShapeInItsRoom() {
+        let room = FriendsCardMetric.picture
+        for aspect: CGFloat in [0.4, 8.5 / 11, 1, 124.0 / 112, 1.5, 3] {
+            let size = FriendsCardMetric.picture(aspect: aspect)
+            XCTAssertEqual(size.width / size.height, aspect, accuracy: 0.001)
+            XCTAssertLessThanOrEqual(size.width, room.width + 0.001)
+            XCTAssertLessThanOrEqual(size.height, room.height + 0.001)
+            XCTAssertTrue(abs(size.width - room.width) < 0.001 || abs(size.height - room.height) < 0.001, "fills one side")
+        }
+    }
+
+    /// Going chats lead with the Event's picture whoever is Going (Jesse, 2027-01-01, event-photos 43); Chats, and an
+    /// Event with no picture, keep the heap of faces.
+    func testAGoingChatsPictureComesBeforeItsFaces() {
+        func card(photo: String?, friends: [FeedFriend]) -> FeedCardItem {
+            var card = FeedCardItem(UpcomingEvent(id: "g1", title: "Trivia", eventDate: "2033-12-06", startTime: "7:00 PM",
+                                                  location: "Minnesota St", goingCount: 1, createdAt: "2033-11-01T12:00:00Z",
+                                                  imageUrl: photo, rsvpd: true))
+            card.friendsGoing = friends
+            return card
+        }
+        let sam = FeedFriend(name: "Sam", photo: URL(string: "https://x/sam.jpg"))
+        let pictured = card(photo: "https://x/a.jpg", friends: [sam])
+        XCTAssertTrue(FriendsChatWords.pictureLeads(pictured, going: true))
+        XCTAssertFalse(FriendsChatWords.pictureLeads(pictured, going: false), "Chats: the faces")
+        var cover = pictured
+        cover.place = cover.image
+        cover.placeCover = true
+        XCTAssertFalse(FriendsChatWords.pictureLeads(cover, going: true), "its place's cover is no picture of it: the faces")
+        XCTAssertFalse(FriendsChatWords.pictureLeads(card(photo: nil, friends: [sam]), going: true), "no picture: the faces")
+        XCTAssertTrue(FriendsChatWords.pictureLeads(card(photo: nil, friends: []), going: true), "no picture, no faces: its stand-in")
+
+        let ana = FeedFriend(name: "Ana", photo: nil)
+        XCTAssertEqual(FriendsChatWords.smallFaces(card(photo: "https://x/a.jpg", friends: [ana, sam])), [sam], "no blank face")
+        XCTAssertEqual(FriendsChatWords.smallFaces(card(photo: nil, friends: [sam])), [], "the heap has them")
+    }
+
     func testGoingChatsHasNoTabUntilYouAreGoing() {
         XCTAssertEqual(FriendsPill.tabs(starred: [], going: false), [.community, .chats, .friends, .groups])
         XCTAssertEqual(FriendsPill.tabs(starred: ["a"], going: false), [.community, .chats, .friends, .groups, .program("a")])

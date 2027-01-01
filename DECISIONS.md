@@ -844,7 +844,8 @@ over a database change ("yes", Check-in 1): no live migration, no new Storage pa
   and whether you're in. Android calls the same function.
 - **A group's pictures live in `place_photos` under its own key**, `clubs.entry_id`, which starts
   `group-` (`group-st-joseph-lions-club`) so it never meets a registry place's id. Its own photos
-  come first, then its logo; with none, its meeting place's (`clubs.place_entry_id`). A logo takes
+  come first, then its logo; with neither, its meeting place's logo when
+  that is all the place has (`clubs.place_entry_id`), never that place's photo (Jesse, 2026-12-31, place-photos 13). A logo takes
   the slot after the photos: `place_photos_one_per_slot` is one live row per position, whatever
   the kind.
 - **Coming up is worked out, not stored.** `clubs.meets` holds rules (weekday, weeks of the month,

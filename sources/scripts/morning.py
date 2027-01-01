@@ -32,7 +32,11 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             their post's News (BP app smooth-mornings 05), the pairs the writer kept apart under "Maybe
             the same", and the morning's also tells yesterday's SJU and CSB games: how far each live score got
             and where its final came from (Jesse, 2026-10-29). The summary waits in report.json for finish, and a second save the same morning
-            writes nothing again (Oct 22's job wrote twice). Then it lays out the helpers' work: the Events
+            writes nothing again (Oct 22's job wrote twice). A new Event waits, unseen: save ends by laying out its check
+            for two helpers (event_check.py; Jesse, 2026-12-31, BP app watch-every-place 92). A social check (social.py
+            prepare) only writes
+  checked   once both have answered: put live each new Event both called right on every part, name in the report each that
+            waits and why, then lay out the helpers' work on the Events that are live: those
             no tagger has read yet (or that have no words saying what they are), upcoming or
             still running, in batches of 40 for the cheap model (town-feed tickets 33 and 34, BP app
             event-card 05; sources/models/tag.md), and the upcoming Events found in the last two days whose
@@ -41,7 +45,7 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             2026-10-24), never a game (write_judged.is_game: its reader wrote its About) or an Event laid
             out before (smooth-mornings 06), and each campus Event linking to its sign-up page once even with a
             full About (event-details), each with the text of its own link, read politely within the
-            rest of the part's 6 minutes (Jesse, 2026-10-29). A social check (social.py prepare) only writes
+            rest of the part's 6 minutes (Jesse, 2026-10-29)
   today     once every helper has answered: lay out today's Events as the Town feed takes them, with the
             helpers' tags and Abouts not saved yet, for the routine's model to pick the day's standouts (BP
             app docs/plans/daily-tab, ticket 14; sources/models/standouts.md)
@@ -59,7 +63,8 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             step can skip it (Oct 29's run did), and Firecrawl's credits left (BP app backlog 12). One line names the
             places busy with Events in the last 60 days that have no watched page of their own, a `venue_only` entry
             aside (busy_lines; BP app watch-every-place 28). The own page of each Event showing in the
-            Town feed is read for sign-ups that filled, closed or opened again (signups.py; BP app watch-every-place 49), and
+            Town feed is read for sign-ups that filled, closed or opened again (signups.py; BP app watch-every-place 49),
+            a date its church took off its calendar this week is called off (signups.gone; BP app backlog 152), and
             each tournament's own page for its games' starts and places, and an Event for each of its sites in town
             (tournaments.py; watch-every-place 68, 74). Each final that
             differs from a school's own schedule is a line, no score changed (team_seasons.final_lines; BP app team-pages 12). On Sundays it reads each school's club
@@ -72,11 +77,12 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
 
 Everything lands in .runs/morning/, which morning_run.py owns: each step takes a Run (its folder, day,
 town, part's clock and database). Every command needs SUPABASE_URL and a key in the environment (db.py);
-`save --dry-run`, then `finish --dry-run`, write nothing.
+`save --dry-run`, `checked --dry-run`, then `finish --dry-run`, write nothing.
 
   python3 sources/scripts/morning.py prepare [--today YYYY-MM-DD] [--town T]
   python3 sources/scripts/morning.py titles
   python3 sources/scripts/morning.py save [--dry-run] [--town T]
+  python3 sources/scripts/morning.py checked [--dry-run]
   python3 sources/scripts/morning.py today
   python3 sources/scripts/morning.py finish [--dry-run] [--town T]
   python3 sources/scripts/morning.py --selftest
@@ -84,9 +90,9 @@ town, part's clock and database). Every command needs SUPABASE_URL and a key in 
 --town names a sources/towns/ file (default st-joseph-mn, towns.DEFAULT).
 """
 
-import argparse, collections, contextlib, io, json, math, os, re, shutil, subprocess, sys, time, unicodedata, urllib.error
+import argparse, collections, contextlib, html, io, json, math, os, re, shutil, subprocess, sys, time, unicodedata, urllib.error
 from datetime import date, datetime, timedelta, timezone
-from email.utils import parsedate_to_datetime
+from email.utils import format_datetime, parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
@@ -112,11 +118,13 @@ import venue_spots
 import audience
 import card_tags
 import importance
+import event_check
 import event_parts
 import feed_judge
 import learned
 import main_source
 import signups
+import story_summaries
 import tournaments
 import nothing_scheduled
 import meeting_times
@@ -125,9 +133,10 @@ import where
 import game_watch
 from game_watch import LIVE_SPORTS, CLOCK_START
 from towns import TOWNS, DEFAULT, lookup
-from run import Supabase, fetch, fetch_watched, firecrawl_credits, to_text, deadline, late, part_state, resume_part, aside_lines, TRY_DAY
+from run import FEED_ITEM as run_feed_item, Supabase, fetch, fetch_watched, firecrawl_credits, to_text, deadline, late, part_state, resume_part, aside_lines, TRY_DAY
 from morning_run import Run, FakeDb
 from db import DbError, every_row
+from place_rows import about_of
 
 SCRIPTS = Path(__file__).resolve().parent
 TAG_BATCH = 40
@@ -169,7 +178,9 @@ def pages_to_read(changed, entries):
         if e and to_model(e, s) and c.get("snapshot") and not c.get("first_seen"):
             out.append({"file": Path(c["snapshot"]).stem, "url": c["url"], "snapshot": c["snapshot"],
                         "entry_id": e["id"], "name": e["_name"], "category": e.get("category"),
-                        "trust": s.get("trust") or "official", **({"outlet": True} if e.get("outlet") is True else {})})
+                        "trust": s.get("trust") or "official", **({"outlet": True} if e.get("outlet") is True else {}),
+                        **({"names_area": True} if e.get("names_area") is True else {}),
+                        **({"shows": e["shows"]} if e.get("shows") else {})})
     return out
 
 
@@ -227,7 +238,132 @@ def outlet_pages(pages, db):
         at = saved.get((p["entry_id"], p["url"]))
         since = datetime.fromisoformat(at.replace("Z", "+00:00")) - OUTLET_OVERLAP if at else None
         p["text"] = new_stories(p["text"], since, seen[p["entry_id"]])
-    return [p for p in pages if not p.get("outlet") or p["text"]]
+        if p.get("shows"):
+            p["since"] = since  # radio_shows reads from the same save
+    return [p for p in pages if not p.get("outlet") or p["text"] or p.get("shows")]
+
+
+# An outlet marked `names_area: yes` writes for the whole state (Minnesota Public Radio, BP app area-news 14): only its
+# stories that name the town, a place of its own (the town file's `news_words`) or an `area_towns` town reach the models.
+AREA_SAID = 3  # sentences naming the area given to the judge with a story, its feed's summary seldom saying where
+
+
+def area_words(town):
+    """One pattern for the names a story about the town or its area uses, written as the town file writes them;
+    "Saint" and "St.", and curly and straight apostrophes, read alike (normal)."""
+    names = [town["display"], *(town.get("news_words") or []), *(town.get("area_towns") or [])]
+    return re.compile(r"(?<![\w.])(?:" + "|".join(re.escape(normal(n)) for n in sorted(set(names), key=len, reverse=True))
+                      + r")(?!\w)")
+
+
+def normal(text):
+    return re.sub(r"\b(?:Saint|St\.?) (?=[A-Z])", "St. ", text.replace("\u2019", "'"))
+
+
+def feed_words(raw):
+    """{a feed's story link: its full text}, from the feed itself (content:encoded), which run.py's copy cuts to its
+    summary."""
+    out = {}
+    for m in run_feed_item.finditer(raw):
+        tag = lambda n: re.sub(r"(?s)<!\[CDATA\[(.*?)\]\]>", r"\1",
+                               (re.search(rf"(?is)<{n}\b[^>]*>(.*?)</{n}>", m.group(0)) or [None, ""])[1]).strip()
+        out[tag("link")] = to_text(html.unescape(tag("content:encoded") or tag("description")))
+    return out
+
+
+# Its radio shows aren't in its feed: a registry entry's `shows` is its site map's newest page, `{year}` standing for the
+# year in the address, which lists each story and show with its title and time (BP app area-news 15).
+SHOW_DAYS = timedelta(days=3)  # a show is read no later than this after its own time, so one that never reads is given up
+
+
+def listed_shows(raw):
+    """{link: (its own time, its title)}: a site map's radio shows, the `/episode/` links."""
+    if "<urlset" not in raw:
+        raise ValueError("it is no site map")
+    out = {}
+    for m in re.finditer(r"(?s)<url>.*?</url>", raw):
+        tag = lambda n: " ".join(html.unescape((re.search(rf"(?s)<{n}>(.*?)</{n}>", m.group(0)) or ["", ""])[1]).split())
+        at = story_time(tag("news:publication_date"))
+        if "/episode/" in tag("loc") and at:
+            out[tag("loc")] = at, tag("news:title")
+    return out
+
+
+def show_words(raw):
+    """(a show page's own summary, its `<article>`'s text, '' with none): the rest of the page is other stories and the
+    menu. A line with no full stop (the byline, a heading) gets one, so area_stories' sentences start at the line that
+    names the area."""
+    article = re.search(r"(?is)<article\b.*</article>", raw)
+    return about_of(raw)[:600], re.sub(r"(?<![.!?])\n", ".\n", to_text(article.group(0))) if article else ""
+
+
+def radio_shows(pages, get=fetch, now=None, stop=None):
+    """Adds each `shows` outlet's radio shows since its feed's last save to its feed's stories, each page's text in
+    p["full"], for area_stories to cut like any story. A show listed before it airs waits for its own time. Returns the
+    feeds with a show (or the site map) that couldn't be read, as (entry_id, url), and a line for the report on each:
+    `prepare` leaves their fingerprints unsaved, so tomorrow reads from the same save again, and the writer knows by
+    their links the stories today brought in. Runs at prepare's end, so no show is started a minute past `stop`."""
+    now = now or datetime.now(timezone.utc)
+    again, lines = set(), []
+    for p in pages:
+        if not p.get("shows"):
+            continue
+        # With no last save known, a day back: never the whole list, older than the feed's start day.
+        since = max(p.pop("since", None) or now - timedelta(days=1), now - SHOW_DAYS)
+        new, blocks, missed, bare, p["full"] = {}, [], [], [], {}
+        try:
+            for year in sorted({(now - SHOW_DAYS).year, now.year}):  # the first days of January: the old year's page too
+                new.update(listed_shows(get(p["shows"].replace("{year}", str(year)))[1]))
+        except Exception as e:  # the feed's own stories go on
+            missed.append(f"its site map ({type(e).__name__}: {e})")
+        new = {link: show for link, show in new.items() if since < show[0] <= now and link not in p["text"].split()}
+        for link, (at, title) in new.items():
+            try:
+                if late(stop, 60):
+                    raise TimeoutError("no time left this morning")
+                summary, p["full"][link] = show_words(get(link)[1])
+            except Exception as e:
+                missed.append(f"{link} ({type(e).__name__}: {e})")
+                continue
+            if not p["full"][link]:  # one of December's 150, a podcast's own site: its title and summary decide
+                bare.append(link)
+            blocks.append("\n".join(ln for ln in (title, format_datetime(at), link, summary) if ln))
+        p["text"] = "\n\n".join([p["text"] or OUTLET_NOTE, *blocks])
+        print(f"[morning] {p['name']}'s radio shows: {len(blocks)} of {len(new)} new ones read")
+        if bare:
+            lines.append(f"Radio shows with no words on their page, read by title and summary, {p['name']}: {', '.join(bare)[:300]}")
+        if missed:
+            again.add((p["entry_id"], p["url"]))
+            lines.append(f"Radio shows not read, {p['name']} (each is tried {SHOW_DAYS.days} mornings): {'; '.join(missed)[:300]}")
+    return again, lines
+
+
+def area_stories(pages, town, get=fetch):
+    """The changed pages with each `names_area` outlet's stories cut to those whose headline or full text names the
+    area (area_words), each with up to AREA_SAID of its sentences that do; a feed with none left out. The full text
+    is the feed read again; when that read fails, the headline and summary decide."""
+    words = area_words(town)
+    out = []
+    for p in pages:
+        if not p.get("names_area"):
+            out.append(p)
+            continue
+        shows = p.pop("full", {})  # the radio shows' (radio_shows)
+        try:
+            full = feed_words(get(p["url"])[1])
+        except Exception as e:  # the summary still names some: the morning goes on
+            print(f"[morning] {p['name']}'s full stories couldn't be read, so their summaries decide: {type(e).__name__}: {e}")
+            full = {}
+        full.update(shows)
+        kept = []
+        for block in p["text"].split("\n\n")[1:]:
+            link = next((ln.strip() for ln in block.split("\n") if ln.startswith("http")), "")
+            said = [x for x in re.split(r"(?<!\bSt\.)(?<=[.!?])\s+", normal(full.get(link, ""))) if words.search(x)]
+            if said or words.search(normal(block)):
+                kept.append("\n".join([block, *(f"It says: {x[:300]}" for x in said[:AREA_SAID])]))
+        if kept:
+            out.append({**p, "text": "\n\n".join([OUTLET_NOTE, *kept])})
+    return out
 
 
 MONTH = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}\b|\b\d{1,2}/\d{1,2}\b", re.I)
@@ -328,9 +464,6 @@ def prepare(run):
               + (f"; still to read: {' and '.join(left)}" if left else ""))
         return
     run_dir = Path(report["run_dir"])
-    # Saved by `write` once the events are in (db.commit_fingerprints), never here.
-    (out / "fingerprints.json").write_text(json.dumps(
-        [{k: c[k] for k in ("entry_id", "url", "hash", "first_seen")} for c in report["changed"]], indent=1))
     readers = done["feeds"] + done["games"]
     (out / "feeds.jsonl").write_text((out / "feeds-items.jsonl").read_text() + (out / "games-items.jsonl").read_text())
 
@@ -338,6 +471,12 @@ def prepare(run):
     for p in pages:
         p["text"] = snapshot_text(run_dir / "snapshots" / p["snapshot"])
     pages = outlet_pages(pages, db)
+    again, shows_said = radio_shows(pages, fetch, stop=run.stop)
+    pages = area_stories(pages, TOWNS[town], fetch)
+    # Saved by `write` once the events are in (db.commit_fingerprints), never here.
+    (out / "fingerprints.json").write_text(json.dumps(
+        [{k: c[k] for k in ("entry_id", "url", "hash", "first_seen")} for c in report["changed"]
+         if (c["entry_id"], c["url"]) not in again], indent=1))
     for i, text in enumerate(layout(pages, today, TOWNS[town]["display"]), 1):
         (out / "batches" / f"batch-{i}.txt").write_text(text)
     (out / "pages.json").write_text(json.dumps([{k: v for k, v in p.items() if k != "text"} for p in pages], indent=1))
@@ -350,8 +489,9 @@ def prepare(run):
     summary = {"today": str(today), "fetched": report["fetched"], "changed": len(report["changed"]),
                "first_seen": sum(1 for c in report["changed"] if c.get("first_seen")),
                "to_read": len(pages), "batches": len(list((out / "batches").iterdir())),
+               "outlet_stories": sum(p["text"].count("\n\n") for p in pages if p.get("outlet")),  # after OUTLET_NOTE, one block each
                # a failing page or reader is named only when it starts failing or is back (smooth-mornings 04, 21)
-               "aside": aside_lines(report, today, failed) + said,
+               "aside": aside_lines(report, today, failed) + said + shows_said,
                "unrecorded": report["unrecorded"],
                "readers": readers, "interests": write_judged.interest_ids()}
     run.prepared(summary)
@@ -439,7 +579,7 @@ def repeat_check_lines(result, today=None):
     lines += [f"- One event: {d}" for d in joined]
     if result.get("ask_events"):
         lines.append(f"- Same-event check not answered for {len(result['ask_events'])} Events: "
-                     + "; ".join(row["title"] for row, _ in result["ask_events"]) + " (they went up)")
+                     + "; ".join(row["title"] for row, _ in result["ask_events"]) + " (they wait for their check)")
     return lines
 
 
@@ -454,7 +594,7 @@ def summary_lines(prep, result, written):
     added = written["added"] if answered else {"events": [i for i, g in enumerate(g for g in result["events"] if g["row"])
                                                           if not g["old"]], "news": range(len(sent["p_news"]))}
     events, news = [sent["p_events"][i] for i in added["events"]], [sent["p_news"][i] for i in added["news"]]
-    # Area news is written unseen and shown only at level 4 or 5 (importance.py says which; BP app area-news 02).
+    # Area news is written unseen; importance.py puts it in the Town feed at level 4 or 5, else on Community (BP app area-news 02, friends 34).
     area, news = [n for n in news if n.get("town")], [n for n in news if not n.get("town")]
     lines = [f"Social watch ({prep['run']}), {prep['today']}" if prep.get("run") else f"Morning watch, {prep['today']}",
              f"- Pages: {prep['fetched']} fetched, {prep['changed']} changed, {prep['to_read']} read by the cheap model"
@@ -462,7 +602,7 @@ def summary_lines(prep, result, written):
              f"- Events: {len(events)} new, {count.get('published', 0) + count.get('merged', 0) - len(events)} already listed",
              f"- News: {len(news)} new, {count.get('news', 0) + count.get('repeat', 0) - len(news) - len(area)} repeats left out"
              + (f", {count['folded']} folded into the News of the post they came in" if count.get("folded") else ""),
-             *([f"- Area news: {len(area)} stories from the outlets wait for their level (shown at 4 or 5)"] if area else []),
+             *([f"- Area news: {len(area)} stories from the outlets wait for their level (Town feed at 4 or 5, else Community)"] if area else []),
              f"- Skipped: {count.get('skipped', 0)} (past, outside the area or unreadable)"]
     away = sorted({d.removeprefix(write_judged.FROM_AWAY) for what, d in result["outcomes"]
                    if what == "skipped" and d.startswith(write_judged.FROM_AWAY)})
@@ -964,36 +1104,47 @@ STORY_DATE = [re.compile(r'<meta\b(?=[^>]*(?:property|name|itemprop)\s*=\s*["\']
 STORY_OLDEST = timedelta(days=60)  # older is a page's own age, not a story's: Kwik Trip's deals page says 2018
 
 
-def page_date(raw, now):
+BARE_UTC = re.compile(r"//([\w-]+\.)*stcloudlive\.com/", re.I)  # its bare time is UTC: 03:35 for 9:35 PM the day before
+
+
+def page_date(raw, now, url=""):
     """When a story's page says it was published, as ISO, or None: no date, one still to come, or one too old to be a
-    story we just found. A date with no offset is this town's clock (gojohnnies.com)."""
+    story we just found. A date with no offset is this town's clock (gojohnnies.com), but for BARE_UTC's."""
     said = next((m[1] for p in STORY_DATE if (m := p.search(raw))), None)
     try:
         at = datetime.fromisoformat(said.strip()) if said else None
     except ValueError:
         return None
-    at = at and (at if at.tzinfo else at.replace(tzinfo=LOCAL)).astimezone(timezone.utc)
+    at = at and (at if at.tzinfo else at.replace(tzinfo=timezone.utc if BARE_UTC.search(url) else LOCAL)).astimezone(timezone.utc)
     return at.isoformat(timespec="seconds") if at and now - STORY_OLDEST <= at <= now else None
 
 
-def story_dates(items, town, get, now=None, seconds=90):
+STORY_SECONDS = 90
+
+
+def story_dates(items, town, get, now=None, seconds=STORY_SECONDS):
     """Each News from a website's own story page carries when the site published it (`posted`, as made_with gives a
     social post's), so its age counts from the story, not from the morning that found it (BP app area-news 12; Jesse,
     2026-12-29). A home page or a watched page is no story (write_judged.own_link). One polite read each, none started
-    after `seconds`; a page that won't answer leaves its News counting from the day it was found, as before."""
+    after `seconds`, the outlets' first (gojohnnies.com asks 30 seconds between two); a page that won't answer leaves its
+    News counting from the day it was found, as before. Returns how many dates it read, failed to, and left at the limit."""
     stop, now = time.monotonic() + seconds, now or datetime.now(timezone.utc)
-    for it in items:
+    read = failed = left = 0
+    for it in sorted(items, key=lambda it: not (isinstance(it, dict) and write_judged.outlet(it.get("source_name")))):
         url = it.get("source_url") if isinstance(it, dict) and it.get("kind") == "news" and not it.get("posted") else None
         if not isinstance(url, str) or POST_SITE.search(url) or write_judged.skip_reason(it, town) or not write_judged.own_link(url):
             continue
         if time.monotonic() > stop:
-            break
-        try:
-            at = page_date(get(url)[1], now)
-        except Exception:  # a date that only corrects an age must never stop the morning
+            left += 1
             continue
+        try:
+            at = page_date(get(url)[1], now, url)
+        except Exception:  # a date that only corrects an age must never stop the morning
+            at = None
         if at:
             it["posted"] = at
+        read, failed = read + bool(at), failed + (not at)
+    return read, failed, left
 
 
 POST_SITE = re.compile(r"//([\w-]+\.)*(facebook|instagram|youtube)\.com/", re.I)
@@ -1012,15 +1163,23 @@ def write(run, dry_run, get=None):
     pages = judged_pages(out)
     recaps = [it for it in items if isinstance(it, dict) and recap(it, pages)]
     items = [it for it in items if not any(it is r for r in recaps)]
-    if get:
-        story_dates(items, TOWNS[run.town], get)
     existing = write_judged.listed_in_db(db)
     splits = []
     asked, questions, answered = repeat_answers(out, splits.append)
     asked_events, event_questions = event_answers(out)
-    result = write_judged.plan(items, existing, today, write_judged.interest_ids(), TOWNS[run.town], titles=short_titles(out),
-                               teams=write_judged.known_teams(db), recent_news=write_judged.news_in_db(db=db),
-                               history=(history := told_before(items, today, db)), asked=asked, asked_events=asked_events)
+    interests, titles, teams, recent = write_judged.interest_ids(), short_titles(out), write_judged.known_teams(db), write_judged.news_in_db(db=db)
+    history = told_before(items, today, db)
+    plan = lambda: write_judged.plan(items, existing, today, interests, TOWNS[run.town], titles=titles, teams=teams, recent_news=recent,
+                                     history=history, asked=asked, asked_events=asked_events)
+    result, dates = plan(), []
+    if get:  # the News this save adds alone: reading the repeats' dates too took the 90 seconds (BP app area-news 16)
+        read = story_dates([it for it, (what, _) in zip(items, result["outcomes"]) if what == "news"], TOWNS[run.town], get)
+        if read[0]:
+            result = plan()  # "today" in a story is the day it went up (write_judged.news_end)
+        cheap, judge = prep.get("outlet_stories", 0), sum(len(flags) for p, flags in pages.values() if p.get("outlet"))
+        if any(read) or cheap:
+            dates = [f"- Story dates: {read[0]} read, {read[1]} failed, {read[2]} left at the {STORY_SECONDS} s limit; "
+                     f"outlet stories: {cheap} read by the cheap model, {judge} by the judge"]
     result["repeat_check"] = (questions, answered)
     result["event_check"] = (event_questions, len(asked_events))
     if history is None:
@@ -1042,7 +1201,7 @@ def write(run, dry_run, get=None):
         # A move its source's words don't name (write_judged.unsaid_move): the host's own listing answers it, else Jesse.
         lines = summary_lines(prep, result, written) + [f"[check] {settled_check(db, i, c, dry_run, moved_to=to)}"
                                                         for i, c, to in result.get("checks", [])] \
-            + marks + save_words(run, items, dry_run) + save_posted(run, items, dry_run) \
+            + marks + dates + save_words(run, items, dry_run) + save_posted(run, items, dry_run) \
             + save_host_words(run, items, dry_run) + save_hours(run, hours, dry_run) \
             + ([] if prep.get("run") else waiting_lines(db)) + ([] if prep.get("run") else live_lines(db, today - timedelta(days=1)))
         print("\n".join(lines))
@@ -1635,9 +1794,9 @@ def standouts(run, dry_run):
 
 
 def save(run, dry_run):
-    """write, once a morning, then lay out the helpers' work within the rest of the part's minutes. The
-    summary waits in report.json for finish; a save run again the same morning writes nothing again (the
-    Oct 22 job wrote twice) and only lays the batches out again."""
+    """write, once a morning, then lay out the new Events' check within the rest of the part's minutes: they wait, unseen,
+    until `checked` (BP app watch-every-place 92). The summary waits in report.json for finish; a save run again the same
+    morning writes nothing again (the Oct 22 job wrote twice) and only lays the check out again."""
     kept = kept_report(run, dry_run)
     if kept.saved is not None and not dry_run:
         print("[morning] saved already this morning: nothing written again; finish prints its summary")
@@ -1646,8 +1805,17 @@ def save(run, dry_run):
                  "again (a second save writes, skipping any still wrong):\n" + "\n".join(bad))
     else:
         kept.save(write(run, dry_run, fetch))
-    if run.summary().get("run"):
-        return  # a social check: social.py done finishes it
+    if not dry_run:
+        try:
+            event_check.prepare(run)
+        except Exception as e:  # the items are saved: the new Events wait, and `checked` says so
+            print(f"[event check] failed: {' '.join(str(e).split())[:300]}")
+
+
+def checked(run, dry_run):
+    """Puts live what the check's two helpers both called right, then lays out the Events for the tag and describe helpers:
+    those live now, never one that waits. The check's lines wait in its folder for finish."""
+    print("\n".join(event_check.keep(run, dry_run)))
     untagged(run)
     thin(run)
 
@@ -1690,7 +1858,8 @@ def finish(run, dry_run):
     # Event's spot on the map, and the ones with none listed (BP app references/map-reset),
     # then the places Apple Maps calls closed for good, hidden (Jesse, 2026-11-01). A team's logo the
     # helper said yes to goes live, and each team still waiting says why (game-card 17).
-    for what, step in (("tags", lambda: tag(run, dry_run)), ("Abouts", lambda: describe(run, dry_run)),
+    for what, step in (("event check", lambda: event_check.keep(run, dry_run)),
+                       ("tags", lambda: tag(run, dry_run)), ("Abouts", lambda: describe(run, dry_run)),
                        ("standouts", lambda: standouts(run, dry_run)),
                        ("team logos", lambda: team_logos.keep(run, dry_run)),
                        ("game photos", lambda: game_photos.keep(run, dry_run)),
@@ -1704,8 +1873,10 @@ def finish(run, dry_run):
                        # After importance, which publishes Area news (share-sheet 04 review).
                        ("News squares", lambda: share_cards.keep_news(db, dry_run)),
                        ("card tags", lambda: card_tags.keep(run, dry_run)),
+                       ("story summaries", lambda: story_summaries.keep(run, dry_run)),
                        ("event parts", lambda: event_parts.keep(run, dry_run)),
                        ("sign-ups", lambda: signups.keep(run, dry_run)),
+                       ("dates taken down", lambda: signups.gone(run, dry_run)),
                        ("tournaments", lambda: tournaments.keep(run, dry_run)),
                        ("away finals", lambda: away_finals(run, dry_run)),
                        ("league finals", lambda: league_finals(run, dry_run)),
@@ -1756,7 +1927,9 @@ def finish(run, dry_run):
 def away_finals(run, dry_run, get=None):
     """The final score of each SJU and CSB game of the last three days that has none, from the colleges' SIDEARM feeds
     (BP app sourcing-costs 05): the away games the live scores never follow. A score already there, from the
-    15-minute check (private.read_finals), stays. The home team's score first, as club_events.final_score is."""
+    15-minute check (private.read_finals), stays. The home team's score first, as club_events.final_score is.
+    A tie's shootout goes in too, on a final already there as well: a hockey game's own file has no word of its shootout
+    (all 203 plays of SJU's Dec 4 one), so private.sidearm_shootout calls it a draw (BP app game-card 50)."""
     from read_events import SIDEARM_HOSTS, SIDEARM_TEAMS, sidearm_results
     import run as runner  # read_page, as the watch reads every page: its robots rules and turns
     get = get or (lambda url: runner.read_page(url, "ical")[:2])
@@ -1772,7 +1945,7 @@ def away_finals(run, dry_run, get=None):
     rows = []
     if scores:
         uids = quote(",".join(f'"{u}"' for u in scores))
-        ask = "club_events?select=id,title,source_uid,team_ids&final_score=is.null&team_ids=not.is.null&cancelled_at=is.null"
+        ask = "club_events?select=id,title,source_uid,team_ids,final_score,live_score&team_ids=not.is.null&cancelled_at=is.null"
         rows = run.db.rest("GET", f"{ask}&source_uid=in.({uids})") or []
         # A home game the portal listed first holds SIDEARM's id as a mention.
         owner = {m["event_id"]: m["source_uid"] for m in
@@ -1786,12 +1959,25 @@ def away_finals(run, dry_run, get=None):
         team = ours.get(uid)
         if team not in (r["team_ids"] or []):
             continue
-        us, them = scores[uid]
-        final = [us, them] if r["team_ids"][0] == team else [them, us]
-        if not dry_run:
+        us, them, shootout = scores[uid]
+        home = r["team_ids"][0] == team
+        final, live, said = [us, them] if home else [them, us], r.get("live_score") or {}, ""
+        if shootout and not live.get("shootout") and (r.get("final_score") or final) == final:
+            who, most, fewest = shootout
+            ours_won = who == next(short for t, _, short in SIDEARM_TEAMS.values() if t == team)
+            count = [most, fewest] if home == ours_won else [fewest, most]
+            said = f", {who} {most}-{fewest} in the shootout"
+        if r.get("final_score") and not said:
+            continue
+        if not r.get("final_score") and not dry_run:
             run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&final_score=is.null", {"final_score": final},
                         prefer="return=minimal")
-        saved.append(f"{r['title']} {final[0]}-{final[1]}")
+        if said and not dry_run:  # after the final, whose alert would call it penalties; the app reads no live score
+            # without a score and a period
+            run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&live_score->>shootout=is.null",
+                        {"live_score": {"score": final, "period": "OT", "complete": True, **live,
+                                        "shootout": {"score": count, "who": who}}}, prefer="return=minimal")
+        saved.append(f"{r['title']} {final[0]}-{final[1]}{said}")
     if not saved and not failed:
         return []  # nothing played, or every final already in
     word = "to save" if dry_run else "saved"
@@ -2147,11 +2333,26 @@ def selftest():
                                       f"DESCRIPTION:x\\n{score}\\n\nEND:VEVENT\n")
     johnnies = ("BEGIN:VCALENDAR\n" + feed("vcal_1-gojohnnies.com", "20261129T010000Z", "L 2-3")
                 + feed("vcal_2-gojohnnies.com", "20261129T190000Z", "W 70-61")
-                + feed("vcal_3-gojohnnies.com", "20261129T190000Z", "W 1-0") + "END:VCALENDAR")
+                + feed("vcal_3-gojohnnies.com", "20261129T190000Z", "W 1-0")
+                + feed("vcal_4-gojohnnies.com", "20261129T190000Z", "T 1-1 (OT; SJU, 1-0)")
+                + feed("vcal_5-gojohnnies.com", "20261129T190000Z", "T 2-2 (OT; SJU, 2-1)")
+                + feed("vcal_6-gojohnnies.com", "20261129T190000Z", "T 3-3 (OT; CSS, 1-0)")
+                + feed("vcal_7-gojohnnies.com", "20261129T190000Z", "W 4-1") + "END:VCALENDAR")
     rows = {"a": {"id": "a", "title": "St. Olaf Hockey vs SJU", "source_uid": "sidearm:vcal_1-gojohnnies.com",
                   "team_ids": ["st-olaf", "saint-johns"]},
             "b": {"id": "b", "title": "SJU Basketball vs Hamline", "source_uid": "4852651", "team_ids": ["saint-johns", "hamline"]},
-            "c": {"id": "c", "title": "Odd row", "source_uid": "sidearm:vcal_3-gojohnnies.com", "team_ids": ["x", "y"]}}
+            "c": {"id": "c", "title": "Odd row", "source_uid": "sidearm:vcal_3-gojohnnies.com", "team_ids": ["x", "y"]},
+            # Shootouts (game-card 50): a draw by the game's file, one its row has already, one lost at home with no live score.
+            "d": {"id": "d", "title": "SJU Hockey vs St. Scholastica", "source_uid": "sidearm:vcal_4-gojohnnies.com",
+                  "team_ids": ["saint-johns", "st-scholastica"], "final_score": [1, 1],
+                  "live_score": {"score": [1, 1], "period": "OT", "shots": [30, 32], "shootout": None}},
+            "e": {"id": "e", "title": "Concordia Hockey vs SJU", "source_uid": "sidearm:vcal_5-gojohnnies.com",
+                  "team_ids": ["concordia", "saint-johns"], "final_score": [2, 2],
+                  "live_score": {"score": [2, 2], "period": "OT", "shootout": {"score": [1, 2], "who": "SJU"}}},
+            "f": {"id": "f", "title": "SJU Hockey vs CSS", "source_uid": "sidearm:vcal_6-gojohnnies.com",
+                  "team_ids": ["saint-johns", "st-scholastica"]},
+            "g": {"id": "g", "title": "SJU Hockey vs X", "source_uid": "sidearm:vcal_7-gojohnnies.com",
+                  "team_ids": ["saint-johns", "x"], "final_score": [4, 1]}}
     patched = []
 
     def rest(method, path, body=None, prefer=None):
@@ -2169,13 +2370,22 @@ def selftest():
         return 200, johnnies
     finals_run = type("Run", (), {"db": type("Db", (), {"rest": staticmethod(rest)}), "today": date(2026, 11, 30)})
     lines = away_finals(finals_run, False, get)
-    checks.append((sorted(patched) == [("club_events?id=eq.a&final_score=is.null", {"final_score": [3, 2]}),
-                                       ("club_events?id=eq.b&final_score=is.null", {"final_score": [70, 61]})]
-                   and lines == ["- Away finals: 2 saved (St. Olaf Hockey vs SJU 3-2, SJU Basketball vs Hamline 70-61); "
-                                 "gobennies.com not read (timed out)"],
-                   f"away finals: the home team's score first, found by mention too ({lines}, {patched})"))
+    checks.append((sorted(patched, key=lambda p: p[0]) == [
+        ("club_events?id=eq.a&final_score=is.null", {"final_score": [3, 2]}),
+        ("club_events?id=eq.b&final_score=is.null", {"final_score": [70, 61]}),
+        ("club_events?id=eq.d&live_score->>shootout=is.null",
+         {"live_score": {"score": [1, 1], "period": "OT", "complete": True, "shots": [30, 32],
+                         "shootout": {"score": [1, 0], "who": "SJU"}}}),
+        ("club_events?id=eq.f&final_score=is.null", {"final_score": [3, 3]}),
+        ("club_events?id=eq.f&live_score->>shootout=is.null",
+         {"live_score": {"score": [3, 3], "period": "OT", "complete": True, "shootout": {"score": [0, 1], "who": "CSS"}}})]
+                   and lines == ["- Away finals: 4 saved (St. Olaf Hockey vs SJU 3-2, SJU Hockey vs St. Scholastica 1-1, "
+                                 "SJU 1-0 in the shootout, SJU Hockey vs CSS 3-3, CSS 1-0 in the shootout, "
+                                 "SJU Basketball vs Hamline 70-61); gobennies.com not read (timed out)"],
+                   f"away finals: the home team's score first, found by mention too; a shootout on a final already in "
+                   f"({lines}, {patched})"))
     patched.clear()
-    checks.append((away_finals(finals_run, True, get)[0].startswith("- Away finals: 2 to save") and not patched,
+    checks.append((away_finals(finals_run, True, get)[0].startswith("- Away finals: 4 to save") and not patched,
                    "a dry run saves nothing"))
     # League finals (data-audit 05, GM-06): a score Kimball posted late, and Bound's away game found on Apollo's league
     # schedule by its day and two teams; a JV game, a blank score and a game that day's schedule lacks are left alone.
@@ -2302,7 +2512,7 @@ def selftest():
                              "ask_events": [({"title": "BLT Band at Sal's Bar"}, [])]})
          == ["- Same-event check: 2 of 3 new Events read by the model, 1 joined to one already there",
              "- One event: into 'Black Friday' 2026-11-27 (already listed) (the model says)",
-             "- Same-event check not answered for 1 Events: BLT Band at Sal's Bar (they went up)"],
+             "- Same-event check not answered for 1 Events: BLT Band at Sal's Bar (they wait for their check)"],
          "the report says what the same-event check did"),
         (told_before([{"kind": "news", "source_name": "Sal's"}], date(2026, 11, 9),
                      type("Db", (), {"rest": lambda self, *a, **k: 1 / 0})()) is None, "a failed read skips the check, not the save"),
@@ -2877,7 +3087,7 @@ def selftest():
     checks += set_aside_across_days()
     checks += one_town()
     checks += readers_across_days()
-    checks += instructions() + whole_morning() + outlet_feeds()
+    checks += instructions() + whole_morning() + outlet_feeds() + area_feed() + show_list() + new_story_dates()
     failed = [why for ok, why in checks if not ok]
     for why in failed:
         print(f"FAIL {why}")
@@ -2919,6 +3129,218 @@ def outlet_feeds():
                        [{"id": "wjon", "_name": "WJON", "tier": "watched", "outlet": True, "category": "radio",
                          "sources": [{"url": "a", "kind": "rss", "method": "fetch", "trust": "squishy"}]}])[0].get("outlet") is True,
          "an outlet's page is marked for the judge"),
+    ]
+
+
+def area_feed():
+    """A state-wide outlet's stories reach the models only when they name the area (BP app area-news 14): six of
+    Minnesota Public Radio's, the area named only in their full text, never in their summaries."""
+    stories = [("Rituals for a lifetime", "two-nuns", "Cathy Wurzer visits Saint Benedict\u2019s Monastery in St. Joseph."),
+               ("Power Pairs Week", "happy-marriage", "He is the president of the College of Saint Benedict and Saint John\u2019s."),
+               ("Appeals slow diocese plan", "diocese", "The Diocese of St. Cloud wants to merge parishes. Stearns County has most."),
+               ("Snow then rain", "weather", "Sauk Centre got 6 inches."),
+               ("Light rail delays", "minneapolis", "The Blue Line in Minneapolis runs late. St. Josephine is a street."),
+               ("Farm income falls", "farms", "Farms across central Minnesota had a hard year.")]
+    link = lambda slug: f"https://www.mprnews.org/story/2026/12/24/{slug}"
+    raw = "<rss><channel>" + "".join(
+        f"<item><title>{t}</title><link>{link(slug)}</link><description><![CDATA[A summary.]]></description>"
+        f"<content:encoded><![CDATA[<p>Words first. {words}</p><p>More words.</p>]]></content:encoded></item>"
+        for t, slug, words in stories) + "</channel></rss>"
+    feed = {"entry_id": "minnesota-public-radio", "name": "Minnesota Public Radio", "url": "https://www.mprnews.org/feed/homepage",
+            "outlet": True, "names_area": True,
+            "text": "\n\n".join([OUTLET_NOTE, *(f"{t}\nThu, 24 Dec 2026 16:00:00 GMT\n{link(slug)}\nA summary." for t, slug, _ in stories)])}
+    wjon = {"entry_id": "wjon", "url": "a", "outlet": True, "text": f"{OUTLET_NOTE}\n\nCafe opens in Foley\nhttps://wjon.com/cafe/"}
+    got = area_stories([wjon, feed], TOWNS[DEFAULT], get=lambda url: (200, raw))
+    titles = lambda p: [b.split("\n")[0] for b in p["text"].split("\n\n")]
+
+    def down(url):
+        raise OSError("no network")
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        blind = area_stories([feed], TOWNS[DEFAULT], get=down)
+    return [
+        (got[0] is wjon and titles(got[1]) == [OUTLET_NOTE, "Rituals for a lifetime", "Power Pairs Week", "Appeals slow diocese plan"],
+         f"a state-wide outlet's stories naming the town, its colleges, its county or an area town are kept; Sauk Centre (past "
+         f"the miles), Minneapolis and central Minnesota alone are not: {titles(got[1]) if len(got) > 1 else got}"),
+        ("It says: Cathy Wurzer visits St. Benedict's Monastery in St. Joseph." in got[1]["text"]
+         and "Words first" not in got[1]["text"], f"the judge reads the sentences that name the area: {got[1]['text']}"),
+        (blind == [] and "summaries decide" in said.getvalue(), "when the full stories can't be read, the summaries decide"),
+    ]
+
+
+def show_list():
+    """A state-wide outlet's radio shows come from its site map, for its feed leaves them out (BP app area-news 15)."""
+    at = lambda text: datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
+    link = lambda slug, kind="episode": f"https://www.mprnews.org/{kind}/{slug}"
+    page = lambda words, about="A talk.": (
+        f'<html><head><meta name="description" content="{about}"/></head><body><nav>News from St. Joseph and Stearns County</nav>'
+        f"<article><h1>Together on Purpose</h1><p>By Cathy Wurzer</p><p>{words}</p></article><aside>More: Sartell votes</aside></body></html>")
+    nuns = page("Cathy Wurzer visits Saint Benedict\u2019s Monastery in St. Joseph. More words.", "Two nuns on prayer.")
+    maps = {year: "https://www.mprnews.org/api/sitemap/year/%d/1" % year for year in (2026, 2027)}
+    listing = lambda *rows: '<?xml version="1.0"?><urlset>' + "".join(
+        f"<url><loc>{u}</loc><news:news><news:publication_date>{t}:00+00:00</news:publication_date><news:title>{n} &amp; more</news:title>"
+        f"</news:news><lastmod>2026-12-31T00:00:00+00:00</lastmod></url>" for u, t, n in rows) + "</urlset>"
+    feed = {"entry_id": "minnesota-public-radio", "name": "Minnesota Public Radio", "url": "https://www.mprnews.org/feed/homepage",
+            "outlet": True, "names_area": True, "shows": "https://www.mprnews.org/api/sitemap/year/{year}/1"}
+
+    def morning(now, saved, site, text=""):
+        """One morning at `now`, its feed last saved at `saved`: what was fetched, the titles the judge gets, the pages to
+        read again tomorrow, the report's lines and the text."""
+        asked = []
+
+        def get(url):
+            asked.append(url)
+            if url not in site:
+                raise OSError("HTTP Error 500")
+            return 200, site[url]
+        db = FakeDb(answers={"sources?": [{"entry_id": feed["entry_id"], "url": feed["url"], "last_changed_at": saved and f"{saved}:00+00:00"}]})
+        with contextlib.redirect_stdout(io.StringIO()):
+            pages = outlet_pages([{**feed, "text": text}], db)
+            again, lines = radio_shows(pages, get, at(now))
+            pages = area_stories(pages, TOWNS[DEFAULT], get)
+        text = pages[0]["text"] if pages else ""
+        return [u for u in asked if u != feed["url"]], [b.split("\n")[0] for b in text.split("\n\n")[1:]], again, lines, text
+
+    december = {feed["url"]: "<rss></rss>", maps[2026]: listing(
+        (link("noon"), "2026-12-31T18:00", "Noon show"), (link("nuns"), "2026-12-31T04:00", "Two nuns"),
+        (link("space"), "2026-12-30T20:00", "Astronauts"), (link("a", "story"), "2026-12-30T19:00", "A story"),
+        (link("early"), "2026-12-29T15:00", "Before the start day")),
+        link("nuns"): nuns, link("space"): page("The Earth from space."), link("noon"): nuns, link("early"): nuns}
+    got = morning("2026-12-31T12:00", "2026-12-30T12:10", december)
+    next_day = morning("2027-01-01T12:00", "2026-12-31T12:10", {**december, maps[2027]: listing()})
+    new_year = morning("2027-01-02T12:00", "2027-01-01T12:10", {
+        feed["url"]: "<rss></rss>", maps[2027]: listing((link("new"), "2027-01-01T18:00", "New year")),
+        maps[2026]: listing((link("eve"), "2027-01-01T13:00", "Listed under the old year")), link("new"): nuns, link("eve"): nuns})
+    broken = morning("2026-12-31T12:00", "2026-12-30T12:10", {k: v for k, v in december.items() if k != link("space")})
+    mended = morning("2027-01-01T12:00", "2026-12-30T12:10", {**december, maps[2027]: listing(), link("space"): nuns})
+    given_up = morning("2027-01-03T12:00", "2026-12-30T12:10", {**december, maps[2027]: listing(), link("space"): nuns})
+    no_save = morning("2026-12-31T12:00", None, december)
+    no_article = morning("2026-12-31T12:00", "2026-12-30T12:10", {**december, link("space"): "<p>Sign in</p>"})
+    no_map = morning("2026-12-31T12:00", "2026-12-30T12:10", {feed["url"]: "<rss></rss>"},
+                     f"Mass in Avon\nThu, 31 Dec 2026 11:00:00 GMT\n{link('avon', 'story')}\nA summary.")
+    in_feed = morning("2026-12-31T12:00", "2026-12-30T12:10", december,
+                      f"Two nuns\nThu, 31 Dec 2026 04:00:00 GMT\n{link('nuns')}\nAt the St. Joseph monastery.")
+    key = {(feed["entry_id"], feed["url"])}
+    with contextlib.redirect_stdout(io.StringIO()):
+        out_of_time = radio_shows([{**feed, "text": ""}], lambda url: (200, december[url]), at("2026-12-31T12:00"), time.monotonic() - 61)
+
+    # The whole of prepare, twice: a show's page down, then up. Which pages' fingerprints are left for save.
+    import tempfile
+    global load, fetch_watched, find_root, fetch
+    now = datetime.now(timezone.utc)
+    entries = [{"id": i, "_name": n, "_town": DEFAULT, "_extra": {}, "status": "active", "tier": "watched", **more,
+                "sources": [{"url": u, "method": "fetch"}]} for i, n, u, more in (
+        (feed["entry_id"], feed["name"], feed["url"], {k: feed[k] for k in ("outlet", "names_area", "shows")}),
+        ("shop", "Shop", "https://shop.example/", {}))]
+
+    def fake_fetch(every, db, picked=None, done=(), stop=None, run_dir=None, today=None):
+        (run_dir / "snapshots").mkdir(parents=True, exist_ok=True)
+        for e in picked:
+            (run_dir / "snapshots" / f"{e['id']}.txt").write_text("Words")
+        return {"results": [], "left": 0, "fetched": len(picked), "run_dir": str(run_dir), "failed": [], "uncounted": False,
+                "set_aside": [], "back": [], "still": [], "unrecorded": [],
+                "changed": [{"entry_id": e["id"], "url": e["sources"][0]["url"], "hash": "h", "first_seen": False,
+                             "snapshot": f"{e['id']}.txt"} for e in picked]}
+
+    def fake_popen(cmd, **kw):
+        Path(cmd[cmd.index("--items") + 1]).write_text("")
+        return type("Done", (), {"wait": lambda self: 0, "kill": lambda self: None})()
+    db = FakeDb(answers={"sources?select=entry_id,url,last_changed_at": [
+        {"entry_id": feed["entry_id"], "url": feed["url"], "last_changed_at": str(now - timedelta(days=1))}]})
+    saved, held, told = (load, fetch_watched, find_root, fetch, subprocess.Popen, write_judged.interest_ids), [], ""
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            load, fetch_watched, find_root = (lambda root: (entries, [])), fake_fetch, (lambda *a: Path(tmp))
+            subprocess.Popen, write_judged.interest_ids = fake_popen, lambda: []
+            for show in (None, nuns):
+                def fetch(url):
+                    if url == link("nuns") and not show:
+                        raise OSError("HTTP Error 500")
+                    return 200, show if url == link("nuns") else listing(
+                        (link("nuns"), f"{now - timedelta(hours=2):%Y-%m-%dT%H:%M}", "Two nuns"))
+                run = Run(Path(tmp) / "morning", date(2026, 12, 31), db, minutes=None)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    prepare(run)
+                held.append(sorted(c["entry_id"] for c in json.loads((run.folder / "fingerprints.json").read_text())))
+                told = told or "\n".join(f"- {ln}" for ln in run.summary()["aside"])
+                run.finished()
+    finally:
+        load, fetch_watched, find_root, fetch, subprocess.Popen, write_judged.interest_ids = saved
+    return [
+        (got[1] == ["Two nuns & more"] and "It says: Cathy Wurzer visits St. Benedict's Monastery in St. Joseph." in got[4]
+         and "\nTwo nuns on prayer.\n" in got[4] and story_time(got[4].split("\n\n")[1]) == at("2026-12-31T04:00") and not got[2] and not got[3],
+         f"a new show that names the town reaches the judge as one of the outlet's stories, with its own time: {got}"),
+        (link("space") in got[0] and "Astronauts & more" not in got[1],
+         f"a show that names it only outside its <article> (the menu, other stories) doesn't: {got[1]}"),
+        (link("noon") not in got[0] and next_day[0].count(link("noon")) == 1 and next_day[1] == ["Noon show & more"],
+         f"a show listed before it airs waits, and comes in the next morning: {got[0]}, {next_day[:2]}"),
+        (link("early") not in got[0] and link("a", "story") not in got[0] and link("nuns") not in next_day[0],
+         f"nothing from before the feed's last save (its start day) is read, nor a written story: {got[0]}, {next_day[0]}"),
+        (no_save[:2] == got[:2], f"with the last save unknown, a day of shows is read, never the whole list: {no_save[:2]}"),
+        (sorted(new_year[1]) == ["Listed under the old year & more", "New year & more"] and maps[2027] not in got[0]
+         and maps[2026] in next_day[0],
+         f"in the first days of January the old year's page is read too, the new one empty or not: {new_year[:2]}, {next_day[0]}"),
+        (broken[1] == ["Two nuns & more"] and broken[2] == key and len(broken[3]) == 1 and link("space") in broken[3][0]
+         and link("nuns") not in broken[3][0], f"a show page that won't read stops nothing, and the feed isn't saved: {broken[1:4]}"),
+        ("Astronauts & more" in mended[1] and not mended[2], f"the next morning reads it again: {mended[1:4]}"),
+        (link("space") not in given_up[0], f"it is tried {SHOW_DAYS.days} days, then left: {given_up[0]}"),
+        (no_article[1] == ["Two nuns & more"] and not no_article[2] and link("space") in no_article[3][0],
+         f"a page with no <article> is read by its title and summary, and the report says so: {no_article[1:4]}"),
+        (no_map[1] == ["Mass in Avon"] and no_map[2] == key and "site map" in no_map[3][0],
+         f"with no site map the feed's own stories still come in, and the shows wait: {no_map[1:4]}"),
+        (in_feed[1] == ["Two nuns"] and link("nuns") not in in_feed[0], f"a show the feed carries is read once: {in_feed[:2]}"),
+        (out_of_time[0] == key and "no time left" in out_of_time[1][0], f"a part out of time leaves its shows to tomorrow: {out_of_time}"),
+        (held == [["shop"], ["minnesota-public-radio", "shop"]] and "- Radio shows not read, Minnesota Public Radio" in told,
+         f"prepare keeps the feed's last save while a show is unread, and the report says so: {held}, {told}"),
+    ]
+
+
+def new_story_dates():
+    """A save reads the date of the News it adds alone, and says how many it read (BP app area-news 16)."""
+    import tempfile
+    global live_lines
+    site = {"https://www.stcloudlive.com/sports/prep/sartell-albany": "2026-12-31T03:35:02.984",
+            "https://gojohnnies.com/news/2026/12/30/five.aspx": "2026-12-30T14:03:00"}
+    told = {"title": "Rox name 2027 field staff", "source_name": "St. Cloud LIVE", "source_url": "https://www.stcloudlive.com/sports/rox"}
+    items = [{"kind": "news", "title": t, "source_name": n, "source_url": u, "category": "announcement", "trust": "official",
+              "sure": True, "town": "St. Joseph", "area": "town", "blurb": None, "page": "p1"} for t, n, u in (
+        (told["title"], told["source_name"], told["source_url"]),
+        ("Johnnies win their fifth", "SJU Athletics", "https://gojohnnies.com/news/2026/12/30/five.aspx"),
+        ("Sartell girls beat Albany 71-53", "St. Cloud LIVE", "https://www.stcloudlive.com/sports/prep/sartell-albany"),
+        ("Tax levy goes up", "The Newsleaders", "https://thenewsleaders.com/levy/"))]
+    db = FakeDb(answers={"board_items?select=title": [dict(told, status="published", category="announcement",
+                                                          created_at="2026-12-29T12:20:13+00:00", published_at="2026-12-29T12:20:13+00:00")],
+                         "board_items?source_url": [{"id": "n1"}],
+                         "rpc/apply_judged": lambda method, path, p: {
+                             "events": 0, "news": len(p["p_news"]), "mentions": 0, "published_by_mention": 0, "cancelled": 0,
+                             "restored": 0, "added": {"events": [], "news": list(range(len(p["p_news"])))}}})
+    asked, games = [], live_lines
+
+    def page(url):
+        asked.append(url)
+        return 200, f'<meta property="article:published_time" content="{site[url]}" />'  # The Newsleaders' won't answer
+    try:
+        live_lines = lambda db, day: []
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            out = Path(tmp)
+            (out / "prepare.json").write_text(json.dumps({"today": "2026-12-31", "fetched": 9, "changed": 2, "to_read": 2,
+                                                          "outlet_stories": 40, "failed": [], "readers": []}))
+            (out / "pages.json").write_text(json.dumps([{"file": "stcloudlive--1", "url": "https://www.stcloudlive.com/sports.rss", "outlet": True},
+                                                        {"file": "krewe--1", "url": "https://krewe/"}]))
+            (out / "flags.jsonl").write_text("".join(json.dumps({"page": f, "title": t}) + "\n" for f, t in (
+                ("stcloudlive--1", "Sartell girls beat Albany"), ("stcloudlive--1", "Rox name staff"), ("krewe--1", "Trivia"))))
+            (out / "judged.jsonl").write_text("".join(json.dumps(it) + "\n" for it in items))
+            lines = write(Run(out, date(2026, 12, 31), db), False, page)
+    finally:
+        live_lines = games
+    kept = {path: body["posted_at"] for method, path, body in db.calls if method == "PATCH" and "posted_at" in body}
+    link = lambda it: f"board_items?source_url=eq.{quote(it['source_url'], safe='')}&posted_at=is.null"
+    return [
+        (sorted(asked) == sorted(it["source_url"] for it in items[1:]) and asked[-1] == items[1]["source_url"],
+         f"a story already in the app is not read for its date, and the outlets' come first: {asked}"),
+        (kept == {link(items[2]): "2026-12-31T03:35:02+00:00", link(items[1]): "2026-12-30T20:03:00+00:00"},
+         f"St. Cloud LIVE's bare time is UTC, gojohnnies.com's the town's clock: {kept}"),
+        ("- Story dates: 2 read, 1 failed, 0 left at the 90 s limit; outlet stories: 40 read by the cheap model, 2 by the judge" in lines,
+         f"the run says what it read: {lines}"),
     ]
 
 
@@ -3660,6 +4082,7 @@ def steps_alone():
             db.answers["rpc/apply_judged"] = added
             first, second = said(save, run(), False), said(save, run(), False)
             applied, moved = len(db.writes("rpc/apply_judged")), db.rows["milk|https://m/events"]["last_hash"]
+            said(checked, run(), False)
             laid = [len(json.loads((out / d / "events.json").read_text())) for d in ("tag", "describe")]
 
             (out / "tags.jsonl").write_text("".join(json.dumps({"id": r["id"], "interests": ["dining"], "what": "Supper"}) + "\n"
@@ -4053,14 +4476,19 @@ def whole_morning():
                 self.reports[body["day"]] = body["report"]
             elif path.startswith("club_events"):
                 return [dict(e) for e in self.events if "status=eq.waiting_logo" not in path and "event_date=lt." not in path and
+                        (e["status"] == "pending") == ("status=eq.pending" in path) and
                         ("event_date=eq.2026-11-03" not in path or e["event_date"] == "2026-11-03")
                         and ("described_at=is.null" not in path or not e["described_at"])
                         and ("interests_tagged_at.is.null" not in path or not (e["interests_tagged_at"] and e["what"]))]
             return []
 
-    def save_items(p):  # apply_judged: every Event and News new
+    def save_items(p):  # apply_judged: every Event and News new, or the waiting Events its check puts live
+        if p["p_upgrades"]:
+            for e in Db.events:
+                e["status"] = "approved" if e["id"] in p["p_upgrades"] else e["status"]
+            return {"published_by_mention": len(p["p_upgrades"])}
         Db.saves.append(p)
-        Db.events += [dict(row, id=f"e{len(Db.events) + i}", status="approved", clubs=None, interests=None,
+        Db.events += [dict(row, id=f"e{len(Db.events) + i}", clubs=None, interests=None,
                                interests_tagged_at=None, importance=None, what=None, described_at=None)
                           for i, row in enumerate(p["p_events"])]
         return {"events": len(p["p_events"]), "news": len(p["p_news"]), "mentions": 0, "published_by_mention": 0,
@@ -4136,9 +4564,14 @@ def whole_morning():
             listed = (out / "titles.txt").read_text() if (out / "titles.txt").exists() else ""
             (out / "titles.json").write_text(json.dumps({"Anniversary of the Dedication of Sacred Heart Chapel":
                                                          "Sacred Heart Chapel Anniversary"}))
-            dry = [command("save", "--dry-run"), command("finish", "--dry-run")]
+            dry = [command("save", "--dry-run") + command("checked", "--dry-run"), command("finish", "--dry-run")]
             dry_wrote = bool(Db.saves or Db.writes) or (out / "report.json").exists()
             saves = [command("save"), command("save")]
+            hidden = [e["status"] for e in Db.events]
+            to_check = [e for f in sorted((out / "event-check").glob("batch-*.txt")) for e in read_items(f)] if (out / "event-check").exists() else []
+            for name in event_check.READINGS:
+                (out / name).write_text("".join(json.dumps({"id": e["id"], **{p: ["agree", "seen"] for p in event_check.PARTS}}) + "\n" for e in to_check))
+            now_live = command("checked"), {e["status"] for e in Db.events}
             given = lambda d: json.loads((out / d / "events.json").read_text()) if (out / d / "events.json").exists() else []
             is_supper = lambda e: e["title"] == "Harvest Supper"
             about = "A harvest supper of roast turkey and pie, open to all; $12 a plate, kids under 10 free."
@@ -4199,12 +4632,15 @@ def whole_morning():
          f"Prepare takes two parts and says run again between: {prepared}"),
         (titled.startswith("[morning] 1 titles over 40") and listed == "Anniversary of the Dedication of Sacred Heart Chapel\n",
          f"the titles step lists the feed's long title: {titled}"),
-        ("saved already this morning" in saves[1] and "Morning watch, 2026-11-03" in saves[0] and "events to tag in 1 batches" in saves[0]
-         and "events to describe in 1 batches, 1 with their own page read" in saves[0],
-         f"Save writes once, then lays out the tag and describe batches; run again it writes nothing: {saves}"),
+        ("saved already this morning" in saves[1] and "Morning watch, 2026-11-03" in saves[0] and "4 new Events to check in 1 batches" in saves[0]
+         and hidden == ["pending"] * 4,
+         f"Save writes once, every new Event waiting, then lays out their check; run again it writes nothing: {saves} {hidden}"),
+        (now_live[0].startswith("[event check] 4 of 4 Events checked are live, 0 wait\n") and "events to tag in 1 batches" in now_live[0]
+         and "events to describe in 1 batches, 1 with their own page read" in now_live[0] and now_live[1] == {"approved"},
+         f"once two helpers called them right they are live, and the tag and describe batches are laid out: {now_live}"),
         (not dry_wrote and "Morning watch, 2026-11-03" in dry[0] and dry[1].startswith("Morning watch, 2026-11-03")
          and "(dry run: nothing written)" in dry[1] and "Apify: $4.20" in dry[1],
-         f"a dry save and a dry finish chain, write nothing, and leave the real save to write: {dry}"),
+         f"a dry save, checked and finish chain, write nothing, and leave the real save to write: {dry}"),
         (laid.startswith("[morning] 1 events today") and [(e["title"], e["interests"], e["importance"], e["about"][:16]) for e in today_txt]
          == [("Harvest Supper", ["dining"], 4, "A harvest supper")],
          f"today's Events carry the helpers' tags, levels and Abouts before finish saves them: {today_txt}"),
@@ -4250,6 +4686,7 @@ def whole_morning():
                     "Notes:",
                     "- interest 'bars' is not on the list ('Holiday Market'): left empty",
                     "- interest 'bars' is not on the list ('Holiday Market Bake Sale'): left empty",
+                    "[event check] 4 of 4 Events checked are live, 0 wait",
                     "[morning] tagged 4 events (0 with no interest), 4 with what they are in words, "
                     "0 left for tomorrow",
                     "[morning] described 3 of 4 events given",
@@ -4284,7 +4721,7 @@ def whole_morning():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", nargs="?", choices=["prepare", "titles", "save", "today", "finish"])
+    ap.add_argument("step", nargs="?", choices=["prepare", "titles", "save", "checked", "today", "finish"])
     ap.add_argument("--today", help="YYYY-MM-DD; default today in Chicago")
     ap.add_argument("--dry-run", action="store_true", help="save, finish: print what would be written, write nothing")
     ap.add_argument("--town", default=DEFAULT, help="prepare, save, finish: the town (a sources/towns/ file's name)")
@@ -4293,7 +4730,7 @@ def main(argv=None):
     if args.selftest:
         return selftest()
     if not args.step:
-        ap.error("prepare, titles, save, today or finish")
+        ap.error("prepare, titles, save, checked, today or finish")
     lookup(args.town)
     today = date.fromisoformat(args.today) if args.today else datetime.now(LOCAL).date()
     run = Run(find_root() / ".runs" / "morning", today, Supabase(), args.town)
@@ -4306,6 +4743,8 @@ def main(argv=None):
         repeat_questions(run)
     elif args.step == "save":
         save(run, args.dry_run)
+    elif args.step == "checked":
+        checked(run, args.dry_run)
     elif args.step == "today":
         lay_out_today(run)
     else:

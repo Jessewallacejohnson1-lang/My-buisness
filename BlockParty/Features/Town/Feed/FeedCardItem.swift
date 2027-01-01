@@ -24,6 +24,8 @@ struct FeedCardItem: Identifiable, Hashable {
     var collabs: [EventCollab] = []
     /// Whose page the host's mark opens (`UpcomingEvent.host`, codebase-health-3 10).
     var host: FollowRow? = nil
+    /// The local teams that play in it (`UpcomingEvent.teams`, team-pages 15), its page's rows under the Host.
+    var teams: [EventTeam] = []
 
     /// The host's mark on its card, its picture and name (BP app codebase-health-3 21): the host a tap opens, as its Event
     /// page shows it (`FollowRow.face`); one with no picture, or a card that carries none (an older server, a Group's
@@ -85,8 +87,8 @@ struct FeedCardItem: Identifiable, Hashable {
     /// That cover's place's logo (`PlacePicture.logo`): what a small card shows of the place (town-feed 102).
     var placeLogo: URL? = nil
     /// `image` is its place's cover, not a photo of the Event: its Town card is the white card and
-    /// its Event of the day is passed over; its page and every other screen still show the cover
-    /// (Jesse, 2026-11-04, BP app town-feed 40).
+    /// its Event of the day is passed over (Jesse, 2026-11-04, BP app town-feed 40). Its page drops the cover too
+    /// (town-feed 72), and so does its square in a list (`DailyEvent.squarePhoto`); the map keeps it.
     var coverOnly: Bool { placeCover && image == place }
     /// `image` is a flyer: the Event page shows it whole, over a blurred copy
     /// of itself (Jesse, 2026-11-05, BP app event-photos 16).
