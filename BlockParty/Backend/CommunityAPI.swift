@@ -478,14 +478,14 @@ struct CommunityAPI {
 
     /// Each News's post's own words, by id (BP app town-feed 65): `board_items.post_words`, which the public key reads
     /// on a published News, and its place's `places.id`, so the page's logo opens the place's page. A News with no
-    /// words of its own isn't in the answer.
+    /// words of its own isn't in the answer. A website story comes with Block Party's summary of it (news 07).
     func getNewsWords(_ ids: [String]) async throws -> [String: NewsCaption] {
-        struct Row: Decodable { let id: String; let postWords: String?; let placeEntryId: String? }
+        struct Row: Decodable { let id: String; let postWords: String?; let summary: String?; let placeEntryId: String? }
         struct Place: Decodable { let id: String; let entryId: String }
         let ids = ids.filter { UUID(uuidString: $0) != nil }
         guard !ids.isEmpty else { return [:] }
         let rows: [Row] = try Supabase.decode(await db.rest("board_items", [
-            ("select", "id,post_words,place_entry_id"), ("id", "in.(\(ids.joined(separator: ",")))"),
+            ("select", "id,post_words,summary,place_entry_id"), ("id", "in.(\(ids.joined(separator: ",")))"),
         ], anon: true))
         let entries = Set(rows.compactMap(\.placeEntryId)).sorted()
         let places: [Place] = entries.isEmpty ? [] : try Supabase.decode(await db.rest("places", [
@@ -494,8 +494,8 @@ struct CommunityAPI {
         // A News with no words of its own comes with "" and its place's id, so its card's logo still opens the place.
         return Dictionary(rows.compactMap { row in
             let place = places.first { $0.entryId == row.placeEntryId }?.id
-            guard row.postWords != nil || place != nil else { return nil }
-            return (row.id, NewsCaption(text: row.postWords ?? "", placeID: place))
+            guard row.postWords != nil || row.summary != nil || place != nil else { return nil }
+            return (row.id, NewsCaption(text: row.postWords ?? "", placeID: place, summary: row.summary))
         }, uniquingKeysWith: { first, _ in first })
     }
 

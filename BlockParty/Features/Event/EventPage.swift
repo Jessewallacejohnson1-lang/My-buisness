@@ -599,9 +599,7 @@ struct EventPage: View {
     /// A picture's shape, width over height: as it decoded, so a flyer never crops; before that as the database sent
     /// it, else square.
     private func aspect(of url: URL, _ picture: FeedCardImageSource) -> CGFloat {
-        if let image = FeedCardImageLoader.shared.largest(for: url), image.height > 0 {
-            return CGFloat(image.width) / CGFloat(image.height)
-        }
+        if let shape = FeedCardImageLoader.shared.shape(of: url) { return shape }
         if case .placePhoto(_, _, let aspect?, _) = picture { return aspect }
         return 1
     }

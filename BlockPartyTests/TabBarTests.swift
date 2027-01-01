@@ -35,10 +35,11 @@ final class TabBarTests: XCTestCase {
 
     func testEachBarHasItsDestinationsInOrder() {
         // You left the bar on 2026-12-17 for the round button at the top right (you-tab 17).
-        // Friends and Search traded places on 2026-12-24 (Jesse); an Owner's Insights keeps Friends' place.
-        XCTAssertEqual(Tab.bar(business: false), [.town, .search, .friends])
+        // Friends is back in the middle and Search at the end (Jesse, 2026-12-30; Search was in the middle from
+        // 2026-12-24); an Owner's Insights keeps Friends' place.
+        XCTAssertEqual(Tab.bar(business: false), [.town, .friends, .search])
         // An Owner's Create tab left on 2026-12-14: the Post button posts (you-tab 15).
-        XCTAssertEqual(Tab.bar(business: true), [.town, .search, .insights])
+        XCTAssertEqual(Tab.bar(business: true), [.town, .insights, .search])
     }
 
     func testTheBarDrawsOneSlotPerTab() throws {
@@ -108,7 +109,7 @@ final class TabBarTests: XCTestCase {
     func testLensCentreFollowsFingerAndClampsAtTheEnds() {
         let width: CGFloat = 351
         let first = TabBarMetric.centreX(of: .town, capsuleWidth: width, tabs: bar) - 9
-        let last = TabBarMetric.centreX(of: .friends, capsuleWidth: width, tabs: bar) + 9
+        let last = TabBarMetric.centreX(of: .search, capsuleWidth: width, tabs: bar) + 9
         for finger in stride(from: CGFloat(75), through: 275, by: 25) {
             XCTAssertEqual(TabBarMetric.lensCentreX(fingerX: finger, capsuleWidth: width, tabs: bar), finger, accuracy: 0.001)
         }

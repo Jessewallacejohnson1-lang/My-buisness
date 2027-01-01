@@ -361,7 +361,7 @@ private struct AgendaCard: View {
             if let group = event.group {
                 Color.clear
                     .frame(width: AgendaMetric.photo, height: AgendaMetric.photo)
-                    .overlay { PhotoOr(event.photo) { YouGroupPicture(group: group, side: AgendaMetric.photo) } }
+                    .overlay { PhotoOr(event.photo, whole: 0) { YouGroupPicture(group: group, side: AgendaMetric.photo) } }
                     .pictureGrows()
                     .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
             } else {

@@ -41,11 +41,13 @@ sport's card shows the scene pool (event-photos 07); a special game without logo
 like any Event (event-photos 22).
 
 A News found in a Facebook or Instagram post gets the same look (BP app town-feed 53; Jesse, 2026-11-08: "yes" to News
-showing its post's own photo): its own post's pictures only, never its place's other posts, down to NEWS_MIN_WIDTH, a
-real photo first, else its own flyer (Jesse, 2026-11-08: "never a flyer" allow). `keep` saves the pick as a place_photos row of kind 'news' tied to the News, and marks every
+showing its post's own photo): its own post's pictures only, never its place's other posts, down to NEWS_MIN_WIDTH (a
+Newsroom story's own page picture: STORY_MIN_WIDTH), a real photo first, else its own flyer (Jesse, 2026-11-08: "never a flyer" allow). `keep` saves the pick as a place_photos row of kind 'news' tied to the News, and marks every
 News laid out as looked at (board_items.photo_checked_at). The helper sees a News's first social.PICTURES; `keep` saves
 the pick at position 0 (whole when it is a flyer, so its card drops the headline) and the post's other pictures after it
 in the post's order, up to NEWS_PICTURES, for the News page's swipe (BP app town-feed 77).
+A News the stories job made shows its post's first picture already: that one stays, the pick and the others go after it,
+and a picture it shows is never saved again (event-photos 40).
 
 An Event is looked at again when its host gives it a new cover (writer_wins empties photo_checked_at when its Facebook
 event's cover changes) or a post about it is first seen since its last look (BP app watch-every-place 24; Jesse,
@@ -87,6 +89,10 @@ SMALL_MOST = 2                 # small pictures laid out for one Event, beside (
 # A News's own picture: Jesse took JoeTown's 720 px group shot of its new merch over the post's sharp portrait
 # ("the other ones get attention of users more", 2026-11-08, town-feed 53).
 NEWS_MIN_WIDTH = 720
+# A Newsroom story's own picture: KNSI's site has none wider than 630 px and The Record's Girl Scouts was 571, so every
+# KNSI story was a card with no picture (BP app news 07; Jesse, 2026-12-31: "Why do we not have photos with news cards?
+# Especially if they come with them").
+STORY_MIN_WIDTH = 560
 NEWS_PICTURES = 10             # a News keeps every picture of its post, up to Instagram's carousel's 10 (town-feed 77)
 PER_SHEET = 4                  # Events on one sheet, so a helper sees each picture big enough
 TILE = 300
@@ -178,14 +184,15 @@ def showing(db, events):
 def todo_news(db, now):
     """News never looked at, found within LOOKBACK: published ones found in a Facebook or Instagram post (the runs that
     can still be read again for free, town-feed 53), and a Newsroom's from its own story page, whose share picture is
-    the one its link shows in Messages (BP app area-news 03). An Area news waiting for its level (staging, with its
-    town) is looked at the morning it is found, so its picture is ready the day it shows; looked at once, shown or not."""
+    the one its link shows in Messages (BP app area-news 03), one on Community alone (friends 34) too. An Area news
+    waiting for its level (staging, with its town) is looked at the morning it is found, so its picture is ready the day
+    it shows; looked at once, shown or not."""
     since, cols = (now - LOOKBACK).isoformat(), "id,title,blurb,source_name,source_url,place_entry_id"
     posts = db.rest("GET", f"board_items?select={cols}"
                            f"&status=eq.published&photo_checked_at=is.null&created_at=gte.{quote(since)}"
                            f"&source_url=match.{quote('(facebook|instagram)[.]com/')}&order=created_at&limit=300")
     pages = db.rest("GET", f"board_items?select={cols}&newsroom=is.true&source_url=like.http*"
-                           f"&or=(status.eq.published,and(status.eq.staging,town.not.is.null))"
+                           f"&or=(status.in.(published,community),and(status.eq.staging,town.not.is.null))"
                            f"&photo_checked_at=is.null&created_at=gte.{quote(since)}&order=created_at&limit=300")
     # A News whose link is a site's home page (Stearns County's) has the site's share picture, never the story's.
     seen = {n["id"] for n in posts}
@@ -424,7 +431,7 @@ def download(groups, folder, grab=None, n=0, most=None):
     ones. Returns the failures as lines."""
     import place_photos
     from PIL import Image
-    grab = grab or (lambda c, dest: social.fetch_picture(c["url"], dest) if POST.search(c["page"])
+    grab = grab or (lambda c, dest: social.fetch_picture(c["url"], dest, place_photos.LONG_SIDE) if POST.search(c["page"])
                     else place_photos.download(c["url"], dest))
     folder.mkdir(parents=True, exist_ok=True)
     failed = []
@@ -441,7 +448,8 @@ def download(groups, folder, grab=None, n=0, most=None):
                 failed.append(f"{g['title']}: c{n} would not download ({str(e)[:80]})")
                 continue
             small = not g.get("news") and SMALLEST <= w < MIN_WIDTH
-            if w < (NEWS_MIN_WIDTH if g.get("news") else MIN_WIDTH) and not small:
+            floor = MIN_WIDTH if not g.get("news") else NEWS_MIN_WIDTH if POST.search(c["page"]) else STORY_MIN_WIDTH
+            if w < floor and not small:
                 continue
             hsh = place_photos.dhash(Image.open(dest))
             this = {**c, "n": n, "file": str(dest), "w": w, "h": h, **({"small": True} if small else {})}
@@ -632,9 +640,18 @@ def entry_of(e):
     return ids[0] if ids else "unplaced"
 
 
-def keep(out, dry_run=False, db=None, now=None):
+def picture_hash(url, dest, grab):
+    """The fingerprint of a picture at an address, downloaded to dest."""
     import place_photos
     from PIL import Image
+    grab(url, dest)
+    return place_photos.dhash(Image.open(dest))
+
+
+def keep(out, dry_run=False, db=None, now=None, grab=None):
+    import place_photos
+    from PIL import Image
+    grab = grab or place_photos.download
     folder = out / "photos"
     groups = json.loads((folder / "events.json").read_text()) if (folder / "events.json").exists() else []
     picks = plan(read_items(out / "event_photos.jsonl"), groups)
@@ -667,12 +684,22 @@ def keep(out, dry_run=False, db=None, now=None):
                 # an earlier run saved skips only itself (town-feed 77).
                 n = g["news"]
                 rest = [o for o in g["cands"] if o["from"] == "post" and o["n"] != c["n"]][:NEWS_PICTURES - 1]
-                for at, pic in enumerate([c] + rest):
+                # One the stories job made shows its post's first picture already (event-photos 40): that one stays the
+                # cover and is not saved again, and the pick and the others go after it.
+                live = db.rest("GET", f"place_photos?select=url,position&status=eq.live&kind=eq.news&news_id=eq.{n['id']}") or []
+                try:
+                    has = [picture_hash(r["url"], folder / f"live-{what}-{i}.png", grab) for i, r in enumerate(live)]
+                except Exception as x:  # it has its cover: no more pictures is better than the same one twice
+                    return print(f"[photos]   {g['title']}: the picture it shows can't be read, no more added ({str(x)[:80]})")
+                first = max((r["position"] for r in live), default=-1) + 1
+                new = [o for o in [c] + rest
+                       if not any(place_photos.same_picture(place_photos.dhash(Image.open(o["file"])), h) for h in has)]
+                for at, pic in enumerate(new, first):
                     try:
                         place_photos.save_picture(db, Image.open(pic["file"]), "news", pic["page"], town=TOWN,
-                                                  events=[(n["id"], entry_of(n))], description=shows if at == 0 else None,
+                                                  events=[(n["id"], entry_of(n))], description=shows if pic is c else None,
                                                   credit=n.get("source_name"),  # its post's place, or its outlet
-                                                  position=at or None, whole=True if at == 0 and flyer else None,
+                                                  position=at or None, whole=True if pic is c and flyer else None,
                                                   proposed_by=OWN)
                     except DbError as e:
                         if e.status != 409:
@@ -1199,7 +1226,7 @@ def to_judge(db, now):
                           f"{mine}&kind=in.(event,flyer)&club_events.status=eq.approved"
                           f"&club_events.or={quote(f'(event_date.gte.{today},end_at.gte.{today})')}") or []
     news = db.rest("GET", "place_photos?select=id,url,kind,source_url,board_items!inner(title,blurb,source_name,status,created_at)"
-                          f"{mine}&kind=eq.news&board_items.status=eq.published"
+                          f"{mine}&kind=eq.news&board_items.status=in.(published,community)"
                           f"&board_items.created_at=gte.{quote((now - timedelta(days=30)).isoformat())}") or []
     blocks = {}
     for r in rows:
@@ -1752,7 +1779,7 @@ def selftest():
     check(paths[0].startswith("board_items?") and "status=eq.published" in paths[0] and "photo_checked_at=is.null" in paths[0]
           and "source_url=match." in paths[0] and "created_at=gte.2026-10-31" in paths[0],
           "News asked for: published, found in a post, never looked at, within the 8 days Apify's runs can be read again")
-    check("newsroom=is.true" in paths[1] and "or=(status.eq.published,and(status.eq.staging,town.not.is.null))" in paths[1]
+    check("newsroom=is.true" in paths[1] and "or=(status.in.(published,community),and(status.eq.staging,town.not.is.null))" in paths[1]
           and "photo_checked_at=is.null" in paths[1],
           "area-news 03: a Newsroom's story page too, an Area news waiting for its level included")
     answers = iter([[{"id": "p1", "source_url": "https://www.facebook.com/cityofstjoseph/posts/1"}],
@@ -1820,6 +1847,18 @@ def selftest():
             return nsizes[name]
         check(not download(ng, out / "photos", ngrab) and [c["url"].rsplit("/", 1)[1] for c in ng[0]["cands"]] == ["group.jpg", "tee.jpg"],
               f"a News keeps a picture down to {NEWS_MIN_WIDTH} px wide (Jesse's 720 px group shot); an Event's floor stays {MIN_WIDTH}")
+        # news 07: a Newsroom story's own picture runs smaller, as its site has no bigger one; a post's keeps its floor
+        knsi = news_groups([{**merch, "source_url": "https://knsiradio.com/2026/12/31/metro-bus/"}])
+        nsizes |= {"bus": (630, 420), "icon": (300, 200)}
+        knsi[0]["cands"] = [{"url": f"https://knsiradio.com/{n}.jpg", "about": "", "from": "page", "page": knsi[0]["source_url"]}
+                            for n in ("bus", "icon")]
+        check(not download(knsi, out / "story", ngrab) and [c["url"].rsplit("/", 1)[1] for c in knsi[0]["cands"]] == ["bus.jpg"],
+              f"a Newsroom story keeps its own page's picture down to {STORY_MIN_WIDTH} px wide (KNSI's are 630)")
+        Image.effect_noise((1080, 1920), 60).convert("RGB").save(out / "tall.png")
+        tall = [{"title": "A reel's cover", "news": True, "cands": [
+            {"url": (out / "tall.png").as_uri(), "page": "https://www.instagram.com/reel/DhB1/"}]}]
+        check(not download(tall, out / "photos", n=700) and [(c["w"], c["h"]) for c in tall[0]["cands"]] == [(1080, 1920)],
+              "a post's tall picture keeps its full 1080 px width (882 at the reading model's size, BP app event-photos 42)")
         sheets(ng, out / "photos")
         said = json.loads((out / "photos" / "batch-1.txt").read_text().splitlines()[2])
         check(said["event"] == "n1" and said["news"] is True and said["host"] == "JoeTown" and "date" not in said,
@@ -1867,6 +1906,31 @@ def selftest():
               == [(None, True, "Tee sale graphic"), (1, None, None)]
               and [m for m, p, b in fake.calls if m == "PATCH"] == ["PATCH"],
               "town-feed 77: a flyer pick leads marked whole, the group shot follows; a 409 skips only itself")
+        # event-photos 40: the stories job saves a News with its post's first picture, so that one shows already (Trey Feeney,
+        # 2026-12-31: the same poster twice): the pick and the others go after it, each picture once.
+        (out / "event_photos.jsonl").write_text('{"event": "n1", "pick": "c2", "shows": "A tee"}\n')
+
+        class Shown(place_photos.Unsent):
+            def rest(self, method, path, body=None, prefer=None):
+                if method == "GET" and path.startswith("place_photos?") and "news_id=eq.news1" in path:
+                    return [{"url": "https://db.example/live.webp", "position": 0}]
+                return super().rest(method, path, body, prefer)
+
+        def live_copy(url, dest):  # the picture it shows, another size than the post's
+            Image.open(ng[0]["cands"][0]["file"]).resize((1200, 1600)).save(dest)
+
+        def rows_kept(grab):
+            fake = Shown("https://db.example")
+            (out / "photos" / "kept.json").unlink()
+            keep(out, db=fake, now=datetime(2026, 12, 31, 11, tzinfo=timezone.utc), grab=grab)
+            return ([(r.get("position"), r.get("description")) for m, p, b in fake.calls if p == "place_photos" for r in b],
+                    [p for m, p, b in fake.calls if m == "PATCH"])
+        got = rows_kept(live_copy)
+        check(got == ([(1, "A tee")], ["board_items?id=eq.news1"]),
+              f"event-photos 40: a picture the News shows already is not added again, and its pick goes after it: {got}")
+        got = rows_kept(lambda url, dest: 1 / 0)
+        check(got == ([], ["board_items?id=eq.news1"]),
+              f"event-photos 40: a News whose shown picture can't be read gets no more, never the same one twice: {got}")
     # town-feed 77: a News reads up to NEWS_PICTURES of its post, an Event still social.PICTURES; its sheet shows the first
     # social.PICTURES only.
     many = [f"https://x.cdninstagram.com/slide{i}.jpg" for i in range(12)]
