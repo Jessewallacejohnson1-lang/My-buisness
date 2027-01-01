@@ -937,6 +937,7 @@ venue_at:
   "John Clark Elementary": [45.46954, -94.34333]
   "River Lakes Civic Arena": [45.44993, -94.52822]
   "river lakes": [45.44993, -94.52822]
+  "Koronis Civic Arena": [45.36528, -94.71031]
 at: [45.46426, -94.4285]
 ```
 Notes: Cold Spring, 8.7 miles from St. Joseph. "ROCORI" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan"). 2026-10-29: its hockey plays as the River Lakes co-op, at home in Richmond and at Koronis Civic Arena in Paynesville (Jesse); those rinks are its `venues` (BP app event-photos 10). 2026-12-23 (BP app news 04): Instagram @rocoridistrict is the district's own, not this place's, and is filed under `rocori-school-district` in the social watch's list; its posts wear that name. @rocorihighschoolmusical stays here.
@@ -967,6 +968,7 @@ sources:
 at: [45.60967, -94.12642]
 venue_at:
   "sauk rapids-rice high school": [45.60967, -94.12642]
+  "Sauk Rapids-Rice Middle School": [45.59261, -94.15154]
 ```
 Notes: Sauk Rapids, 9.8 miles from St. Joseph. "Sauk Rapids-Rice" is how the league names the team. 2026-10-25: its Bound activities calendar is read for plays, concerts and clubs (reader `gobound`; BP app school-activities ticket 05; Jesse: "yes to both", "I agree with your plan"). 2026-12-23 (BP app news 04): Instagram @srrschoolsisd47 is the district's own, not this place's, and is filed under `sauk-rapids-rice-schools` in the social watch's list; its posts wear that name.
 
@@ -2426,7 +2428,7 @@ sources:
     method: fetch
     trust: official
 ```
-Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56564, -94.32153. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): Instagram @uspostalservice is the national US Postal Service's account, so its row in the social watch's list is named `US Postal Service` and its posts wear that name. It stays under this entry: the Town's office is the Postal Service's own, and its page in the app already goes by that name.
+Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56564, -94.32153. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022). 2026-12-23 (BP app news 04; Jesse's yes to the account-owner sweep's picks): Instagram @uspostalservice is the national US Postal Service's account, so its row in the social watch's list is named `US Postal Service` and its posts wear that name. It stays under this entry: the Town's office is the Postal Service's own, and its page in the app already goes by that name. Not read since 2026-12-31 (BP app backlog 142, Jesse's yes): every post there is national ("Find Santa at the Post Office", taken out 2026-12-25), and the St. Joseph office has no account of its own. The row stays on the list with `skip`, so the monthly accounts check never offers it again.
 
 ## Sal's Bar and Grill
 ```yaml
@@ -6011,7 +6013,7 @@ Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is
 ## Jet Black
 ```yaml
 id: jet-black
-status: proposed
+status: retired
 tier: listed
 place_type: "Business"
 address: "30593 Pearl Drive # 5"
@@ -6023,7 +6025,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Jet-Black's current national locations page lists Jet-Black of St. Cloud MN with the same phone 320-529-0697 (street address not shown).. Unreviewed — tier `listed`, so it publishes nothing until promoted. 2026-11-01: facebook.com/MyJetBlack and instagram.com/myjetblack are the national franchise's pages, not the St. Cloud shop's, so the social watch follows neither (Jesse: "yes to all").
+Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Jet-Black's current national locations page lists Jet-Black of St. Cloud MN with the same phone 320-529-0697 (street address not shown).. Unreviewed — tier `listed`, so it publishes nothing until promoted. 2026-11-01: facebook.com/MyJetBlack and instagram.com/myjetblack are the national franchise's pages, not the St. Cloud shop's, so the social watch follows neither (Jesse: "yes to all"). Retired 2026-12-31 by the monthly check of places Apple Maps can't see: Google Maps has it in another town, and an agent's own research found its BBB profile lists only Osakis and Fergus Falls; Jesse's yes; hidden in the app (`places.closed_at`) (BP app watch-every-place 33).
 
 ## JK Monuments LLC*
 ```yaml
@@ -6167,7 +6169,7 @@ Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Overture lists
 ## K & L Lawncare
 ```yaml
 id: k-l-lawncare
-status: proposed
+status: retired
 tier: listed
 place_type: "Business"
 address: "11768 280th St"
@@ -6180,7 +6182,7 @@ sources:
     method: submission
     trust: official
 ```
-Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Overture lists it open (confidence 0.85). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Overture lists it open (confidence 0.85). Unreviewed — tier `listed`, so it publishes nothing until promoted. Retired 2026-12-31 by the monthly check of places Apple Maps can't see: Google Maps doesn't have it, and an agent's own research found a house, no storefront, no website and no dated post (nothing shows it stopped trading); Jesse's yes; hidden in the app (`places.closed_at`) (BP app watch-every-place 33).
 
 ## K Welz Counseling and Coaching
 ```yaml
@@ -6848,21 +6850,26 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ## Minnesota Public Radio
 ```yaml
 id: minnesota-public-radio
-status: proposed
-tier: listed
+aka: ["MPR", "MPR News"]
+status: active
+tier: watched
+category: radio
 newsroom: yes
+outlet: yes
+names_area: yes
+shows: https://www.mprnews.org/api/sitemap/year/{year}/1
 place_type: "Business"
 address: "31802 County Road 159, Collegeville, MN 56321"
 phone: "(320) 363-7702"
 at: [45.579313, -94.394573]  # the Census geocoder's point for the address, 40 m from Wimmer Hall, where its studio is (Jesse's yes 2026-12-30, BP app area-news 13)
 added_by: agent:town-verify
 sources:
-  - url: TODO
-    kind: website
-    method: submission
-    trust: official
+  - url: https://www.mprnews.org/feed/homepage
+    kind: rss
+    method: fetch
+    trust: squishy
 ```
-Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now.. Unreviewed — tier `listed`, so it publishes nothing until promoted. 2026-12-30 (BP app area-news 13; Jesse: "yes to all"): a Place in the app at its St. John's studio, so its News show its logo and its name opens its page. About and links: two separate readers found them on mpr.org.
+Notes: Proposed on 2026-10-05 from lakesnwoods.com. Verified 2026-10-02: St. Cloud Area Chamber lists MPR KSJR/KNSR at this St. John's University address with the same phone; stations broadcast now. 2026-12-30 (BP app area-news 13; Jesse: "yes to all"): a Place in the app at its St. John's studio, so its News show its logo and its name opens its page. About and links: two separate readers found them on mpr.org. 2026-12-30 (BP app area-news 14; Jesse: "yes that should be automated", "yes to both ship on its own"): read every morning by the judge's outlet rules, as KNSI. Its homepage feed (about 30 stories, a day and a half, the whole state, each with its full text) is the only one it has: `mprnews.org/st-cloud` is dead and its feed empty. `names_area: yes`: only the stories naming the town, CSB, SJU, the Monastery, Stearns or Benton County or an area town reach the judge (Dec 2026: about 2 or 3 of its 600 stories a month are ours). Its radio shows (`/episode/` links, about 5 a day) aren't in the feed, so `shows` reads them from its site map (BP app area-news 15; Jesse, 2026-12-31: "yes to both"); its robots.txt allows both. Its Facebook stays as it is.
 
 ## MinnWebb
 ```yaml

@@ -70,6 +70,17 @@ nonisolated enum FriendsCardMetric {
     static let oneFace: CGFloat = 72
     static let oneX: CGFloat = 30
     static let oneY: CGFloat = 18
+    /// An Event's photo in that place, whole in its own shape (BP app event-photos 39, `references/whole-photos/`): as
+    /// big as fits this room, 16 pt from the card's right edge as from its top.
+    static let picture = CGSize(width: 124, height: 112)
+    static let pictureTrail: CGFloat = 4
+    static func picture(aspect: CGFloat) -> CGSize {
+        aspect > picture.width / picture.height
+            ? CGSize(width: picture.width, height: picture.width / aspect)
+            : CGSize(width: picture.height * aspect, height: picture.height)
+    }
+    /// Under the tabs, before the first card of Chats and Going chats, as on Groups.
+    static let listTop: CGFloat = 16
     // Message on a Friends are going card (`.msg`), and how many of those cards show (picked).
     static let message: CGFloat = 32
     static let messageSide: CGFloat = 14
@@ -400,6 +411,29 @@ struct OneFace<Face: View>: View {
     }
 }
 
+/// An Event's photo in the heap's place, whole in its own shape (Jesse, 2026-12-31, BP app event-photos 39).
+struct OnePicture: View {
+    let card: FeedCardItem
+    /// A neighbour's own photo comes with no shape: a square until it lands, then the one it decoded to.
+    @State private var decoded: CGFloat?
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        let size = m.picture(aspect: decoded ?? CGFloat(card.image.ownAspect))
+        PhotoOr(card.image.url) { url, failed in
+            FeedCardURLPhoto(url: url, onReady: { decoded = decoded ?? FeedCardImageLoader.shared.shape(of: url) },
+                             onFailure: failed, loadingFill: Hue.chatFill, whole: 0)
+                .frame(width: size.width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                .frame(height: m.picture.height)
+                .padding(.trailing, m.pictureTrail)
+        } fallback: {
+            OneFace { ChatEventFace(card: card, size: m.oneFace) }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Chats
 
 /// What a card says of a chat: its words and its faces, worked out once so both pills and VoiceOver read the same.
@@ -477,7 +511,8 @@ struct ChatCard: View {
     @ViewBuilder private var labelPicture: some View {
         let side = FriendsCardMetric.labelPicture
         if let card {
-            ChatEventFace(card: card, size: side)
+            // On Going chats not a second time beside its big one: the place gets the room (event-photos 39).
+            if !going || !FriendsChatWords.goingFaces(card).faces.isEmpty { ChatEventFace(card: card, size: side) }
         } else if let club = chat?.clubId {
             ChatGroupFace(group: townGroups?.group(club), name: chat?.name, size: side)
         }
@@ -495,7 +530,7 @@ struct ChatCard: View {
         if let card {
             let going = FriendsChatWords.goingFaces(card)
             if going.faces.isEmpty {
-                OneFace { ChatEventFace(card: card, size: m.oneFace) }
+                OnePicture(card: card).id(card.image.url)
             } else {
                 FaceCrowd(faces: going.faces, more: going.more, ring: ring)
             }
@@ -543,9 +578,12 @@ struct ChatsList: View {
                     PageNote.failed { await chats.refresh() }
                         .fillsPage()
                 } else {
-                    ForEach(0..<m.skeletons, id: \.self) { _ in
-                        SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
+                    VStack(spacing: m.cardGap) {
+                        ForEach(0..<m.skeletons, id: \.self) { _ in
+                            SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
+                        }
                     }
+                    .padding(.top, chats.requests.isEmpty ? m.listTop : 0)
                     .shimmering()
                     .accessibilityHidden(true)
                 }
@@ -558,6 +596,7 @@ struct ChatsList: View {
                             ChatCard(card: chat.card, chat: chat, now: context.date)
                         }
                     }
+                    .padding(.top, chats.requests.isEmpty ? m.listTop : 0)
                 }
             }
         }
@@ -657,9 +696,12 @@ struct GoingChatsList: View {
                 PageNote.failed(retry: retry)
                     .fillsPage()
             } else if entries.isEmpty, going == nil || (chats.chats == nil && !chats.failed) {
-                ForEach(0..<m.skeletons, id: \.self) { _ in
-                    SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
+                VStack(spacing: m.cardGap) {
+                    ForEach(0..<m.skeletons, id: \.self) { _ in
+                        SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
+                    }
                 }
+                .padding(.top, m.listTop)
                 .shimmering()
             } else if entries.isEmpty {
                 PageNote(title: "Going to an Event opens its chat here", button: "Find Events") { findEvents() }
@@ -671,6 +713,7 @@ struct GoingChatsList: View {
                             ChatCard(card: entry.card, chat: entry.chat, going: true, isHost: entry.isHost, now: context.date)
                         }
                     }
+                    .padding(.top, m.listTop)
                 }
             }
         }

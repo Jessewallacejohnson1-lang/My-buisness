@@ -10,6 +10,9 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2026-12-31 · `OnboardingDoubleTapTests.testADoubleTapOnBackStopsOnTheFirstQuestion` ("never reached the name page") ·
+  red, then green on its second try in one `xc.sh test` on the Mac, the load near 57 after it (BP app backlog 170, which
+  changes the Events page only) · cause not found
 - 2026-12-30 · `TownFeedGapsTests.testNotInterestedLeavesNoBlankCard` ("80.0 is not less than 40.0 - a card went blank
   after the one above it was hidden") · red once on GitHub at iOS main f513f05 (run 52893196586), then green on the second
   try of the same commit (BP app onboarding 52, an onboarding step, no Town feed code); green in GitHub's 15 main runs
@@ -156,6 +159,14 @@ flake moves to Fixed, dated, and stays there.
   feat/pinch-edge just after merging 070f0204, at load 134: "after a pinch the feed didn't scroll" (the poster stayed
   at 137.7, the drag after the pinch never moved the feed) · passed alone twice straight after, at load 120 to 175 ·
   no fix yet: the 0.05 s press-then-drag can land as a tap on a busy Mac; drag again until the poster moves
+- 2026-12-31 · `town_feed.test.mjs` "the feed is read in under 10 yardsticks with 5,000 people" · red once on the Mac in a
+  full run on feat/school-visits, at load over 200 with six other test runs going: 10.80 yardsticks · the old and the new
+  `private.events_shown_to` read in turns in one process, 11 rounds: 7.29 and 5.31 yardsticks, the same rows in the same
+  order · no fix yet
+- 2026-12-31 · `activity_games_day_games_many.test.mjs` "a day's games for a reader who stars 25 school activities are read
+  in under 2 yardsticks" · red once on the Mac in a full run on feat/school-visits, at load about 90: 2.01 yardsticks (0.93 in
+  the full run before) · the old and the new `private.events_shown_to` in turns, 21 rounds: 1.01 and 0.91, the same games in
+  the same order; passed alone straight after (1.09) · no fix yet
 
 ## Fixed
 

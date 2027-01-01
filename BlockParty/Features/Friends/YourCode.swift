@@ -293,6 +293,8 @@ struct CodeScanner: View {
     enum Camera { case asking, ready, off, missing }
 
     @State private var camera = Camera.asking
+    @Environment(\.colorScheme) private var scheme
+    private var overCamera: Bool { camera == .asking || camera == .ready }
     @State private var pill: String?
     @State private var reading = false
     @Environment(\.dismiss) private var dismiss
@@ -303,7 +305,7 @@ struct CodeScanner: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             switch camera {
-            case .asking: Hue.ink.ignoresSafeArea()
+            case .asking: Hue.ink.onLightCanvas.ignoresSafeArea()
             case .ready: Scanner(seen: seen).ignoresSafeArea()
             case .off:
                 Hue.paper.ignoresSafeArea()
@@ -317,8 +319,10 @@ struct CodeScanner: View {
                 PageNote(title: "This iPhone can't scan codes")
                     .frame(maxHeight: .infinity)
             }
-            // The Event page's white round button, where its back sits.
+            // The Event page's white round button, where its back sits: white over the camera in dark mode too, the page's
+            // own on the page (settings-appearance 02).
             TopButton(glyph: Image(systemName: "xmark"), label: "Close") { dismiss() }
+                .environment(\.colorScheme, overCamera ? .light : scheme)
                 .padding(.leading, PageMetric.backLead)
         }
         .overlay(alignment: .bottom) {

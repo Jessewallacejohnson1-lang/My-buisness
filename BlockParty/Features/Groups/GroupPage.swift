@@ -638,11 +638,10 @@ struct GroupPage: View {
         }
     }
 
-    /// The Group's picture as the circle draws it: its logo first, else its photo, else where it meets, else its
-    /// initials.
+    /// The Group's picture as the circle draws it: its logo first, else its photo, else its initials.
     private func picture(_ size: CGFloat) -> some View {
         let scale = Metric.picture / YouMetric.highlightPhoto
-        return YouGroupPicture(group: group, side: size, logoSide: YouMetric.groupLogo * scale)
+        return YouGroupPicture(group: group, side: size, logoSide: YouMetric.groupLogo * scale, circle: true)
     }
 
     /// The picture in its circle, a hairline round it.

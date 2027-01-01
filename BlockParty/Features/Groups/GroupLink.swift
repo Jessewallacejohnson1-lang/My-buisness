@@ -103,7 +103,7 @@ struct GroupCodeSheet: View {
                   hint: "Let a friend scan this.") {
             // You's Group circle, grown from its 62 pt to the code's face.
             YouGroupPicture(group: group, side: FriendsMetric.codeFace,
-                            logoSide: YouMetric.groupLogo * FriendsMetric.codeFace / YouMetric.highlightPhoto)
+                            logoSide: YouMetric.groupLogo * FriendsMetric.codeFace / YouMetric.highlightPhoto, circle: true)
                 .frame(width: FriendsMetric.codeFace, height: FriendsMetric.codeFace)
                 .clipShape(Circle())
                 .overlay(Circle().strokeBorder(Hue.surface, lineWidth: FriendsMetric.codeFaceRing))

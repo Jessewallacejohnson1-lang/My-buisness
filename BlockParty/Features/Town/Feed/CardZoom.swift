@@ -4,7 +4,8 @@
 //  with a light tick, as Luma's do (BP app card-opens-luma 03; Jesse, 2026-12-14: "the animation that clicks when you open up a
 //  card, I want that exact one"). Apple's zoom: each Town card is a source under its own key (the same
 //  Event can show twice: the feed's repeats, Going under the Going page), the tap marks that key on the opener, and
-//  the shell's Event page reads the mark once. Every other way in keeps the slide.
+//  the shell's Event page reads the mark once. Every other way in keeps the slide. A Newsroom's News card opens its
+//  page the same way (BP app news 07; Jesse, 2026-12-31: "i want them to grow into the news card").
 //
 
 import SwiftUI
@@ -55,8 +56,8 @@ private struct CardZoomSource: ViewModifier {
     }
 }
 
-/// The shell's Event page: zoomed out of the Town card tapped, with one light tick as it opens; else the slide.
-struct ZoomedEventPage<Page: View>: View {
+/// The shell's Event page or News page: zoomed out of the card tapped, with one light tick as it opens; else the slide.
+struct ZoomedPage<Page: View>: View {
     let page: Page
     @Environment(\.eventZoom) private var space
     /// Read once: a page back from one on top, or put back after a restart, never zooms or ticks again.

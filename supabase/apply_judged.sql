@@ -133,11 +133,12 @@ begin
     insert into public.board_items (title, blurb, category, source_name, source_url, tier, status,
       starts_at, ends_on, published_at, fetched_at, interests, place_entry_id, newsroom, town, team_ids)
     select x.title, x.blurb, x.category, x.source_name, x.source_url, x.tier, x.status, x.starts_at, x.ends_on,
-      case when x.status = 'published' then greatest(now(), x.shows_from) end, now(), x.interests, x.place_entry_id,
+      case when x.status in ('published', 'community') then greatest(now(), x.shows_from) end, now(), x.interests, x.place_entry_id,
       -- A Newsroom's News (BP app post-card 02): the registry's `newsroom: yes`, which the writer copies on.
       coalesce(x.newsroom, false),
       -- Area news (BP app area-news 02): the town or area an outlet's story happened in, null for the Town's own. The
-      -- writer sends it `staging`, unseen, and importance.py publishes it at level 4 or 5.
+      -- writer sends it `staging`, unseen, and importance.py publishes it at level 4 or 5, or gives it to Community
+      -- alone (`community`, BP app friends 34); local politics comes `community` from the writer.
       x.town,
       -- An outlet's game story (BP app area-news 05): the teams with a page it names; the writer sends it published and
       -- the Town feed shows it to their followers at any level.
@@ -153,9 +154,11 @@ begin
       newsroom = board_items.newsroom or excluded.newsroom,
       town = coalesce(board_items.town, excluded.town),
       team_ids = coalesce(board_items.team_ids, excluded.team_ids),
-      status = case when board_items.status = 'staging' and excluded.status = 'published'
-        then 'published' else board_items.status end,
-      published_at = case when board_items.status = 'staging' and excluded.status = 'published'
+      status = case when board_items.status = 'staging' and excluded.status in ('published', 'community')
+          or board_items.status = 'community' and excluded.status = 'published'
+        then excluded.status else board_items.status end,
+      published_at = case when board_items.status = 'staging' and excluded.status in ('published', 'community')
+          or board_items.status = 'community' and excluded.status = 'published'
         then excluded.published_at else board_items.published_at end
     returning 1
   )

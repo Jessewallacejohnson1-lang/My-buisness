@@ -37,13 +37,18 @@ that fails is a line in the answer, and you carry on with the rest.
    words, prices or a slogan printed over it, one carrying another company's name or watermark, and
    one too dark or blurred to make out (Jesse, 2026-10-24, after Trobec's showed a play button).
    `candidates` already leaves out any picture a place shows now, this one's or another's.
+   A clean, well-shot photo a place shows now stays its cover: propose in its place only when it is stale, and then
+   another that says what the place is with no caption (Jesse, 2026-12-31). A page for a whole thing (a school, a
+   campus, a sports complex) never gets one part of it: a football team is not the school. A Group (`group-…`) gets a
+   photo of its members, never of where it meets.
    An owner's headshot counts but is weaker than the place. When no candidate is clearly real,
    propose nothing for that block: Jesse sees every proposal, and a wrong one costs his time.
 
 **Look over the live photos.** Run `python3 sources/scripts/place_photos.py live-sheets` and open
    every `.runs/photos/live-<n>.png` the same way. Each tile is labelled with its row id and place.
    For every live photo that isn't a real photo by Pick by eye's rules, and every picture shown on
-   two places (the copy on the place it does not belong to), run
+   two places (the copy on the place it does not belong to; Laundry Love's, the program's own photos, belong on it and
+   on the laundromat), run
    `python3 sources/scripts/place_photos.py takedown <row id> "<one plain reason>"`. It saves the pick
    for Jesse's review page and takes nothing down: he decides. A photo he kept before says
    `was asked about before`; leave it.

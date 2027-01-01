@@ -118,9 +118,11 @@ def validate(entries):
             errs.append(f"{where}: bad status {e.get('status')!r}")
         if "tier" in e and e["tier"] not in ENUMS["tier"]:
             errs.append(f"{where}: bad tier {e['tier']!r}")
-        for key in ("venue_only", "outlet", "paywall"):
+        for key in ("venue_only", "outlet", "paywall", "names_area"):
             if key in e and not isinstance(e[key], bool):
                 errs.append(f"{where}: {key} must be true or false, not {e[key]!r}")
+        if "shows" in e and not (str(e["shows"]).startswith("https://") and "{year}" in str(e["shows"]) and e.get("names_area") is True):
+            errs.append(f"{where}: shows must be an https:// site map address with {{year}} in it, on an entry with names_area: yes")
         srcs = e.get("sources")
         if not isinstance(srcs, list) or not srcs:
             errs.append(f"{where}: needs at least one source")

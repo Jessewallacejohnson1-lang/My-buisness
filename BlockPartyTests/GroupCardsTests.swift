@@ -24,6 +24,20 @@ final class GroupCardsTests: XCTestCase {
         XCTAssertEqual(seeded.invited, [], "only the Admin is sent the invited")
     }
 
+    /// The Groups tab shows a Group's photo in its own shape, at most 3:4 tall (event-photos 39).
+    func testAGroupsCardTakesItsPhotosShape() throws {
+        func group(_ photo: String, image: String = "null") throws -> TownGroup {
+            try Supabase.decode(Data(#"{"id": "g", "name": "Lions", "image_url": \#(image), "photos": [\#(photo)]}"#.utf8), as: TownGroup.self)
+        }
+        func sent(_ size: String) -> String { #"{"url": "https://x/a.webp", "kind": "photo"\#(size)}"# }
+        XCTAssertEqual(try XCTUnwrap(GroupsTabCard.aspect(group(sent(#", "w": 1200, "h": 800"#)))), 1.5, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(GroupsTabCard.aspect(group(sent(#", "w": 600, "h": 1200"#)))), 0.75, accuracy: 0.001, "no taller")
+        XCTAssertEqual(GroupsTabCard.aspect(try group(sent(""))), 1, "no size sent")
+        XCTAssertEqual(GroupsTabCard.aspect(try group(sent(#", "w": 1200, "h": 800"#), image: #""https://x/own.jpg""#)), 1,
+                       "a neighbour's own is the square it was cropped to")
+        XCTAssertNil(GroupsTabCard.aspect(try group("")), "a logo or initials keep the strip")
+    }
+
     func testNextIsTheFirstGetTogetherStillToComeThatIsntAway() {
         let now = Town.midnight("2026-12-15")!.addingTimeInterval(20 * 3600)  // Tue 8 PM
         let meetings = [
