@@ -117,6 +117,21 @@ final class FriendsPillsTests: XCTestCase {
         }
     }
 
+    /// Going chats lead with the Event's picture whoever is Going (Jesse, 2027-01-01, event-photos 43); Chats, and an
+    /// Event with no picture, keep the heap of faces.
+    func testAGoingChatsPictureComesBeforeItsFaces() {
+        var card = DailyEvent.suggestionSamples(on: Date())[1].item
+        card.image = .eventPhoto(URL(string: "https://x/a.jpg")!)
+        card.friendsGoing = [FeedFriend(name: "Sam", photo: URL(string: "https://x/sam.jpg"))]
+        XCTAssertTrue(FriendsChatWords.pictureLeads(card, going: true))
+        XCTAssertFalse(FriendsChatWords.pictureLeads(card, going: false), "Chats: the faces")
+        card.image = .fallback
+        XCTAssertFalse(FriendsChatWords.pictureLeads(card, going: true), "no picture: the faces")
+        card.friendsGoing = []
+        card.goingAvatars = []
+        XCTAssertTrue(FriendsChatWords.pictureLeads(card, going: true), "no picture, no faces: its stand-in")
+    }
+
     func testGoingChatsHasNoTabUntilYouAreGoing() {
         XCTAssertEqual(FriendsPill.tabs(starred: [], going: false), [.community, .chats, .friends, .groups])
         XCTAssertEqual(FriendsPill.tabs(starred: ["a"], going: false), [.community, .chats, .friends, .groups, .program("a")])

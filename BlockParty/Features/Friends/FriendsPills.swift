@@ -79,6 +79,8 @@ nonisolated enum FriendsCardMetric {
             ? CGSize(width: picture.width, height: picture.width / aspect)
             : CGSize(width: picture.height * aspect, height: picture.height)
     }
+    /// The friends Going, small under the words of a card whose picture leads (event-photos 43).
+    static let facesTop: CGFloat = 8
     /// Under the tabs, before the first card of Chats and Going chats, as on Groups.
     static let listTop: CGFloat = 16
     // Message on a Friends are going card (`.msg`), and how many of those cards show (picked).
@@ -455,6 +457,12 @@ enum FriendsChatWords {
         let shown = Array(faces.prefix(FriendsCardMetric.crowdSpots.count))
         return (shown, max(max(card.goingCount, faces.count) - shown.count, 0))
     }
+
+    /// The Event's picture is the card's big one, not the heap of faces: on Going chats whoever is Going (Jesse,
+    /// 2027-01-01, BP app event-photos 43), in Chats while there is no face to show.
+    static func pictureLeads(_ card: FeedCardItem, going: Bool) -> Bool {
+        (going && card.image.url != nil) || goingFaces(card).faces.isEmpty
+    }
 }
 
 /// A chat as a card. In Chats: its name over the last word, and when. In Going chats: the Event's day and place over
@@ -486,6 +494,9 @@ struct ChatCard: View {
                             .multilineTextAlignment(.leading)
                             .padding(.top, FriendsCardMetric.whenTop)
                     }
+                    if card.image.url != nil, !card.friendsGoing.isEmpty {
+                        FriendFaces(friends: card.friendsGoing, ring: ring).padding(.top, FriendsCardMetric.facesTop)
+                    }
                 } else if let chat {
                     FriendsCardText.title(ChatWords.preview(chat), unread: unread)
                     FriendsCardText.when(DateHelpers.ago(chat.lastDate, now: now))
@@ -512,7 +523,7 @@ struct ChatCard: View {
         let side = FriendsCardMetric.labelPicture
         if let card {
             // On Going chats not a second time beside its big one: the place gets the room (event-photos 39).
-            if !going || !FriendsChatWords.goingFaces(card).faces.isEmpty { ChatEventFace(card: card, size: side) }
+            if !going || !FriendsChatWords.pictureLeads(card, going: going) { ChatEventFace(card: card, size: side) }
         } else if let club = chat?.clubId {
             ChatGroupFace(group: townGroups?.group(club), name: chat?.name, size: side)
         }
@@ -528,11 +539,11 @@ struct ChatCard: View {
     @ViewBuilder private var crowd: some View {
         let m = FriendsCardMetric.self
         if let card {
-            let going = FriendsChatWords.goingFaces(card)
-            if going.faces.isEmpty {
+            if FriendsChatWords.pictureLeads(card, going: going) {
                 OnePicture(card: card).id(card.image.url)
             } else {
-                FaceCrowd(faces: going.faces, more: going.more, ring: ring)
+                let heap = FriendsChatWords.goingFaces(card)
+                FaceCrowd(faces: heap.faces, more: heap.more, ring: ring)
             }
         } else if let chat, let club = chat.clubId {
             OneFace { ChatGroupFace(group: townGroups?.group(club), name: chat.name, size: m.oneFace) }
