@@ -266,6 +266,26 @@ enum TownFixtures {
     static func newsSamples(now: Date) -> [TownFeedEntry] { entries(newsRows(now: now)) }
 
     /// `newsSamples`' rows, as `get_town_feed` sends a story.
+    /// Two live warnings as `get_community_stories` sends them (BP app friends 35), the Weather Service's own words: the
+    /// fog ends on the hour, two to three hours from now, so it is still on whenever the frames are shot.
+    static func warningRows(now: Date) -> [[String: Any]] {
+        let calendar = Calendar.current
+        let hour = calendar.dateInterval(of: .hour, for: now)!.start
+        let friday = calendar.nextDate(after: now, matching: DateComponents(weekday: 6), matchingPolicy: .nextTime)!
+        let page = "https://forecast.weather.gov/showsigwx.php?warnzone=MNZ049&warncounty=MNC145"
+        return [
+            ("w1", "Dense fog advisory", "Visibility one quarter mile or less in dense fog. If driving, slow down, use your headlights, and leave plenty of distance ahead of you.",
+             calendar.date(byAdding: .hour, value: 3, to: hour)!),
+            ("w2", "Wind chill warning", "Dangerously cold wind chills as low as 40 below zero. Avoid going outside.",
+             calendar.date(byAdding: .hour, value: 18, to: calendar.startOfDay(for: friday))!),
+        ].map { id, title, words, ends in
+            ["id": id, "kind": "news", "source_name": "National Weather Service", "title": title, "description": words,
+             "source_url": page, "created_at": stamp(now.addingTimeInterval(-3600)), "leaves_at": stamp(ends),
+             "heart_count": 0, "hearted": false, "poster": ["town": "Stearns County"],
+             "warning": ["area": "Stearns County", "ends_at": stamp(ends)]] as [String: Any]
+        }
+    }
+
     static func newsRows(now: Date) -> [[String: Any]] {
         let samples: [(String, String, String, String, String?)] = [
             ("JoeTown", "New Joetown merch",
@@ -331,11 +351,14 @@ enum TownFixtures {
     /// graphic first, so the card drops our headline, and the post's three pictures for the News page to swipe.
     static func flyerRow(now: Date) -> [String: Any] {
         let photos = ["news-91cf0d0cee", "news-4695f4af96", "news-8c2eb4fbf2"].map { logos + "news/\($0).webp" }
-        return ["id": "a99d06e1-abe6-4bec-a1f4-2a45f18a9f55", "kind": "news", "source_name": "WELL & Company",
+        var row: [String: Any] = ["id": "a99d06e1-abe6-4bec-a1f4-2a45f18a9f55", "kind": "news", "source_name": "WELL & Company",
                 "description": "Filler and Sculptra with a free facial, and 20% off skincare, Nov. 27 to 30.",
                 "source_url": "https://www.facebook.com/wellandcompanymn/", "title": "Black Friday Glow Offers",
                 "leaves_at": stamp(now.addingTimeInterval(7 * 86_400)), "created_at": stamp(now.addingTimeInterval(-22 * 3600)),
                 "image_url": photos[0], "poster": ["aspect": 1080.0 / 1350.0, "flyer": true, "photos": photos] as [String: Any]]
+        // `-town-news-plain`: the same post with no pictures, the no-photo News (post-card 12).
+        if LaunchFlags.has(.townNewsPlain) { row["image_url"] = nil; row["poster"] = nil }
+        return row
     }
 
     /// `-town-games`: four games first, as `get_town_feed` sends them (game-card 02): SJU vs

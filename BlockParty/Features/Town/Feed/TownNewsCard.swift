@@ -81,7 +81,8 @@ struct TownNewsCard: View {
 
     var body: some View {
         Group {
-            if pageRow { row } else if adRow { smallRow } else if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
+            if pageRow { row } else if adRow { smallRow } else if nextdoor, let warning = news.warning { warningCard(warning) }
+            else if news.drawsAsPost { postCard } else if nextdoor && news.drawsAsTextPost { textPost }
             else if nextdoor { newsroomCard } else { classic }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -296,6 +297,74 @@ struct TownNewsCard: View {
         .accessibilityIdentifier(news.large ? "news-card-large" : "news-card-small")
     }
 
+    // MARK: - A live warning (BP app friends 35)
+
+    /// The mock's first card (`references/community-news/mock.html`, Jesse's yes 2026-12-31): the sign in a BP yellow
+    /// circle where a logo goes, the warning's name, "Stearns County · Until 11 AM", its words, then a News card's row.
+    /// Built on the newsroom card's measures; a tap does what it does on a small News card.
+    private func warningCard(_ warning: TownWarning) -> some View {
+        let line = warning.line()
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: NewsCardMetric.markGap) {
+                    Image(systemName: TownWarning.symbol(news.headline))
+                        .font(.glyph(NewsCardMetric.sign, weight: .semibold))
+                        .foregroundStyle(Hue.onBrandDisc)
+                        .frame(width: NewsCardMetric.mark, height: NewsCardMetric.mark)
+                        .background(Hue.brandDisc, in: Circle())
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(news.headline)
+                            .font(.sansSemibold(17))
+                            .foregroundStyle(Hue.ink)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(line)
+                            .font(.sans(15))
+                            .foregroundStyle(Hue.inkSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                if news.words != news.headline {
+                    Text(news.words)
+                        .appleFont(15)
+                        .foregroundStyle(Hue.ink)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, NewsCardMetric.warningWordsTop)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: open)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(news.headline), \(line). \(news.words == news.headline ? "" : news.words)")
+            .accessibilityHint("Opens the Weather Service page")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { open() }
+            actionRow
+                .padding(.top, NewsCardMetric.rowTop)
+        }
+        .padding(.horizontal, NewsCardMetric.side)
+        .padding(.top, NewsCardMetric.top)
+        .padding(.bottom, NewsCardMetric.bottom)
+        .background(Hue.surface, in: RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
+                .strokeBorder(Hue.ink.opacity(PostCardMetric.hairline), lineWidth: 0.5)
+        }
+        .background {
+            RoundedRectangle(cornerRadius: Radius.newsCard, style: .continuous)
+                .fill(Hue.surface)
+                .shadow(color: Hue.ink.opacity(PostCardMetric.shadow), radius: PostCardMetric.shadowBlur / 2,
+                        y: PostCardMetric.shadowY)
+        }
+        .modifier(TownCardHold(id: news.id, hostName: news.place, why: news.why, share: { Self.share(news) },
+                               story: { Self.story(news) }))
+        .padding(.horizontal, inset)
+        .accessibilityIdentifier("warning-card")
+    }
+
     // MARK: - The post card (post-card 02)
 
     /// Today's photo card on top, its heart gone to the Strip under it, on one rounded white card.
@@ -393,6 +462,8 @@ struct TownNewsCard: View {
         VStack(alignment: .leading, spacing: 0) {
             textPostHeader
                 .padding(.horizontal, FeedPostCard.Metric.side)
+                // The grey line's touch area reaches down over the top of the words.
+                .zIndex(1)
             postWords(named: false)
                 .padding(.horizontal, FeedPostCard.Metric.side)
                 .padding(.top, FeedPostCard.Metric.wordsTop)
@@ -406,35 +477,53 @@ struct TownNewsCard: View {
         .accessibilityIdentifier("news-text-post")
     }
 
-    /// The place's logo (else its first letter) and name, "News · 2h" under it; a tap opens the place's page once its
-    /// words have brought the place's id, as the News page's header does.
+    /// The place's logo (else its first letter) and name, each a button to the place's page once its words have brought the
+    /// place's id, as the News page's header is. Under the name "News · 2h · Instagram" opens the post there, as the
+    /// photo post's day line does (post-card 12, mock `references/news-no-photo-source/`, A).
     private var textPostHeader: some View {
         let row = placeTarget
-        // Only the logo and name press, as on a neighbour's post: the rest of the row is the card's.
-        return HStack(spacing: 0) {
+        // Only the logo, the name and the grey line press, as on a neighbour's post: the rest of the row is the card's.
+        return HStack(spacing: FeedPostCard.Metric.pictureGap) {
             Button(action: openPlace) {
-                HStack(spacing: FeedPostCard.Metric.pictureGap) {
-                    HostMarkDisc(picture: news.picture?.kind == .logo ? news.picture : nil,
-                                 name: news.place.isEmpty ? "News" : news.place, size: FeedPostCard.Metric.picture)
-                    VStack(alignment: .leading, spacing: 0) {
-                        if !news.place.isEmpty {
-                            Text(news.place)
-                                .font(.sansSemibold(15))
-                                .foregroundStyle(Hue.ink)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Text(news.when())
-                            .font(.sans(13))
-                            .foregroundStyle(Hue.inkSecondary)
-                            .lineLimit(1)
-                    }
-                }
-                .contentShape(Rectangle())
+                HostMarkDisc(picture: news.picture?.kind == .logo ? news.picture : nil,
+                             name: news.place.isEmpty ? "News" : news.place, size: FeedPostCard.Metric.picture)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.press(.squish))
             .allowsHitTesting(row != nil)
-            .accessibilityElement(children: .combine)
-            .accessibilityRemoveTraits(row == nil ? .isButton : [])
+            // The name beside it says and does the same.
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                if !news.place.isEmpty {
+                    Button(action: openPlace) {
+                        Text(news.place)
+                            .font(.sansSemibold(15))
+                            .foregroundStyle(Hue.ink)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(PostCardMetric.nameReach)
+                            .contentShape(Rectangle())
+                            .padding(-PostCardMetric.nameReach)
+                    }
+                    .buttonStyle(.press(.squish))
+                    .allowsHitTesting(row != nil)
+                    .accessibilityRemoveTraits(row == nil ? .isButton : [])
+                }
+                Button(action: openPost) {
+                    Text(news.whenAndWhere())
+                        .font(.sans(13))
+                        .foregroundStyle(Hue.inkSecondary)
+                        .lineLimit(1)
+                        .padding(PostCardMetric.sourceReach)
+                        .contentShape(Rectangle())
+                        .padding(-PostCardMetric.sourceReach)
+                }
+                .buttonStyle(.press(.dim))
+                .accessibilityLabel(news.postedSpoken())
+                // Voice Control's "tap News" says what the screen shows.
+                .accessibilityInputLabels([news.whenAndWhere(), news.town ?? "News"])
+                .accessibilityHint("Opens the post")
+            }
             Spacer(minLength: 0)
         }
     }
@@ -802,6 +891,10 @@ enum PostCardMetric {
     /// A News post's day line reaches 44 pt in the feed: 8 up (1 into the words' foot), its 14 of text, then the 22 down to
     /// the next card, which takes the last 2 of the 24 (measured by taps, post-card 11).
     static let whenReach = EdgeInsets(top: 8, leading: 14, bottom: 24, trailing: 14)
+    /// A no-photo News's grey line reaches 44 pt (post-card 12's mock): 6 up into the name, its 16 of text, then 22 down,
+    /// over the gap and the top of the words. The name takes what is above it and the gap to the logo.
+    static let sourceReach = EdgeInsets(top: 6, leading: 10, bottom: 22, trailing: 14)
+    static let nameReach = EdgeInsets(top: 10, leading: 10, bottom: 0, trailing: 14)
 }
 
 /// Nextdoor's local news card, measured off its screens as the approved round 3 mock draws it (BP app news 02,
@@ -813,6 +906,9 @@ enum NewsCardMetric {
     static let bottom: CGFloat = 13
     static let mark: CGFloat = 40
     static let markGap: CGFloat = 8
+    /// A warning's sign in its 40 pt circle, and its words under the name (the mock's 24 px icon and 9 px gap).
+    static let sign: CGFloat = 20
+    static let warningWordsTop: CGFloat = 9
     static let headlineTop: CGFloat = 12
     /// SF Semibold 17 on 19 (Jesse picked SF over Dubai for these cards, round 3).
     static let headlineLine: CGFloat = 19.0 / 17.0
@@ -1020,5 +1116,10 @@ extension TownNews {
     func when(now: Date = .now) -> String {
         let lead = town ?? "News"
         return published.map { "\(lead) · \(DateHelpers.ago($0, now: now))" } ?? lead
+    }
+
+    /// "News · 2d · Instagram", a no-photo post's grey line (post-card 12): where it was posted named as on `postedLine`.
+    func whenAndWhere(now: Date = .now) -> String {
+        [when(now: now), Self.postedOn(post)].compactMap { $0 }.joined(separator: " · ")
     }
 }

@@ -98,6 +98,57 @@ final class EventCardTests: XCTestCase {
         XCTAssertEqual(EventHostRow.carried(item), [], "a Group's Event: its page is the Group's")
     }
 
+    /// The card carries the local teams that play (BP app team-pages 15): each a row under the page's Host, in the card's
+    /// order. One that doesn't read is left out, a card from before has none, a town team that is the Host has no second
+    /// row, and a Group's Event has none.
+    func testACardCarriesTheTeamsThatPlay() throws {
+        let sartell = #"{"id":"a1","name":"Swim & Dive - Boys","town":null,"team":{"id":"t1","slug":"sartell","name":"Sartell High School","short":"Sartell","logo":"https://x/s.png","colors":["1A4EA2"]}}"#
+        let joes = #"{"id":"a2","name":"Baseball","town":"St. Joseph","team":{"id":"t2","slug":"st-joseph-joes","name":"St. Joseph Joes","short":"Joes","logo":null,"colors":null}}"#
+        let host = #"{"target_type":"team","target_id":"t2","name":"St. Joseph Joes","kind":"team","picture":null,"picture_kind":null}"#
+        let json = card.replacingOccurrences(of: #""recurrence":"Every Thursday"}"#,
+                                             with: #""recurrence":"Every Thursday","teams":["# + sartell + #",{"id":"odd"},"# + joes + "]}")
+        XCTAssertNotEqual(json, card)
+        let event = try Supabase.decode(Data(json.utf8), as: UpcomingEvent.self)
+        XCTAssertEqual(event.teams.map(\.id), ["a1", "a2"], "the one that doesn't read is left out, never the card")
+        assertIsTheCard(event)
+
+        var item = FeedCardItem(event)
+        XCTAssertEqual(EventTeam.rows(item).map(\.id), ["a1", "a2"])
+        XCTAssertEqual(EventTeam.rows(item).map(\.target),
+                       [FollowTarget(type: .activity, id: "a1"), FollowTarget(type: .team, id: "t2")],
+                       "a school's sport is followed alone, a town team as the team it is")
+        item.host = try Supabase.decode(Data(host.utf8), as: FollowRow.self)
+        XCTAssertEqual(EventTeam.rows(item).map(\.id), ["a1"], "a town team that is the Host is there once")
+        item.groupID = "g1"
+        XCTAssertEqual(EventTeam.rows(item), [], "a Group's Event: its page is the Group's")
+        XCTAssertEqual(FeedCardItem(try Supabase.decode(Data(card.utf8), as: UpcomingEvent.self)).teams, [], "a card from before")
+    }
+
+    /// A team's row (team-pages 15): the school's short name and the game's sport without its level; at a meet the team
+    /// page's own title; a town team by its name. A star for a high school, Follow for a college and a town team.
+    func testATeamsRowSaysItsSchoolAndSport() {
+        let row = { (slug: String, short: String, activity: String, town: String?) in
+            EventTeam(id: "a", name: activity, town: town,
+                      team: TeamSeason.School(id: "t", slug: slug, name: "\(short) School", short: short, logo: nil, colors: nil))
+        }
+        let rocori = row("rocori", "ROCORI", "Swimming & Diving - Boys", nil)
+        XCTAssertEqual(rocori.title(sport: "Boys Swim"), "ROCORI Boys Swim")
+        XCTAssertEqual(rocori.title(sport: "Boys Swim · JV"), "ROCORI Boys Swim")
+        XCTAssertEqual(rocori.title(sport: nil), "ROCORI Boys Swimming & Diving", "a meet")
+        XCTAssertFalse(rocori.follows)
+        XCTAssertEqual(rocori.route.activity.id, "a")
+        XCTAssertEqual(rocori.route.team.id, "t")
+
+        let johnnies = row("saint-johns", "Saint John's", "Basketball", nil)
+        XCTAssertEqual(johnnies.title(sport: "Basketball"), "Saint John's Basketball")
+        XCTAssertTrue(johnnies.follows)
+
+        let norsemen = row("st-cloud-norsemen", "Norsemen", "Hockey", "St. Cloud")
+        XCTAssertEqual(norsemen.title(sport: "Hockey"), "Norsemen School", "its own name, no sport after it")
+        XCTAssertTrue(norsemen.follows)
+        XCTAssertTrue(norsemen.school.oneSport)
+    }
+
     /// One rule for a host's picture (codebase-health-3 21): a logo when its kind says so, the Town's own page the Town
     /// logo, any other picture a photo, none the first letter. The card's mark, the white card's and the Event page's
     /// rows all ask it.
