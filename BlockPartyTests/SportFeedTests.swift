@@ -126,7 +126,7 @@ final class SportFeedTests: XCTestCase {
         let top = feed.top(now: now) { $0 }
         XCTAssertEqual(top?.id, "g1")
         XCTAssertEqual(feed.games.map { SportFeed.big($0, top: top) }, [true, true, false, false, true])
-        XCTAssertNil(feed.top(now: now.addingTimeInterval(3 * 86_400)) { $0 }, "no game today, no top game")
+        XCTAssertNil(feed.top(now: now.addingTimeInterval(5 * 86_400)) { $0 }, "no game today, no top game")
     }
 
     func testTheDayWords() {
