@@ -47,10 +47,11 @@ struct SportLevel: Equatable, Identifiable {
 
     var id: String { item.id }
 
-    /// The line on the card: "JV, C-squad", and their time when they all start together.
+    /// The line on the card: "JV, C-squad", each name once, and their time when they all start together.
     static func line(_ levels: [SportLevel]) -> (names: String, time: String?) {
         let times = Set(levels.map { $0.item.startTime ?? "" })
-        return (levels.map(\.name).joined(separator: ", "), times.count == 1 ? times.first.flatMap { $0.isEmpty ? nil : $0 } : nil)
+        let names = levels.map(\.name).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        return (names.joined(separator: ", "), times.count == 1 ? times.first.flatMap { $0.isEmpty ? nil : $0 } : nil)
     }
 }
 
@@ -301,25 +302,29 @@ struct SportFeedRows: View {
             case .head(let words):
                 SportFeedHead(words: words)
             case .photo(let card):
-                FeedEventCard(item: newest(card.photo), onShare: { share(card) }, inset: TownFeedMetric.cardInset)
-                    .environment(\.gameUnderDay, underDay.contains(card.id))
-                    .padding(.top, TownFeedMetric.cardGap)
-                if !card.levels.isEmpty {
-                    SportLevels(levels: card.levels, open: open(card), height: SportFeedMetric.levelsUnderPhoto)
-                        .padding(.top, SportFeedMetric.levelsGap)
-                        .padding(.horizontal, SmallCardMetric.side)
+                VStack(spacing: 0) {
+                    FeedEventCard(item: newest(card.photo), onShare: { share(card) }, inset: TownFeedMetric.cardInset)
+                        .environment(\.gameUnderDay, underDay.contains(card.id))
+                        .padding(.top, TownFeedMetric.cardGap)
+                    if !card.levels.isEmpty {
+                        SportLevels(levels: card.levels, open: open(card), height: SportFeedMetric.levelsUnderPhoto)
+                            .padding(.top, SportFeedMetric.levelsGap)
+                            .padding(.horizontal, SmallCardMetric.side)
+                    }
                 }
             case .small(let card):
                 if let game = newest(card.item).game {
-                    SmallGameCard(item: newest(card.item), game: game, onShare: { share(card) }, timeOnly: true,
-                                  anyDay: true, carriesMore: !card.levels.isEmpty)
-                }
-                if !card.levels.isEmpty {
-                    SportLevels(levels: card.levels, open: open(card), height: SportFeedMetric.levels,
-                                bottom: SportFeedMetric.levelsGap)
-                        // Under the card's words, past its picture.
-                        .padding(.leading, SmallCardMetric.side + SmallGameMetric.picture + SmallCardMetric.gap)
-                        .padding(.trailing, SmallCardMetric.side)
+                    VStack(spacing: 0) {
+                        SmallGameCard(item: newest(card.item), game: game, onShare: { share(card) }, timeOnly: true,
+                                      anyDay: true, carriesMore: !card.levels.isEmpty)
+                        if !card.levels.isEmpty {
+                            SportLevels(levels: card.levels, open: open(card), height: SportFeedMetric.levels,
+                                        bottom: SportFeedMetric.levelsGap)
+                                // Under the card's words, past its picture.
+                                .padding(.leading, SmallCardMetric.side + SmallGameMetric.picture + SmallCardMetric.gap)
+                                .padding(.trailing, SmallCardMetric.side)
+                        }
+                    }
                 }
             case .event(let card):
                 if card.item.ownPicture {
@@ -386,15 +391,16 @@ struct SportLevels: View {
                 line(folds: folds)
             }
             .buttonStyle(.press(.dim))
-            .accessibilityLabel(levels.map(spoken).joined(separator: ", "))
+            .accessibilityLabel(levels.flatMap { [$0.name, $0.item.startTime] }.compactMap { $0 }.joined(separator: ", "))
             .accessibilityHint(folds ? (open ? "Hides each game" : "Shows each game") : "")
             .padding(.bottom, bottom)
             if folds && open {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(levels) { level in
                         Button { show(level) } label: { FoldedRow(words: level.name, after: level.item.startTime) }
-                            .buttonStyle(.press(.softRow()))
-                            .accessibilityLabel(spoken(level))
+                            // Its shade stops at the divider, where the fold cuts the rows.
+                            .buttonStyle(.press(.softRow(reach: CGSize(width: Press.rowReach.width, height: 0))))
+                            .accessibilityLabel([level.item.title, level.item.startTime].compactMap { $0 }.joined(separator: ", "))
                     }
                 }
                 // Fades in place as the list grows under it, as a repeat's dates do.
@@ -403,18 +409,21 @@ struct SportLevels: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) { Rectangle().fill(Hue.hairline).frame(height: SmallCardMetric.divider) }
-        // The rows show as the fold makes room for them, never through the next card; a pressed row's shade keeps its reach.
-        .clipShape(Rectangle().inset(by: -Press.rowReach.width))
+        // The rows show as the fold makes room for them, cut at the divider, never over the next card; the sides leave a
+        // pressed row's shade its reach.
+        .padding(.horizontal, Press.rowReach.width)
+        .clipped()
+        .padding(.horizontal, -Press.rowReach.width)
     }
 
     private func line(folds: Bool) -> some View {
         let words = SportLevel.line(levels)
         return HStack(spacing: PlaceEventsMetric.lineGap) {
-            // On a narrow phone the names alone; a level's own row has its time.
+            // On a narrow phone the names alone, whole on the lines they take (taste/town.md 2026-11-06); a level's own row
+            // has its time.
             ViewThatFits(in: .horizontal) {
-                ForEach([words.time.map { "\(words.names) · \($0)" }, words.names].compactMap { $0 }, id: \.self) {
-                    Text($0).lineLimit(1)
-                }
+                if let time = words.time { Text("\(words.names) · \(time)").lineLimit(1) }
+                Text(words.names).multilineTextAlignment(.leading)
             }
             .font(.sansSemibold(15))
             .foregroundStyle(Hue.ink)
@@ -430,10 +439,6 @@ struct SportLevels: View {
     }
 
     private func show(_ level: SportLevel) { opener?.open(.event(level.item)) }
-
-    private func spoken(_ level: SportLevel) -> String {
-        [level.name, level.item.startTime].compactMap { $0 }.joined(separator: ", ")
-    }
 }
 
 /// A day's words, the day in ink and the slash and what follows in the weekday's grey ("Today / Wednesday"), or a

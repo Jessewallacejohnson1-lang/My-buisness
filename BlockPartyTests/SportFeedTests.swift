@@ -92,6 +92,7 @@ final class SportFeedTests: XCTestCase {
         let together = SportLevel.line([try level("JV", "5:45 PM"), try level("C-squad", "5:45 PM")])
         XCTAssertEqual([together.names, together.time], ["JV, C-squad", "5:45 PM"])
         XCTAssertNil(SportLevel.line([try level("JV", "5:45 PM"), try level("C-squad", "4 PM")]).time)
+        XCTAssertEqual(SportLevel.line([try level("JV", "2 PM"), try level("JV", "4 PM")]).names, "JV", "a doubleheader names it once")
         XCTAssertNil(SportLevel.line([try level("JV", "5:45 PM"), try level("C-squad", nil)]).time)
         XCTAssertNil(SportLevel.line([try level("JV", nil)]).time)
     }
