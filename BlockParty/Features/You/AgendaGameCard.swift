@@ -134,7 +134,7 @@ struct AgendaGameCard: View {
                 dot
                 Text("Live")
             case .final:
-                // A tie won on penalties says who won, so a level score with one side faded never looks like a bug
+                // A tie won on penalties or in a shootout says who won, so a level score with one side faded never looks like a bug
                 // (the split card's words, BP app taste/town.md 2026-11-04).
                 tagged(game.settled ?? "Final")
             }

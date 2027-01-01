@@ -902,7 +902,7 @@ struct TeamFinal: Decodable, Hashable {
     var won: Bool { game.winner == mine }
 
     /// "Johnnies beat Gusties 33–23", "Johnnies lost to Gusties 23–33", "Johnnies tied Gusties 7–7",
-    /// "Bennies beat Macalester 5–4 on penalties": your team's score first, each by its nickname when it has one.
+    /// "Bennies beat Macalester 5–4 on penalties" ("in a shootout" in hockey): your team's score first, each by its nickname when it has one.
     var text: String? {
         guard let final = game.final, let team, let other else { return nil }
         let score = game.shootout.map { "\($0.score[mine])–\($0.score[1 - mine]) \(game.settledBy)" } ?? "\(final[mine])–\(final[1 - mine])"

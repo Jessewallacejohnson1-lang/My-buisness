@@ -53,7 +53,7 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         return game
     }
 
-    /// How penalty kicks settled a tie, as `live_score.shootout` keeps it (`private.sidearm_shootout`).
+    /// How penalty kicks, or hockey's shootout, settled a tie, as `live_score.shootout` keeps it (`private.sidearm_shootout`).
     nonisolated struct Shootout: Decodable, Hashable, Sendable {
         /// Kicks made, in `teams` order; never level.
         let score: [Int]
