@@ -35,6 +35,7 @@ LOOKBACK = 8     # days, as the photo step's: a morning that failed is made up t
 BATCH = 8        # stories to a helper
 PAGE_MOST = 8000  # characters of a page: the longest of 24 stories read 8,966, its foot being other stories' links
 SHORTEST, LONGEST = 40, 600
+OFF = ()         # outlets that asked us to stop, by source_name: none of theirs is written. Clear theirs in the database too
 COPIED = 10      # this many words in a row as the page has them is the page's sentence, not ours,
 PLAIN = 6        # when this many of them are no name or number: "May 28 against the Bismarck Larks at Joe Faber Field" isn't
 SOCIAL = re.compile(r"//([\w-]+\.)*(facebook|instagram|youtube)\.com/", re.I)
@@ -50,7 +51,8 @@ def due(db, days=LOOKBACK, now=None):
     rows = db.rest("GET", "board_items?select=id,title,blurb,source_name,source_url,summary&newsroom=is.true&source_url=like.http*"
                           "&or=(status.in.(published,community),and(status.eq.staging,town.not.is.null))"
                           f"&created_at=gte.{quote(since)}&order=created_at.desc&limit=300")
-    stories = [r for r in rows if not SOCIAL.search(r["source_url"]) and urlparse(r["source_url"]).path.strip("/")]
+    stories = [r for r in rows if not SOCIAL.search(r["source_url"]) and urlparse(r["source_url"]).path.strip("/")
+               and r["source_name"] not in OFF]
     return [r for r in stories if not r.get("summary")], sum(bool(r.get("summary")) for r in stories)
 
 
@@ -190,6 +192,7 @@ def kept_lines(run, dry_run):
 
 
 def selftest():
+    global OFF
     import tempfile
     from datetime import date
     from morning_run import FakeDb, Run
@@ -234,6 +237,9 @@ def selftest():
         ok([x["id"] for x in asked] == ["a", "b", "c", "no"] and "January 8th" in asked[0]["page"]
            and not (run.folder / "story-summaries.jsonl").exists(),
            f"each website story with none, its page's words with it; never a post, a home page or one that has it: {asked}")
+        OFF = ("KNSI",)
+        ok(due(db) == ([], 0), "an outlet that asked us to stop has none written")
+        OFF = ()
         line = lambda i, text: json.dumps({"id": i, "summary": text}) + "\n"
         (run.folder / "story-summaries.jsonl").write_text(
             line("a", ours) + "not json\n" + line("b", ours.replace("8", "9")) + line("c", ours) + line("no", ours) + line("zz", ours))

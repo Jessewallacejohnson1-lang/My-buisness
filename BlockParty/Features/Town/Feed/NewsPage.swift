@@ -189,6 +189,8 @@ struct NewsPage: View {
                 }
                 .padding(.top, PageMetric.bar + 8)
                 .padding(.bottom, 24)
+                // A summary read after the page opened (the hello pill, a slow network) takes its room smoothly.
+                .animation(reduceMotion ? nil : Motion.smooth, value: store.summaries[news.id])
             }
             FriendsTitleBar(title: "News", titleUnder: true).accessibilitySortPriority(1)
         }
