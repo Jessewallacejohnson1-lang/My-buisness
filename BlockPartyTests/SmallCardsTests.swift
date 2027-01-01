@@ -257,6 +257,23 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertTrue(try leftEdgeIsRed(EventSquare(event: event, size: 80, corner: 8)), "whole")
     }
 
+    /// An Event with only its place's cover shows its host's logo in a list, never the cover (Jesse, 2026-12-31, town-feed
+    /// 110: January Youth Floor Hockey wore Kennedy's Trunk or Treat photo). Its own photo and a scene still show.
+    func testAPlacesCoverIsNeverAnEventsSquare() {
+        let place = FeedCardImageSource.placePhoto(URL(string: "https://example.com/p.jpg")!, credit: nil)
+        var item = card("January Youth Floor Hockey", place)
+        item.place = place
+        item.placeCover = true
+        item.placeLogo = URL(string: "https://example.com/school-logo.webp")
+        let square = { DailyEvent(item: $0, starts: Date(), ends: Date().addingTimeInterval(3600)).squarePhoto }
+        XCTAssertNil(square(item), "the school's cover")
+        XCTAssertEqual(item.squareLogo, item.placeLogo, "a logo in its place")
+        item.placeCover = false
+        item.scene = true
+        XCTAssertEqual(square(item), URL(string: "https://example.com/p.jpg"), "a scene of its kind")
+        XCTAssertEqual(square(own("a")), URL(string: "https://example.com/a.jpg"), "its own photo")
+    }
+
     /// A logo keeps its white ground on a dark page: an Event page's More this week (town-feed 106).
     @MainActor func testALogoKeepsItsWhiteGroundOnADarkPage() async throws {
         let logo = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")

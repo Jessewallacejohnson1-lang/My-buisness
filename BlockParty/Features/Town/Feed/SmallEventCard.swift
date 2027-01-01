@@ -163,9 +163,9 @@ struct SmallCardPicture: View {
 }
 
 /// An Event's square in a list off the Town feed (the Event calendar, a Place page, an Event page's More this week, You's
-/// Agenda): its photo whole over its own blur (event-photos 39); with none, or one that can't load, what its small card
-/// shows there: its host's logo, its place's, a game's first team's, else the initials circle. Never an empty grey
-/// square (Jesse, 2026-12-28, town-feed 106).
+/// Agenda): its photo whole over its own blur (event-photos 39), never its place's cover (`DailyEvent.squarePhoto`); with
+/// none, or one that can't load, what its small card shows there: its host's logo, its place's, a game's first team's,
+/// else the initials circle. Never an empty grey square (Jesse, 2026-12-28, town-feed 106).
 struct EventSquare: View {
     let event: DailyEvent
     let size: CGFloat
@@ -174,7 +174,7 @@ struct EventSquare: View {
     var loading = Hue.fill
 
     var body: some View {
-        PhotoOr(event.photo) { url, failed in
+        PhotoOr(event.squarePhoto) { url, failed in
             ground
                 .frame(width: size, height: size)
                 .overlay { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: loading, whole: 0) }
@@ -183,7 +183,7 @@ struct EventSquare: View {
         } fallback: {
             let square = event.item.smallSquare
             let host = event.item.hostMark.name
-            SmallCardPicture(photo: event.photo == nil ? square.photo : nil,
+            SmallCardPicture(photo: event.squarePhoto == nil ? square.photo : nil,
                              logo: event.item.squareLogo,
                              name: host.isEmpty ? event.item.title : host, size: size, corner: corner)
                 .pictureGrows()
