@@ -184,12 +184,12 @@ struct StarredProgramCard: View {
     }
 }
 
-/// The card's photo, else the school's logo on its colour.
+/// The card's photo, whole over its own blur (BP app event-photos 39), else the school's logo on its colour.
 private struct StarredProgramPicture: View {
     let program: StarredProgram
 
     var body: some View {
-        PhotoOr(program.photo, loadingFill: Hue.fill) {
+        PhotoOr(program.photo, loadingFill: Hue.fill, whole: 0) {
             TeamPage.colors(program.team.colors).top
                 .overlay {
                     LogoDisc(logo: program.logo, initial: program.initial, logoSide: GroupsTabCardMetric.photo * 0.5,

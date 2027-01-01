@@ -430,6 +430,8 @@ struct YouGroupPicture: View {
     /// The initials circle's size: the frame's own, or smaller on a wide card.
     let side: CGFloat
     var logoSide = YouMetric.groupLogo
+    /// In a circle its photo fills it; anywhere else it shows whole over its own blur (BP app event-photos 39).
+    var circle = false
 
     /// Whether it draws the Group's photo, not its logo or its initials: only a photo takes the Picture press
     /// (framed-card 04).
@@ -447,7 +449,9 @@ struct YouGroupPicture: View {
                 CastLogo(logo: logo, side: logoSide)
             }
         } else {
-            PhotoOr(Self.photo(group), loadingFill: Hue.fill) { InitialsCircle(name: group?.name ?? "", size: side) }
+            PhotoOr(Self.photo(group), loadingFill: Hue.fill, whole: circle ? nil : 0) {
+                InitialsCircle(name: group?.name ?? "", size: side)
+            }
         }
     }
 }
@@ -501,7 +505,7 @@ struct YouDay: View {
                         .overlay { Color.black.opacity(YouMetric.photoShade) }
                 } else if let group {
                     // Faded under an ink number: the logo's own letters fought a white one (review).
-                    YouGroupPicture(group: group, side: side, logoSide: YouMetric.dayLogo)
+                    YouGroupPicture(group: group, side: side, logoSide: YouMetric.dayLogo, circle: true)
                         .opacity(YouMetric.dayLogoOpacity)
                 } else if disc {
                     // White on the Event calendar's grey fade, as an empty day, its number in ink (the run's review).

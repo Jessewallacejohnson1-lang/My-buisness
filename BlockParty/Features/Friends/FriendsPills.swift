@@ -70,6 +70,20 @@ nonisolated enum FriendsCardMetric {
     static let oneFace: CGFloat = 72
     static let oneX: CGFloat = 30
     static let oneY: CGFloat = 18
+    /// An Event's photo in that place, whole in its own shape (BP app event-photos 39, `references/whole-photos/`): as
+    /// big as fits this room, 16 pt from the card's right edge as from its top.
+    static let picture = CGSize(width: 124, height: 112)
+    static let pictureTrail: CGFloat = 4
+    static func picture(aspect: CGFloat) -> CGSize {
+        aspect > picture.width / picture.height
+            ? CGSize(width: picture.width, height: picture.width / aspect)
+            : CGSize(width: picture.height * aspect, height: picture.height)
+    }
+    /// The friends Going, small beside the last word of a card whose picture leads (event-photos 43), and from the title
+    /// when nobody has written yet.
+    static let facesGap: CGFloat = 8
+    /// Under the tabs, before the first card of Chats and Going chats, as on Groups.
+    static let listTop: CGFloat = 16
     // Message on a Friends are going card (`.msg`), and how many of those cards show (picked).
     static let message: CGFloat = 32
     static let messageSide: CGFloat = 14
@@ -400,6 +414,29 @@ struct OneFace<Face: View>: View {
     }
 }
 
+/// An Event's photo in the heap's place, whole in its own shape (Jesse, 2026-12-31, BP app event-photos 39).
+struct OnePicture: View {
+    let card: FeedCardItem
+    /// A neighbour's own photo comes with no shape: a square until it lands, then the one it decoded to.
+    @State private var decoded: CGFloat?
+
+    var body: some View {
+        let m = FriendsCardMetric.self
+        let size = m.picture(aspect: decoded ?? CGFloat(card.image.ownAspect))
+        PhotoOr(card.image.url) { url, failed in
+            FeedCardURLPhoto(url: url, onReady: { decoded = decoded ?? FeedCardImageLoader.shared.shape(of: url) },
+                             onFailure: failed, loadingFill: Hue.chatFill, whole: 0)
+                .frame(width: size.width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                .frame(height: m.picture.height)
+                .padding(.trailing, m.pictureTrail)
+        } fallback: {
+            OneFace { ChatEventFace(card: card, size: m.oneFace) }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Chats
 
 /// What a card says of a chat: its words and its faces, worked out once so both pills and VoiceOver read the same.
@@ -421,6 +458,19 @@ enum FriendsChatWords {
         let shown = Array(faces.prefix(FriendsCardMetric.crowdSpots.count))
         return (shown, max(max(card.goingCount, faces.count) - shown.count, 0))
     }
+
+    /// The Event's picture is the card's big one, not the heap of faces: on Going chats whoever is Going (Jesse,
+    /// 2027-01-01, BP app event-photos 43), in Chats while there is no face to show. Its place's cover is no picture of
+    /// the Event (`FeedCardItem.coverOnly`), so faces still come before it.
+    static func pictureLeads(_ card: FeedCardItem, going: Bool) -> Bool {
+        (going && card.image.url != nil && !card.coverOnly) || goingFaces(card).faces.isEmpty
+    }
+
+    /// The friends Going who sit small beside a Going chats card's words: those with a photo, as in the heap, while the
+    /// picture leads.
+    static func smallFaces(_ card: FeedCardItem) -> [FeedFriend] {
+        pictureLeads(card, going: true) ? card.friendsGoing.filter { $0.photo != nil } : []
+    }
 }
 
 /// A chat as a card. In Chats: its name over the last word, and when. In Going chats: the Event's day and place over
@@ -433,6 +483,7 @@ struct ChatCard: View {
     var isHost = false
     var now = Date()
     @Environment(GroupsModel.self) private var townGroups: GroupsModel?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var unread: Bool { chat?.unread ?? false }
 
@@ -444,13 +495,19 @@ struct ChatCard: View {
             } content: {
                 if going, let card {
                     FriendsCardText.title(card.title, unread: unread)
-                    if let chat {
-                        Text(ChatWords.preview(chat))
-                            .appleFont(15)
-                            .foregroundStyle(Hue.cardLabel)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .padding(.top, FriendsCardMetric.whenTop)
+                    let friends = FriendsChatWords.smallFaces(card)
+                    if chat != nil || !friends.isEmpty {
+                        facesRow {
+                            if !friends.isEmpty { FriendFaces(friends: friends, ring: ring) }
+                            if let chat {
+                                Text(ChatWords.preview(chat))
+                                    .appleFont(15)
+                                    .foregroundStyle(Hue.cardLabel)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                        }
+                        .padding(.top, chat == nil ? FriendsCardMetric.facesGap : FriendsCardMetric.whenTop)
                     }
                 } else if let chat {
                     FriendsCardText.title(ChatWords.preview(chat), unread: unread)
@@ -466,6 +523,13 @@ struct ChatCard: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// The small faces beside the last word, so the card keeps its height; over it at the largest text sizes, where the
+    /// words need the whole width.
+    private var facesRow: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: FriendsCardMetric.facesGap))
+                                     : AnyLayout(HStackLayout(spacing: FriendsCardMetric.facesGap))
+    }
+
     private var route: ChatRoute {
         if let chat { return .chat(chat) }
         if let card { return .going(card, isHost: isHost) }
@@ -477,7 +541,8 @@ struct ChatCard: View {
     @ViewBuilder private var labelPicture: some View {
         let side = FriendsCardMetric.labelPicture
         if let card {
-            ChatEventFace(card: card, size: side)
+            // On Going chats not a second time beside its big one: the place gets the room (event-photos 39).
+            if !going || !FriendsChatWords.pictureLeads(card, going: going) { ChatEventFace(card: card, size: side) }
         } else if let club = chat?.clubId {
             ChatGroupFace(group: townGroups?.group(club), name: chat?.name, size: side)
         }
@@ -493,11 +558,11 @@ struct ChatCard: View {
     @ViewBuilder private var crowd: some View {
         let m = FriendsCardMetric.self
         if let card {
-            let going = FriendsChatWords.goingFaces(card)
-            if going.faces.isEmpty {
-                OneFace { ChatEventFace(card: card, size: m.oneFace) }
+            if FriendsChatWords.pictureLeads(card, going: going) {
+                OnePicture(card: card).id(card.image.url)
             } else {
-                FaceCrowd(faces: going.faces, more: going.more, ring: ring)
+                let heap = FriendsChatWords.goingFaces(card)
+                FaceCrowd(faces: heap.faces, more: heap.more, ring: ring)
             }
         } else if let chat, let club = chat.clubId {
             OneFace { ChatGroupFace(group: townGroups?.group(club), name: chat.name, size: m.oneFace) }
@@ -520,7 +585,9 @@ struct ChatCard: View {
         }
         let said = chat.map { ChatWords.preview($0) }
         let when = chat.map { ChatWords.agoSpoken($0.lastDate) }
-        return [going ? card?.title : nil, labelWords, tag, unread ? "Unread" : nil, said, when]
+        // The faces say who is Going to the eye alone.
+        let friends = going ? RSVPWords.friendsLine(card?.friendsGoing.map(\.name) ?? [], bar: false) : nil
+        return [going ? card?.title : nil, labelWords, tag, unread ? "Unread" : nil, friends, said, when]
             .compactMap { $0 }.joined(separator: ", ")
     }
 }
@@ -543,9 +610,12 @@ struct ChatsList: View {
                     PageNote.failed { await chats.refresh() }
                         .fillsPage()
                 } else {
-                    ForEach(0..<m.skeletons, id: \.self) { _ in
-                        SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
+                    VStack(spacing: m.cardGap) {
+                        ForEach(0..<m.skeletons, id: \.self) { _ in
+                            SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
+                        }
                     }
+                    .padding(.top, chats.requests.isEmpty ? m.listTop : 0)
                     .shimmering()
                     .accessibilityHidden(true)
                 }
@@ -558,6 +628,7 @@ struct ChatsList: View {
                             ChatCard(card: chat.card, chat: chat, now: context.date)
                         }
                     }
+                    .padding(.top, chats.requests.isEmpty ? m.listTop : 0)
                 }
             }
         }
@@ -657,9 +728,12 @@ struct GoingChatsList: View {
                 PageNote.failed(retry: retry)
                     .fillsPage()
             } else if entries.isEmpty, going == nil || (chats.chats == nil && !chats.failed) {
-                ForEach(0..<m.skeletons, id: \.self) { _ in
-                    SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
+                VStack(spacing: m.cardGap) {
+                    ForEach(0..<m.skeletons, id: \.self) { _ in
+                        SkeletonBlock(cornerRadius: m.corner).frame(height: m.cardMin)
+                    }
                 }
+                .padding(.top, m.listTop)
                 .shimmering()
             } else if entries.isEmpty {
                 PageNote(title: "Going to an Event opens its chat here", button: "Find Events") { findEvents() }
@@ -671,6 +745,7 @@ struct GoingChatsList: View {
                             ChatCard(card: entry.card, chat: entry.chat, going: true, isHost: entry.isHost, now: context.date)
                         }
                     }
+                    .padding(.top, m.listTop)
                 }
             }
         }

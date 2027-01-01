@@ -748,8 +748,8 @@ struct ProfilePage<Buttons: View, Row: View>: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The group's logo on its backdrop, else its starter's photo, else where it meets, else its initials, in the
-    /// date tile's square; its count from 3 members, as on Friends (first-look 04, 11).
+    /// The group's logo on its backdrop, else its photo, else its initials, in the date tile's
+    /// square; its count from 3 members, as on Friends (first-look 04, 11).
     private func groupRow(_ group: TownGroup) -> some View {
         HStack(spacing: Sizes.rowGap) {
             YouGroupPicture(group: group, side: Sizes.tile)

@@ -2,6 +2,6 @@
   "name": "block-party-db-tests",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test --test-global-setup=fixture.mjs" },
+  "scripts": { "test": "sh run.sh" },
   "devDependencies": { "@electric-sql/pglite": "0.5.8" }
 }

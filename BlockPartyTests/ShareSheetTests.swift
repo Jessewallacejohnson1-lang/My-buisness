@@ -161,41 +161,54 @@ final class ShareSheetTests: XCTestCase {
         return Double(yellow) / Double(w * h)
     }
 
-    /// A flyer keeps its shape, a lineup's too, so none of its words are cut; a photo is cut square (BP app framed-card 09).
-    func testAFlyerKeepsItsShapeAndAPhotoIsSquare() {
-        var flyer = item(imageUrl: Self.photo.absoluteString)
-        flyer.whole = true
-        XCTAssertTrue(SharePayload.event(flyer).story.flyer)
-        flyer.lineup = true
-        XCTAssertTrue(SharePayload.event(flyer).story.flyer, "a lineup's flyer")
-        XCTAssertFalse(SharePayload.event(item(imageUrl: Self.photo.absoluteString)).story.flyer, "a photo")
+    /// A photo takes the card's shape from its own, as a flyer does, so none of it is cut (BP app event-photos 43); a card
+    /// with no photo stays square, and a very tall picture leaves the words their room.
+    func testThePhotoGivesTheCardItsShape() throws {
+        func card(_ width: Int, _ height: Int, photo: Bool = true) throws -> CGSize {
+            let story = SharePayload.event(item(imageUrl: photo ? Self.photo.absoluteString : nil)).story
+            let picture = photo ? Self.solid(width: width, height: height) : nil
+            let renderer = ImageRenderer(content: ShareCard(story: story, look: .grey, photo: picture))
+            renderer.scale = 3
+            let drawn = try XCTUnwrap(renderer.cgImage)
+            return CGSize(width: drawn.width, height: drawn.height)
+        }
+        let square = try card(1000, 1000)
+        XCTAssertEqual(try card(1000, 1000, photo: false), square, "no photo: its mark's square")
+        XCTAssertEqual(try card(2000, 1000), CGSize(width: square.width, height: square.height - 366), "a wide one: shorter")
+        XCTAssertEqual(try card(1000, 2000).height, square.height)
+        XCTAssertEqual(try card(750, 1000), CGSize(width: square.width - 183, height: square.height), "a tall one: narrower")
+        XCTAssertEqual(try card(1000, 2000).width, try card(900, 1600).width, "past 9:16 the words keep their room")
     }
 
     // MARK: The card's shape (BP app framed-card 09, references/share-card-simpler/SPEC.md)
 
-    /// 244 square for a photo; a flyer is never wider or taller than that, and past 9:16 or 2:1 its ends are cut.
+    /// 244 square for a mark; a photo or flyer is whole, never wider or taller than that (event-photos 43).
     func testThePicturesShape() {
         XCTAssertEqual(ShareShape.picture(aspect: nil), CGSize(width: 244, height: 244))
         XCTAssertEqual(ShareShape.picture(aspect: 1), CGSize(width: 244, height: 244))
         XCTAssertEqual(ShareShape.picture(aspect: 2), CGSize(width: 244, height: 122))
         XCTAssertEqual(ShareShape.picture(aspect: 0.75), CGSize(width: 183, height: 244))
-        XCTAssertEqual(ShareShape.picture(aspect: 3), ShareShape.picture(aspect: 2))
-        XCTAssertEqual(ShareShape.picture(aspect: 0.3), ShareShape.picture(aspect: 9.0 / 16))
+        for aspect: CGFloat in [0.3, 0.46, 2.5, 3.48] {
+            let size = ShareShape.picture(aspect: aspect)
+            XCTAssertEqual(size.width / size.height, aspect, accuracy: 0.01, "whole, however wide or tall")
+            XCTAssertEqual(max(size.width, size.height), 244)
+        }
         XCTAssertLessThanOrEqual(ShareMetric.pad + 244 + ShareMetric.words, ShareMetric.cardRoom, "it fits its room in the sheet")
     }
 
     /// What's sent has square corners, so none shows a background (Jesse, 2026-12-02), and is wide enough that Messages
-    /// cuts nothing off it, our name at its foot least of all (share-sheet 04): 4 wide by 5 tall, a wide flyer's shorter.
+    /// cuts nothing off it, our name at its foot least of all (share-sheet 04): 4 wide by 5 tall, a wide picture's shorter.
     func testTheSentPictureHasNoBackground() throws {
-        for (name, width, height, flyer) in [("flyer", 1600, 800, true), ("tall flyer", 1254, 1568, true), ("photo", 1600, 900, false), ("none", 1, 1, false)] {
+        for (name, width, height, sentWidth, sentHeight) in [("wide", 1600, 800, 790, 844), ("tall", 1254, 1568, 968, 1210),
+                                                             ("photo", 1600, 900, 790, 890), ("none", 1, 1, 968, 1210)] {
             let picture = name == "none" ? nil : Self.solid(width: width, height: height)
             let story = ShareStory(title: "Market at the Meadow", day: "Dec 8", line: "Millstream Park",
-                                   photo: picture == nil ? nil : Self.photo, flyer: flyer, mark: .letter("Market"))
+                                   photo: picture == nil ? nil : Self.photo, mark: .letter("Market"))
             let renderer = ImageRenderer(content: ShareCard(story: story, look: .grey, photo: picture, sent: true))
             renderer.scale = 3
             let sent = try XCTUnwrap(renderer.cgImage)
-            XCTAssertEqual(sent.width, name == "flyer" ? 790 : 968, name)
-            XCTAssertEqual(sent.height, name == "flyer" ? 844 : 1210, name)
+            XCTAssertEqual(sent.width, sentWidth, name)
+            XCTAssertEqual(sent.height, sentHeight, name)
             XCTAssertGreaterThanOrEqual(Double(sent.width) / Double(sent.height), 0.799, "\(name): whole in Messages")
             for (x, y) in [(0, 0), (sent.width - 1, 0), (0, sent.height - 1), (sent.width - 1, sent.height - 1)] {
                 XCTAssertEqual(Self.alpha(sent, x: x, y: y), 255, "\(name): the corner at \(x), \(y) is the card, not background")
@@ -203,18 +216,18 @@ final class ShareSheetTests: XCTestCase {
         }
     }
 
-    /// No flyer's shape gives the picture that's sent a see-through last row or column: its sides are whole pixels, and a
+    /// No picture's shape gives the picture that's sent a see-through last row or column: its sides are whole pixels, and a
     /// sum a hair over one draws one more, empty (seen 2026-12-27).
-    func testNoFlyerShapeLeavesASeeThroughEdge() throws {
-        for width in stride(from: 500, through: 2100, by: 25) {
+    func testNoShapeLeavesASeeThroughEdge() throws {
+        for width in stride(from: 300, through: 3500, by: 50) {
             let picture = Self.solid(width: width, height: 1000)
-            let story = ShareStory(title: "Market", day: "Dec 8", line: "Millstream Park", photo: Self.photo, flyer: true,
+            let story = ShareStory(title: "Market", day: "Dec 8", line: "Millstream Park", photo: Self.photo,
                                    mark: .letter("Market"))
             let renderer = ImageRenderer(content: ShareCard(story: story, look: .grey, photo: picture, sent: true))
             renderer.scale = 3
             let sent = try XCTUnwrap(renderer.cgImage)
             XCTAssertEqual(Self.alpha(sent, x: sent.width - 1, y: sent.height - 1), 255,
-                           "a flyer \(width) wide, 1000 tall, came out \(sent.width) x \(sent.height)")
+                           "a picture \(width) wide, 1000 tall, came out \(sent.width) x \(sent.height)")
         }
     }
 
@@ -349,10 +362,9 @@ final class ShareSheetTests: XCTestCase {
 
     // MARK: A News's own link (share-sheet 04)
 
-    private func news(id: String = ShareSheetTests.realID.uppercased(), photo: URL? = ShareSheetTests.photo,
-                      flyer: Bool = false) -> TownNews {
+    private func news(id: String = ShareSheetTests.realID.uppercased()) -> TownNews {
         TownNews(id: id, place: "Bad Habit Brewing", words: "8% ABV.", post: URL(string: "https://www.instagram.com/p/1/")!,
-                 leavesAt: .distantFuture, title: "Gingerbread Latte Seltzer", photo: photo, photoIsFlyer: flyer)
+                 leavesAt: .distantFuture, title: "Gingerbread Latte Seltzer", photo: Self.photo)
     }
 
     /// A News's share sends its own page alone everywhere, never its words with two links in them.
@@ -366,13 +378,6 @@ final class ShareSheetTests: XCTestCase {
             XCTAssertEqual(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value, link)
         }
         XCTAssertFalse(TownNewsCard.payload(news(id: "n1")).sendsLinkAlone, "a sample has no page")
-    }
-
-    /// Its flyer keeps its shape on the card; a photo is cut to the card's.
-    func testANewsFlyerIsWholeOnItsCard() {
-        XCTAssertTrue(TownNewsCard.story(news(flyer: true)).flyer)
-        XCTAssertFalse(TownNewsCard.story(news()).flyer)
-        XCTAssertFalse(TownNewsCard.story(news(photo: nil, flyer: true)).flyer)
     }
 
     /// The link reads back as its News; nothing else does. Its page inside the app asks for no waitlist bar.
@@ -476,7 +481,7 @@ final class ShareSheetTests: XCTestCase {
         flyer.place = .placePhoto(Self.placePhoto, credit: nil)
         flyer.placeMore = [.placePhoto(Self.placePhoto2, credit: nil)]
         let story = SharePayload.event(flyer).story
-        XCTAssertTrue(story.flyer)
+        XCTAssertEqual(story.photo, Self.photo)
         let picture = try XCTUnwrap(Self.solid(width: 4, height: 4))
 
         var asked: [URL] = []
@@ -488,7 +493,6 @@ final class ShareSheetTests: XCTestCase {
         XCTAssertEqual(asked, [Self.photo, Self.placePhoto, Self.placePhoto2], "each once, in the page's order")
         XCTAssertEqual(found.story.photo, Self.placePhoto2)
         XCTAssertNotNil(found.photo)
-        XCTAssertFalse(found.story.flyer, "the place's photo is cut square")
     }
 
     /// No photo of its loads: the card is its no-photo face (its mark), never a shimmer without end, and that card

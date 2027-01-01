@@ -46,3 +46,8 @@
 {"file": "dancing-bears-b-b-2892.txt", "kind": "none"}
 {"file": "cone-castle-9031.txt", "kind": "none"}
 {"file": "winters-family-chiropractic-8139.txt", "kind": "news", "title": "Winters Family Chiropractic St. Joseph office is closed (Sauk Centre office open)", "date": null, "time": null, "place": "Winters Family Chiropractic"}
+{"file": "true-freedom-physical-therapy-1113.txt", "kind": "wrong", "title": "Group Birth Class", "date": "2027-05-18"}
+{"file": "true-freedom-physical-therapy-1113.txt", "kind": "wrong", "title": "Group Birth Class", "date": "2027-06-22"}
+{"file": "school-dates-made-up.txt", "kind": "event", "title": "Kindergarten Open House", "date": "2027-01-28", "time": "5:30-7:00 PM", "place": "Commons"}
+{"file": "school-dates-made-up.txt", "kind": "event", "title": "Spring Musical", "date": "2027-03-19", "time": "7:00 PM", "place": "Auditorium"}
+{"file": "school-dates-made-up.txt", "kind": "event", "title": "Graduation", "date": "2027-05-28", "time": "7:00 PM", "place": "Gym"}
