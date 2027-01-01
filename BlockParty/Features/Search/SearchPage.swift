@@ -1217,11 +1217,10 @@ struct SearchPhoto: View {
                 case .saved(let picture):
                     SavedPhoto(item: item, picture: picture, credit: credit, onFailure: onFailure)
                 case .card(let source):
-                    // Only a photo is an Event's `.card` (`SearchModel.events`): a logo is its `logo`. A flyer
-                    // shows whole over its blur, so its words aren't cut (BP app event-photos 18).
+                    // Only a photo is an Event's `.card` (`SearchModel.events`): a logo is its `logo`. It shows whole
+                    // over its blur (BP app event-photos 18 and 39).
                     PhotoOr(source.url) { url, failed in
-                        FeedCardURLPhoto(url: url, onFailure: { failed(); onFailure?() }, loadingFill: .clear,
-                                         whole: item.card?.whole == true ? 0 : nil)
+                        FeedCardURLPhoto(url: url, onFailure: { failed(); onFailure?() }, loadingFill: .clear, whole: 0)
                         if credit, let credit = source.attribution {
                             PhotoCredit(names: [credit])
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -1256,7 +1255,9 @@ private struct SavedPhoto: View {
             ZStack {
                 if !ready { Rectangle().fill(Hue.fill).shimmering() }
                 FeedCardURLPhoto(url: url, onReady: { withAnimation(.easeOut(duration: 0.2)) { shown = true } },
-                                 onFailure: { failed(); onFailure?() }, loadingFill: .clear)
+                                 onFailure: { failed(); onFailure?() }, loadingFill: .clear,
+                                 // A Group's whole, as an Event's (BP app event-photos 39).
+                                 whole: item.kind == .club ? 0 : nil)
                 if ready, credit, let credit = picture.creditLine {
                     PhotoCredit(names: [credit])
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)

@@ -787,7 +787,8 @@ nonisolated enum LaunchFlags {
         /// one. With `-daily-samples`, every Event of the day sample and the Event page it opens wear it (event-photos
         /// 16); with `-town-samples`, the first Town card (`e1`) wears it whole (town-feed 57); it wins over
         /// `-town-photo` in both places. The bell's sample Bad Habit Brewing added-Event row (`-notice-samples`) then
-        /// opens that first sample with the flyer as its thumbnail (event-photos 18).
+        /// opens that first sample with the flyer as its thumbnail (event-photos 18). Your sample plans' Rocktoberfest
+        /// wears it too, for Going chats, the Event calendar and the Agenda (event-photos 39).
         case wholeFlyer = "-whole-flyer"
     }
 

@@ -93,7 +93,7 @@ enum EventsPage {
         let item = card.event.item, isBig = big.contains(card.id)
         let box = isBig ? CGSize(width: width - 2 * SearchMetric.side, height: EventsMetric.bigPhoto)
             : CGSize(width: PlaceEventsMetric.listPhoto, height: PlaceEventsMetric.listPhoto)
-        return FeedPictures(photos: item.image.url.map { [.init(url: $0, box: box, fit: isBig && item.whole)] } ?? [],
+        return FeedPictures(photos: item.image.url.map { [.init(url: $0, box: box, fit: true)] } ?? [],
                             height: box.height + (isBig ? EventsMetric.bigWords : PlaceEventsMetric.listRowTop))
     }
 

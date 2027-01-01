@@ -189,7 +189,10 @@ struct FriendsAllPage: View {
 /// 393 pt (BP app friends 16).
 nonisolated enum GroupsTabCardMetric {
     static let side: CGFloat = 20
+    /// A card with no photo of the Group's own: its logo, its initials, a starred program's.
     static let photo: CGFloat = 188
+    /// A Group's photo in its own shape, at most this tall (3:4, a phone's photo; Jesse, 2026-12-31, event-photos 39).
+    static let tallest: CGFloat = 3.0 / 4.0
     static let corner: CGFloat = 17
     /// The dark at the photo's foot: clear down to here, then up to `fadeDark` (fade B, Jesse 2026-12-16, friends 19:
     /// Meetup's 33% over a lower third barely showed on a busy photo).
@@ -279,7 +282,7 @@ struct GroupsTabCard: View {
         NavigationLink(value: group) {
             MeetupCard(label: group.kind, name: group.name, lines: Self.lines(group, now: Date()),
                        members: Self.membersLine(group.faces, count: members), faces: group.faces,
-                       fades: YouGroupPicture.draws(group)) {
+                       fades: YouGroupPicture.draws(group), aspect: Self.aspect(group)) {
                 GroupsTabCardPicture(group: group)
             } corner: {
                 EmptyView()
@@ -287,6 +290,13 @@ struct GroupsTabCard: View {
         }
         .buttonStyle(.press(Self.press(group)))
         .padding(.horizontal, GroupsTabCardMetric.side)
+    }
+
+    /// Its photo's shape, width over height; nil with none. A neighbour's own is the square it was cropped to.
+    static func aspect(_ group: TownGroup) -> CGFloat? {
+        guard photo(group) != nil else { return nil }
+        let sent = group.imageUrl == nil ? group.photos.first?.aspect : nil
+        return max(sent.map { CGFloat($0) } ?? 1, GroupsTabCardMetric.tallest)
     }
 
     /// The photo its card shows; nil when its logo or the group icon stands in.
@@ -327,13 +337,15 @@ struct MeetupCard<Picture: View, Corner: View>: View {
     var faces: [GroupFace] = []
     /// The dark at the photo's foot: none under an initials circle (BP app town-feed 107).
     var fades = true
+    /// The picture's shape, width over height; nil is the strip every card had.
+    var aspect: CGFloat? = nil
     @ViewBuilder var picture: Picture
     @ViewBuilder var corner: Corner
 
     var body: some View {
         let m = GroupsTabCardMetric.self
         VStack(alignment: .leading, spacing: 0) {
-            Hue.fill
+            room
                 // Inside a Picture press it grows in its frame, under the clip (taste.md 2026-12-02).
                 .overlay { picture.pictureGrows() }
                 .overlay {
@@ -343,7 +355,6 @@ struct MeetupCard<Picture: View, Corner: View>: View {
                                        startPoint: .top, endPoint: .bottom)
                     }
                 }
-                .frame(height: m.photo)
                 .clipShape(RoundedRectangle(cornerRadius: m.corner, style: .continuous))
                 .pictureSpot(corner: m.corner)
                 .overlay(alignment: .topLeading) {
@@ -397,15 +408,23 @@ struct MeetupCard<Picture: View, Corner: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
+
+    @ViewBuilder private var room: some View {
+        if let aspect {
+            Hue.fill.aspectRatio(aspect, contentMode: .fit)
+        } else {
+            Hue.fill.frame(height: GroupsTabCardMetric.photo)
+        }
+    }
 }
 
-/// The card's photo: a people shot first (the Group's own photo, then its first found one), then its logo on its
+/// The card's photo, whole: a people shot first (the Group's own photo, then its first found one), then its logo on its
 /// backdrop, then its initials circle on the card's grey (`YouGroupPicture`).
 private struct GroupsTabCardPicture: View {
     let group: TownGroup
 
     var body: some View {
-        PhotoOr(GroupsTabCard.photo(group), loadingFill: Hue.fill) {
+        PhotoOr(GroupsTabCard.photo(group), loadingFill: Hue.fill, whole: 0) {
             YouGroupPicture(group: group, side: GroupsTabCardMetric.photo * 0.5, logoSide: GroupsTabCardMetric.photo * 0.5)
         }
     }

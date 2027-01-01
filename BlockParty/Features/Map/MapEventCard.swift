@@ -114,8 +114,8 @@ struct MapEventCard: View {
     @ViewBuilder
     private func photo(_ event: FeedCardItem) -> some View {
         let source = event.photos().first
-        // A flyer whole over its blur (BP app event-photos 18); heart and close sit on it as on any photo.
-        PhotoOr(source?.url, loadingFill: Hue.fill, whole: event.whole ? 0 : nil) {
+        // Whole over its blur, flyer or photo (BP app event-photos 18 and 39); heart and close sit on it.
+        PhotoOr(source?.url, loadingFill: Hue.fill, whole: 0) {
             if let logo = source?.logo {
                 FeedCardPlaceLogo(logo: logo)
             } else {

@@ -195,7 +195,15 @@ nonisolated enum ChatMetric {
     static let pollWrap: CGFloat = 6
     static let pollBox: CGFloat = 34
     static let pollCorner: CGFloat = 11
+    /// The Event card's picture with no photo, only a logo.
     static let eventPhoto: CGFloat = 150
+    /// Its photo's: the photo's own shape across the card, at most 4:5 tall. A neighbour's own photo comes with no
+    /// shape: a square until it lands, then the one it `decoded` to.
+    @MainActor static func eventPhotoHeight(_ image: FeedCardImageSource, decoded: CGFloat? = nil) -> CGFloat {
+        guard image.isPhoto else { return eventPhoto }
+        let landed = decoded ?? image.url.flatMap { FeedCardImageLoader.shared.shape(of: $0) }
+        return eventWidth / max(landed ?? CGFloat(image.ownAspect), 4 / 5)
+    }
     /// A place with no photo on the Event card: its logo bare, at Search's old row size (search-logo-size 01).
     static let eventLogo: CGFloat = 80
     static let eventInsetX: CGFloat = 12
@@ -632,20 +640,34 @@ private struct FriendToChatRow: View {
     }
 }
 
-/// An Event in a Going chat's row and bar: its photo, else its place's logo, in a rounded square.
+/// An Event in a Going chat's row and bar: its photo whole over its own blur (BP app event-photos 39), else its place's
+/// logo, in a rounded square; with neither, what its small card shows, its host's logo or the initials circle, never an
+/// empty grey square (Jesse, 2026-12-28).
 struct ChatEventFace: View {
     let card: FeedCardItem
     var size = ChatMetric.face
+    /// nil: in step with its size.
+    var corner: CGFloat? = nil
 
     var body: some View {
+        let corner = corner ?? size * ChatMetric.eventFaceCorner / ChatMetric.face
+        PhotoOr(card.image.url) { url, failed in
+            square(corner) { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.chatFill, whole: 0) }
+        } fallback: {
+            if let logo = card.image.logo {
+                square(corner) { CastLogo(logo: logo, side: size) }
+            } else {
+                SmallCardPicture(photo: nil, logo: card.squareLogo, name: card.squareFace(on: nil).name, size: size,
+                                 corner: corner)
+            }
+        }
+    }
+
+    private func square(_ corner: CGFloat, @ViewBuilder _ picture: () -> some View) -> some View {
         Hue.chatFill
             .frame(width: size, height: size)
-            .overlay {
-                PhotoOr(card.image.url, loadingFill: Hue.chatFill) {
-                    if let logo = card.image.logo { CastLogo(logo: logo, side: size) }
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: size * ChatMetric.eventFaceCorner / ChatMetric.face, style: .continuous))
+            .overlay(content: picture)
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
     }
 }
 
