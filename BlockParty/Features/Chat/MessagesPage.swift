@@ -204,6 +204,10 @@ nonisolated enum ChatMetric {
         let landed = decoded ?? image.url.flatMap { FeedCardImageLoader.shared.shape(of: $0) }
         return eventWidth / max(landed ?? CGFloat(image.ownAspect), 4 / 5)
     }
+    /// An Event with only its place's cover takes the logo's height: the cover never shows (town-feed 111).
+    @MainActor static func eventPhotoHeight(_ card: FeedCardItem, decoded: CGFloat? = nil) -> CGFloat {
+        card.coverOnly ? eventPhoto : eventPhotoHeight(card.image, decoded: decoded)
+    }
     /// A place with no photo on the Event card: its logo bare, at Search's old row size (search-logo-size 01).
     static let eventLogo: CGFloat = 80
     static let eventInsetX: CGFloat = 12
