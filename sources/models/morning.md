@@ -62,14 +62,16 @@ it reads the website of each place with no logo, at most 8, and lays its logo fi
 `.runs/morning/place-logos/` (BP app logo-cutouts 06; none: nothing to do). Then run `python3 sources/scripts/logo_check.py prepare`:
 it lays the live logos due for a look, at most 24, on sheets in `.runs/morning/logo-check/batch-N.txt` (BP app logo-cutouts 11; none: nothing to do). Then run `python3 sources/scripts/venue_spots.py prepare`: it
 takes the place lines of upcoming Events that have no spot, and Events held elsewhere with no place words, at most 8, into `.runs/morning/venues/batch.txt` (BP app
-inside-cards 20; `skipped` or no batch: nothing to do). Then run `python3 sources/scripts/audience.py prepare`: it lays out the upcoming Events with no age that no helper has judged
-for who they're for, games aside, in `.runs/morning/audience/batch-N.txt` (BP app inside-cards 35; none: nothing to do). Then run
+inside-cards 20; `skipped` or no batch: nothing to do). Then run `python3 sources/scripts/audience.py prepare`: it lays out the upcoming Events no helper has judged
+for who they're for and whether they're a school visit (BP app town-feed 109), games aside, in `.runs/morning/audience/batch-N.txt` (BP app inside-cards 35; none: nothing to do). Then run
 `python3 sources/scripts/card_tags.py prepare`: it lays out the Events and News with no fine tags yet in
 `.runs/morning/card-tags/batch-N.txt` (BP app feed-learns 03; `skipped` or no batch: nothing to do). Then run `python3 sources/scripts/importance.py prepare`: it lays out
 the upcoming Events with no importance in `.runs/morning/importance/batch-N.txt` (BP app feed-learns 04), and the News with
 none in `.runs/morning/importance/news-batch-N.txt` (feed-learns 05), and the cards of the next 14 days whose signals (Going, Hearts,
 comments, places posting it, taps) changed in `.runs/morning/importance-moves/batch-N.txt` (feed-learns 08; `skipped` or no batch:
-nothing to do). Then run `python3 sources/scripts/event_parts.py prepare`: it reads
+nothing to do). Then run `python3 sources/scripts/story_summaries.py prepare`: it reads the page of each Newsroom website story
+with no summary yet into `.runs/morning/story-summaries/batch-N.txt` (BP app news 07; `skipped` or no batch: nothing to
+do). Then run `python3 sources/scripts/event_parts.py prepare`: it reads
 the pages of every Event in the next 7 days, and puts each whose pages state a time besides its own start and end, at most
 25, into `.runs/morning/parts/batch.txt` (BP app happening-now 03, event-schedule 01; `skipped` or no batch: nothing to do).
 It also checks each Event saved this morning against its host's pages and newest Facebook and Instagram posts, and on
@@ -121,6 +123,14 @@ together, at most 10 running at once:
   nothing to do). Then one helper on your own model with: "Read `sources/models/new-tag.md` and follow it for
   `.runs/morning/card-tags/new-words.txt`. Answer with the JSON lines only." Its lines go to
   `.runs/morning/new-tags.jsonl`. A new tag goes live only on its yes: never answer for it yourself.
+- for each `.runs/morning/story-summaries/batch-N.txt`, one helper on your own model with: "Read
+  `sources/models/story-summary.md` and follow it for `.runs/morning/story-summaries/batch-N.txt`. Answer with the JSON
+  lines only." Their lines go to `.runs/morning/story-summaries.jsonl`. All in, run
+  `python3 sources/scripts/story_summaries.py check` (`nothing to check`: done). Then for each
+  `.runs/morning/story-summaries/check-N.txt`, one new helper on your own model with: "Read
+  `sources/models/story-summary-check.md` and follow it for `.runs/morning/story-summaries/check-N.txt`. Answer with the
+  JSON lines only." Their lines go to `.runs/morning/story-summary-checks.jsonl`. A summary goes live only on its yes: never
+  answer for it yourself.
 - for each `.runs/morning/importance/batch-N.txt`, two helpers on your own model (Jesse, 2026-11-25: Sonnet), each on its
   own and with the same words: "Read `sources/models/owner.md`, then `sources/models/importance.md`, and follow the last for `.runs/morning/importance/batch-N.txt`. Answer with
   the JSON lines only." The first's lines go to `.runs/morning/importance.jsonl`, the second's to
@@ -195,8 +205,8 @@ dropped that a neighbour might have wanted, and why. Nothing else.
   A command the cloud moved to the background is still running: never start it again meanwhile, and never end your turn
   to wait for it. Do what doesn't need it, then run `until ! pgrep -f '^python3 sources/scripts' >/dev/null; do sleep 5; done`
   and read what it printed (Nov 24's hand run chained seven commands and outran the cloud's 10 minutes: BP app smooth-mornings 19).
-- Pages are fetched only by `morning.py`, `event_photos.py`, `team_logos.py`, `game_photos.py`, `place_logos.py`, `event_parts.py` and `signups.py` (the registry's fetcher obeys robots
+- Pages are fetched only by `morning.py`, `event_photos.py`, `team_logos.py`, `game_photos.py`, `place_logos.py`, `event_parts.py`, `story_summaries.py` and `signups.py` (the registry's fetcher obeys robots
   rules and Crawl-delay). WebFetch, curl and the like stay unused: some sites refuse them.
-- The database is written only by `morning.py save` and `finish` (which includes `game_photos.py keep`, `venue_spots.py keep`, `audience.py keep`, `card_tags.py keep`, `importance.py keep`, `event_parts.py keep`, `logo_check.py keep` and `place_logos.py keep`, and on Sundays its `check`), and `event_photos.py keep`, `dig-keep` and `judge-keep`. SQL by
+- The database is written only by `morning.py save` and `finish` (which includes `game_photos.py keep`, `venue_spots.py keep`, `audience.py keep`, `card_tags.py keep`, `story_summaries.py keep`, `importance.py keep`, `event_parts.py keep`, `logo_check.py keep` and `place_logos.py keep`, and on Sundays its `check`), and `event_photos.py keep`, `dig-keep` and `judge-keep`. SQL by
   hand stays unused.
 - Nothing is committed or pushed; `.runs/` is scratch.

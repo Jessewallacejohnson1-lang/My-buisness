@@ -251,6 +251,7 @@ struct EditGroupSheet: View {
             Section {
                 // Start a group's switch: no lock.
                 Toggle("Private", isOn: Binding { draft.isPrivate || alwaysPrivate } set: { draft.isPrivate = $0 })
+                    .tint(Hue.switchOn)
                     .disabled(alwaysPrivate)
             } footer: {
                 if alwaysPrivate { Text("Groups started by teens are private.") }

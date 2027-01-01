@@ -199,6 +199,8 @@ struct EditSheetTop: View {
     var discard: EditSheetDiscard = .changes
     /// On a black screen (Photo adjust): white X and title over a lighter glass.
     var onDark = false
+    /// Swipes from the left edge held back (`swipesAway`): each asks, as the X does.
+    var tries = 0
     let leave: () -> Void
     let save: () -> Void
 
@@ -234,13 +236,15 @@ struct EditSheetTop: View {
             if let title { EditSheetTitle(text: title, onDark: onDark).accessibilitySortPriority(1) }
         }
         .background(EditSheetSwipeAsk(ask: close))
+        .onChange(of: tries) { close() }
     }
 }
 
 /// A swipe down on a held sheet asks "Discard?" too, as the X does (Jesse, 2026-12-25: "closed or swiped"). SwiftUI
 /// only holds the sheet, so this hears UIKit's try through the sheet's presentation controller and hands every other
-/// call on to SwiftUI's own delegate. A full-screen cover never gets the try, so it does nothing there.
-private struct EditSheetSwipeAsk: UIViewControllerRepresentable {
+/// call on to SwiftUI's own delegate. A full-screen cover never gets the try: its swipe from the edge asks
+/// through `tries`.
+struct EditSheetSwipeAsk: UIViewControllerRepresentable {
     let ask: () -> Void
 
     func makeUIViewController(context: Context) -> Probe { Probe() }

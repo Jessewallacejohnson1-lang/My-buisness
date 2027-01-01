@@ -1054,6 +1054,42 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(model.matches(for: "bingo", in: .all).count, 1, "the same Event, its host said only by the calendar")
     }
 
+    /// The Events page waits for the calendar until a read of it ends: one another read replaced says nothing about it, a
+    /// failed one does (backlog 170).
+    func testAReplacedCalendarReadIsNotATry() async {
+        @MainActor final class Gate { var open: (() -> Void)?; var fails = false }
+        let gate = Gate()
+        let send = Supabase.Send { @MainActor request in
+            if request.url!.lastPathComponent == "get_town_calendar" {
+                await withCheckedContinuation { done in gate.open = { done.resume() } }
+                if gate.fails { throw URLError(.notConnectedToInternet) }
+            }
+            return (Data("[]".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let supabase = Supabase(auth: FakeTokenProvider(), send: send)
+        let calendar = EventCalendarModel(supabase: supabase)
+        let model = SearchModel(supabase: supabase, defaults: defaults, calendar: calendar)
+        func held() async -> () -> Void {
+            while gate.open == nil { try? await Task.sleep(for: .milliseconds(10)) }
+            defer { gate.open = nil }
+            return gate.open!
+        }
+        let load = Task { await model.load() }
+        let first = await held()
+        calendar.accountChanged()
+        first()
+        let second = await held()
+        XCTAssertFalse(model.calendarTried, "the first read was replaced: the page still waits")
+        gate.fails = true
+        second()
+        while !model.calendarTried { try? await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(calendar.failed)
+        XCTAssertNil(calendar.events)
+        load.cancel()
+        gate.fails = false
+        gate.open?()
+    }
+
     /// The Town feed's News is found by its headline and its place, says it is News, and opens as its card does.
     func testTypingFindsNews() {
         let model = SearchModel(supabase: supabase, defaults: defaults)

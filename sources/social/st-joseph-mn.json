@@ -1950,6 +1950,7 @@
   "url": "https://www.instagram.com/uspostalservice",
   "busy": false,
   "day": "wed",
+  "skip": "National Postal Service account: nothing about the St. Joseph office (Jesse, 2026-12-31)",
   "owner_checked": "2026-12-23"
  },
  {
@@ -2812,5 +2813,32 @@
   "day": "fri",
   "skip": "National Army Reserve page: nothing about the St. Joseph center (Jesse, 2026-12-20)",
   "owner_checked": "2026-12-23"
+ },
+ {
+  "entry_id": "paramount-center-for-the-arts",
+  "name": "Paramount Center for the Arts",
+  "kind": "facebook",
+  "url": "https://www.facebook.com/paramountartsmn",
+  "busy": false,
+  "day": "wed",
+  "owner_checked": "2026-12-30"
+ },
+ {
+  "entry_id": "avon-hills-folk-school",
+  "name": "Avon Hills Folk School",
+  "kind": "facebook",
+  "url": "https://www.facebook.com/avonhillsfolkschool",
+  "busy": false,
+  "day": "tue",
+  "owner_checked": "2026-12-30"
+ },
+ {
+  "entry_id": "the-ledge-amphitheater",
+  "name": "The Ledge Amphitheater",
+  "kind": "instagram",
+  "url": "https://www.instagram.com/theledgeamp",
+  "busy": false,
+  "day": "sat",
+  "owner_checked": "2026-12-30"
  }
 ]

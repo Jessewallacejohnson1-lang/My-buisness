@@ -127,9 +127,12 @@ struct PhotoAdjustView: View {
     @State private var isSquare: Bool
     @State private var touching = false
     @State private var touched = false
+    /// Swipes from the edge held back by a change: each asks "Discard?", as the X does.
+    @State private var tries = 0
     @State private var stage: PhotoAdjustStage
     /// The shape it opened on: a change of it is a change to ask about.
     private let startSquare: Bool
+    private var changed: Bool { touched || isSquare != startSquare }
 
     init(images: [UIImage], shape: PhotoAdjustShape, crops: [CGRect?] = [], square: Bool = false, start: Int = 0,
          onDone: @escaping (_ crops: [CGRect], _ square: Bool) -> Void) {
@@ -190,8 +193,8 @@ struct PhotoAdjustView: View {
                         .frame(width: screen.width)
                         .offset(y: stripTop)
                 }
-                EditSheetTop(changed: touched || isSquare != startSquare, ready: true, saving: false, failures: 0,
-                             label: PhotoAdjustCopy.done, onDark: true, leave: { dismiss() }, save: done)
+                EditSheetTop(changed: changed, ready: true, saving: false, failures: 0,
+                             label: PhotoAdjustCopy.done, onDark: true, tries: tries, leave: { dismiss() }, save: done)
                     .padding(.horizontal, EditSheetMetric.side)
                     .frame(width: screen.width)
                     .offset(y: insets.top)
@@ -204,6 +207,7 @@ struct PhotoAdjustView: View {
         }
         .preferredColorScheme(.dark)
         .statusBarHidden(false)
+        .swipesAway(ask: changed ? { tries += 1 } : nil) { dismiss() }
         .onChange(of: touching) { _, now in if now { touched = true } }
     }
 

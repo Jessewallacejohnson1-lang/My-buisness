@@ -12,9 +12,10 @@ or its `docs/rules/` file and leaves here.
 
 ## How to work with Jesse
 
-- 2026-09-24 — Text-size (Dynamic Type) and dark-mode checks wait until Jesse picks them back
-  up: verify at the default text size, in light mode. Keep `TypographyScalingGuardTests` and
-  the `Hue` tokens so both come back cleanly; their passes wait in `docs/SHIP-CHECKLIST.md`.
+- 2026-09-24 — Text-size (Dynamic Type) checks wait until Jesse picks them back up: verify at the
+  default text size. Keep `TypographyScalingGuardTests` so it comes back cleanly; its pass waits in
+  `docs/SHIP-CHECKLIST.md`. Dark mode came back 2026-12-29 (Settings' Appearance page): check a
+  screen you change in light and in dark.
 - UI specs and prompts give numbers: spring response and damping, ms, scale, hex, pt. Never
   adjectives like "premium feel".
 - 2026-11-03 — **A wrong Event or News comes out without asking** (Jesse, 2026-10-29; its push too,
@@ -50,9 +51,9 @@ or its `docs/rules/` file and leaves here.
 - It is NOT a wellness or health app. Diet scores, fitness metrics, health content and progress
   rings are dead code from the Hygge/Korina era: delete them, never extend them, flag them.
   Hygge, Hygge Health, Korina and Grove are retired names.
-- 2026-12-24 — **Tabs: Town, Search, Friends** (Jesse: "flip flop the friends and search tab"; BP app
+- 2026-12-30 — **Tabs: Town, Friends, Search** (Jesse: "flip flop seach and people tab", BP app backlog 165; BP app
   `docs/plans/five-tabs/SPEC.md`; the Block Party tab left 2026-12-10, five-tabs 17, You left 2026-12-17
-  for a round button at the top right, you-tab 17, and an Owner's bar puts **Insights** last, in Friends' place). **Town**: everything coming up in the Town, today included, the
+  for a round button at the top right, you-tab 17, and an Owner's bar puts **Insights** in the middle, in Friends' place). **Town**: everything coming up in the Town, today included, the
   Event of the day on top. **Friends** (its top: the wordmark, Joetown's logo and the Week; the
   leftover `Daily` code names stay): neighbours, Groups and People you may know, whose only
   other home is a Profile. **Search**: places, businesses and the Town feed's Events; typing still

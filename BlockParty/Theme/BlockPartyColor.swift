@@ -319,6 +319,14 @@ nonisolated enum Hue {
     /// the day sky is. Its Next pill while not allowed is solid, white at 26% over the night there, as places scroll under it.
     static let nightTop     = Color(hex: 0x171B30)
     static let nightBottom  = Color(hex: 0x35263A)
+    /// "See who's on BlockParty" on that night (BP app onboarding 52, `references/contact-bubbles/SPEC.md`): the
+    /// coloured crescent under each contact bubble, Partiful's nine in its order of size, the ring that cuts a
+    /// bubble's badge and tick out of the night, the soft light round a bubble, and the grey line over Next.
+    static let contactRims  = ([0x7B6CF6, 0xFF5A4E, 0x4F7DF9, 0x4F9BFF, 0xFF9A3D, 0xE85BE0, 0x6E8BFF, 0xB6E34A, 0xF5C93B] as [UInt32])
+        .map { Color(hex: $0) }
+    static let contactRing  = Color(hex: 0x1B1D33)
+    static let contactGlow  = Color(hex: 0xFFFFFF, alpha: 0.16)
+    static let contactNote  = Color(hex: 0xA1A1A1)
     /// Follow 3's milky glass behind a logo (Jesse's pick B, 2026-12-04, BP app follow3-glass): Apple's glass tinted white.
     static let followGlass  = Color(hex: 0xFFFFFF, alpha: 0.45)
     /// That glass as it shows over the night, measured on BP Build (iOS 26.5): the ground `LogoInk` reads a logo's ink against.
@@ -437,6 +445,9 @@ nonisolated enum Hue {
     /// About BlockParty.'s square: the logo's black in both appearances, so its white symbol always shows.
     static let settingsInk     = Color(hex: 0x111111)
     static let settingsGlyph   = Color(hex: 0xFFFFFF)
+    /// A switch turned on where the page tints its controls ink: Apple's green in the dark, since Apple's white knob
+    /// was lost on the dark ramp's cream (BP app settings-appearance 02).
+    static let switchOn        = Color(light: 0x111111, dark: 0x30D158)
     /// A meet's 1st, 2nd or 3rd place in a team page's Schedule (BP app team-pages 11, the mock's gold,
     /// `references/sports-page/meets/`), on the team's dark colours and nothing else.
     static let podium        = Color(hex: 0xFFD34D)
@@ -495,6 +506,16 @@ nonisolated enum Hue {
     static let priceTag      = Color(light: 0x2E9E4B, dark: 0x5CCB78)
     static let priceTagWash  = Color(light: 0xEAF6EC, dark: 0x1D3323)
     static let weekday       = Color(light: 0x9A9A96, dark: 0x77756F)
+    /// The Events page's category bars (BP app backlog 76 and 168): Luma's seven icon colours, sampled from its Browse by
+    /// Category (Jesse, 2026-12-21: "ink icons same colors as lumas"), shared by the twelve Interest circles. These bars
+    /// only, an exception to yellow and black.
+    static let categoryRed    = Color(hex: 0xB65447)
+    static let categoryYellow = Color(hex: 0xDDAE44)
+    static let categoryPink   = Color(hex: 0xCB7999)
+    static let categoryTeal   = Color(hex: 0x83AEAE)
+    static let categoryOlive  = Color(hex: 0x889257)
+    static let categoryAmber  = Color(hex: 0xAD8246)
+    static let categoryGreen  = Color(hex: 0x718E37)
     /// A small card's clock and pin, Luma's light grey (town-feed 87). Dark value is the agent's pick, unchecked.
     static let rowGlyph      = Color(light: 0xC2C2C2, dark: 0x5E5D58)
     /// A small card's green tags (Going, the price), Luma's measured green on its wash. Dark values are the agent's pick, unchecked.

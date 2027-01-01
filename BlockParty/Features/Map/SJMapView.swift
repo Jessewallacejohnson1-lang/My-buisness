@@ -148,6 +148,10 @@ struct SJMapView: View {
                     .picturePressDim()
             }
         }
+        // Off the edge, over the page it came from; with an Event page on its stack, that page's own swipe goes back.
+        // Inside the pull-down, so its ground is cut and moved with the map and Search shows round it.
+        .background { Hue.mapLand.ignoresSafeArea() }
+        .swipesAway(when: onClose != nil, on: path.isEmpty) { (onLanded ?? onClose)?() }
         // Pulled by its top strip, the map follows the finger down and shrinks over Search, as the approved mock did:
         // down 1 pt, 1/1800 smaller, its corners 44 pt and 1/8 pt rounder (BP app references/map-swipe-down).
         .modifier(PullDown(on: swipeDown, pull: pull, window: pullWindow, still: landingStill))
