@@ -42,16 +42,18 @@ final class CommunityStories {
         self.posts = posts
     }
 
-    /// News and posts together, newest first; a post its poster just took out leaves at once.
+    /// News and posts together, newest first; a post its poster just took out leaves at once, and a warning at its end.
     var items: [TownFeedItem]? {
-        guard let stories else { return nil }
+        guard let stories = stories?.filter({ ($0.warning?.ends).map { $0 > .now } ?? true }) else { return nil }
         let picked = posts.filter { CommunityPosts.shared.ids.contains($0.id) }
         return Self.merged(news: stories, posts: picked)
     }
 
-    /// The News in the server's order (newest first), each picked post put in before the first story older than it.
+    /// The News in the server's order (newest first), each picked post put in before the first story older than it. A
+    /// live warning stays on top, as the server sends it (friends 35).
     static func merged(news: [TownNews], posts: [TownPost]) -> [TownFeedItem] {
-        var items = news.map(TownFeedItem.news)
+        let warnings = news.prefix { $0.warning != nil }
+        var items = news.dropFirst(warnings.count).map(TownFeedItem.news)
         for post in posts.sorted(by: { $0.posted > $1.posted }) {
             let at = items.firstIndex { item in
                 switch item {
@@ -62,7 +64,7 @@ final class CommunityStories {
             } ?? items.count
             items.insert(.post(post), at: at)
         }
-        return items
+        return warnings.map(TownFeedItem.news) + items
     }
 }
 

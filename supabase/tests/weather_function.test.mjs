@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseList, dayOf, feedPosts, listDue, stormy, alertsDue, readAlerts, run } from '../functions/weather/index.ts';
+import { parseList, dayOf, feedPosts, listDue, stormy, alertsDue, readAlerts, cardOf, run } from '../functions/weather/index.ts';
 
 const wjon = JSON.parse(readFileSync(new URL('wjon-lists.json', import.meta.url), 'utf8'));
 const read = (day) => Object.fromEntries(parseList(wjon.posts[day]).lines.map((l) => [l.district, `${l.kind}: ${l.title}`]));
@@ -111,23 +111,72 @@ test('when it reads the list: storm nights and mornings every 15 minutes, otherw
   assert.equal(listDue(at('2026-04-02T11:15:00Z'), false, null), true, '6:15 AM in daylight time, UTC-5');
 });
 
-test('a storm is a winter alert still out; the alerts are read once an hour', async () => {
+test('a storm is a winter alert still out; the alerts are read every 15 minutes', async () => {
   const now = at('2026-01-25T20:00:00Z');
   assert.equal(stormy([{ event: 'Cold Weather Advisory', ends: '2026-01-26T17:00:00Z' }], now), true);
   assert.equal(stormy([{ event: 'Winter Storm Watch', ends: null }], now), true, 'a watch with no end yet');
   assert.equal(stormy([{ event: 'Dense Fog Advisory', ends: '2026-01-26T17:00:00Z' }], now), false);
   assert.equal(stormy([{ event: 'Winter Weather Advisory', ends: '2026-01-25T19:00:00Z' }], now), false, 'over');
-  assert.equal(alertsDue(now, { alerts_read_at: '2026-01-25T19:10:00Z' }), false);
-  assert.equal(alertsDue(now, { alerts_read_at: '2026-01-25T19:00:00Z' }), true);
+  assert.equal(alertsDue(now, { alerts_read_at: '2026-01-25T19:50:00Z' }), false, 'read 10 minutes ago');
+  assert.equal(alertsDue(now, { alerts_read_at: '2026-01-25T19:46:00Z' }), true, 'each wake, 15 minutes apart');
   const nws = JSON.stringify({ features: [
-    { properties: { event: 'Cold Weather Advisory', status: 'Actual', messageType: 'Alert', onset: 'a', ends: null, expires: 'b' } },
+    { properties: { event: 'Cold Weather Advisory', status: 'Actual', messageType: 'Alert', onset: 'a', ends: null, expires: 'b',
+                    sent: '2026-01-25T10:00:00-06:00', description: '* WHAT...Wind chills as low as 35 below.\n\n* WHERE...Stearns.',
+                    instruction: 'Avoid going outside.' } },
     { properties: { event: 'Winter Storm Watch', status: 'Actual', messageType: 'Cancel', onset: 'a', ends: 'c' } },
     { properties: { event: 'Winter Storm Watch', status: 'Test', messageType: 'Alert', onset: 'a', ends: 'c' } },
   ] });
   let asked;
   const alerts = await readAlerts('MNZ049', async (url) => { asked = url; return nws; });
   assert.equal(asked, 'https://api.weather.gov/alerts/active?zone=MNZ049');
-  assert.deepEqual(alerts, [{ event: 'Cold Weather Advisory', onset: 'a', ends: 'b' }], 'a cancel and a test dropped');
+  assert.deepEqual(alerts, [{ event: 'Cold Weather Advisory', onset: 'a', ends: 'b', title: 'Cold weather advisory',
+    words: 'Wind chills as low as 35 below. Avoid going outside.' }], 'a cancel and a test dropped');
+});
+
+// The zone's alerts as the Weather Service sent them, Dec 28 to 31, 2026 (api.weather.gov/alerts?zone=MNZ049).
+const fog = (sent, type, ends) => ({ properties: { event: 'Dense Fog Advisory', status: 'Actual', messageType: type, sent, ends,
+  expires: sent, parameters: { NWSheadline: ['DENSE FOG ADVISORY IN EFFECT UNTIL 11 AM CST WEDNESDAY'] },
+  description: '* WHAT...Visibility one quarter mile or less in dense fog.\n\n* WHERE...Portions of central, south central, southwest, and west\ncentral Minnesota.\n\n* WHEN...Until 11 AM CST Wednesday.',
+  instruction: 'If driving, slow down, use your headlights, and leave plenty of\ndistance ahead of you.' } });
+const statement = { properties: { event: 'Special Weather Statement', status: 'Actual', messageType: 'Alert',
+  sent: '2026-12-31T05:45:00-06:00', ends: null, expires: '2026-12-31T09:00:00-06:00',
+  parameters: { NWSheadline: ['POTENTIALLY SLICK TRAVEL DURING THIS MORNING COMMUTE'] }, instruction: null,
+  description: 'Areas of light freezing mist and drizzle are occurring this\nmorning within portions of west-central Minnesota. This may lead\nto potentially slick travel.' } };
+
+test("a warning's card: its name in sentence case, the WHAT's first sentence and the instruction's; a statement says its headline", () => {
+  assert.deepEqual(cardOf(fog('2026-12-29T17:01:00-06:00', 'Alert', null).properties), { title: 'Dense fog advisory',
+    words: 'Visibility one quarter mile or less in dense fog. If driving, slow down, use your headlights, and leave plenty of distance ahead of you.' });
+  assert.deepEqual(cardOf(statement.properties), { title: 'Potentially slick travel during this morning commute',
+    words: 'Areas of light freezing mist and drizzle are occurring this morning within portions of west-central Minnesota.' });
+  assert.equal(cardOf({ event: 'Winter Storm Warning', description: '* WHAT...Heavy snow near St. Cloud. Up to 8 inches.' }).words,
+               'Heavy snow near St. Cloud.', '"St." ends no sentence');
+});
+
+test('one alert per event, the newest sent; an event whose newest is a Cancel is over; a statement ends when it expires', async () => {
+  const sent = (features) => readAlerts('MNZ049', async () => JSON.stringify({ features }));
+  const updates = [fog('2026-12-29T17:01:00-06:00', 'Alert', '2026-12-30T11:00:00-06:00'),
+                   fog('2026-12-29T20:59:00-06:00', 'Update', '2026-12-30T11:30:00-06:00'),
+                   fog('2026-12-29T18:46:00-06:00', 'Update', '2026-12-30T10:00:00-06:00'), statement];
+  const on = await sent(updates);
+  assert.deepEqual(on.map((a) => [a.event, a.ends]), [['Dense Fog Advisory', '2026-12-30T11:30:00-06:00'],
+    ['Special Weather Statement', '2026-12-31T09:00:00-06:00']]);
+  assert.deepEqual((await sent([...updates, fog('2026-12-30T08:16:00-06:00', 'Cancel', null)])).map((a) => a.event),
+                   ['Special Weather Statement'], 'cancelled');
+});
+
+test('each read of the alerts sends the ones on now to the warnings, with the card\'s area and page', async () => {
+  const calls = [];
+  const rpc = async (name, body) => { calls.push([name, body]); return name === 'claim_weather' ? { ...storm, alerts_read_at: null } : null; };
+  await run(rpc, async (url) => {
+    if (url.startsWith('https://api.weather.gov/')) return JSON.stringify({ features: [statement] });
+    throw new Error('no list today');
+  }, at('2026-12-31T12:00:00Z'));
+  const [, sent] = calls.find(([n]) => n === 'save_warnings');
+  assert.deepEqual(sent, { p_town: 'st-joseph-mn', p_alerts: [{ event: 'Special Weather Statement',
+    title: 'Potentially slick travel during this morning commute',
+    words: 'Areas of light freezing mist and drizzle are occurring this morning within portions of west-central Minnesota.',
+    ends: '2026-12-31T09:00:00-06:00', area: 'Stearns County',
+    url: 'https://forecast.weather.gov/showsigwx.php?warnzone=MNZ049&warncounty=MNC145' }] });
 });
 
 // The web as it was on the night of Jan 25, 2026, and a database that remembers what it was told.

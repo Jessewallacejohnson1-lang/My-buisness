@@ -605,6 +605,10 @@ nonisolated enum LaunchFlags {
         /// Liked lists it after the sample Events under `-town-samples` with or without this flag. Past "You're all
         /// caught up", Bo-Diddley's ad comes after 7 Events in each round (town-feed 108).
         case townNews = "-town-news"
+        /// `-town-warnings 1|2` (with `-town-samples -open-tab friends`) puts that many live warnings on top of the
+        /// Community tab (BP app friends 35): a dense fog advisory until 11 AM today, then a wind chill warning until
+        /// Friday 6 PM.
+        case townWarnings = "-town-warnings"
         /// `-town-news-flyer` (with `-town-samples`) puts WELL & Company's Black Friday News ("Black Friday Glow
         /// Offers") first, as the photo step saved it (town-feed 77): its post's own graphic on the card, so the card
         /// shows no headline, and its three pictures, read from the network, for the News page to swipe. It goes in

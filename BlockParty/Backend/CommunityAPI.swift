@@ -545,6 +545,10 @@ struct CommunityAPI {
         let poster: LenientPoster?
         /// The Event card (BP app codebase-health-2); nil on news and posts.
         let card: UpcomingEvent.Lenient?
+        /// A live warning's area and end (BP app friends 35); its kind stays "news", so an app from before draws it as News.
+        let warning: Warning?
+
+        struct Warning: Decodable { let area: String?; let endsAt: String? }
 
         /// Who posted a post, or nil when it doesn't decode: that post is left out, never the feed.
         struct LenientPoster: Decodable {
@@ -630,7 +634,9 @@ struct CommunityAPI {
                                       photo: imageUrl.flatMap(URL.init(string:)), photoAspect: poster?.aspect,
                                       photoIsFlyer: poster?.flyer ?? false, photos: poster?.photos ?? [],
                                       small: poster?.small ?? false, comments: poster?.comments ?? 0,
-                                      newsroom: poster?.newsroom ?? false, town: poster?.town))
+                                      newsroom: poster?.newsroom ?? false, town: poster?.town,
+                                      warning: warning.map { TownWarning(area: $0.area ?? "",
+                                                                         ends: DateHelpers.timestamp($0.endsAt)) }))
             }
             guard let event = card?.value else { return nil }
             return .event(TownFeedRow(event: event, leavesAt: leavesAt,
