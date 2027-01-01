@@ -183,8 +183,8 @@ struct SmallGameCard: View {
     /// The second line, its dot, and the words to fall back on where it doesn't fit (before the game, the when alone).
     static func line(_ game: Game, _ item: FeedCardItem, at date: Date, timeOnly: Bool = false,
                      anyDay: Bool = false) -> (dot: Color?, text: String, short: String?) {
-        // On penalties it says who won, as the split card's chip does, so a level score with one side faded reads right.
-        if let shootout = game.shootout { return (nil, "\(shootout.wins) on penalties", nil) }
+        // On penalties or in a shootout it says who won, as the split card's chip does, so a level score with one side faded reads right.
+        if let settled = game.settled { return (nil, settled, nil) }
         if game.final != nil { return (nil, "Final · \(game.sport)", nil) }
         if let live = game.live, live.isLive(at: date) {
             let clock = live.line(at: date)

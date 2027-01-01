@@ -190,8 +190,8 @@ struct GameMatchup: View {
                 NightChip(text: "Final")
                 // Wider than this column, in the room between the numbers, as Apple Sports' "VAN wins 4-2 Pens";
                 // in the scorers' look, which reads on the team colors (Jesse, game-card 15).
-                if let shootout = game.shootout {
-                    Text("\(shootout.wins) on penalties")
+                if let settled = game.settled {
+                    Text(settled)
                         .font(.sans(13))
                         .foregroundStyle(.white.opacity(Scorers.words))
                         .lineLimit(1)
@@ -1183,7 +1183,7 @@ struct SplitGameCard: View {
     }
 
     private func status(at date: Date) -> (dot: Color?, text: String)? {
-        if let shootout = game.shootout { return (nil, "\(shootout.wins) on penalties") }
+        if let settled = game.settled { return (nil, settled) }
         if game.final != nil { return (nil, "Final") }
         if let live = game.live, live.isLive(at: date) {
             let line = live.line(at: date)
