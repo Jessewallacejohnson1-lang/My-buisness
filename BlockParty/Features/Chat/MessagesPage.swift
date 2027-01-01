@@ -197,9 +197,12 @@ nonisolated enum ChatMetric {
     static let pollCorner: CGFloat = 11
     /// The Event card's picture with no photo, only a logo.
     static let eventPhoto: CGFloat = 150
-    /// Its photo's: the photo's own shape across the card, at most 4:5 tall.
-    @MainActor static func eventPhotoHeight(_ image: FeedCardImageSource) -> CGFloat {
-        image.isPhoto ? eventWidth / CGFloat(image.flyerAspect) : eventPhoto
+    /// Its photo's: the photo's own shape across the card, at most 4:5 tall. A neighbour's own photo comes with no
+    /// shape: a square until it lands, then the one it `decoded` to.
+    @MainActor static func eventPhotoHeight(_ image: FeedCardImageSource, decoded: CGFloat? = nil) -> CGFloat {
+        guard image.isPhoto else { return eventPhoto }
+        let landed = decoded ?? image.url.flatMap { FeedCardImageLoader.shared.shape(of: $0) }
+        return eventWidth / max(landed ?? CGFloat(image.ownAspect), 4 / 5)
     }
     /// A place with no photo on the Event card: its logo bare, at Search's old row size (search-logo-size 01).
     static let eventLogo: CGFloat = 80

@@ -101,6 +101,7 @@ final class FriendsPillsTests: XCTestCase {
         XCTAssertEqual(ChatMetric.eventPhotoHeight(.placePhoto(url, credit: nil, aspect: 2)), 125)
         XCTAssertEqual(ChatMetric.eventPhotoHeight(.placePhoto(url, credit: nil, aspect: 0.5)), 312.5, "no taller than 4:5")
         XCTAssertEqual(ChatMetric.eventPhotoHeight(.eventPhoto(url)), 250, "a photo of unknown shape is square")
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(.eventPhoto(url), decoded: 2), 125, "until it lands")
         XCTAssertEqual(ChatMetric.eventPhotoHeight(.placeLogo(PlacePicture(url: url, kind: .logo))), ChatMetric.eventPhoto)
     }
 
