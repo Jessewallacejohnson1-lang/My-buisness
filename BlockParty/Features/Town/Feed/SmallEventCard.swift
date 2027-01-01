@@ -93,6 +93,11 @@ extension FeedCardItem {
         return square.logo.map { ($0, true) } ?? square.photo.map { ($0, false) }
     }
 
+    /// That logo as Search draws one, bare on the page: what typing finds shows (town-feed 111).
+    var coverLogo: SearchLogo? {
+        smallSquare.logo.flatMap { FeedCardImageSource.placeLogo(PlacePicture(url: $0, kind: .logo)).logo }
+    }
+
     /// The logo its square falls to on `school`'s page, and the name its initials come from: the page's school when a
     /// school hosts the Event, never another one (ROCORI's skiers race on Apollo's team; Jesse, 2026-12-28, BP app
     /// school-feed 07).
