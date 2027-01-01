@@ -54,6 +54,7 @@ final class TownFeedGapsTests: XCTestCase {
         window.rootViewController = UIHostingController(rootView: Column(
             feed: feed, actions: RealLifeActions(signedIn: true, needsAccount: false, hold: .zero, flip: .zero,
                                         setGoing: { _, _ in }, setHeart: { _, _ in })))
+        window.overrideUserInterfaceStyle = .light  // the strips are read by light's white, whatever the simulator is in
         window.makeKeyAndVisible()
         self.window = window
     }

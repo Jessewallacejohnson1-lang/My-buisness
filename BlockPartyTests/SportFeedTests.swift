@@ -67,6 +67,36 @@ final class SportFeedTests: XCTestCase {
         XCTAssertEqual(feed.news.map(\.id), ["n1", "n2"])
     }
 
+    /// A varsity game's lower games come with it, in the read's order, and a broken one is left out; a read without them
+    /// (the database before school-search 17) has none.
+    func testAVarsityGameHoldsItsLowerGames() throws {
+        func lower(_ level: String, _ card: String) -> String { #"{"level":"\#(level)","card":\#(card)}"# }
+        let levels = [lower("JV", card("jv", "2026-12-31")), lower("B-squad", #"{"id":"broken"}"#), lower("C-squad", card("c", "2026-12-31"))]
+        let json = #"{"games":[{"card":\#(card("g1", "2026-12-31")),"level":2,"levels":[\#(levels.joined(separator: ","))]},"#
+            + #"{"card":\#(card("g2", "2026-12-31")),"level":2}],"scores":[],"events":[],"news":[]}"#
+        let feed = try CommunityAPI.sportFeedRows(Data(json.utf8))
+        XCTAssertEqual(feed.games.map { $0.levels.map(\.name) }, [["JV", "C-squad"], []])
+        XCTAssertEqual(feed.games[0].levels.map(\.id), ["jv", "c"])
+        XCTAssertEqual(words(feed.rows(.games, now: now)), ["Tomorrow / Thursday", "small g1", "small g2"],
+                       "a lower game is no row of its own")
+    }
+
+    /// "JV, C-squad · 7 PM": the time only when they all start together and have one.
+    func testTheLineOfLowerGames() throws {
+        func level(_ name: String, _ time: String?) throws -> SportLevel {
+            let start = time.map { #""\#($0)""# } ?? "null"
+            let json = #"{"id":"\#(name)","title":"\#(name)","event_date":"2026-12-31","start_time":\#(start),"going_count":0,"#
+                + #""created_at":"2026-12-01T16:00:00+00:00"}"#
+            return SportLevel(name: name, item: FeedCardItem(try Supabase.decode(Data(json.utf8), as: UpcomingEvent.self)))
+        }
+        let together = SportLevel.line([try level("JV", "5:45 PM"), try level("C-squad", "5:45 PM")])
+        XCTAssertEqual([together.names, together.time], ["JV, C-squad", "5:45 PM"])
+        XCTAssertNil(SportLevel.line([try level("JV", "5:45 PM"), try level("C-squad", "4 PM")]).time)
+        XCTAssertEqual(SportLevel.line([try level("JV", "2 PM"), try level("JV", "4 PM")]).names, "JV", "a doubleheader names it once")
+        XCTAssertNil(SportLevel.line([try level("JV", "5:45 PM"), try level("C-squad", nil)]).time)
+        XCTAssertNil(SportLevel.line([try level("JV", nil)]).time)
+    }
+
     /// All, top down, as the mock: today's top game on the photo card, today's others, one News, yesterday's finals,
     /// each later day with its Events to watch, one more News, the Events to join.
     func testAllReadsTopDownAsTheMock() throws {
