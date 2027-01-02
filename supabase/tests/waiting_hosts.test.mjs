@@ -65,3 +65,32 @@ test('only the morning watch may ask, and a neighbor\'s own post is never in the
   await db.query(`update public.club_events set submitted_by = $1 where id = $2`, [id(901), mine]);
   assert.deepEqual(await as('watch', [mine]), []);
 });
+
+test('the watch puts an Event under who puts it on, only when its card would show them, and keeps the name it had', async () => {
+  const put = async (role, event, was, now) => {
+    await db.exec(`discard plans; set role ${role}`);
+    try {
+      return (await db.query('select public.right_host($1, $2, $3) as got', [event, was, now])).rows[0].got;
+    } catch (e) {
+      return e.message;
+    } finally {
+      await db.exec('reset role');
+    }
+  };
+  const host = async (e) => (await db.query('select source_name from public.club_events where id = $1', [e])).rows[0].source_name;
+  const show = await waits('Test Cafe', { event_date: '2099-01-09' });  // listed_for_writer gives coming ones only
+  assert.equal(await put('watch', show, 'Test Cafe', 'A Page Nobody Has'), 'no page');
+  assert.equal(await host(show), 'Test Cafe');
+  assert.equal(await put('watch', show, 'Test Cafe', 'Test Choir Mn'), 'changed', "an Organizer's own page is a page");
+  assert.equal(await host(show), 'Test Choir Mn');
+  assert.equal(await put('watch', show, 'Test Cafe', 'Test Choir Mn'), 'gone', 'under another name by now');
+  const { rows: [{ rows }] } = await db.query('select public.listed_for_writer() as rows');
+  assert.deepEqual(rows.find((r) => r.id === show).judge_was, { source_name: 'Test Cafe' }, 'a later read knows it was settled');
+
+  const live = await waits('Test Cafe', { status: 'approved' }), off = await waits('Test Cafe', { status: 'rejected' });
+  assert.equal(await put('watch', live, 'Test Cafe', 'Test Choir Mn'), 'changed');
+  assert.equal(await put('watch', off, 'Test Cafe', 'Test Choir Mn'), 'gone', 'one taken out stays as it was');
+  const mine = await waits('Test Cafe', { submitted_by: id(901) });
+  assert.equal(await put('watch', mine, 'Test Cafe', 'Test Choir Mn'), 'gone', "never a neighbor's own");
+  for (const role of ['anon', 'authenticated']) assert.match(await put(role, live, 'Test Choir Mn', 'Test Cafe'), /permission denied/);
+});

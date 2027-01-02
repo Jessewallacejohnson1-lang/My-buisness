@@ -104,8 +104,8 @@ grant execute on function private.never_two_in_a_row(int[], int[]) to anon, auth
 -- and the Event calendar's For you (private.event_care) both read, so a change to it changes both. p_events: each
 -- Event's id, with the City board its meeting is of (`board`) and the Group putting it on (`group`), as the caller
 -- worked them out. The first that matches names it: a meeting's board, the neighbour who posted it, the Place it's at,
--- was posted as or made with, the page it was posted as or is named for, a Group the caller is in. An Event with
--- none, or posted by the caller, has no row.
+-- was posted as, made with or put on by, the page it was posted as or is named for, a Group the caller is in. An Event
+-- with none, or posted by the caller, has no row.
 create or replace function private.followed_names(p_events jsonb)
 returns table (event_id uuid, name text)
 language sql
@@ -123,6 +123,9 @@ as $$
     from public.town_follows f
     join public.places pl on pl.id = f.target_id
     where f.follower_id = auth.uid() and f.target_type = 'place'
+  ),
+  my_hosts as materialized (
+    select h.name, h.source from private.my_followed_hosts() h
   ),
   my_groups as materialized (
     select c.id, c.name
@@ -161,6 +164,9 @@ as $$
       union all
       -- A business it was made with (town-feed 58): following either one lifts it, once.
       select pl.name, 2 from my_places pl where pl.entry_id = any(s.collab_entry_ids)
+      union all
+      -- The Place that puts it on, wherever it is held (right-host): Kennedy's musical in Apollo's auditorium.
+      select h.name, 2 from my_hosts h where h.source = s.source_name
       union all
       -- A page by the name its Events carry: the City, Joetown (town-feed 27).
       select pg.name, 3 from my_pages pg where pg.source = lower(s.source_name)

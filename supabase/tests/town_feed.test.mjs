@@ -3598,6 +3598,32 @@ test('a business an Event was made with lifts it for its followers, once, and it
   await noPlaces();
 });
 
+// The host, not the building (right-host): Kennedy's musical in Apollo's auditorium reached nobody who follows Kennedy.
+test('a Place you follow lifts what it puts on in another building, once; the building it is in, as before', async () => {
+  await reset();
+  await db.query(`insert into public.sources (town, status, method, entry_id, url, name) values
+    ('st-joseph-mn', 'active', 'fetch', 'white-peony', 'https://peony.example', $1)`, [PEONY]);
+  const away = await add('Trunk show', '2026-10-12', { start_time: '10 AM', source_name: PEONY });
+  await add('Fall fair', '2026-10-09', { start_time: '7 PM' });
+  const score = async () => {
+    await signIn(ME);
+    await db.exec(`set request.jwt.claims = '${ADMIN}'`);
+    const row = (await feed('2026-10-08 12:00')).find((r) => r.title === 'Trunk show');
+    await db.exec('reset request.jwt.claims; reset role');
+    return [row.reason === 'follow', row.reason === 'follow' ? row.reason_name : null, row.score.follow];
+  };
+  assert.deepEqual(await score(), [false, null, 0], 'who follows nothing gets no lift');
+  await followPlace(ME);
+  await db.query(`update public.club_events set place_entry_id = 'krewe' where id = $1`, [away]);
+  assert.deepEqual(await score(), [true, PEONY, 3], "the followed Place's Event, held at Krewe");
+  await db.query(`update public.club_events set place_entry_id = 'white-peony' where id = $1`, [away]);
+  assert.deepEqual(await score(), [true, PEONY, 3], 'its host and its building: lifted once');
+  await db.query(`update public.club_events set place_entry_id = 'krewe', source_name = 'Krewe' where id = $1`, [away]);
+  assert.deepEqual(await score(), [false, null, 0], "somebody else's Event somewhere else");
+  await db.exec(`reset role; delete from public.sources where entry_id = 'white-peony'`);
+  await noPlaces();
+});
+
 test('a followed Place is still spaced out, and a host you have been into lifts it no more', async () => {
   await reset();
   const old = await atPlace('Summer sale', '2026-09-20');
