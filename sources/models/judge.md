@@ -52,6 +52,10 @@ Read these first:
      posts, wherever it is. `outside` for an event at a business's location in another town
      (Neighbors Route 75's Albertville bar, a chain's other stores): it is not St. Joseph's,
      so it is skipped (Jesse, 2026-10-24).
+     A chamber of commerce near us is the exception (St. Cloud Area Chamber of Commerce, Sartell Area Chamber of
+     Commerce): its business Events in its own town are `announced` when someone who is no member may come or is asked
+     to try it. One for members or its board alone is dropped, and so is one whose page names no place ("locations
+     vary") (Jesse, 2027-01-01, BP app watch-every-place 96).
    - `source_name` (the page's registry name), `source_url` (the flag's link, else the page's
      URL), `source_uid` empty.
    - `trust`: the page's trust (`squishy` means `secondhand`).
