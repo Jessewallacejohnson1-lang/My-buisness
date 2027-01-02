@@ -429,7 +429,7 @@ struct PhoneSignInScreen: View {
         Button { countryOpen = true } label: {
             HStack(spacing: 0) {
                 Text(form.country.flag).appleFont(20).fixedSize()
-                Text(PhoneCountry.code).appleFont(18).lineLimit(1).fixedSize().padding(.leading, 10)
+                Text(PhoneCountry.code).appleFont(15).lineLimit(1).fixedSize().padding(.leading, 10)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.down")
                     .font(.glyph(13, weight: .bold))
@@ -440,7 +440,7 @@ struct PhoneSignInScreen: View {
             .padding(.trailing, 15)
             .frame(width: PhoneMetric.flag)
             .frame(minHeight: PhoneMetric.box)
-            .nightBox(focused: false)
+            .nightBox(focused: false, fill: .clear)
         }
         .buttonStyle(.press(.squish))
         .accessibilityLabel("Country, \(form.country.name), \(PhoneCountry.code)")
@@ -623,9 +623,9 @@ struct PhoneSignInScreen: View {
 
 extension View {
     /// A box on the night sky: faint white, a thin edge, white and thicker while typed in.
-    func nightBox(focused: Bool) -> some View {
+    func nightBox(focused: Bool, fill: Color = Hue.nightBox) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.nightBox, style: .continuous)
-        return background(Hue.nightBox, in: shape)
+        return background(fill, in: shape)
             .overlay(shape.strokeBorder(focused ? Hue.nightWords : Hue.nightBoxEdge, lineWidth: focused ? 1.5 : 1))
             .contentShape(shape)
     }
