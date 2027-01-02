@@ -135,7 +135,7 @@ final class SwipeOutTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Phone number'")).firstMatch
         see(row, "no Phone number row")
         row.tap()
-        let next = app.buttons["Close"].firstMatch
+        let next = app.buttons["phone-next"].firstMatch
         see(next, "Phone didn't open")
         sleep(1)
         swipe()
@@ -205,6 +205,66 @@ final class SwipeOutTests: XCTestCase {
         swipe()
         sleep(1)
         XCTAssertTrue(name.exists, "a swipe on the first question signed out")
+    }
+
+    /// The Welcome with phone sign-in on and nothing sent. By the name page's Log out: an account an earlier test left
+    /// signed up goes past the Welcome.
+    private func welcome() {
+        launch("-onboarding", "-onboarding.step", "name", "-onboarding.finished", "NO", "-phone-sign-in", "stand-in")
+        let out = app.buttons["Log out"].firstMatch
+        see(out, "not on the name page")
+        sleep(2)
+        out.tap()
+    }
+
+    /// The texted code is a step of the phone number's own screen (BP app onboarding 82).
+    func testTheTextedCodeGoesBackToTheNumberThenTheWelcome() {
+        welcome()
+        let start = app.buttons["Continue with phone"].firstMatch
+        see(start, "not on the Welcome")
+        start.tap()
+        let number = app.textFields["Phone number"].firstMatch
+        let next = app.buttons["phone-next"].firstMatch
+        see(next, "the phone number didn't open")
+        number.typeText("3205550142")
+        next.tap()
+        let code = typed("Enter the code")
+        see(code, "Next didn't go on to the code")
+        see(next, "the code's question didn't type")
+        sleep(1)
+        swipe()
+        see(number, "the swipe didn't go back to the number")
+        gone(code, "the code stayed up")
+        XCTAssertEqual(number.value as? String, "3205550142", "the number wasn't kept")
+        sleep(1)
+        swipe()
+        gone(number, "the swipe didn't close the phone number")
+        see(start, "not back on the Welcome")
+    }
+
+    /// A number typed on Log in is fixed there: its code goes back to Log in, by the swipe and by the chevron.
+    func testLogInsTextedCodeGoesBackToLogIn() {
+        welcome()
+        let door = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Log in'")).firstMatch
+        see(door, "not on the Welcome")
+        door.tap()
+        let box = app.textFields["Phone number or email"].firstMatch
+        see(box, "Log in didn't open")
+        sleep(1)
+        box.tap()
+        box.typeText("3205550142")
+        let code = typed("Enter the code")
+        for way in ["swipe", "chevron"] {
+            app.buttons["onboarding-next"].firstMatch.tap()
+            see(code, "Log in didn't go on to the code")
+            see(app.buttons["phone-next"].firstMatch, "the code's question didn't type")
+            sleep(1)
+            if way == "swipe" { swipe() } else { app.buttons["Back"].firstMatch.tap() }
+            gone(code, "the \(way) left the code up")
+            see(box, "not back on Log in by the \(way)")
+            XCTAssertEqual(box.value as? String, "3205550142", "Log in lost the number")
+            sleep(1)
+        }
     }
 
     /// Contacts' bubbles and Find your friends' picture have a drag of their own; the edge is still the step's.

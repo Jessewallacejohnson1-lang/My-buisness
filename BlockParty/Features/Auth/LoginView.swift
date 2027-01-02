@@ -170,6 +170,9 @@ final class AccountForm {
         switch way {
         case .logIn where hasPhone:
             let digits = PhoneNumber.digits(email)
+            #if DEBUG
+            if PhoneSignIn.standsIn { textedPhone = digits; refused = nil; break }
+            #endif
             refused = await auth.sendCode(to: PhoneNumber.sent(digits))
             textedPhone = refused == nil ? digits : nil
         case .logIn where !auth.hasAccount:
@@ -339,8 +342,6 @@ struct AccountFields: View {
 
     private enum Field { case email, password, code }
     @FocusState private var focus: Field?
-    /// The unseen code field's caret, held after the last digit as the drawn one is.
-    @State private var codeCaret: TextSelection?
     @State private var showPassword = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -371,7 +372,11 @@ struct AccountFields: View {
                             .accessibilityLabel(takesPhone ? "Phone number or email" : "Email")
                     }
                 }
-                if way.takesCode { codeBox }
+                if way.takesCode {
+                    OnboardingCodeBox(code: $form.code, focused: focus == .code)
+                        .focused($focus, equals: .code)
+                        .padding(.top, 24)
+                }
                 if way != .forgot && !way.takesCode && !phoned {
                     box(way == .newPassword ? "New password" : "Password", .password) {
                         HStack(spacing: 0) {
@@ -471,66 +476,6 @@ struct AccountFields: View {
             .padding(.top, 4)   // the link's 44 pt row puts its words 12 pt down
     }
 
-    /// The code, Luma's code box (mock v8 `.codebox`): six slots 22 pt apart in a 56 pt white box (launch-ready 30), the
-    /// digits typed in ink, a dot for each still to come, and a caret on the next. A field you can't
-    /// see takes the typing, so iOS offers the code from Mail over the keyboard.
-    private var codeBox: some View {
-        let digits = Array(form.code)
-        let shape = RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
-        return HStack(spacing: 22) {
-            ForEach(0..<6, id: \.self) { i in
-                ZStack {
-                    if i < digits.count {
-                        // At its own width: a 26 pt 6, 0 or 8 is wider than the 16 pt slot, which cut its edge
-                        // (onboarding-fixes 13); the slots stay 22 pt apart.
-                        Text(String(digits[i])).foregroundStyle(Hue.ink).fixedSize()
-                    } else if i == digits.count, focus == .code {
-                        Capsule().fill(Hue.ink).frame(width: 2, height: 28)
-                            .phaseAnimator([1.0, 0.0]) { $0.opacity($1) } animation: { _ in .linear(duration: 0.01).delay(0.53) }
-                    } else {
-                        Text("·").foregroundStyle(Hue.codeSlot)
-                    }
-                }
-                .frame(width: 16)
-            }
-        }
-        .font(.apple(26, weight: .semibold))
-        .monospacedDigit()
-        // The field over it reads the code out.
-        .accessibilityHidden(true)
-        // The box hugs the slots, 18 pt each side (242 pt, about 60% of a 402 pt phone), in the middle of the screen
-        // (onboarding-fixes 04, Jesse's pick on the mock).
-        .padding(.horizontal, 18)
-        .frame(minHeight: 56)
-        .background(Hue.hingeWhite, in: shape)
-        .whiteBoxEdge(shape, focused: focus == .code)
-        .overlay {
-            TextField("", text: $form.code, selection: $codeCaret)
-                .textContentType(.oneTimeCode)
-                .keyboardType(.numberPad)
-                .focused($focus, equals: .code)
-                .foregroundStyle(.clear)
-                .tint(.clear)
-                // The whole box is the field, so a touch and hold anywhere on it gets Paste (onboarding-fixes 02): a
-                // text field is as tall as its font's line, so its unseen font is the box's height, not the digits'.
-                .font(.glyph(44))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityLabel("Code")
-                .onChange(of: form.code) { old, typed in
-                    let kept = AccountForm.code(after: old, typed: typed)
-                    if kept != typed { form.code = kept }
-                }
-                // A tap on the box mustn't move where the next digit goes; Select and Select All still select.
-                .onChange(of: codeCaret) { _, caret in
-                    guard case let .selection(range)? = caret?.indices, range.isEmpty,
-                          range.lowerBound != form.code.endIndex else { return }
-                    codeCaret = TextSelection(insertionPoint: form.code.endIndex)
-                }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 24)
-    }
-
     /// One box, Luma's: the small grey label 24 pt above it, a 46 pt white box with a thin grey edge, an ink line
     /// inside its edge while typing in it (mock v8 `.flabel`, `.field`; launch-ready 30).
     private func box<Input: View>(_ label: String, _ field: Field, top: CGFloat = 24,
@@ -565,5 +510,88 @@ struct AccountFields: View {
         .buttonStyle(.press(.squish))
         .padding(.trailing, -12)
         .accessibilityLabel(showPassword ? "Hide password" : "Show password")
+    }
+}
+
+/// A 6-digit code, Luma's code box (mock v8 `.codebox`): six slots 22 pt apart in a 56 pt box, the digits typed, a dot
+/// for each still to come, and a caret on the next. A field you can't see takes the typing, so iOS offers the code from
+/// Mail or Messages over the keyboard. Enter the code's, ink on white (launch-ready 30), and the texted code's, white on
+/// the night sky (BP app onboarding 82).
+struct OnboardingCodeBox: View {
+    @Binding var code: String
+    /// The caller's `.focused` is on it.
+    let focused: Bool
+    var night = false
+
+    /// The unseen field's caret, held after the last digit as the drawn one is.
+    @State private var caret: TextSelection?
+
+    var body: some View {
+        if night {
+            slots(ink: Hue.nightWords, dot: Hue.nightSlot, caret: Hue.brandDisc)
+                .font(.displaySemi(26))
+                .nightBox(focused: focused)
+                .overlay { field }
+                .frame(maxWidth: .infinity)
+        } else {
+            let shape = RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+            slots(ink: Hue.ink, dot: Hue.codeSlot, caret: Hue.ink)
+                .font(.apple(26, weight: .semibold))
+                .background(Hue.hingeWhite, in: shape)
+                .whiteBoxEdge(shape, focused: focused)
+                .overlay { field }
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func slots(ink: Color, dot: Color, caret: Color) -> some View {
+        let digits = Array(code)
+        return HStack(spacing: 22) {
+            ForEach(0..<6, id: \.self) { i in
+                ZStack {
+                    if i < digits.count {
+                        // At its own width: a 26 pt 6, 0 or 8 is wider than the 16 pt slot, which cut its edge
+                        // (onboarding-fixes 13); the slots stay 22 pt apart.
+                        Text(String(digits[i])).foregroundStyle(ink).fixedSize()
+                    } else if i == digits.count, focused {
+                        Capsule().fill(caret).frame(width: 2, height: 28)
+                            .phaseAnimator([1.0, 0.0]) { $0.opacity($1) } animation: { _ in .linear(duration: 0.01).delay(0.53) }
+                    } else {
+                        Text("·").foregroundStyle(dot)
+                    }
+                }
+                .frame(width: 16)
+            }
+        }
+        .monospacedDigit()
+        // The field over it reads the code out.
+        .accessibilityHidden(true)
+        // The box hugs the slots, 18 pt each side (242 pt, about 60% of a 402 pt phone), in the middle of the screen
+        // (onboarding-fixes 04, Jesse's pick on the mock).
+        .padding(.horizontal, 18)
+        .frame(minHeight: 56)
+    }
+
+    private var field: some View {
+        TextField("", text: $code, selection: $caret)
+            .textContentType(.oneTimeCode)
+            .keyboardType(.numberPad)
+            .foregroundStyle(.clear)
+            .tint(.clear)
+            // The whole box is the field, so a touch and hold anywhere on it gets Paste (onboarding-fixes 02): a
+            // text field is as tall as its font's line, so its unseen font is the box's height, not the digits'.
+            .font(.glyph(44))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityLabel("Code")
+            .onChange(of: code) { old, typed in
+                let kept = AccountForm.code(after: old, typed: typed)
+                if kept != typed { code = kept }
+            }
+            // A tap on the box mustn't move where the next digit goes; Select and Select All still select.
+            .onChange(of: caret) { _, now in
+                guard case let .selection(range)? = now?.indices, range.isEmpty,
+                      range.lowerBound != code.endIndex else { return }
+                caret = TextSelection(insertionPoint: code.endIndex)
+            }
     }
 }

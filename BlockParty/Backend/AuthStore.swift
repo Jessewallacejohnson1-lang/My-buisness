@@ -213,9 +213,9 @@ final class AuthStore: ObservableObject, TokenProviding {
     }
 
     /// The server texts one number this often (its `sms_max_frequency`), and the code it sent still works: sooner, a
-    /// second ask answers as if it had sent, from whichever screen (the pencil, or the X and back in).
+    /// second ask answers as if it had sent, from whichever screen (Back and Next, or out and in again).
     static let resendWait: TimeInterval = 30
-    private var texted: [String: Date] = [:]
+    private(set) var texted: [String: Date] = [:]
 
     private func justTexted(_ phone: String) -> Bool {
         texted[phone].map { Date().timeIntervalSince($0) < Self.resendWait } ?? false
@@ -234,7 +234,7 @@ final class AuthStore: ObservableObject, TokenProviding {
         }
     }
 
-    /// The texted code signs this phone in. Left while it was out (the X, the pencil), nothing is signed in.
+    /// The texted code signs this phone in. Left while it was out, nothing is signed in.
     func verifyCode(_ code: String, for phone: String) async -> CodeAnswer {
         await answer {
             let data = try await self.gotrue("verify", body: ["type": "sms", "phone": phone, "token": code])
@@ -368,7 +368,7 @@ final class AuthStore: ObservableObject, TokenProviding {
         /// Connect on the Friends page, with a Facebook already linked to another account (friends 14).
         static let facebookTaken = "That Facebook is on another account."
         static let samePhone = "That's already your number."
-        /// The Code step's, in the pencil line's place (BP app onboarding 45).
+        /// The texted code's, in its small line's place (BP app onboarding 45).
         static let wrongCode = "That code didn't work. Try again."
     }
 
