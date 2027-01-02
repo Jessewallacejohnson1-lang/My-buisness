@@ -436,7 +436,8 @@ struct TownNewsCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The place's name in semibold (`named`), then its post's own words (else its short line), two lines and "… more",
+    /// The place's name in semibold (`named`), then its post's own words (else its short line, under its title with
+    /// no photo), two lines and "… more",
     /// which opens the rest in place. A web address in them is a link in Instagram's blue, as a neighbour's `@` names are
     /// (post-card 13): the shell opens it, as any website.
     private func postWords(named: Bool = true) -> some View {
@@ -451,7 +452,12 @@ struct TownNewsCard: View {
 
     private func wordsText(named: Bool) -> Text {
         // The store keeps only News with words of their own.
-        let rest = Text(words.words[news.id]?.linked ?? AttributedString(news.facts ?? news.words))
+        let own = words.words[news.id]?.linked
+        // No photo and no words of its own: its title leads, on its own line (BP app backlog 169).
+        if !named, own == nil, let lead = news.lead, let facts = news.facts {
+            return Text("\(Text(lead).fontWeight(.semibold))\n\(facts)")
+        }
+        let rest = Text(own ?? AttributedString(news.facts ?? news.words))
         return named ? Text("\(Text(news.place).fontWeight(.semibold)) \(rest)") : rest
     }
 

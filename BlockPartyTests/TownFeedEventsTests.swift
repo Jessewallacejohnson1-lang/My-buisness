@@ -536,6 +536,19 @@ final class TownFeedEventsTests: XCTestCase {
         }
         XCTAssertEqual(rows.count(where: { !$0.keep }), 8)
         XCTAssertEqual(NewsWords.real("The Meat Market's classes won"), ["meat", "market", "class", "win"])
+        XCTAssertEqual(NewsWords.real("Closed January 1st, the 22nd and May 4th"), ["closed", "jan", "1", "22", "may", "4"])
+    }
+
+    /// A no-photo post's title leads its short line only when the line doesn't say it already (BP app backlog 169).
+    func testANoPhotoNewsTitleLeadsUnlessItsLineSaysIt() {
+        let lead = { (place: String, title: String, line: String) in
+            TownNews(id: "n", place: place, words: line, post: URL(string: "https://x/p")!, leavesAt: .distantFuture,
+                     title: title).lead
+        }
+        XCTAssertEqual(lead("Kennedy Community School", "Out Early", "Wednesday, Dec 23"), "Out Early")
+        XCTAssertNil(lead("St Joseph Meat Market", "Holiday Hours: closed Jan 1", "Holiday Hours: closed January 1st."))
+        XCTAssertNil(lead("The Wandering Cow", "Flight Friday", "Four scoops for $5: Flight Friday at the Cow."))
+        XCTAssertNil(lead("The Wandering Cow", "Flight Friday", "Flight Friday"))
     }
 
     /// The line under the headline says how long ago Block Party found it, as a neighbour's post does; "News" with no date.

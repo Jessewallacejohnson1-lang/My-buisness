@@ -498,6 +498,13 @@ nonisolated struct TownNews: Hashable, Identifiable, Sendable {
         words == headline || !NewsWords.adds(words, to: "\(headline) \(place)") ? nil : words
     }
 
+    /// The headline over a no-photo post's facts, only when they don't already say it (BP app backlog 169): Kennedy's
+    /// "Wednesday, Dec 23" needs its "Out Early".
+    var lead: String? {
+        guard let facts, NewsWords.adds(headline, to: "\(facts) \(place)") else { return nil }
+        return headline
+    }
+
     /// The words under a graphic with no headline over it (town-feed 77): its facts whole, as nothing above says
     /// them; nil when it has only its title.
     var flyerWords: String? { words == headline ? nil : words }
@@ -547,19 +554,30 @@ nonisolated enum NewsWords {
                                       "their", "this", "to", "up", "was", "were", "will", "with", "who", "m", "p"]
     /// Words that say the same thing ("wins", "gets" and "gives" are already their word, as plurals are).
     static let same = ["won": "win", "elected": "win", "received": "get"]
+    static let months: Set<String> = ["january", "february", "march", "april", "june", "july", "august", "september",
+                                      "sept", "october", "november", "december"]
 
     static func adds(_ line: String, to known: String) -> Bool {
         let said = Set(real(known)), words = real(line)
         return !words.isEmpty && words.count(where: { !said.contains($0) }) * of >= words.count * new
     }
 
-    /// Lowercased, without "'s", split on anything but a to z and 0 to 9, filler out, a plural as its word.
+    /// Lowercased, without "'s", split on anything but a to z and 0 to 9, filler out, a plural as its word, a date as its
+    /// short one.
     static func real(_ text: String) -> [String] {
         text.lowercased().replacing("'s", with: "").replacing("’s", with: "")
             .split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
             .map(String.init)
             .filter { !filler.contains($0) }
-            .map { same[$0] ?? plural($0) }
+            .map { same[$0] ?? date($0) ?? plural($0) }
+    }
+
+    /// "january" is "jan" and "1st" is "1", so "January 1st" says "Jan 1" (BP app backlog 169).
+    private static func date(_ word: String) -> String? {
+        if months.contains(word) { return String(word.prefix(3)) }
+        let day = word.dropLast(2)
+        guard !day.isEmpty, day.allSatisfy(\.isNumber), ["st", "nd", "rd", "th"].contains(word.suffix(2)) else { return nil }
+        return String(day)
     }
 
     /// "classes" is "class" and "clubs" is "club"; "class" stays.
