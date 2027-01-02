@@ -93,7 +93,11 @@ together, at most 10 running at once:
   `sources/models/tag.md` and follow it for the Events in `.runs/morning/tag/batch-N.txt`.
   Answer with the JSON lines only." Their lines go to `.runs/morning/tags.jsonl`.
 - for each `.runs/morning/describe/batch-N.txt`, one helper on your own model with the same
-  words for `describe.md` and its batch. Their lines go to `.runs/morning/describe.jsonl`.
+  words for `describe.md` and its batch. Their lines go to `.runs/morning/describe.jsonl`. All in, run
+  `python3 sources/scripts/morning.py abouts` (`no About to check`: done). Then for each
+  `.runs/morning/describe/check-N.txt`, one new helper on your own model with: "Read `sources/models/describe-check.md` and
+  follow it for `.runs/morning/describe/check-N.txt`. Answer with the JSON lines only." Their lines go to
+  `.runs/morning/describe-check.jsonl`. An About goes live only on its yes: never answer for it yourself.
 - for each `.runs/morning/photos/batch-N.txt`, one helper on your own model (Jesse, 2026-11-07: Sonnet
   picks every photo, BP app dig-deeper 08) with: "Read
   `sources/models/event-photo.md` and follow it for `.runs/morning/photos/batch-N.txt`. Answer with the

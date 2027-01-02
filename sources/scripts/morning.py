@@ -44,8 +44,11 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             batches of 10 for the routine's helpers to research (sources/models/describe.md; Jesse,
             2026-10-24), never a game (write_judged.is_game: its reader wrote its About) or an Event laid
             out before (smooth-mornings 06), and each campus Event linking to its sign-up page once even with a
-            full About (event-details), each with the text of its own link, read politely within the
-            rest of the part's 6 minutes (Jesse, 2026-10-29)
+            full About (event-details), and one whose About is pasted words nobody wrote for a neighbour (PASTED), each with
+            the text of its own link, read politely within the rest of the part's 6 minutes (Jesse, 2026-10-29), and the
+            About its other dates have (watch-every-place 93)
+  abouts    once the describe helpers have answered: lay out what they wrote for a second helper
+            (sources/models/describe-check.md); only what it stands behind is saved (watch-every-place 93)
   today     once every helper has answered: lay out today's Events as the Town feed takes them, with the
             helpers' tags and Abouts not saved yet, for the routine's model to pick the day's standouts (BP
             app docs/plans/daily-tab, ticket 14; sources/models/standouts.md)
@@ -54,8 +57,8 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             first interest becomes its category when it has none, and what it is in one to three words; an
             Event tagged before only gets its words, so nobody's feed reshuffles. One write per Event (901
             on 2026-10-27), so it works in parts like prepare. Then the helpers' Abouts
-            (.runs/morning/describe.jsonl), each only when longer than the one it has, marking every Event
-            they answered as researched (club_events.described_at), and the model's standouts
+            (.runs/morning/describe.jsonl) a second helper stands behind (.runs/morning/describe-check.jsonl), each only
+            when longer than the one it has or cleaned, marking every Event they answered as researched (club_events.described_at), and the model's standouts
             (.runs/morning/standouts.jsonl) as today's daily_standouts, best first. It ends with the whole
             morning report: save's summary, the tag, describe (with its CHECK lines) and standouts lines,
             every Event added since the last report (the social watch's and a chat's too) whose card shows no
@@ -155,6 +158,11 @@ COST = re.compile(r"\$\s?\d|\bfree\b|\btickets?\b", re.I)
 # A site an About names, as the paper writes it ("visit spirit929.com"): the host's own page, read for its price (59).
 NAMED_SITE = re.compile(r"(?<![@\w.])((?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|edu|gov|us|church|info)"
                         r"(?:/[^\s,;)\"'<>]*)?)", re.I)
+# An About that talks of where it was found, what its page lacks, or in its host's own voice: pasted, never written for a neighbour
+# (watch-every-place 93). 92 later high school Events said "the Bound page lists ...".
+PASTED = re.compile(r"\bBound\b|\bMSHSL\b|\blisted (?:on|by|under|in)\b|\bcalendar lists\b|\bcheck back\b|\bnot been announced\b"
+                    r"|\b(?:click here|join us|we|our|we're|we'll)\b", re.I)
+TWO_READ = "2026-12-31T17:00:00Z"  # from here on an About was written by one helper and read by a second (watch-every-place 93)
 LIST_MAX = 40  # new Events listed one by one; the rest as a count per source (a first read can add hundreds)
 FEEDS = {"ical"}  # the feed reader's; an RSS feed is posts, read like a page (run.py keeps their dates)
 
@@ -547,7 +555,7 @@ def not_recorded_lines(prep):
 def read_items(path):
     items = []
     if path.exists():
-        for ln in path.read_text().splitlines():
+        for ln in path.read_text().split("\n"):  # never splitlines: a post's own U+2028 would cut its JSON line in two
             if ln.strip():
                 try:
                     items.append(json.loads(ln))
@@ -1436,7 +1444,16 @@ def to_describe(db, today):
     # with room, everyone's before followers' (BP app data-audit 01, EV-06).
     missed = db.rest("GET", f"{ask}&created_at=gte.{BACKFILL}&sport=is.null&order=followers_only,event_date")
     seen = set()
-    return to_research([r for r in found + later + missed if not (r["id"] in seen or seen.add(r["id"]))])
+    events = to_research([r for r in found + later + missed if not (r["id"] in seen or seen.add(r["id"]))])
+    # The About its other dates have, once ours: a weekly Mass says the same words each week (watch-every-place 93).
+    named = ",".join('"' + t.replace("\\", "").replace('"', "") + '"' for t in sorted({e["title"] for e in events}))
+    ours = db.rest("GET", "club_events?select=id,title,description,source_name,about_written_at,clubs(name)&status=eq.approved"
+                          f"&about_written_at=gte.{TWO_READ}&title=in.({quote(named)})&order=about_written_at.desc&limit=1000") if events else []
+    said, laid = {}, {e["id"] for e in events}
+    for r in ours:
+        if r.get("about_written_at") and r.get("description") and r["id"] not in laid:
+            said.setdefault((r["title"], host_of(r)), r["description"])
+    return [{**e, **({"other_date": said[e["title"], e["host"]]} if (e["title"], e["host"]) in said else {})} for e in events]
 
 
 # The campus calendar's hosts. Their Event links to the calendar's own page unless the calendar names
@@ -1451,17 +1468,23 @@ def signs_up(row):
     return row.get("source_name") in CAMPUS and "/public/events/" not in (row.get("source_url") or "")
 
 
+def host_of(row):
+    return (row.get("clubs") or {}).get("name") or row.get("source_name") or ""
+
+
 def to_research(rows):
-    """The rows whose About is empty or under a sentence, that link to a campus sign-up page, or whose About
-    names a cost with no `price` yet (the judge's blurb keeps the cost; the helper moves it, inside-cards 14),
+    """The rows whose About is empty or under a sentence, that link to a campus sign-up page, whose About names a cost
+    with no `price` yet (the judge's blurb keeps the cost; the helper moves it, inside-cards 14), or that is pasted
+    words nobody wrote for a neighbour (PASTED, watch-every-place 93),
     games left out (write_judged.is_game: a game's reader wrote its About from the schedule, and there is
     nothing more to find), as the helpers read them, at most DESCRIBE_MAX."""
     def picked(r):
         about = (r.get("description") or "").strip()
-        return len(about) < THIN or signs_up(r) or (COST.search(about) and not r.get("price"))
+        return (len(about) < THIN or signs_up(r) or (COST.search(about) and not r.get("price"))
+                or (PASTED.search(about) and not r.get("about_written_at")))
     thin = [r for r in rows if picked(r) and not write_judged.is_game(r)]
     return [{"id": r["id"], "title": r["title"], "date": r["event_date"], "start": r.get("start_time") or "",
-             "place": r.get("location") or "", "host": (r.get("clubs") or {}).get("name") or r.get("source_name") or "",
+             "place": r.get("location") or "", "host": host_of(r),
              "link": r.get("source_url") or "", "about": (r.get("description") or "").strip(),
              "price": (r.get("price") or "").strip(), "written": bool(r.get("about_written_at"))}
             for r in thin[:DESCRIBE_MAX]]
@@ -1561,6 +1584,18 @@ def own_pages(events, get=None, stop=None):
     return sum(1 for e in events if e["page"] or e.get("host_page"))
 
 
+def host_posts(db, events):
+    """Gives each Event the Facebook and Instagram words the social watch saved about it (event_mentions.host_words), each with the page
+    it came from, since one in five is another group's: robots keep us off the post's page, so its helper had nothing to read
+    (watch-every-place 93)."""
+    inside = ",".join(e["id"] for e in events)
+    for m in (db.rest("GET", "event_mentions?select=event_id,source_name,host_words&host_words=not.is.null"
+                                 f"&event_id=in.({inside})&order=first_seen.desc") or []) if events else []:
+        for e in events:
+            if e["id"] == m.get("event_id") and m.get("host_words") and len(e.setdefault("posts", [])) < 3:
+                e["posts"].append({"by": m.get("source_name"), "words": m["host_words"][:PAGE_MAX]})
+
+
 def thin(run, get=None):
     d = run.folder / "describe"
     if d.exists():
@@ -1568,14 +1603,54 @@ def thin(run, get=None):
     d.mkdir(parents=True)
     events = to_describe(run.db, run.today)
     pages = own_pages(events, get, stop=run.stop)
+    host_posts(run.db, events)
     for i in range(0, len(events), DESCRIBE_BATCH):
         (d / f"batch-{i // DESCRIBE_BATCH + 1}.txt").write_text(
             "\n".join(json.dumps({k: v for k, v in e.items() if k != "written"}, ensure_ascii=False)
                       for e in events[i:i + DESCRIBE_BATCH]) + "\n")
-    (d / "events.json").write_text(json.dumps([{k: v for k, v in e.items() if k not in ("page", "host_page")} for e in events],
+    (d / "events.json").write_text(json.dumps([{k: v for k, v in e.items() if k not in ("page", "host_page", "posts")} for e in events],
                                               indent=1, ensure_ascii=False))
     print(f"[morning] {len(events)} events to describe in {len(list(d.glob('batch-*.txt')))} batches, "
           f"{pages} with their own page read ({d})")
+
+
+def paragraphs(text):
+    """An About as the Event page shows it: one blank line between paragraphs, no other line break (watch-every-place 93)."""
+    parts = (" ".join(p.split()) for p in re.split(r"\n\s*\n", text)) if isinstance(text, str) else ()
+    return "\n\n".join(p for p in parts if p)
+
+
+def sentences(about):
+    return [s for p in about.split("\n\n") for s in re.split(r"(?<=[.!?])\s+", p) if s]
+
+
+def second_read(writes, lines, was, cleaned):
+    """(the writes a second helper stands behind, the ids it refused). Each new About and price waits for its yes
+    (watch-every-place 93; Jesse, 2026-12-31: "No guessing. It needs to be 100% certain."): of the first 85 Abouts one in four had a
+    sentence that wasn't certain. On a no, `fix` may be the writer's own sentences without the failing ones, so both stand
+    behind every word; anything else isn't used. An Event the second helper never answered is in neither: it is laid out again.
+    The old About (`was`: the Events as laid out) stays, as on a no, when a cut leaves less than it says (unless it was pasted or `cleaned`
+    holds the id), or when it names the cost and the price moved out of it got no yes."""
+    said = {ln["id"]: ln for ln in lines if isinstance(ln, dict) and ln.get("id") in writes and isinstance(ln.get("ok"), bool)}
+    kept, refused = {}, set()
+    for i, ln in said.items():
+        write, fix = dict(writes[i]), paragraphs(ln.get("fix"))
+        if not ln["ok"] and "description" in write:
+            cut = bool(fix) and set(sentences(fix)) < set(sentences(write["description"]))
+            write = {**write, "description": fix} if cut else {k: v for k, v in write.items() if k != "description"}
+            refused |= set() if cut else {i}
+        if ln.get("price") is not True:
+            write.pop("price", None)
+        if "description" in write:
+            old = was[i]["about"]
+            shorter = (not ln["ok"] and len(write["description"]) < len(old) and i not in cleaned
+                       and not (PASTED.search(old) and not was[i].get("written")))
+            cost_lost = "price" in writes[i] and "price" not in write and not was[i]["price"] and COST.search(old)
+            if shorter or cost_lost:
+                del write["description"]
+                refused.add(i)
+        kept[i] = write
+    return kept, refused
 
 
 def plan_descriptions(lines, events):
@@ -1594,9 +1669,10 @@ def plan_descriptions(lines, events):
         if ln["id"] in writes:
             continue
         words = lambda key: " ".join(ln[key].split()) if isinstance(ln.get(key), str) else ""
-        about, price = words("about"), words("price")
+        about, price = paragraphs(ln.get("about")), words("price")
         write = {}
-        if about and about != " ".join(e["about"].split()) and (len(about) > len(e["about"]) or price or ln.get("cleaned") is True):
+        if about and about.split() != e["about"].split() and (len(about) > len(e["about"]) or price or ln.get("cleaned") is True
+                                                               or (PASTED.search(e["about"]) and not e.get("written"))):
             write["description"] = write_judged.clip(about, write_judged.ABOUT_MAX)
         if price:
             write["price"] = write_judged.clip(price, write_judged.PRICE_MAX)
@@ -1608,16 +1684,42 @@ def plan_descriptions(lines, events):
     return writes, checks
 
 
-def describe(run, dry_run):
-    out = run.folder
-    events = json.loads((out / "describe" / "events.json").read_text())
-    lines = read_items(out / "describe.jsonl")
+def check_abouts(run):
+    """Lays out what the describe helpers wrote for one more helper's read (describe-check.md), beside what they were given."""
+    d = run.folder / "describe"
+    for old in d.glob("check-*.txt"):
+        old.unlink()
+    events = json.loads((d / "events.json").read_text()) if (d / "events.json").exists() else []
+    writes, _ = plan_descriptions(read_items(run.folder / "describe.jsonl"), events)
+    given = {e["id"]: e for f in d.glob("batch-*.txt") for e in read_items(f)}
+    asked = [{**given[i], "new_about": w.get("description", ""), "new_price": w.get("price", "")} for i, w in writes.items()
+             if i in given and ("description" in w or "price" in w)]
+    for i in range(0, len(asked), DESCRIBE_BATCH):
+        (d / f"check-{i // DESCRIBE_BATCH + 1}.txt").write_text(
+            "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in asked[i:i + DESCRIBE_BATCH]))
+    print(f"[morning] {len(asked)} Abouts to check in {len(list(d.glob('check-*.txt')))} batches ({d})" if asked
+          else "[morning] no About to check")
+
+
+def checked_abouts(run):
+    """(events, the helpers' lines, the writes a second helper stands behind, ids it refused, ids not read yet, CHECK lines)."""
+    events = json.loads((run.folder / "describe" / "events.json").read_text())
+    lines = read_items(run.folder / "describe.jsonl")
     writes, checks = plan_descriptions(lines, events)
+    asked = {i: w for i, w in writes.items() if "description" in w or "price" in w}
+    was = {e["id"]: e for e in events}
+    cleaned = {ln["id"] for ln in lines if isinstance(ln, dict) and ln.get("id") in was and ln.get("cleaned") is True}
+    kept, refused = second_read(asked, read_items(run.folder / "describe-check.jsonl"), was, cleaned)
+    return events, lines, {**{i: w for i, w in writes.items() if i not in asked}, **kept}, refused, set(asked) - set(kept), checks
+
+
+def describe(run, dry_run):
+    events, lines, writes, refused, unread, checks = checked_abouts(run)
     # Every Event a helper answered, filled or not, is researched: thin never lays it out again. One
     # nobody answered waits for tomorrow's helpers. An About they wrote is marked written too, so a re-read
     # of its listing never puts the longer words back (writer_wins, inside-cards 14).
     given = {e["id"]: e for e in events}
-    answered = {ln["id"] for ln in lines if isinstance(ln, dict) and ln.get("id") in given}
+    answered = {ln["id"] for ln in lines if isinstance(ln, dict) and ln.get("id") in given} - unread
     # Through writer_wins: an About the judge or the cleaning wrote stays (codebase-health-3 04).
     writes = {i: w for i, w in ((i, writer_wins.change({"about_written_at": given[i].get("written") or None,
                                                          "price": given[i]["price"]}, "describe", w))
@@ -1633,7 +1735,9 @@ def describe(run, dry_run):
         left = run.part("describe/written.json").each(sorted(answered), save_about)  # thin clears it
         if left:
             return [f"[morning] run again: {len(answered) - left} of {len(answered)} Abouts saved"]
-    return ([f"[morning] described {len(writes)} of {len(events)} events given" + (" (dry run: nothing written)" if dry_run else "")]
+    held = [f"{len(ids)} {why}" for ids, why in ((refused, "refused by the second helper"), (unread, "not read by it, laid out again tomorrow")) if ids]
+    return ([f"[morning] described {len(writes)} of {len(events)} events given" + "".join(f", {h}" for h in held)
+             + (" (dry run: nothing written)" if dry_run else "")]
             + [f"[check] {settled_check(run.db, i, c, dry_run)}" for i, c in checks])
 
 
@@ -1748,7 +1852,7 @@ def lay_out_today(run):
     out.mkdir(parents=True, exist_ok=True)
     given = lambda d: json.loads((out / d / "events.json").read_text()) if (out / d / "events.json").exists() else []
     tags = plan_tags(read_items(out / "tags.jsonl"), given("tag"), write_judged.interest_ids())
-    writes, _ = plan_descriptions(read_items(out / "describe.jsonl"), given("describe"))
+    writes = checked_abouts(run)[2] if (out / "describe" / "events.json").exists() else {}
     abouts = {i: w["description"] for i, w in writes.items() if "description" in w}
     events = todays_events(run.db, today, tags, abouts, importance.levels(out))
     (out / "today.txt").write_text(f"Today: {today}\n\nEvents:\n"
@@ -3009,7 +3113,7 @@ def selftest():
     seen = []
     settled_check(CheckDb(), "e1", ask, True, settle=lambda *a, **k: seen.append(k.get("moved_to")), moved_to="Great Hall, Collegeville")
     checks.append((seen == ["Great Hall, Collegeville"], "the writer's held move goes to the host's listing with its new place"))
-    checks += tied_to_their_posts() + games_aside() + described_once() + sign_up_pages() + missed_mornings_described() + live_games_told() + live_ahead_told() + photos_told() + credits_told()
+    checks += tied_to_their_posts() + games_aside() + described_once() + second_reads() + sign_up_pages() + missed_mornings_described() + live_games_told() + live_ahead_told() + photos_told() + credits_told()
     asked = []
 
     def get(url):
@@ -3600,9 +3704,9 @@ def missed_mornings_described():
             asked.append(path)
             return [new] if "created_at=gte.2026-11-27" in path else [missed, full] if f"created_at=gte.{BACKFILL}" in path else []
     laid = [e["id"] for e in to_describe(Db(), date(2026, 11, 29))]
-    return [(laid == ["n", "m"] and "order=followers_only,event_date" in asked[-1] and "sport=is.null" in asked[-1],
+    return [(laid == ["n", "m"] and "order=followers_only,event_date" in asked[2] and "sport=is.null" in asked[2],
              "a thin Event a busy morning left out is laid out after the newly found, everyone's first; a full one isn't"),
-            (len(asked) == 3 and all("&submitted_by=is.null&as_place=is.null&as_page=is.null&" in a for a in asked),
+            (len(asked) == 4 and all("&submitted_by=is.null&as_place=is.null&as_page=is.null&" in a for a in asked[:3]),
              "a neighbour's own Event is never laid out to describe, its short About stays theirs (loopholes 23)")]
 
 
@@ -3666,6 +3770,7 @@ def described_once():
             thin(run, get=lambda url: (200, ""))
             given = [e["id"] for e in json.loads((out / "describe" / "events.json").read_text())]
             (out / "describe.jsonl").write_text("".join(json.dumps(a) + "\n" for a in answers if a["id"] in given))
+            (out / "describe-check.jsonl").write_text("".join(json.dumps({"id": a["id"], "ok": True}) + "\n" for a in answers))
             describe(run, False)
         return given
     with tempfile.TemporaryDirectory() as tmp:
@@ -3680,6 +3785,65 @@ def described_once():
             (not rows[0].get("about_written_at") and rows[1].get("about_written_at"),
              "only an About the helpers wrote is marked written: one researched with nothing found stays the source's, "
              "so a fuller listing can still fill it (writer_wins, inside-cards 14)")]
+
+
+def second_reads():
+    """An About waits for a second helper's yes (watch-every-place 93): its no may only cut sentences, a price it can't find
+    goes, an unread one is laid out again; a pasted About is laid out, and a date of a series gets our words for the others. The old
+    About stays when a cut leaves less than it says, or when its cost would be lost."""
+    import io, tempfile
+    about = "OCIA is how an adult becomes Catholic.\n\nClasses are fun for all. Call the parish office to join."
+    row = lambda i, title, text, **kw: {"id": i, "title": title, "event_date": "2027-01-17", "start_time": "9 AM", "location": "Church", "description": text,
+                                        "source_name": "Host", "source_url": f"https://h/{i}", "sport": None, "category": None, "clubs": None, **kw}
+    rows = [row(i, f"Class {i}", "") for i in "abcd"] + [
+        row("p", "Supper", "Join us for a supper of roast turkey and pie in the parish hall after Mass, with a bake sale by the youth group, and games for the whole family."),
+        row("w", "Mass", "Mass, said again each week by the same parish in the same church, with its choir and its readers, and coffee after. " * 2, about_written_at="x"),
+        row("m", "Mass", ""),
+        row("e", "Soup", "Soup, bread and pie for the whole town. Tickets cost $20 at the door."),
+        row("f", "Writing", "Each person gets a journal. The group writes by hand, and reads aloud after.")]
+    asks = []
+
+    class Db:
+        def rest(self, method, path, body=None, prefer=None):
+            if method == "PATCH":
+                next(r for r in rows if path == f"club_events?id=eq.{r['id']}").update(body)
+            elif path.startswith("event_mentions"):
+                return [{"event_id": "a", "source_name": "Parish", "host_words": "Come learn\u2028about the faith."}]
+            else:
+                asks.append(path)
+                return [dict(r) for r in rows if "title=in.(" not in path or r.get("about_written_at")]
+    with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+        out = Path(tmp)
+        run = Run(out, date(2026, 12, 31), Db(), minutes=None)
+        thin(run, get=lambda url: (200, ""))
+        laid = {e["id"]: e for e in read_items(out / "describe" / "batch-1.txt")}
+        told = [{"id": i, "about": about, "price": "$5"} for i in "abcd"] + [
+            {"id": "p", "about": "A supper of turkey and pie."}, {"id": "e", "about": "Soup, bread and pie for the whole town.", "price": "$20"},
+            {"id": "f", "about": rows[-1]["description"] + " Bring a pen."}]
+        (out / "describe.jsonl").write_text("".join(json.dumps(t) + "\n" for t in told))
+        check_abouts(run)
+        to_read = read_items(out / "describe" / "check-1.txt")
+        cut = about.replace("Classes are fun for all. ", "")
+        (out / "describe-check.jsonl").write_text("".join(json.dumps(x) + "\n" for x in [
+            {"id": "a", "ok": True, "price": True}, {"id": "b", "ok": False, "fix": cut, "price": False},
+            {"id": "c", "ok": False, "fix": "OCIA is a class for grown-ups."}, {"id": "p", "ok": True},
+            {"id": "e", "ok": True, "price": False}, {"id": "f", "ok": False, "fix": "Each person gets a journal."}]))
+        line = describe(run, False)[0]
+    r = {x["id"]: x for x in rows}
+    return [(set(laid) == set("abcdpmef") and laid["m"]["other_date"].startswith("Mass, said again") and not any("other_date" in laid[i] for i in "abcdp")
+             and "title=in.(" in asks[-1] and quote('"Mass"') in asks[-1] and f"about_written_at=gte.{TWO_READ}" in asks[-1],
+             f"a pasted About is laid out with the thin ones, ours isn't; another date of a series brings our words for it: {sorted(laid)}"),
+            ([e["id"] for e in to_read] == list("abcdpef") and to_read[0]["new_about"] == about and to_read[0]["new_price"] == "$5"
+             and laid["a"]["posts"] == to_read[0]["posts"] == [{"by": "Parish", "words": "Come learn\u2028about the faith."}] and "posts" not in laid["b"],
+             "the second helper reads each new About, its blank line kept, beside what the first was given, the host's posts too, whatever characters are in them"),
+            ((r["a"]["description"], r["a"]["price"]) == (about, "$5") and r["b"]["description"] == cut and "price" not in r["b"]
+             and r["p"]["description"] == "A supper of turkey and pie.",
+             f"its yes saves the words; its no saves them only with sentences cut, and drops a price it can't find: {r['b']}"),
+            ("Tickets cost $20" in r["e"]["description"] and "price" not in r["e"] and r["f"]["description"].endswith("aloud after."),
+             f"a cost is never lost to a price it can't find, nor an About to a cut that leaves less: {r['e']['description']!r}"),
+            (r["c"]["description"] == "" and "price" not in r["c"] and r["c"]["described_at"] and "described_at" not in r["d"]
+             and line == "[morning] described 3 of 8 events given, 3 refused by the second helper, 1 not read by it, laid out again tomorrow",
+             f"new words in its fix are never used, and an About it never read waits for tomorrow: {line}")]
 
 
 def live_games_told():
@@ -4088,6 +4252,7 @@ def steps_alone():
             (out / "tags.jsonl").write_text("".join(json.dumps({"id": r["id"], "interests": ["dining"], "what": "Supper"}) + "\n"
                                                     for r in rows))
             (out / "describe.jsonl").write_text(json.dumps({"id": "e0", "about": about}) + "\n" + json.dumps({"id": "e1", "about": ""}) + "\n")
+            (out / "describe-check.jsonl").write_text(json.dumps({"id": "e0", "ok": True}) + "\n")
             n = len(db.writes())
             today_said = said(lay_out_today, run()), said(lay_out_today, run())
             today_lines = [e for e in read_items(out / "today.txt") if isinstance(e, dict)]
@@ -4589,6 +4754,8 @@ def whole_morning():
                       for e in given("tag")] for n in (4, 3)]
             for name, lines in (("tags.jsonl", tags), ("describe.jsonl", told), *zip(importance.READINGS, rated)):
                 (out / name).write_text("".join(json.dumps(x) + "\n" for x in lines))
+            to_read = command("abouts"), [e for f in sorted((out / "describe").glob("check-*.txt")) for e in read_items(f)]
+            (out / "describe-check.jsonl").write_text("".join(json.dumps({"id": e["id"], "ok": True, "price": bool(e["new_price"])}) + "\n" for e in to_read[1]))
             laid = command("today")
             today_txt = [e for e in read_items(out / "today.txt") if isinstance(e, dict)]
             (out / "standouts.jsonl").write_text("".join(json.dumps({"id": e["id"], "why": "A church supper open to all"}) + "\n"
@@ -4638,6 +4805,9 @@ def whole_morning():
         (now_live[0].startswith("[event check] 4 of 4 Events checked are live, 0 wait\n") and "events to tag in 1 batches" in now_live[0]
          and "events to describe in 1 batches, 1 with their own page read" in now_live[0] and now_live[1] == {"approved"},
          f"once two helpers called them right they are live, and the tag and describe batches are laid out: {now_live}"),
+        (to_read[0] == f"[morning] 3 Abouts to check in 1 batches ({out / 'describe'})\n"
+         and sorted(bool(e["new_about"]) for e in to_read[1]) == [True] * 3 and sum(e["new_price"] == "Free" for e in to_read[1]) == 2,
+         f"what the describe helpers wrote is laid out for a second helper, the one with only a CHECK isn't: {to_read}"),
         (not dry_wrote and "Morning watch, 2026-11-03" in dry[0] and dry[1].startswith("Morning watch, 2026-11-03")
          and "(dry run: nothing written)" in dry[1] and "Apify: $4.20" in dry[1],
          f"a dry save, checked and finish chain, write nothing, and leave the real save to write: {dry}"),
@@ -4721,7 +4891,7 @@ def whole_morning():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", nargs="?", choices=["prepare", "titles", "save", "checked", "today", "finish"])
+    ap.add_argument("step", nargs="?", choices=["prepare", "titles", "save", "checked", "abouts", "today", "finish"])
     ap.add_argument("--today", help="YYYY-MM-DD; default today in Chicago")
     ap.add_argument("--dry-run", action="store_true", help="save, finish: print what would be written, write nothing")
     ap.add_argument("--town", default=DEFAULT, help="prepare, save, finish: the town (a sources/towns/ file's name)")
@@ -4730,7 +4900,7 @@ def main(argv=None):
     if args.selftest:
         return selftest()
     if not args.step:
-        ap.error("prepare, titles, save, checked, today or finish")
+        ap.error("prepare, titles, save, checked, abouts, today or finish")
     lookup(args.town)
     today = date.fromisoformat(args.today) if args.today else datetime.now(LOCAL).date()
     run = Run(find_root() / ".runs" / "morning", today, Supabase(), args.town)
@@ -4745,6 +4915,8 @@ def main(argv=None):
         save(run, args.dry_run)
     elif args.step == "checked":
         checked(run, args.dry_run)
+    elif args.step == "abouts":
+        check_abouts(run)
     elif args.step == "today":
         lay_out_today(run)
     else:
