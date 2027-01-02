@@ -478,9 +478,11 @@ extension HelloItem.Added {
     }
 
     /// New cards on the Town feed: each of something you follow, grouped by what it's of, the
-    /// newest found first within. `follows`: what you follow, as the Following list read it; nil before a read.
+    /// newest found first within. Following a school is not following its gymnastics, so one activity's Event
+    /// counts only once it's starred (added-pill 09). `follows`: what you follow, as the Following list read it; nil
+    /// before a read.
     static func found(_ cards: [FeedCardItem], now: Date, follows: [FollowRow]? = nil) -> [HelloItem.Added] {
-        let fresh = cards.filter { !$0.cancelled && $0.followed != nil }
+        let fresh = cards.filter { !$0.cancelled && $0.followed != nil && !$0.oneActivity }
         let byName = Dictionary(grouping: fresh) { $0.followed ?? "" }
         return byName.keys.sorted().compactMap { name in
             let group = (byName[name] ?? []).sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }

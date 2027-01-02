@@ -100,6 +100,16 @@ $$;
 revoke execute on function private.never_two_in_a_row(int[], int[]) from public;
 grant execute on function private.never_two_in_a_row(int[], int[]) to anon, authenticated;
 
+-- Whether an Event is one of a school's activities' (added-pill 09): the kept pairs are closed to the feed, which runs as
+-- its caller.
+create or replace function private.of_an_activity(p_event uuid)
+returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.activity_events k where k.event_id = p_event)
+$$;
+revoke execute on function private.of_an_activity(uuid) from public;
+grant execute on function private.of_an_activity(uuid) to anon, authenticated;
+
 -- Which of the caller's follows each Event touches, by name (codebase-health-4 09): the one follow rule the Town feed
 -- and the Event calendar's For you (private.event_care) both read, so a change to it changes both. p_events: each
 -- Event's id, with the City board its meeting is of (`board`) and the Group putting it on (`group`), as the caller
@@ -286,15 +296,15 @@ as $$
   -- activities need no row: their Events name the school, which `my_schools` matches with the same label (2).
   -- Read once (town-feed 67). Which Events are an activity's is `my_kept`, below.
   my_activities as materialized (
-    select (m.a).id as id, m.label, m.ord, coalesce((m.a).fielded_by, (m.a).team_id) as fielder, (m.a).coop as coop
+    select (m.a).id as id, m.label, m.ord, m.whole, coalesce((m.a).fielded_by, (m.a).team_id) as fielder, (m.a).coop as coop
     from (
-      select a, t.short_name || ' ' || a.name as label, 1 as ord
+      select a, t.short_name || ' ' || a.name as label, 1 as ord, false as whole
       from public.town_follows f
       join public.team_activities a on a.id = f.target_id
       join public.teams t on t.id = a.team_id
       where f.follower_id = auth.uid() and f.target_type = 'activity'
       union all
-      select a, t.short_name, 3
+      select a, t.short_name, 3, t.town is null
       from public.town_follows f
       join public.teams t on t.uuid = f.target_id
       join public.team_activities a on a.team_id = t.id
@@ -311,7 +321,8 @@ as $$
     group by k.event_id
   ),
   my_schools as (
-    select t.id, t.short_name as label
+    -- `whole`: a school, not a town or junior team, which is its one sport (added-pill 09).
+    select t.id, t.short_name as label, t.town is null as whole
     from public.town_follows f
     join public.teams t on t.uuid = f.target_id
     where f.follower_id = auth.uid() and f.target_type = 'team'
@@ -398,6 +409,7 @@ as $$
            end as start_minutes,
            fl.followed as school_followed,
            fl.team as school_team,
+           fl.whole as school_whole,
            mt.is_meeting,
            mt.board as meeting_board
     from public.club_events e
@@ -415,17 +427,19 @@ as $$
     -- the River Lakes co-op's games).
     cross join lateral (select case when e.team_ids is not null or e.activity_team is not null or e.meet_teams is not null then
       (select array[(array_agg(x.label order by x.ord, x.label))[1],
-                    (array_agg(x.team order by x.ord, x.label) filter (where x.team = any(e.team_ids)))[1]]
-       from (select m.label, m.ord,
+                    (array_agg(x.team order by x.ord, x.label) filter (where x.team = any(e.team_ids)))[1],
+                    -- The pick is a whole school, no activity of it starred (added-pill 09).
+                    (array_agg(x.whole::text order by x.ord, x.label))[1]]
+       from (select m.label, m.ord, m.whole,
                     case when m.coop = any(v.teams) then m.coop else m.fielder end as team
              from my_activities m
              -- The first test is the Event's alone, so an Event of none of them reads no activity.
              where mk.activities is not null and m.id = any(mk.activities)
              union all
-             select s.label, 2, s.id from my_schools s where s.id = any(v.teams)) x
+             select s.label, 2, s.whole, s.id from my_schools s where s.id = any(v.teams)) x
       ) end as pick
                         offset 0) fp
-    cross join lateral (select fp.pick[1] as followed, fp.pick[2] as team) fl
+    cross join lateral (select fp.pick[1] as followed, fp.pick[2] as team, coalesce(fp.pick[3]::boolean, false) as whole) fl
     cross join lateral (select
       regexp_match(lower(btrim(e.start_time)), '^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?$') as m12,
       regexp_match(btrim(e.start_time), '^(\d{1,2}):(\d{2})(?::\d{2})?$') as m24
@@ -588,7 +602,14 @@ as $$
            coalesce(case when s.school_team is not null and jsonb_typeof(ec.card->'game') = 'object'
                          then jsonb_set(ec.card, '{game,mine}',
                                         (select to_jsonb(t.uuid) from public.teams t where t.id = s.school_team)) end,
-                    ec.card) as card,
+                    ec.card)
+             -- `one_activity`: the caller follows the whole school, and this is one sport's, band's or club's they never
+             -- starred, so no hello pill says "ROCORI added an event" (added-pill 09; Jesse, 2027-01-01). A college meet
+             -- names no activity, so Watch sports says it; a parade is the whole school's, the band's too.
+             || case when s.school_whole
+                       and ('watch_sports' = any(s.tags) or s.sport is not null
+                            or s.title !~* '\m(parade|homecoming)\M' and private.of_an_activity(s.id))
+                     then '{"one_activity": true}'::jsonb else '{}'::jsonb end as card,
            coalesce(tg.n, 0) as going_n,
            -- Still owed its fair turn (feed-learns 23).
            ts.event_id is not null as turn_owed,

@@ -304,6 +304,21 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(one.row(now: now, town: feed(cards)).words, "added an event: Board Game Night, Fri 6 PM.")
     }
 
+    /// Following ROCORI is not following its gymnastics (added-pill 09; Jesse, 2027-01-01): a school followed whole
+    /// says only its own Events, like a parade. A starred activity's come named for it, unmarked.
+    func testASchoolsOneActivityEventsAddNoItem() {
+        let now = town("2026-10-21 09:00")
+        var gymnastics = card("g", followed: "ROCORI", found: "2026-10-21 08:00")
+        gymnastics.oneActivity = true
+        XCTAssertEqual(HelloItem.Added.found([gymnastics], now: now), [], "no pill, no bell row")
+
+        let parade = card("p", followed: "ROCORI", found: "2026-10-21 07:00")
+        let starred = card("s", followed: "ROCORI Volleyball (girls)", found: "2026-10-21 06:00")
+        let found = HelloItem.Added.found([gymnastics, parade, starred], now: now)
+        XCTAssertEqual(found.map(\.name), ["ROCORI", "ROCORI Volleyball (girls)"])
+        XCTAssertEqual(found.first?.ids, ["p"], "the parade alone, not the meet found after it")
+    }
+
     /// The bell's row says the pill's number (added-pill 07): only the item's Events still on the Town feed, each once.
     /// One left reads as that Event, not the newest kept; none left names no number.
     func testTheBellRowCountsWhatThePillCounts() {

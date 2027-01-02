@@ -266,6 +266,9 @@ nonisolated struct UpcomingEvent: Identifiable, Hashable {
     /// Only its poster's friends may see it (`club_events.friends_only`, BP app backlog 101): Share sends it only from its
     /// poster, one to one, with no website link. false on a card from before it said so.
     var friendsOnly = false
+    /// You follow the whole school, and this is one sport's, band's or club's you never starred (the card's
+    /// `one_activity`, BP app added-pill 09; Jesse, 2027-01-01): no hello pill or bell row says the school added it.
+    var oneActivity = false
 }
 
 /// A part of a long Event at a time its host wrote (`public.event_parts`, BP app happening-now 03), finished by the

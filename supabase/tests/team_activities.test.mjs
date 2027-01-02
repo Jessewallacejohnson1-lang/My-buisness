@@ -194,8 +194,8 @@ test("a game between two other teams is not the school's, whoever's calendar lis
   // The school's own game, its co-op's, a meet and a tournament naming one side stay.
   assert.deepEqual(await activitiesFor({ sport: 'Boys Basketball', team_ids: ['cathedral', 'princeton'], activity_team: 'cathedral' }),
                    ['cathedral: Boys Basketball']);
-  assert.deepEqual(await activitiesFor({ sport: 'Gymnastics', team_ids: ['maple-lake', 'albany'], activity_team: 'rocori' }),
-                   ['rocori: Gymnastics - Girls'], "ROCORI's gymnasts compete as Albany");
+  assert.deepEqual(await activitiesFor({ sport: 'Gymnastics', team_ids: ['maple-lake', 'rocori-albany'], activity_team: 'rocori' }),
+                   ['rocori: Gymnastics - Girls'], 'the gymnasts ROCORI and Albany share (game-card 54)');
   assert.deepEqual(await activitiesFor({ activity_team: 'cathedral', activity_name: 'Basketball, Boys' }), ['cathedral: Boys Basketball']);
   assert.deepEqual(await activitiesFor({ sport: 'Boys Basketball', team_ids: ['princeton'], activity_team: 'cathedral' }),
                    ['cathedral: Boys Basketball']);

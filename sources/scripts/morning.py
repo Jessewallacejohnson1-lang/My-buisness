@@ -2099,7 +2099,7 @@ def league_finals(run, dry_run, get=None):
     Each varsity game of the last week with no final is found on its school's league schedule by its day and its two
     teams, one read per school and sport. The home team's score first. No final_checked_at: a days-old final drops no
     hello pill."""
-    from read_events import league_fetch, league_sports, short_team
+    from read_events import league_fetch, league_sports, sport_team
     get = get or league_fetch
     since = run.today - timedelta(LATE_FINAL_DAYS)
     rows = [r for r in run.db.rest("GET", "club_events?select=id,title,event_date,sport,team_ids,source_uid,source_url,"
@@ -2113,7 +2113,9 @@ def league_finals(run, dry_run, get=None):
                for s in e.get("sources") or [] if s.get("reader") == "mshsl"}
     league = {str(s["league_id"]): s for s in by_name.values()}
     known = write_judged.known_teams(run.db)
-    team = lambda name: known.get(write_judged.team_key(short_team(name)), write_judged.team_key(short_team(name)))
+    def team(name, sport):
+        key = write_judged.team_key(sport_team(name, sport))
+        return known.get(key, key)
     sports, schedules, saved, failed = {}, {}, [], set()
     for r in rows:
         group = re.search(r"/group/(\d+)/", r["source_url"] or "")
@@ -2138,7 +2140,7 @@ def league_finals(run, dry_run, get=None):
             continue
         day = date.fromisoformat(r["event_date"])
         found = [x for x in schedules[k] if datetime.strptime(x["event_date"], "%m/%d/%Y").date() == day
-                 and {team((x.get("school_name") or "").strip() or src["team"]), team(x.get("opponent") or "")}
+                 and {team((x.get("school_name") or "").strip() or src["team"], r["sport"]), team(x.get("opponent") or "", r["sport"])}
                  == set(r["team_ids"])]
         s = re.fullmatch(r"\s*(\d+)\s*-\s*(\d+)\s*", found[0].get("scores") or "") if len(found) == 1 else None
         if not s:
@@ -2146,7 +2148,7 @@ def league_finals(run, dry_run, get=None):
         us, them, wl = int(s[1]), int(s[2]), (found[0].get("w_l") or "").strip().upper()
         if wl != ("W" if us > them else "L" if us < them else "T"):
             continue
-        mine = team((found[0].get("school_name") or "").strip() or src["team"])
+        mine = team((found[0].get("school_name") or "").strip() or src["team"], r["sport"])
         final = [us, them] if r["team_ids"][0] == mine else [them, us]
         if not dry_run:
             run.db.rest("PATCH", f"club_events?id=eq.{r['id']}&final_score=is.null", {"final_score": final},
