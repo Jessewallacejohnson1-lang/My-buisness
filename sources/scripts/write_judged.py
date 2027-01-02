@@ -796,6 +796,7 @@ HEADLINE_WIDTHS = dict(zip(
 NEWS_TITLE_MAX = writer_wins.FIELDS["news title"]["max"]  # every News title since July at 30 or fewer fits
 PRICE_MAX = writer_wins.FIELDS["price"]["max"]  # a price shows whole on the Event page, on as many lines as it needs
 ABOUT_MAX = writer_wins.FIELDS["description"]["max"]
+OUR_ABOUT_MAX = writer_wins.FIELDS["our about"]["max"]  # one our helpers write (BP app short-abouts)
 
 
 def caps(text):
