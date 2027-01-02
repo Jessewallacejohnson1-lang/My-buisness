@@ -52,6 +52,10 @@ Read these first:
      posts, wherever it is. `outside` for an event at a business's location in another town
      (Neighbors Route 75's Albertville bar, a chain's other stores): it is not St. Joseph's,
      so it is skipped (Jesse, 2026-10-24).
+     A chamber of commerce near us is the exception (St. Cloud Area Chamber of Commerce, Sartell Area Chamber of
+     Commerce): its business Events in its own town are `announced` when someone who is no member may come or is asked
+     to try it. One for members or its board alone is dropped, and so is one whose page names no place ("locations
+     vary") (Jesse, 2027-01-01, BP app watch-every-place 96).
    - `source_name` (the page's registry name), `source_url` (the flag's link, else the page's
      URL), `source_uid` empty.
    - `trust`: the page's trust (`squishy` means `secondhand`).
@@ -70,11 +74,11 @@ Read these first:
      product, a price that stays): it shows for a week. Never a guess, and never the day something starts. Both: `interest` (one id from the list, or null when none fits: a
      taco night is `dining`, a new latte `coffee`, a road closure null; the Town feed shows News to
      the neighbours who picked it first, town-feed 35), and `blurb` in plain words. An Event's
-     `blurb` is its Event page's About, two short paragraphs with a blank line between, about 150 to 450 characters
-     (1,000 characters at most). First what happens there, as you'd tell a neighbour who never heard of it, a word not everyone knows
-     explained in the same breath; then, only when the page gives it, who it is for, what to bring, how to sign up. Common
-     knowledge may explain the kind of Event, never this one. Never where it was found, what a page lacks, "join us", "we" or
-     "our" (Jesse, 2026-12-31, BP app watch-every-place 93). The app shows the
+     `blurb` is its Event page's About: one or two sentences, one paragraph, about 120 letters (200 characters at most). First who
+     does what, with the place only when the host is away from its own home; then, only when the page gives it, what a neighbour
+     needs before they go: sign up, what to bring, who can come. Never the plot, songs, cast, a life story, history or how a board
+     works (Jesse, 2027-01-01, BP app short-abouts: "You don't need to describe what the play is about"). A word not everyone knows
+     gets a few plain words in the same breath. Never where it was found, what a page lacks, "join us", "we" or "our". The app shows the
      date, time, place and price beside the About, each on its own line, so the blurb never repeats
      them (Jesse, 2026-11-06, BP app inside-cards 14): what it costs goes in `price`, one short line (100 characters at most) in
      the page's words ("Free", "$10 at the door", "$22, $20 seniors"), left out when the page says

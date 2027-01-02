@@ -127,13 +127,14 @@ test('under 18, or no birthday: always private', async () => {
   await db.exec(`delete from public.clubs where id in ('${group(6)}', '${group(7)}', '${group(8)}')`);
 });
 
-test('a public Group is as before: anyone joins, sees its meetings and members', async () => {
+test('a public Group is as before: anyone joins and sees its meetings', async () => {
   const club = group(9);
   await start(SAM, club, 'Garden Club');
   await live(club);
   assert.equal((await seen(STAN, club)).location, "Sam's house");
   await join_(STAN, club);
-  assert.equal((await as(STAN, 'select user_id from public.club_members where club_id = $1', [club])).length, 2);
+  assert.deepEqual(await as(STAN, 'select user_id from public.club_members where club_id = $1', [club]), [{ user_id: STAN }],
+                   'the table gives an account its own row only (BP app data-audit-2027-01 SEC-04)');
   await assert.rejects(ask(ANA, club), /not a private group/);
   await reset();
 });
