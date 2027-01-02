@@ -5,6 +5,7 @@ agent-guardrails 02 and 03). No database: Composio's execute is a fake.
 """
 import contextlib
 import io
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -107,6 +108,65 @@ class Apply(Base):
     def test_a_failed_apply_says_nothing_was_applied(self):
         code, _ = self.run_apply(am.ComposioError('refused'))
         self.assertIn('nothing applied', str(code))
+
+
+
+class Stories(unittest.TestCase):
+    """The database stories run once for the same files, and again after any change (BP app retro, 2027-01-01)."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / 'repo'
+        for name, words in (('scripts/ci_checks.sh', 'echo ran >> "$(dirname "$0")/../runs"; [ ! -e fail ]\n'),
+                            ('supabase/a.sql', 'select 1;\n'), ('sources/a.py', 'x = 1\n')):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(words)
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        real = am.push_main.CACHE, am.push_main.PASSED
+        am.push_main.CACHE, am.push_main.PASSED = Path(tmp.name), Path(tmp.name) / 'passed'
+        self.addCleanup(lambda: (setattr(am.push_main, 'CACHE', real[0]), setattr(am.push_main, 'PASSED', real[1])))
+
+    def runs(self):
+        runs = self.root / 'runs'
+        return len(runs.read_text().splitlines()) if runs.exists() else 0
+
+    def test_a_pass_counts_again_on_the_same_files(self):
+        self.assertEqual(am.stories(self.root), (None, 'database stories pass'))
+        self.assertEqual(am.stories(self.root), (None, 'database stories passed before on the same files'))
+        self.assertEqual(self.runs(), 1)
+
+    def test_a_changed_or_new_file_runs_them_again(self):
+        am.stories(self.root)
+        (self.root / 'supabase/a.sql').write_text('select 2;\n')
+        am.stories(self.root)
+        (self.root / 'supabase/new.sql').write_text('select 3;\n')
+        am.stories(self.root)
+        self.assertEqual(self.runs(), 3)
+
+    def test_a_failure_is_never_remembered(self):
+        (self.root / 'fail').write_text('')
+        self.assertIn('the database stories fail', am.stories(self.root)[0])
+        self.assertIn('the database stories fail', am.stories(self.root)[0])
+        self.assertEqual(self.runs(), 2)
+
+    def test_files_that_change_while_they_run_are_not_remembered(self):
+        (self.root / 'scripts/ci_checks.sh').write_text(
+            'cd "$(dirname "$0")/.."; echo ran >> runs; echo "select 9;" >> supabase/a.sql\n')
+        am.stories(self.root)
+        am.stories(self.root)
+        self.assertEqual(self.runs(), 2)
+
+    def test_a_push_never_takes_this_pass_for_its_own(self):
+        am.stories(self.root)
+        self.assertTrue(all(line.startswith('here-') for line in am.push_main.PASSED.read_text().split()))
+
+    def test_no_git_or_no_record_still_runs_them(self):
+        am.push_main.PASSED = Path('/dev/null/passed')
+        am.push_main.CACHE = Path('/dev/null')
+        self.assertEqual(am.stories(self.root), (None, 'database stories pass'))
+        subprocess.run(['rm', '-rf', str(self.root / '.git')], check=True)
+        self.assertEqual(am.stories(self.root), (None, 'database stories pass'))
+        self.assertEqual(self.runs(), 2)
 
 
 if __name__ == '__main__':
