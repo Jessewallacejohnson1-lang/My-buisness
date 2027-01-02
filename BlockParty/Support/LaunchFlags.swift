@@ -83,6 +83,10 @@ nonisolated enum LaunchFlags {
         /// samples. It shows samples as `-town-samples` does, so every other screen shows its own and nothing leaves the
         /// phone (codebase-health-3 26).
         case dailySamples = "-daily-samples"
+        /// `-sample-covers` (with `-daily-samples`) makes every Daily sample's photo its place's cover, not a photo of the
+        /// Event, so the spots that drop a cover (the pills, Friends' cards, Going chats, a chat's Event card, Search's
+        /// card of a friend going) can be shot on samples (BP app town-feed 111).
+        case sampleCovers = "-sample-covers"
         /// `-feed-bar-back` holds the Town bar out over a `-feed-scrolled` feed, so the floating bar's edge can be shot
         /// still.
         case feedBarBack = "-feed-bar-back"

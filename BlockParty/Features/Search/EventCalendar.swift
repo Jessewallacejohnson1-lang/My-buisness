@@ -275,13 +275,14 @@ enum EventCalendar {
     /// the day's first Event, in its list's order (`forYou`, so the picked day wears its top row's photo), with a photo
     /// no earlier day of that month shows, so a photo repeats only on a day with no other (Jesse, five-tabs 15: "i dont
     /// want reapeting photos on calender unless its our only option"). Each month walks from today and starts fresh. A
-    /// day before today, or with no photo, has none.
+    /// day before today, or with no photo, has none; a place's cover is no photo of an Event (Jesse, 2027-01-01, town-feed
+    /// 111), so a day with only those keeps its number alone.
     static func dayPhotos(_ byDay: [Date: [DailyEvent]], today: Date, order: CalendarOrder? = nil) -> [Date: URL] {
         var shown: [Date: Set<String>] = [:]
         var photos: [Date: URL] = [:]
         for day in byDay.keys.filter({ $0 >= today }).sorted() {
             let month = self.month(of: day)
-            let own = forYou(byDay[day] ?? [], order: order, now: order?.at ?? today).compactMap(\.photo)
+            let own = forYou(byDay[day] ?? [], order: order, now: order?.at ?? today).compactMap(\.squarePhoto)
             guard let photo = own.first(where: { !shown[month, default: []].contains(photoKey($0)) }) ?? own.first
             else { continue }
             shown[month, default: []].insert(photoKey(photo))
@@ -410,7 +411,7 @@ struct EventCalendarView: View {
                         // Only the month shown and its neighbours ask for their days' photos.
                         grid(page, has: Set(planned), today: today, day: day,
                              photos: EventCalendar.near(page, month, in: months) ? model.dayPhotos : [:],
-                             photo: lines.lazy.compactMap(\.event.photo).first, loaded: events != nil, byDay: byDay)
+                             photo: lines.lazy.compactMap(\.event.squarePhoto).first, loaded: events != nil, byDay: byDay)
                             .padding(.horizontal, CalendarMetric.gridSide - YouMetric.side)
                     } else {
                         Color.clear.frame(height: EventCalendar.gridHeight(page))
