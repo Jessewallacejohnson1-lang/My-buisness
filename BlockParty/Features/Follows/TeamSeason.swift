@@ -361,6 +361,57 @@ nonisolated enum TeamSeasonWords {
         }
     }
 
+    // MARK: The team before a coach enters stats (team-pages 16, mock `references/team-players-list/`)
+
+    /// Someone has a line in a tab the page shows; with none the Players tab lists the team (`squad`).
+    static func hasStats(_ season: TeamSeason) -> Bool {
+        season.tabs.contains { tab in season.players.contains { $0.stats[tab.name] != nil } }
+    }
+
+    /// The team by position, each position by shirt number. A player of two ("WR/DB") goes by the first. Players whose
+    /// position the app doesn't know come last under "Players"; a team with none known is one list with no heading.
+    static func squad(_ season: TeamSeason) -> [(heading: String?, players: [TeamSeason.Player])] {
+        let name = season.activity.name.lowercased()
+        let groups = positions.first { $0.sports.contains(where: name.contains) }?.groups ?? []
+        let players = season.players.sorted {
+            let a = $0.uni.flatMap { Int($0) } ?? .max, b = $1.uni.flatMap { Int($0) } ?? .max
+            return a != b ? a < b : $0.name < $1.name
+        }
+        func group(_ p: TeamSeason.Player) -> Int? {
+            let code = p.pos?.split(separator: "/").first.map { $0.uppercased() }
+            return groups.firstIndex { $0.codes.contains(code ?? "") }
+        }
+        let cut = Dictionary(grouping: players, by: group)
+        var out: [(heading: String?, players: [TeamSeason.Player])] = groups.indices.compactMap { i in
+            cut[i].map { ($0.count == 1 ? groups[i].one : groups[i].many, $0) }
+        }
+        if let rest = cut[nil] { out.append((out.isEmpty ? nil : "Players", rest)) }
+        return out
+    }
+
+    private typealias Position = (one: String, many: String, codes: Set<String>)
+    /// Each sport's positions in the order its page lists them, with the letters Bound's coaches pick from.
+    private static let positions: [(sports: [String], groups: [Position])] = [
+        (["basketball"], [("Guard", "Guards", ["G", "PG", "SG"]), ("Forward", "Forwards", ["F", "SF", "PF"]),
+                          ("Center", "Centers", ["C"])]),
+        (["hockey"], [("Forward", "Forwards", ["F", "C", "W", "LW", "RW"]), ("Defense", "Defense", ["D", "LD", "RD"]),
+                      ("Goalie", "Goalies", ["G"])]),
+        (["soccer"], [("Goalkeeper", "Goalkeepers", ["GK", "G"]), ("Defender", "Defenders", ["D"]),
+                      ("Midfielder", "Midfielders", ["MF", "M"]), ("Forward", "Forwards", ["F", "W", "ST"])]),
+        (["football"], [("Quarterback", "Quarterbacks", ["QB"]), ("Running back", "Running backs", ["RB", "FB"]),
+                        ("Receiver", "Receivers", ["WR"]), ("Tight end", "Tight ends", ["TE"]),
+                        ("Offensive line", "Offensive line", ["OL", "OT", "OG", "C", "G", "T"]),
+                        ("Defensive line", "Defensive line", ["DL", "DE", "DT", "NG", "NT"]),
+                        ("Linebacker", "Linebackers", ["LB", "ILB", "OLB", "MLB"]),
+                        ("Defensive back", "Defensive backs", ["DB", "CB", "S", "FS", "SS"]),
+                        ("Kicker", "Kickers", ["K", "P"])]),
+        (["volleyball"], [("Outside hitter", "Outside hitters", ["OH"]),
+                          ("Middle hitter", "Middle hitters", ["MH", "MB"]),
+                          ("Right side", "Right side", ["RS", "OPP"]), ("Setter", "Setters", ["S"]),
+                          ("Libero", "Liberos", ["L"]),
+                          ("Defensive specialist", "Defensive specialists", ["DS"])]),
+    ]
+
     struct Leader: Hashable { let uni: String?; let label: String; let name: String; let value: String; let unit: String }
 
     /// The Leaders card: each tab's leader lines, the top player by its column ("4,972" over "yds · 58 TD").
@@ -479,6 +530,9 @@ nonisolated enum TeamSeasonMetric {
     /// Last 4's discs.
     static let mark: CGFloat = 26
     static let markInset: CGFloat = 14
+    /// The team's list (team-pages 16, the mock): 44 pt rows, a name 36 pt past its number.
+    static let playerRow: CGFloat = 44
+    static let number: CGFloat = 36
     /// A Leaders tile's width once there are more than three to swipe.
     static let tile: CGFloat = 118
 }
@@ -924,14 +978,7 @@ struct TeamSeasonPage: View {
     private func schedule(_ games: [TeamSeason.Game], scoring: String?) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(TeamSeasonWords.months(games).enumerated()), id: \.offset) { _, month in
-                Text(month.month)
-                    .appleFont(18, weight: .bold)
-                    .foregroundStyle(Hue.nameOnDark)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, SchoolMetric.rowPad)
-                    .padding(.top, 18)
-                    .padding(.bottom, 6)
-                    .accessibilityAddTraits(.isHeader)
+                ListHeading(words: month.month)
                 ForEach(Array(month.games.enumerated()), id: \.offset) { i, game in
                     gameRow(game, scoring: scoring)
                         .overlay(alignment: .top) {
@@ -1188,8 +1235,25 @@ private struct TeamTabs: View {
     }
 }
 
+/// What cuts a tab's list: a month of the Schedule, a position of the team.
+private struct ListHeading: View {
+    let words: String
+
+    var body: some View {
+        Text(words)
+            .appleFont(18, weight: .bold)
+            .foregroundStyle(Hue.nameOnDark)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, SchoolMetric.rowPad)
+            .padding(.top, 18)
+            .padding(.bottom, 6)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// The Players tab (theScore's player stats, the mock's B): the leaders as tiles, sideways past three, then every
-/// player's line a stat tab at a time, sorted by the column tapped.
+/// player's line a stat tab at a time, sorted by the column tapped. Before a coach enters stats, the team by position
+/// (theScore's Squad, team-pages 16).
 private struct PlayersTab: View {
     let season: TeamSeason
 
@@ -1210,6 +1274,8 @@ private struct PlayersTab: View {
                     .padding(.vertical, 24)
                     .schoolCard()
                     .padding(.top, SchoolMetric.gap)
+            } else if !TeamSeasonWords.hasStats(season) {
+                squad
             } else {
                 if !leaders.isEmpty { tiles(leaders) }
                 if season.tabs.count > 1 {
@@ -1228,6 +1294,35 @@ private struct PlayersTab: View {
             }
         }
         .onAppear { if tab.isEmpty { tab = season.tabs.first?.name ?? "" } }
+    }
+
+    /// Who is on the team: a position, then its players, number and name.
+    private var squad: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(TeamSeasonWords.squad(season).enumerated()), id: \.offset) { _, group in
+                if let heading = group.heading { ListHeading(words: heading) }
+                ForEach(Array(group.players.enumerated()), id: \.offset) { i, p in
+                    HStack(spacing: 0) {
+                        Text(p.uni ?? "")
+                            .foregroundStyle(Hue.nameOnDark.opacity(0.55))
+                            .padding(.trailing, 6)
+                            .frame(minWidth: TeamSeasonMetric.number, alignment: .leading)
+                        Text(p.name).lineLimit(1)
+                    }
+                    .font(.sans(17))
+                    .foregroundStyle(Hue.nameOnDark)
+                    .frame(maxWidth: .infinity, minHeight: TeamSeasonMetric.playerRow, alignment: .leading)
+                    .overlay(alignment: .top) {
+                        if i > 0 { Rectangle().fill(Hue.nameOnDark.opacity(0.07)).frame(height: 1) }
+                    }
+                    .padding(.leading, SchoolMetric.rowPad)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel([p.name, p.uni.map { "number \($0)" }].compactMap { $0 }.joined(separator: ", "))
+                }
+            }
+        }
+        .padding(.horizontal, -SchoolMetric.side)
+        .padding(.top, 4)
     }
 
     /// Three side by side; more swipe sideways, each the width of three.

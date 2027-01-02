@@ -315,6 +315,9 @@ struct TypedWords: View {
     var alignment: HorizontalAlignment = .leading
     /// The logo's height: the words' capitals inline, Find your friends' 210 pt wide on its own line.
     var logo: CGFloat = TypedMetric.logo
+    /// The phone number's and its code's are larger (BP app onboarding 82).
+    var size = TypedMetric.size
+    var line = TypedMetric.line
     @Binding var typed: Bool
     @AccessibilityFocusState.Binding var focused: Bool
 
@@ -339,7 +342,7 @@ struct TypedWords: View {
                 }
             }
         }
-        .typedWords(color)
+        .typedWords(color, size: size, line: line)
         .multilineTextAlignment(alignment == .center ? .center : .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
@@ -573,10 +576,10 @@ private struct TypedEntrance: ViewModifier {
 
 extension View {
     /// The typed pages' letters: white Inter Tight SemiBold 26 on a 34 pt line, -1% tracking; ink on a white step.
-    func typedWords(_ color: Color = .white) -> some View {
-        font(.displaySemi(TypedMetric.size))
-            .tracking(-TypedMetric.size / 100)
-            .lineHeight(.multiple(factor: TypedMetric.line / TypedMetric.size))
+    func typedWords(_ color: Color = .white, size: CGFloat = TypedMetric.size, line: CGFloat = TypedMetric.line) -> some View {
+        font(.displaySemi(size))
+            .tracking(-size / 100)
+            .lineHeight(.multiple(factor: line / size))
             .foregroundStyle(color)
     }
 }

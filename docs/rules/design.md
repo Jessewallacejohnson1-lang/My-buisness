@@ -82,7 +82,8 @@ allowlist of the palettes named below). A call split across lines is still caugh
     Fraunces and Jost left the app on 2026-11-18, BP app backlog 35). **Onboarding is the exception:** every word in
     `Features/Onboarding/`, the Welcome and Done included, is Apple's system font via
     `Font.apple`/`appleFont` (Jesse, 2026-11-09; BP app onboarding 34), but for its typed pages: their question,
-    answer line and gender pills are Inter Tight SemiBold (Jesse's yes to mock v6, 2026-12-24; BP app onboarding 73).
+    answer line and gender pills are Inter Tight SemiBold (Jesse's yes to mock v6, 2026-12-24; BP app onboarding 73),
+    and so are the phone number's and its code's question and digits (BP app onboarding 82).
     **The share card is the other:** its words are Google Sans via `Font.shareTitle`/`shareLine`, as Luma's card
     (Jesse, 2026-12-26; BP app framed-card 09).
   - **PostScript names must be used exactly** `[prose]` — `FontDubai-Black`,
