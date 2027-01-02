@@ -527,12 +527,11 @@ private final class GradientMaskView: UIView {
     var gradient: CAGradientLayer { layer as! CAGradientLayer }
 }
 
-/// The frosted circle behind the bell while the bar floats over the
-/// feed — Instagram's button circle, which reads mostly white with a tint of the
-/// photo behind it (MEASURED 2026-09-27). A material, not Liquid Glass: glass
-/// composites outside its view's layer, so in this bar it arrives and leaves out
-/// of step with the slide (the map disc, until 2026-09-24), and it flips dark over
-/// a dark photo (the tab bar). A material fades, slides and clips with its mark.
+/// The frosted white behind the bar's offline pill, off Instagram's button circle, which reads
+/// mostly white with a tint of the photo behind it (MEASURED 2026-09-27). A material, not Liquid
+/// Glass: glass composites outside its view's layer, so in this bar it arrives and leaves out of
+/// step with the slide, and it flips dark over a dark photo (the tab bar). A material fades,
+/// slides and clips with its words.
 private struct Frosted<S: InsettableShape>: View {
     let shape: S
 

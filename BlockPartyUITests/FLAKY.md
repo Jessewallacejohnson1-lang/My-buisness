@@ -10,6 +10,10 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2027-01-01 · `SwipeOutTests.testAPageThereFromTheFirstFrameSwipesBack` ("the swipe didn't leave Settings") and
+  `LaunchBallTests.testATapOnceTheYellowIsGoneReachesTown` · each red, then green on its second try in one `xc.sh test`
+  on the Mac at load 28 to 50 (BP app you-tab 20, which touches neither Settings nor the launch) · cause not found; a
+  guess: the load
 - 2026-12-31 · `OnboardingDoubleTapTests.testADoubleTapOnBackStopsOnTheFirstQuestion` ("never reached the name page") ·
   red, then green on its second try in one `xc.sh test` on the Mac, the load near 57 after it (BP app backlog 170, which
   changes the Events page only) · cause not found

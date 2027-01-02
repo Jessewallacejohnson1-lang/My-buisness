@@ -2,7 +2,7 @@
 //  TownPage.swift
 //  Block Party — the Town's two public pages, its own (Joetown) and its City's (BP app
 //  docs/plans/follows, ticket 04). The Town's own is Luma's city page (`WhatsHappeningPage`, BP app backlog 102),
-//  pushed from the Town bar's wordmark and Daily's Town logo; the City's opens from its •••. Any other page (a
+//  pushed from the Top row's house and wordmark (`TopRow`); the City's opens from its •••. Any other page (a
 //  campus calendar's, follows 08) opens from its host alone, with no switch, on the photo its read
 //  brings. Each page: its
 //  picture and name, "City government · 312 followers", the friends who follow it and Follow, then

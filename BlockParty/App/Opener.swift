@@ -48,7 +48,7 @@ final class Opener {
         /// The map, full screen (a screenshot run's `-open-map`; its taps are Search's map and an Event page's).
         case townMap
         case tab(Tab)
-        /// Your Profile, pushed: the round button at the top right of Town and Search (you-tab 17), your own code, a
+        /// Your Profile, pushed: your picture at the top right of Town, Friends and Search (you-tab 20), your own code, a
         /// claim's alert. Switched to your Place, its page (`OwnerYou`).
         case profile
         /// The Friends tab on one of its picture tabs: Groups from an empty Groups tab's Find Groups on You (you-tab 16),

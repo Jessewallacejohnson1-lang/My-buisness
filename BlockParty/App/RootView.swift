@@ -57,7 +57,7 @@ enum Tab: Int, CaseIterable, Identifiable {
 
     /// The tabs a bar shows, in order: an Owner's is Town, Insights and Search (the Create tab in Friends' slot
     /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Friends and Search (2026-12-30).
-    /// Your Profile is the round button at the top right of Town and Search (you-tab 17).
+    /// Your Profile is your picture at the top right of Town, Friends and Search (you-tab 20).
     static func bar(business: Bool) -> [Tab] {
         allCases.filter { $0 != (business ? .friends : .insights) }
     }

@@ -45,7 +45,7 @@ struct YouButton: View {
                     }
                 }
                 .frame(width: YouButtonMetric.ring, height: YouButtonMetric.ring)
-                // Apple's glass through UIKit, the pill's beside it (Jesse, you-tab 18): SwiftUI's glass ignored the
+                // Apple's glass through UIKit (Jesse, you-tab 18): SwiftUI's glass ignored the
                 // Town bar's fade and went dark over a dark photo (eyes pass 2026-12-17); this one fades with the bar
                 // and stays light, in dark mode too.
                 .background { TownGlass() }
