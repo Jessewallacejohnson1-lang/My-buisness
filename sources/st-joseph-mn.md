@@ -1332,6 +1332,11 @@ tier: watched
 added_by: agent:discover
 address: "154 5th Ave SE"
 sources:
+  - url: https://mcbrunopress.com/workshops-3
+    kind: website
+    method: fetch
+    trust: official
+    added_by: agent:hunt 2027-01-01
   - url: https://www.mcbrunopress.com/bpevents
     kind: website
     method: fetch
