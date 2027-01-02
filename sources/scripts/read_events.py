@@ -779,6 +779,10 @@ def sidearm_items(text, entry, src, today, portal=None):
             if listing["price"]:
                 kw["price"] = listing["price"]
         end = when(ev["DTEND"])[0] if "DTEND" in ev and not all_day else None
+        # A meet over days gives its last day's start as DTEND (data-audit 2027-01 APP-06): the last day alone, which the
+        # writer ends at midnight. A night game that ends past midnight (before 6 AM) keeps its end.
+        if end and end.date() > start.date() and end.hour >= 6:
+            end = end.date()
         out.append(judged(entry, src, title=tidy_title(title, host, event=about is None), start=start.isoformat(),
                           end=end and end.isoformat(), all_day=all_day, place=place, town=campus_town(place) if near else None,
                           area="campus" if near else "announced", blurb=about, source_name=host,
@@ -3610,6 +3614,16 @@ def t_sidearm():
     assert [(d["title"], d["blurb"]) for d in map(dual, ("Plymouth\\, Wis.", "Collegeville\\, Minn., Sexton Arena"))] == [
         ("SJU Wrestling vs UW-Platteville", "Wrestling: Saint John's and UW-Platteville play."),
         ("SJU Wrestling vs UW-Platteville", "Wrestling: Saint John's hosts UW-Platteville.")], "who hosts a dual"
+    # A meet over days: SIDEARM's DTEND is its last day's start, Mar 13 10 AM, not its end (BP app data-audit 2027-01
+    # APP-06, town data loop 1168). The last day alone goes on, and the writer ends it at midnight after it.
+    span = lambda start, end: sidearm_items("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:m\n"  # noqa: E731
+                                            f"DTSTART:{start}\nDTEND:{end}\n"
+                                            "SUMMARY:Saint John's University Wrestling at NCAA III Championships\n"
+                                            "LOCATION:Cedar Rapids\\, Iowa\nEND:VEVENT\nEND:VCALENDAR", {"_name": "gojohnnies"},
+                                            {"url": "https://gojohnnies.com/calendar.ashx/calendar.ics"}, date(2027, 1, 1))[0]["end"]
+    assert span("20270312T160000Z", "20270313T160000Z") == "2027-03-13", "two days of a meet: its last day"
+    assert span("20270109T033000Z", "20270109T063000Z") == "2027-01-09T00:30:00-06:00", "a night game past midnight keeps its end"
+    assert span("20270109T010000Z", "20270109T030000Z") == "2027-01-08T21:00:00-06:00", "one evening keeps its end"
 
 def t_game_ticket_prices():
     """A game's ticket price from the site that sells it (BP app watch-every-place 51): the colleges' portal gives each
