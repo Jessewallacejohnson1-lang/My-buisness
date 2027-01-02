@@ -337,6 +337,8 @@ def page_data(page):
 def short_name(first, last):
     """High school players as first initial and last name (Jesse's yes, team-pages 01 question 2)."""
     first, last = (first or "").strip(), (last or "").strip()
+    if len(last) > 1 and last.isupper():  # some coaches type in capitals: ROCORI's hockey list, all 38 (2027-01-01)
+        last = re.sub(r"\bMc([a-z])", lambda m: "Mc" + m[1].upper(), last.title())
     return f"{first[:1].upper()}. {last}" if first and last else last or first
 
 
@@ -1573,6 +1575,8 @@ def selftest():
     check("Bound's school year", [school_year("football", "2026"), school_year("hockey", "2026-27"),
                                   school_year("baseball", "2027")], ["2026-27", "2026-27", "2026-27"])
     check("a kid's name", short_name("Payten", "Remer"), "P. Remer")
+    check("a name typed in capitals", [short_name("AL", x) for x in ("REMER", "MCKAY", "O'NEIL-ROSS", "Van Dyke")],
+          ["A. Remer", "A. McKay", "A. O'Neil-Ross", "A. Van Dyke"])
     b = bound_team(bound_page(), BOUND_TABS["football"])
     check("Bound's record and games: the scrimmage and the game not played left out, the date in Minnesota",
           b[:2], ((1, 0, 0), [{"date": "2026-09-04", "opponent": "Monticello", "round": None, "home": False,
