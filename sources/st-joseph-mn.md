@@ -2563,7 +2563,8 @@ status: active
 tier: watched
 category: business-services
 place_type: "Community group"
-address: "1411 W St. Germain St, Ste 101"
+address: "1411 W St. Germain St, Ste 101, St. Cloud, MN 56301"
+aka: [St. Cloud Area Chamber]
 at: [45.55668, -94.1691]  # Overture's point; the Census geocoder's for its address is 34 m off (two checks, 2027-01-01)
 added_by: agent:discover
 sources:
@@ -2573,7 +2574,7 @@ sources:
     trust: official
 venues: [Coldspring Conference Room]
 ```
-Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Unreviewed — tier `listed`, so it publishes nothing until promoted. Watched since 2027-01-01 (BP app watch-every-place 96; Jesse: "Yes, to all" to reading the St. Cloud and Sartell Chamber pages every morning): in St. Cloud, kept for business Events a newcomer may come to (`judge.md`, Area). The Lunchtime Learning page (open to the public, $35). Not read: the Waite Park Chamber's page (its meetings name no place, "locations vary"; waits for Jesse), the Sauk Rapids page and Business After Hours (members and their guests), and its full calendar at chambermaster.stcloudareachamber.com, which answers 403.
+Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Unreviewed — tier `listed`, so it publishes nothing until promoted. Watched since 2027-01-01 (BP app watch-every-place 96; Jesse: "Yes, to all" to reading the St. Cloud and Sartell Chamber pages every morning): in St. Cloud, kept for business Events a newcomer may come to (`judge.md`, Area). The Lunchtime Learning page (open to the public, $35). Not read: the Waite Park Chamber's page (its meetings name no place, "locations vary"; waits for Jesse), the Sauk Rapids page and Business After Hours (members and their guests), and its full calendar at chambermaster.stcloudareachamber.com, which answers 403. Its page is in the app since 2027-01-01 (BP app watch-every-place 99), a Place: it holds its lunches in its own office, and its contact page prints the address.
 
 ## St. Joseph Health & Wellness
 ```yaml
@@ -2633,7 +2634,7 @@ venue_at:
   "sartell community center": [45.59331, -94.21837]  # Overture's point, inside OpenStreetMap's outline; the Census geocoder's for 850 19th St S is 155 m off (two checks, 2027-01-01)
   "the waters church": [45.63819, -94.22427]  # Overture's point, inside OpenStreetMap's outline; the Census geocoder's for 1227 Pinecone Rd is 235 m off (two checks, 2027-01-01)
 ```
-Notes: Added and watched 2027-01-01 (BP app watch-every-place 96; Jesse: "Yes, to all" to reading the St. Cloud and Sartell Chamber pages every morning). It is in Sartell and kept for the business Events a newcomer may come to (`judge.md`, Area): Coffee Connect is free and open to non-members, and a guest may come to two monthly meetings before joining. Its page gives only a mailing address (P.O. Box 82), so it has none here. The list gives days alone; each Event's own page, linked from it, has the time and place. Not its RSS feed: every link in it goes to sartellchamber.smartcms.site, which doesn't answer (2027-01-01). `/events/search` is disallowed by its robots.txt.
+Notes: Added and watched 2027-01-01 (BP app watch-every-place 96; Jesse: "Yes, to all" to reading the St. Cloud and Sartell Chamber pages every morning). It is in Sartell and kept for the business Events a newcomer may come to (`judge.md`, Area): Coffee Connect is free and open to non-members, and a guest may come to two monthly meetings before joining. Its page gives only a mailing address (P.O. Box 82), so it has none here. The list gives days alone; each Event's own page, linked from it, has the time and place. Not its RSS feed: every link in it goes to sartellchamber.smartcms.site, which doesn't answer (2027-01-01). `/events/search` is disallowed by its robots.txt. Its page is in the app since 2027-01-01 (BP app watch-every-place 99), an Organizer with no photo: its pictures are on chambermaster.blob.core.windows.net, whose robots.txt refuses us.
 
 ## Sartell Muskies
 ```yaml
