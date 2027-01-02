@@ -294,6 +294,16 @@ final class OpenerTests: XCTestCase {
         XCTAssertEqual(box.selected, [.search])
     }
 
+    /// Your own name, on your comment, your post or your Event, opens your Profile, and never a second one over it (BP
+    /// app backlog 179).
+    func testYourOwnNameOpensYourProfile() async {
+        let (opener, _, _, _, _) = await made()
+        opener.open(.host(row(.profile, "ME-1", "You")))
+        XCTAssertEqual(opener.last, .push(ProfileRoute()))
+        opener.open(.host(row(.profile, "me-1", "You")))
+        XCTAssertEqual(opener.path.count, 1)
+    }
+
     /// Your Profile is a page on the shell's stack, over whatever tab is up (you-tab 17): no tab changes.
     func testYourProfilePushesOverTheTab() async {
         let (opener, _, _, _, box) = await made(tab: .search)

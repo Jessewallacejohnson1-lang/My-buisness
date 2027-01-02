@@ -4,7 +4,8 @@
 //  https://claude.ai/artifact/PS7c9ZLvGzf2cy44NBgCgH beside Instagram's, references/comments-work/ig-sheet-medium.jpg).
 //  Apple's sheet at 70% and full, under Instagram's thin handle and centred title, no X. Each comment is a 32 pt
 //  photo, the name and its age, the words, and Reply; pressed and held, Apple's menu: Reply, Report, Delete (Delete asks
-//  "Delete comment?" first in Apple's list, Jesse's pick, BP app break-it 42). Your comment shows at once as "Posting…" and stays when the check says yes; a no takes it out
+//  "Delete comment?" first in Apple's list, Jesse's pick, BP app break-it 42). A tap on the photo or the name opens who
+//  wrote it (BP app backlog 179). Your comment shows at once as "Posting…" and stays when the check says yes; a no takes it out
 //  and puts the words back with the reason in red.
 //
 
@@ -18,6 +19,8 @@ struct FeedCommentSheet: View {
     @Environment(SearchModel.self) private var search: SearchModel?
     @Environment(ProfileModel.self) private var me: ProfileModel?
     @Environment(\.hostOpener) private var opener
+    /// The person whose own profile the post stands on.
+    @Environment(\.postsOf) private var postsOf
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var draft = ""
@@ -29,6 +32,8 @@ struct FeedCommentSheet: View {
     @State private var reporter = Reporter()
     /// The comment "Delete comment?" is asking about, by its id.
     @State private var deleting: String?
+    /// A tap opened a page: a second one while the sheet goes down opens nothing more.
+    @State private var leaving = false
     @FocusState private var typing: Bool
 
     /// Instagram's sheet, measured (references/comments-work, 393 pt wide).
@@ -43,6 +48,9 @@ struct FeedCommentSheet: View {
         static let rowTrailing: CGFloat = 16
         /// Half the 16 pt between two comments on each side of a row, so a held one lifts even.
         static let rowSide: CGFloat = 8
+        /// The name line's touch area over its words: the row above's Reply reaches 6 pt into this row, and a low tap on it
+        /// must never open this row's writer.
+        static let nameUp: CGFloat = 2
         static let listTop: CGFloat = 2
         static let listBottom: CGFloat = 20
         /// "No comments yet" and the failed note, under the list's top.
@@ -137,10 +145,25 @@ struct FeedCommentSheet: View {
 
     private func row(_ comment: PostComment) -> some View {
         HStack(alignment: .top, spacing: Metric.photoGap) {
-            Avatar(comment.authorPhoto, size: Metric.photo)
+            Button { openWriter(comment) } label: {
+                Avatar(comment.authorPhoto, size: Metric.photo)
+                    .contentShape(Rectangle().inset(by: (Metric.photo - PageMetric.tapMin) / 2))
+            }
+            .buttonStyle(.press(.squish))
+            .allowsHitTesting(!comment.posting)
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(Text(comment.author.name).font(.sansSemibold(13)).foregroundStyle(Hue.ink)) \(Text(age(comment)).foregroundStyle(Hue.inkSecondary))")
-                    .font(.sans(13))
+                Button { openWriter(comment) } label: {
+                    nameLine(comment)
+                        // Never down over the words, where an @name or a #tag may be.
+                        .padding(.top, Metric.nameUp)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press(.dim))
+                .padding(.top, -Metric.nameUp)
+                .allowsHitTesting(!comment.posting)
+                // The row reads as one; who wrote it opens from its actions.
+                .accessibilityRepresentation { nameLine(comment) }
                 Text(PostWords.attributed(comment.body, names: comment.atNames, tags: !comment.posting))
                     .font(.sans(15))
                     .lineSpacing(2)
@@ -185,11 +208,20 @@ struct FeedCommentSheet: View {
         .accessibilityElement(children: .combine)
         .accessibilityActions {
             if !comment.posting { menu(comment) }
+            if !comment.posting && opener != nil {
+                Button(PostWords.label(.name(comment.writer))) { openWriter(comment) }
+            }
             // Each link, for VoiceOver: the row reads as one, so a double tap can't reach them (as a post's words).
             ForEach(PostWords.targets(comment.body, names: comment.atNames, tags: !comment.posting), id: \.self) { target in
                 Button(PostWords.label(target)) { open(target) }
             }
         }
+    }
+
+    private func nameLine(_ comment: PostComment) -> some View {
+        Text("\(Text(comment.author.name).font(.sansSemibold(13)).foregroundStyle(Hue.ink)) \(Text(age(comment)).foregroundStyle(Hue.inkSecondary))")
+            .font(.sans(13))
+            .multilineTextAlignment(.leading)
     }
 
     @ViewBuilder private func menu(_ comment: PostComment) -> some View {
@@ -319,7 +351,7 @@ struct FeedCommentSheet: View {
 
     /// "@Ana " at the start of the box, the cursor after it.
     private func reply(_ comment: PostComment) {
-        let name = AtName(kind: .user, id: comment.author.id, name: comment.author.name)
+        let name = comment.writer
         if !draft.contains(name.typed) { draft = name.typed + " " + draft }
         if !names.contains(name) { names.append(name) }
         selection = TextSelection(insertionPoint: draft.endIndex)
@@ -360,9 +392,26 @@ struct FeedCommentSheet: View {
 
     /// A name or a #tag in a comment opens its page, as in a post's words, and the sheet goes down over it.
     private func open(_ target: PostWords.Target) {
-        guard let opener, opener.openWords(target) else { return }
+        guard !leaving, let opener, opener.openWords(target) else { return }
+        leaving = true
         dismiss()
     }
+
+    /// Who wrote it: their profile, on the photo the comment has, and the sheet goes down over it. On their own
+    /// profile's posts you are there already, so only the sheet goes.
+    private func openWriter(_ comment: PostComment) {
+        let row = FollowRow(targetType: .profile, targetId: comment.author.id, name: comment.author.name, kind: nil,
+                            picture: comment.authorPhoto?.absoluteString, pictureKind: nil)
+        guard !leaving, let opener, opener.opens(row) else { return }
+        leaving = true
+        if row.targetId != postsOf { opener.open(row) }
+        dismiss()
+    }
+}
+
+private extension PostComment {
+    /// Who wrote it, as an `@` name.
+    var writer: AtName { AtName(kind: .user, id: author.id, name: author.name) }
 }
 
 /// Three comment-shaped placeholders in the row's own layout: a 32 pt photo, the name line and two lines of words.
