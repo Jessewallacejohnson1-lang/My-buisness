@@ -403,10 +403,10 @@ def campus_town(place):
 ROUND = re.compile(r"^(tbd|tba)$|\b(quarterfinals?|semifinals?|finals?|playoffs?)\b", re.I)
 
 
-def campus_game(title, place, host):
+def campus_game(title, place, host, hosted=True):
     """An Athletics calendar's game as the writer reads it ("SJU Football vs Concordia: Homecoming",
     tidy_title and game_of, so the card reads the same), and its About from the schedule's facts
-    (smooth-mornings 06): (title, About), or (title, None) for a meet."""
+    (smooth-mornings 06): (title, About), or (title, None) for a meet. `hosted`: played at the college's own place."""
     from write_judged import tidy_title, tidy_place, game_of  # the writer imports this file
     read = tidy_title(title, host, event=False)  # a game keeps its night's name, however long
     g = game_of({"source_name": host}, read)
@@ -415,7 +415,7 @@ def campus_game(title, place, host):
     (home, away), night, place = g["teams"], g["occasion"], tidy_place(place)
     if ROUND.search(away):  # its opponent still to come
         away, night = f"the {night if ROUND.match(away) and night else away}", None
-    return read, game_about("", g["sport"], home, away, occasion=night)
+    return read, game_about("", g["sport"], home, away, hosted=hosted, occasion=night)
 
 
 def campus_blurb(markup, cal):
@@ -763,7 +763,7 @@ def sidearm_items(text, entry, src, today, portal=None):
             and campus_town(place) in NEAR_TOWNS
         kw = {}
         if home or meet:
-            title, about = campus_game(title, place, host)
+            title, about = campus_game(title, place, host, hosted=home)
         else:
             # Away, or on ground neither college's: the host's team first (Jesse, title-and-place rules).
             teams = [them, ours] if g["how"] == "at" else [ours, them]
@@ -3602,6 +3602,14 @@ def t_sidearm():
     assert sidearm_results(sample("sidearm-gojohnnies.ics"), date(2026, 11, 5)) == {}, "older than 3 days: left alone"
     meet = csb["CSB Swim and Dive vs Rochester Invite"]
     assert meet["followers_only"] and meet["all_day"] and "game" not in meet and meet["blurb"] is None, "a meet away"
+    # A dual in a meet's sport on neutral ground, Jan 8 2027: SJU hosts nobody in Plymouth, Wis. (BP app backlog 177).
+    dual = lambda place: sidearm_items("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:d\nDTSTART:20270108T213000Z\n"  # noqa: E731
+                                       "SUMMARY:Saint John's University Wrestling vs UW-Platteville\n"
+                                       f"LOCATION:{place}\nEND:VEVENT\nEND:VCALENDAR", {"_name": "gojohnnies"},
+                                       {"url": "https://gojohnnies.com/calendar.ashx/calendar.ics"}, date(2027, 1, 1))[0]
+    assert [(d["title"], d["blurb"]) for d in map(dual, ("Plymouth\\, Wis.", "Collegeville\\, Minn., Sexton Arena"))] == [
+        ("SJU Wrestling vs UW-Platteville", "Wrestling: Saint John's and UW-Platteville play."),
+        ("SJU Wrestling vs UW-Platteville", "Wrestling: Saint John's hosts UW-Platteville.")], "who hosts a dual"
 
 def t_game_ticket_prices():
     """A game's ticket price from the site that sells it (BP app watch-every-place 51): the colleges' portal gives each
