@@ -10,6 +10,11 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2027-01-01 · `HelloPillPushUITests.testASlowPushUpSendsThePillAway` ("pushed up, the pill came back down") and
+  `NewsPostPillUITests.testANoPhotoPostsLineOpensThePostFromItsBottom` ("the tap didn't open", both tries) · red in one
+  `xc.sh test` on the Mac after another run's build and test there (BP app town-feed 111, which changes only which picture
+  a pill and its list show); green in the full run four hours before, and both green alone right after, at load 4 ·
+  cause not found
 - 2026-12-31 · `OnboardingDoubleTapTests.testADoubleTapOnBackStopsOnTheFirstQuestion` ("never reached the name page") ·
   red, then green on its second try in one `xc.sh test` on the Mac, the load near 57 after it (BP app backlog 170, which
   changes the Events page only) · cause not found

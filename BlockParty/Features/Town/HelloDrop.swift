@@ -72,16 +72,12 @@ enum HelloDrop {
                     logo = found.map { !$0.photo } ?? true
                 }
             } else {
-                // Anything else: its photo (its Place's too), else who puts it on.
+                // Anything else: its photo, else who puts it on.
                 let host = event.item.hostMark.name
                 name = host.isEmpty ? event.item.title : host
-                if let photo = event.photo {
-                    picture = photo
-                } else {
-                    let found = HelloItem.Added.picture(event.item)
-                    picture = found?.url
-                    logo = found.map { !$0.photo } ?? false
-                }
+                let found = event.pillPicture
+                picture = found?.url
+                logo = found.map { !$0.photo } ?? false
             }
             let when = Town.day(event.starts) == Town.day(now) ? event.startTime(now: now)
                 : event.timed ? "\(Town.format(event.starts, "EEE")) \(Town.clock(event.starts))"
@@ -261,7 +257,8 @@ enum HelloDrop {
             return Message(text: "\(mine.called) vs \(other.called)\(at(event))", target: .event(event.item), logo: mine.logo)
         }
         if let event = followed.first(where: { Self.sides($0) == nil }) {
-            let picture = HelloItem.Added.picture(event.item)
+            // Never its place's cover (town-feed 111).
+            let picture = event.item.coverOnly ? event.pillPicture : HelloItem.Added.picture(event.item)
             return Message(text: "\(event.item.title)\(at(event))", target: .event(event.item), logo: picture?.url,
                            photo: picture?.photo ?? false, name: picture == nil ? nil : event.item.followed)
         }

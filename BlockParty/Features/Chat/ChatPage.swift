@@ -1724,8 +1724,9 @@ private struct ChatPhotoView: View {
     }
 }
 
-/// An Event in the chat (the mock's card): its photo whole in its own shape (BP app event-photos 39), what and when and
-/// where, and friends going. It opens the Event page, where Attend is (BP app event-card 07).
+/// An Event in the chat (the mock's card): its photo whole in its own shape (BP app event-photos 39), never its place's
+/// cover (Jesse, 2027-01-01, town-feed 111), what and when and where, and friends going. It opens the Event page, where
+/// Attend is (BP app event-card 07).
 private struct ChatEventCard: View {
     let card: FeedCardItem
     @State private var pressed = false
@@ -1736,14 +1737,20 @@ private struct ChatEventCard: View {
             NavigationLink(value: card) {
                 VStack(alignment: .leading, spacing: 0) {
                     Hue.chatFill
-                        .frame(height: ChatMetric.eventPhotoHeight(card.image, decoded: decoded))
+                        .frame(height: ChatMetric.eventPhotoHeight(card, decoded: decoded))
                         .overlay {
-                            PhotoOr(card.image.url) { url, failed in
+                            PhotoOr(card.coverOnly ? nil : card.image.url) { url, failed in
                                 FeedCardURLPhoto(url: url, onReady: { decoded = FeedCardImageLoader.shared.shape(of: url) },
                                                  onFailure: failed, loadingFill: Hue.chatFill, whole: 0)
                             } fallback: {
-                                // A place we have no photo of: its logo bare, as Search shows it.
-                                if let logo = card.image.logo { CastLogo(logo: logo, side: ChatMetric.eventLogo) }
+                                // A place we have no photo of: its logo bare, as Search shows it; else what its small
+                                // card shows.
+                                if let logo = card.image.logo {
+                                    CastLogo(logo: logo, side: ChatMetric.eventLogo)
+                                } else {
+                                    SmallCardPicture(photo: nil, logo: card.squareLogo, name: card.squareFace(on: nil).name,
+                                                     size: ChatMetric.eventLogo)
+                                }
                             }
                         }
                         .clipped()

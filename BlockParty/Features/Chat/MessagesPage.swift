@@ -204,6 +204,10 @@ nonisolated enum ChatMetric {
         let landed = decoded ?? image.url.flatMap { FeedCardImageLoader.shared.shape(of: $0) }
         return eventWidth / max(landed ?? CGFloat(image.ownAspect), 4 / 5)
     }
+    /// An Event with only its place's cover takes the logo's height: the cover never shows (town-feed 111).
+    @MainActor static func eventPhotoHeight(_ card: FeedCardItem, decoded: CGFloat? = nil) -> CGFloat {
+        card.coverOnly ? eventPhoto : eventPhotoHeight(card.image, decoded: decoded)
+    }
     /// A place with no photo on the Event card: its logo bare, at Search's old row size (search-logo-size 01).
     static let eventLogo: CGFloat = 80
     static let eventInsetX: CGFloat = 12
@@ -640,9 +644,10 @@ private struct FriendToChatRow: View {
     }
 }
 
-/// An Event in a Going chat's row and bar: its photo whole over its own blur (BP app event-photos 39), else its place's
-/// logo, in a rounded square; with neither, what its small card shows, its host's logo or the initials circle, never an
-/// empty grey square (Jesse, 2026-12-28).
+/// An Event in a Going chat's row, bar and sheet and on Friends' cards: its photo whole over its own blur (BP app
+/// event-photos 39), else its place's logo, in a rounded square; with neither, what its small card shows, its host's logo
+/// or the initials circle, never an empty grey square (Jesse, 2026-12-28) and never its place's cover (Jesse, 2027-01-01,
+/// town-feed 111).
 struct ChatEventFace: View {
     let card: FeedCardItem
     var size = ChatMetric.face
@@ -651,7 +656,7 @@ struct ChatEventFace: View {
 
     var body: some View {
         let corner = corner ?? size * ChatMetric.eventFaceCorner / ChatMetric.face
-        PhotoOr(card.image.url) { url, failed in
+        PhotoOr(card.coverOnly ? nil : card.image.url) { url, failed in
             square(corner) { FeedCardURLPhoto(url: url, onFailure: failed, loadingFill: Hue.chatFill, whole: 0) }
         } fallback: {
             if let logo = card.image.logo {

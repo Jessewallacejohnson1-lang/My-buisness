@@ -86,6 +86,18 @@ extension FeedCardItem {
         return (own ? face?.url : nil, nil)
     }
 
+    /// What stands in for its place's cover where its small card isn't drawn, a pill or the Event page's small map (Jesse,
+    /// 2027-01-01, town-feed 111): that card's logo, else its host's own photo. nil: neither. Read only when `coverOnly`.
+    var coverStandIn: (url: URL, isLogo: Bool)? {
+        let square = smallSquare
+        return square.logo.map { ($0, true) } ?? square.photo.map { ($0, false) }
+    }
+
+    /// That logo as Search draws one, bare on the page: what typing finds shows (town-feed 111).
+    var coverLogo: SearchLogo? {
+        smallSquare.logo.flatMap { FeedCardImageSource.placeLogo(PlacePicture(url: $0, kind: .logo)).logo }
+    }
+
     /// The logo its square falls to on `school`'s page, and the name its initials come from: the page's school when a
     /// school hosts the Event, never another one (ROCORI's skiers race on Apollo's team; Jesse, 2026-12-28, BP app
     /// school-feed 07).

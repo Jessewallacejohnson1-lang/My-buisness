@@ -1012,6 +1012,21 @@ final class SearchModelTests: XCTestCase {
         XCTAssertEqual(model.results(for: "park board", in: .events).first?.items.first?.name, "Park Board Meeting")
     }
 
+    /// Nor one with only its place's cover (Jesse, 2027-01-01, town-feed 111): typing finds it under the place's logo.
+    func testAnEventWithOnlyItsPlacesCoverIsOnNoShelf() throws {
+        let logo = try XCTUnwrap(URL(string: "https://x/school-logo.webp"))
+        var hockey = card("Floor Hockey", day: "2026-11-05", time: "6 PM")
+        hockey.place = hockey.image
+        hockey.placeCover = true
+        hockey.placeLogo = logo
+        let model = SearchModel(supabase: supabase, defaults: defaults)
+        model.show(events: [card("Bingo", time: "6:30 PM"), hockey], now: at(3, 10))
+        XCTAssertEqual(model.row(.event).map(\.name), ["Bingo"])
+        let found = try XCTUnwrap(model.results(for: "floor hockey", in: .events).first?.items.first)
+        XCTAssertNil(found.photo)
+        XCTAssertEqual(found.logo?.url, logo)
+    }
+
     /// A Search card says a far-off Event's date, as the results rows do: the weekday inside a week, the date from
     /// 7 days out, so "Thu" is never read as this Thursday (BP app break-it 30). A day with no clock is the same word.
     func testFarOffEventsSayTheirDate() {

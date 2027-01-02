@@ -274,6 +274,61 @@ final class SmallCardsTests: XCTestCase {
         XCTAssertEqual(square(own("a")), URL(string: "https://example.com/a.jpg"), "its own photo")
     }
 
+    /// Nor in the other spots that drew it (Jesse, 2027-01-01, town-feed 111): the Event calendar's day circle has no photo
+    /// of it, and a hello pill, its list and the Event page's small map show a logo. The other maps keep it.
+    func testAPlacesCoverLeavesTheCalendarThePillsAndTheSmallMap() throws {
+        let gym = try XCTUnwrap(URL(string: "https://example.com/p.jpg"))
+        let logo = try XCTUnwrap(URL(string: "https://example.com/school-logo.webp"))
+        let place = FeedCardImageSource.placePhoto(gym, credit: nil)
+        var item = card("January Youth Floor Hockey", place)
+        item.place = place
+        item.placeCover = true
+        item.placeLogo = logo
+        let now = Date(), today = EventCalendar.calendar.startOfDay(for: now)
+        let event = { DailyEvent(item: $0, starts: now, ends: now.addingTimeInterval(3600)) }
+        XCTAssertNil(EventCalendar.dayPhotos([today: [event(item)]], today: today)[today], "its number alone")
+        XCTAssertEqual(EventCalendar.dayPhotos([today: [event(item), event(own("a"))]], today: today)[today],
+                       URL(string: "https://example.com/a.jpg"), "the day's other Event's photo")
+        XCTAssertEqual(event(item).pillPicture?.url, logo)
+        XCTAssertEqual(event(item).pillPicture?.photo, false)
+        let listed = HelloDrop.Listed(event(item), now: now)
+        XCTAssertEqual(listed.picture, logo)
+        XCTAssertTrue(listed.logo)
+        XCTAssertEqual(TodayBubble.picture(of: item, cover: false)?.url, logo)
+        XCTAssertEqual(TodayBubble.picture(of: item, cover: false)?.isLogo, true)
+        XCTAssertEqual(TodayBubble.picture(of: item)?.url, gym, "the other maps keep it")
+        item.placeLogo = nil
+        XCTAssertNil(event(item).pillPicture, "no logo anywhere: initials, never the cover")
+        XCTAssertNil(TodayBubble.picture(of: item, cover: false), "the red pin")
+        XCTAssertEqual(event(own("a")).pillPicture?.url, URL(string: "https://example.com/a.jpg"), "its own photo stays")
+    }
+
+    /// Nor in its Going chat (Jesse, 2027-01-01, town-feed 111): the row, the bar and the sheet draw this square.
+    @MainActor func testAPlacesCoverLeavesTheGoingChat() throws {
+        let gym = try XCTUnwrap(URL(string: "https://example.com/gym-\(UUID().uuidString).jpg"))
+        let grey = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 100, height: 100)).image {
+            UIColor.gray.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+        }.cgImage)
+        FeedCardImageLoader.shared.showing(gym, grey)
+        defer { FeedCardImageLoader.shared.gone(gym, grey) }
+        let place = FeedCardImageSource.placePhoto(gym, credit: nil)
+        var item = card("January Youth Floor Hockey", place)
+        item.hostName = "Fire Department"
+        func isColored(_ item: FeedCardItem) throws -> Bool {
+            let shot = try XCTUnwrap(ImageRenderer(content: ChatEventFace(card: item, size: 56)).cgImage)
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(shot, in: CGRect(x: -4, y: -28, width: 56, height: 56))
+            return Int(pixel[0...2].max()!) - Int(pixel[0...2].min()!) > 60
+        }
+        XCTAssertFalse(try isColored(item), "a photo of the Event shows: the grey one")
+        item.place = place
+        item.placeCover = true
+        XCTAssertTrue(try isColored(item), "its place's cover doesn't: the host's initials")
+    }
+
     /// A logo keeps its white ground on a dark page: an Event page's More this week (town-feed 106).
     @MainActor func testALogoKeepsItsWhiteGroundOnADarkPage() async throws {
         let logo = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")

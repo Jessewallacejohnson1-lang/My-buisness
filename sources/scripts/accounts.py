@@ -17,6 +17,8 @@ row, and lists them. It needs SUPABASE_URL and a key (db.py); without them it on
 lists. A place Google gives no hours keeps the ones it has, and so does one whose registry entry says
 `hours_from: website` (its own site is newer than Google's: Jesse, 2026-10-26), or whose week the social watch
 read from its own post (`from` in `places.hours`, written by morning.py save; BP app business-hours 02).
+Google gives the coming week, holiday hours and all, so a weekday that falls on a holiday keeps the hours it had
+(`usual`): on 2027-01-01 the run saved New Year's Day as every Friday, and 34 open places read closed on Fridays.
 
 A Google result is the place only when its phone, its street (house number and first street
 word) or its website's domain matches the registry's (the 2026-10-22 pass's rule). A link
@@ -39,8 +41,9 @@ without it, and `report` never offers a place an account the list files under an
 
 import argparse, json, os, re, sys, urllib.parse, urllib.request
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from db import key_headers
@@ -216,6 +219,9 @@ def day_ranges(text):
             start = clock(ends[0], "AM")
         if not start or not end:
             return None
+        # A morning opening that closes between 3 AM and that opening is a slip for PM (AsTech's "8 AM to 4:30 AM").
+        if start < "12:00" and "03:00" < end < start:
+            return None
         out.append([start, end])
     return out
 
@@ -228,6 +234,29 @@ def hours_of(item):
     if set(days) != set(keys) or any(v is None for v in days.values()):
         return None
     return {k: days[k] for k in keys}
+
+
+def holidays(year):
+    """The days a shop's hours are often not its usual ones."""
+    def nth(month, weekday, n):  # n from 0; -1 is the month's last
+        days = [d for d in (date(year, month, 1) + timedelta(i) for i in range(31)) if d.month == month and d.weekday() == weekday]
+        return days[n]
+    thanks = nth(11, 3, 3)
+    a, b, c = year % 19, year // 100, year % 100  # Easter, the Gregorian reckoning
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    l = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    m = h + l - 7 * ((a + 11 * h + 22 * l) // 451) + 114
+    easter = date(year, m // 31, m % 31 + 1)
+    return {date(year, 1, 1), date(year, 7, 4), date(year, 7, 5), date(year, 6, 19), date(year, 11, 11), date(year, 12, 24),
+            date(year, 12, 25), date(year, 12, 26), date(year, 12, 31), nth(1, 0, 2), nth(2, 0, 2), nth(5, 0, -1), nth(9, 0, 0),
+            nth(10, 0, 1), thanks, thanks + timedelta(1), easter - timedelta(2), easter, easter + timedelta(1)}
+
+
+def usual(found, day):
+    """Google's weeks less each weekday that is a holiday in the 7 days from `day`, when Google was read."""
+    week = [day + timedelta(i) for i in range(7)]
+    off = {DAY_KEYS[d.weekday()] for d in week if d in holidays(d.year)}
+    return [{**f, "hours": {k: v for k, v in f["hours"].items() if k not in off}} for f in found]
 
 
 def match(entries, results, pages):
@@ -318,9 +347,9 @@ def new_hours(found, live):
             continue
         if "from" in f["hours"]:
             hours["from"] = {**f["hours"]["from"], "was": {d: was.get(d) for d in changed}}
-        # A post's few days over a place with no whole week would show the rest closed, and Google would never
-        # mend it: `short` names the days missing, and it is not written.
-        short = [d for d in DAY_KEYS if d not in hours] if "from" in f["hours"] else []
+        # A few days over a place with no whole week would show the rest closed: `short` names the days missing, and
+        # it is not written (a post's, which Google would never mend; Google's own, less a holiday, waits a month).
+        short = [d for d in DAY_KEYS if d not in hours]
         out.append({**f, "hours": hours, "was": live[f["entry_id"]], **({"short": short} if short else {})})
     return out
 
@@ -457,7 +486,11 @@ def report(town=DEFAULT):
     for r in out["closed"]:
         print(f"  x {r['name']}: Google says permanently closed")
     say_tagged(tags, n)
-    changes, written = write_hours(out["hours"])
+    read = datetime.fromisoformat(run["startedAt"].replace("Z", "+00:00")).astimezone(ZoneInfo("America/Chicago")).date()
+    changes, written = write_hours(usual(out["hours"], read))
+    waits, changes = [c for c in changes if c.get("short")], [c for c in changes if not c.get("short")]
+    if waits:
+        print(f"[accounts] hours: {len(waits)} places with none yet wait for a week with no holiday")
     print(f"[accounts] hours: {len(changes)} " + ("places updated on their pages" if written else
           "places with Google hours (SUPABASE_URL or a key not set: nothing written)"))
     if written:
@@ -500,11 +533,20 @@ def selftest():
     assert closed["closed"] == [{"entry_id": "krewe", "name": "Krewe"}], "a place Google calls closed"
     assert day_ranges("11\u202fAM to 2\u202fPM, 4 to 10\u202fPM") == [["11:00", "14:00"], ["16:00", "22:00"]], "two ranges"
     assert day_ranges("11 to 2 PM") == [["11:00", "14:00"]] and day_ranges("4 PM to 1 AM") == [["16:00", "01:00"]]
+    assert day_ranges("8 AM to 4:30 AM") is None and day_ranges("9 AM to 1 AM") == [["09:00", "01:00"]], "a slip for PM is unreadable"
     assert day_ranges("Closed") == [] and day_ranges("Open 24 hours") == [["00:00", "24:00"]]
     assert day_ranges("12 to 8 PM") == [["12:00", "20:00"]] and day_ranges("by appointment") is None
     week = [{"day": d, "hours": "9 AM to 5 PM"} for d in DAYS]
     assert hours_of({"openingHours": week})["mon"] == [["09:00", "17:00"]], "a whole week"
     assert hours_of({"openingHours": week[:6]}) is None, "a week missing a day is no week"
+    assert {date(2027, 3, 28), date(2027, 5, 31), date(2027, 9, 6), date(2027, 11, 25)} <= holidays(2027) \
+        and {date(2026, 4, 5), date(2029, 4, 1)} <= holidays(2026) | holidays(2029), "Easter, Memorial Day, Labor Day, Thanksgiving"
+    nine = {d: [["09:00", "17:00"]] for d in DAY_KEYS}
+    ny = usual([{"entry_id": "a", "name": "A", "hours": {**nine, "fri": [], "sat": []}}], date(2027, 1, 1))
+    [c] = new_hours(ny, {"a": nine})
+    assert c["hours"] == {**nine, "sat": []}, "New Year's Day leaves Friday as it was; a plain Saturday is read"
+    assert new_hours(ny, {"a": None})[0]["short"] == ["fri"], "a place with no week yet waits for one with no holiday"
+    assert usual(ny, date(2027, 2, 1)) == ny and "short" not in new_hours([{**ny[0], "hours": nine}], {"a": None})[0]
     found = [{"entry_id": "a", "name": "A", "hours": {"mon": []}}, {"entry_id": "b", "name": "B", "hours": {"mon": []}}]
     assert [c["entry_id"] for c in new_hours(found, {"a": {"mon": []}, "b": None})] == ["b"], "only changed hours"
     assert street("709 County Road 75 W") == street("709 Co Rd 75") == ("709", "county"), "Co Rd is County Road"
@@ -559,7 +601,7 @@ def selftest():
     assert tag_counts(rows + story, {"joetownmn", "krewe"}) == {"thehousefoodandtap": (3, ["joetownmn", "joetownsmash", "krewe"]),
                                                               "stearnshistorymuseum": (1, ["joetownmn"])}, \
         "an account a story tags is listed at its first tag, unless the list has it"
-    print("accounts.py selftest: 37 passed, 0 failed")
+    print("accounts.py selftest: 42 passed, 0 failed")
 
 
 def main():

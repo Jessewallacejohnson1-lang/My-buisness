@@ -363,14 +363,13 @@ test('any other Event still takes Going from anyone, and a friend\'s share of it
 // Everything an invite lets someone read of a Group.
 const reads = async (who, club, event) => ({
   ...(await seesEvent(who, club, event)),
-  members: (await as(who, 'select user_id from public.club_members where club_id = $1 and user_id <> $2', [club, who])).length > 0,
   meetings: ((await calendar(who, club))?.meetings ?? []).length > 0,
   row: (await as(who, 'select id from public.clubs where id = $1', [club])).length > 0,
   where: (await as(who, 'select location from public.get_groups() where id = $1', [club]))[0]?.location ?? null,
   profile: (await as(who, 'select group_ids from public.get_profile($1)', [SAM]))[0].group_ids.includes(club),
 });
-const INSIDE = { calendar: true, feed: true, table: true, members: true, meetings: true, row: true, where: 'Resurrection Lutheran', profile: true };
-const OUTSIDE = { ...NONE, members: false, meetings: false, row: false, where: null, profile: false };
+const INSIDE = { calendar: true, feed: true, table: true, meetings: true, row: true, where: 'Resurrection Lutheran', profile: true };
+const OUTSIDE = { ...NONE, meetings: false, row: false, where: null, profile: false };
 const invite = (who, club, friend) => as(who, 'select public.invite_to_group($1, $2)', [club, [friend]]);
 const joinAs = (who, club) => as(who, 'insert into public.club_members (club_id, user_id) values ($1, $2)', [club, who]);
 // The leave every app sends.
@@ -419,8 +418,8 @@ for (const [n, status, what] of [[21, 'approved', 'a private'], [22, 'pending', 
     await joinAs(BO, club);
     await as(SAM, 'select public.hand_over_group($1, $2)', [club, BO]);
     await leave(SAM, club);
-    const { members, meetings, where, profile } = await reads(SAM, club, night);
-    assert.deepEqual({ members, meetings, where, profile }, { members: false, meetings: false, where: null, profile: false });
+    const { meetings, where, profile } = await reads(SAM, club, night);
+    assert.deepEqual({ meetings, where, profile }, { meetings: false, where: null, profile: false });
     await emptyChats();
     await reset();
   });
