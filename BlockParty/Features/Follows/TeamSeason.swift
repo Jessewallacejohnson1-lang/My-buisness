@@ -1305,7 +1305,8 @@ private struct PlayersTab: View {
                     HStack(spacing: 0) {
                         Text(p.uni ?? "")
                             .foregroundStyle(Hue.nameOnDark.opacity(0.55))
-                            .frame(width: TeamSeasonMetric.number, alignment: .leading)
+                            .padding(.trailing, 6)
+                            .frame(minWidth: TeamSeasonMetric.number, alignment: .leading)
                         Text(p.name).lineLimit(1)
                     }
                     .font(.sans(17))
