@@ -659,13 +659,14 @@ def host_listing(g):
     """The read that takes a listed Event over: its host's own calendar's, when the Event was listed first from someone
     else's list (Jesse, 2026-12-30). The School of Theology's talk of 2027-01-15 came from the diocese's paper ten days
     before the School's calendar; the paper has no page in the app, so the Event page showed no host. Only a calendar's
-    own id, and only at a place the host's own line names: the City's calendar listing a church's supper takes nothing."""
-    old = g["old"]
+    own id, and only at a place the host's own line names: the City's calendar listing a church's supper takes nothing. One the
+    check already put under that host (event_check) is taken over too; one under any other name was set by hand, and stays."""
+    old, by = g["old"], lister(g["old"])
     trust = lambda source: {m.get("trust") for m in g["mentions"] if m["source_name"] == source and m.get("sure") is not False}
     if not (old["status"] == "approved" or waits(old)) or not old.get("found", True) or old.get("cancelled_at") \
-            or trust(old["source_name"]) != {"squishy"}:
+            or trust(by) != {"squishy"}:
         return None
-    return next((ev["row"] for _, ev in g["items"] if ev["row"]["source_name"] != old["source_name"]
+    return next((ev["row"] for _, ev in g["items"] if ev["row"]["source_name"] != by and old["source_name"] in (by, ev["row"]["source_name"])
                  and "official" in trust(ev["row"]["source_name"]) and real_uid(ev["row"]["source_uid"])
                  and not ev["show"] and not ev["facts"]["game"] and ev["facts"]["host"] in ev["facts"]["spots"]
                  and same_event(g["facts"], ev["facts"])), None)
@@ -673,9 +674,14 @@ def host_listing(g):
 
 def lister(row):
     """Whose calendar a listed Event is read from: the one its id is from. Its host (source_name) may be another:
-    Apollo's calendar lists Kennedy's musical (BP app right-host). Every rule that joins listings goes by the lister."""
-    names = [m["source_name"] for m in row.get("mentions") or () if m.get("source_uid") and m["source_uid"] == row.get("source_uid")]
-    return row.get("source_name") or "" if row.get("source_name") in names or not names else names[0]
+    Apollo's calendar lists Kennedy's musical (BP app right-host). Every rule that joins listings goes by the lister. A listing's
+    id can move (a school calendar's holds its hours), its link doesn't: 61 of 1,817 rows had no Mention with their id."""
+    host = row.get("source_name") or ""
+    for key in ("source_uid", "source_url"):
+        names = [m["source_name"] for m in row.get("mentions") or () if m.get(key) and m[key] == row.get(key)]
+        if names:
+            return host if host in names else names[0]
+    return host
 
 
 def entry_at(entry_id):
@@ -691,20 +697,25 @@ def is_school(entry_id):
 PRESENTS = re.compile(r"^(.{3,60}?)\s+presents?\b:?\s+(?=\S)", re.I)
 
 
+def is_theater(source):
+    """A theater sells its season, so it is the host of what it lists, whoever performs or presents (Jesse, 2026-12-31)."""
+    return "theat" in (entry_at(places().get(place_key(source))).get("category") or "")
+
+
 def says_host(it):
-    """The host an item's own title names, by its name in the registry, or None. Never on a theater's own calendar: the
-    theater that sells the season is the host, whoever performs or presents (Jesse, 2026-12-31)."""
+    """The host an item's own title names, by its name in the registry, or None. Never on a theater's own calendar."""
     m = PRESENTS.match(it["title"].strip())
     named = m and places().get(place_key(m[1]))
     own = places().get(place_key(it["source_name"]))
-    if not named or "theat" in (entry_at(own).get("category") or ""):
+    if not named or is_theater(it["source_name"]):
         return None
     return it["source_name"].strip() if named == own else entry_at(named)["_name"]
 
 
 def who_hosts(g, primary):
     """(who puts an Event on, the schools it is made with: their entry ids), from every listing of it read this morning.
-    A listed Event whose host is not its lister was settled before (here, by event_check's helpers, by hand): it stays.
+    A listed Event whose host is not its lister, or was changed since (judge_was), was settled before (here, by event_check's
+    helpers, by hand): it stays. So does a theater's.
     High School Musical Jr. was under Apollo for a month, whose calendar listed Kennedy's show first (BP app right-host;
     Jesse, 2027-01-01). The first that holds:
     1. a listing's own words name the host (says_host);
@@ -717,7 +728,8 @@ def who_hosts(g, primary):
     old = g["old"]
     now, listed_by = (old["source_name"], lister(old)) if old else (primary[1]["row"]["source_name"],) * 2
     if any(ev["facts"]["game"] or ev["facts"]["league_meet"] or ev["row"]["meet_teams"] for ev in evs) \
-            or old and (is_game(old) or old.get("meet_teams") or now != listed_by):  # or its host was settled before
+            or is_theater(listed_by) \
+            or old and (is_game(old) or old.get("meet_teams") or now != listed_by or "source_name" in (old.get("judge_was") or {})):
         return now, []
     lists = {ev["facts"]["host"] for ev in evs if is_school(ev["facts"]["host"])}
     marked = (ev["marked"] for ev in evs if ev["marked"] and (ev["row"]["source_name"] == listed_by or not old and len(lists) > 1))
@@ -2496,9 +2508,14 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
             host, made_with = who_hosts(g, primary)
             row["collab_entry_ids"] = list(dict.fromkeys([*row["collab_entry_ids"], *made_with]))[:2]
             # The host's own calendar knows when it ends: Kennedy's says 8 PM, Apollo's keeps its auditorium until 9.
+            # A morning that read only Apollo's keeps the end Kennedy's gave, while the start stands.
             if host != primary[1]["row"]["source_name"]:
-                row["end_at"] = next((ev["row"]["end_at"] for _, ev in g["items"] if ev["row"]["source_name"] == host
-                                      and ev["row"]["end_at"] and ev["facts"]["at"] == primary[1]["facts"]["at"]), row["end_at"])
+                when = lambda f: (f["day"], f["at"])
+                theirs = [ev for _, ev in g["items"] if ev["row"]["source_name"] == host]
+                ends = [ev["row"]["end_at"] for ev in theirs if when(ev["facts"]) == when(primary[1]["facts"])]
+                if old and not theirs and any(m["source_name"] == host for m in g["mentions"]) and when(g["facts"]) == when(primary[1]["facts"]):
+                    ends = [old.get("end_at")]
+                row["end_at"] = next(filter(None, ends), row["end_at"])
             if old:
                 # The listed row, by its own key: another school's copy under the same Bound id once made a second row.
                 row["source_name"], row["source_uid"] = old["source_name"], old["source_uid"]
@@ -2543,8 +2560,8 @@ def plan(items, existing, today, interests, town=TOWNS[DEFAULT], titles=None, te
         if old and (theirs := host_listing(g)):
             out["hosts"].append((old, theirs))
         elif old and primary and host != old["source_name"] and (old["status"] == "approved" or waits(old)) \
-                and old.get("found", True) and not old.get("cancelled_at") and "source_name" not in (old.get("judge_was") or {}):
-            # The name alone: its id, link, title and place stay its listing's. One set by hand stays.
+                and old.get("found", True) and not old.get("cancelled_at"):
+            # The name alone: its id, link, title and place stay its listing's.
             out["hosts"].append((old, {"source_name": host}))
         for i, ev in g["items"]:
             if old:
@@ -2674,30 +2691,31 @@ def hide_news(result, db=None, dry_run=False):
     return lines
 
 
-def has_page(host, db):
-    """Whether the app has a page for a host by its registry name: a school's (a team page, or Kennedy's Place), else its Place."""
-    entry = places().get(place_key(host))
-    return is_school(entry) or bool(entry and db.rest("GET", f"places?select=id&entry_id=eq.{quote(entry)}&limit=1"))
+def right_host(db, event, name):
+    """Puts a found Event under who puts it on, by the database's own door (public.right_host): "changed", or "no page" when
+    the card would show no host for that name. It keeps the name it replaced (judge_was), so no later read changes it again."""
+    return db.rest("POST", "rpc/right_host", {"p_event": event["id"], "p_was": event["source_name"], "p_now": name})
 
 
 def take_over(result, db=None, dry_run=False):
     """Gives each Event its own host's calendar lists that host's name, link and id (plan's hosts), after apply, which
     finds a listed row by the name and id it had. The host's next read is the row's own, and brings the rest: its place and
-    its words. A host only its listing names (who_hosts) gives the name alone, and only when it has a page: without one the
-    Event page would show no host. One the database refuses is a line, never a reason to read the pages again: tomorrow's
+    its words. A host only its listing names (who_hosts) gives the name alone, and only when it has a page (right_host). One the
+    database refuses is a line, never a reason to read the pages again: tomorrow's
     read tries it again."""
     lines = []
     for old, row in result.get("hosts", []):
-        said = f"- Its own host now: {str(old['event_date'])[:10]} {old['title']} ({row['source_name']}, was {old['source_name']})"
+        said = f"- Its own host now: {str(old['event_date'])[:10]} {old['title']} ({row['source_name']}, was {lister(old)})"
         if not dry_run:
             db = db or Supabase()
             try:
-                if "source_uid" not in row and not has_page(row["source_name"], db):
-                    lines.append(f"- Its host has no page in the app: {str(old['event_date'])[:10]} {old['title']} ({row['source_name']}, "
-                                 f"stays under {old['source_name']})")
-                    continue
-                db.rest("PATCH", f"club_events?id=eq.{old['id']}&source_name=eq.{quote(old['source_name'])}",
-                        {k: row[k] for k in ("source_name", "source_uid", "source_url") if k in row}, prefer="return=minimal")
+                if "source_uid" in row:
+                    db.rest("PATCH", f"club_events?id=eq.{old['id']}&source_name=eq.{quote(old['source_name'])}",
+                            {k: row[k] for k in ("source_name", "source_uid", "source_url")}, prefer="return=minimal")
+                elif (got := right_host(db, old, row["source_name"])) != "changed":
+                    said = (f"- Its host has no page in the app: {str(old['event_date'])[:10]} {old['title']} ({row['source_name']}, "
+                            f"stays under {old['source_name']})" if got == "no page" else
+                            f"[hosts] {old['title']} stays under {old['source_name']}: {got}")
             except DbError as e:
                 said = f"[hosts] {old['title']} stays under {old['source_name']}: {' '.join(str(e).split())[:200]}"
         lines.append(said)
@@ -3959,6 +3977,8 @@ def t_its_own_host_takes_it_over():
     # an Event under an official source, taken out or a neighbour's own stays as it is.
     took = lambda read, **kw: run([read], [listed(**{**old, **kw})])["hosts"]
     assert took(theirs) and took(theirs, status="pending"), "the control, and one still waiting for its check"
+    assert took(theirs, source_name=school, judge_was={"source_name": paper}), "one the check already put under the School: its id and link too"
+    assert not took(theirs, source_name="Recreo", judge_was={"source_name": paper}), "one set by hand stays"
     assert not took(dict(theirs, source_name="City of St. Joseph")), "the City only lists it"
     assert not took(dict(theirs, sure=False)) and not took(dict(theirs, trust="squishy"))
     assert not took(dict(theirs, source_uid=None, source_url="https://www.facebook.com/events/1086138507163713/"))
@@ -4748,18 +4768,32 @@ def t_the_host_is_who_puts_it_on():
     assert [(o["source_name"], n) for o, n in r["hosts"]] == [(A, {"source_name": K})], r["hosts"]
     assert len(r["events"]) == 1 and r["events"][0]["change"].get("end_at") == "2026-11-13T20:00:00-06:00", r["events"][0]["change"]
     from morning_run import FakeDb
-    db = FakeDb(answers={"places": lambda *a: [{"id": "1"}]})
+    db = FakeDb(answers={"rpc/right_host": "changed"})
     assert take_over(r, db) == [f"- Its own host now: 2026-11-13 High School Musical Jr. ({K}, was {A})"]
-    assert [(m, b) for m, _, b in db.writes()] == [("PATCH", {"source_name": K})], db.writes()
+    assert [(p, b) for _, p, b in db.writes()] == [("rpc/right_host", {"p_event": was["id"], "p_was": A, "p_now": K})], db.writes()
     # The next mornings it is Kennedy's under Apollo's id: both listings, or either alone, change nothing and add nothing.
     now = dict(was, source_name=K, end_at="2026-11-13T20:00:00-06:00", mentions=[said(A, "969757_a"), said(K, "1022285_a")])
     first = dict(now, mentions=[said(A, "969757_a")])  # Kennedy's calendar lists it for the first time
     reworded = kennedy("High School Musical Performance at Apollo")  # known by its id
-    for items, old in (([show, reworded], now), ([show, theirs], now), ([theirs, show], now), ([theirs], now), ([show, theirs], first), ([theirs], first)):
+    # Apollo's calendar gave the listing a new id (its hours are in it): its link still says whose it is. Apollo's alone: the end
+    # stays the one Kennedy gave.
+    moved = dict(now, mentions=[dict(said(A, "969757_b"), source_url=show["source_url"]), said(K, "1022285_a")])
+    bare = apollo("High School Musical Jr.", "969757_b")
+    assert lister(moved) == A and lister(dict(moved, mentions=[])) == K
+    for items, old in (([show, reworded], now), ([show, theirs], now), ([theirs, show], now), ([theirs], now), ([show, theirs], first), ([theirs], first),
+                       ([show], now), ([bare, theirs], moved), ([bare], moved)):
         r, _ = rows(items, [old])
         assert len(r["events"]) == 1 and not r["hosts"] and not r["events"][0].get("change"), (r["hosts"], [g.get("change") for g in r["events"]])
     # One put right by hand stays, whatever the title says.
     assert not run([show], [dict(was, source_name="Recreo", judge_was={"source_name": A})])["hosts"]
+    # So does one put back under its lister, and one put under the host whose own listing it is: no co-host, its own end.
+    for by_hand in (dict(was, judge_was={"source_name": K}), dict(now, source_uid="1022285_a", source_url=theirs["source_url"], judge_was={"source_name": A})):
+        r, _ = rows([show, theirs], [by_hand])
+        assert not r["hosts"] and not (r["events"][0].get("change") or {}).get("collab_entry_ids"), (r["hosts"], r["events"][0]["change"])
+    assert "end_at" not in (r["events"][0].get("change") or {}), r["events"][0]["change"]
+    # When Apollo moves the show, its new end comes too.
+    later = dict(apollo("High School Musical Jr."), start="2026-11-13T18:00:00-06:00", end="2026-11-13T20:30:00-06:00")
+    assert run([later], [now])["events"][0]["change"].get("end_at") == "2026-11-13T20:30:00-06:00"
     # The district's own item on Kennedy's page (read_events `calendars`).
     board = kennedy("School Board Meeting", "1010478_a", place="District Administration Office", own_calendar=False, marked_host=D)
     assert rows([board])[1] == [(D, "School Board Meeting", [])], rows([board])[1]
@@ -4784,12 +4818,20 @@ def t_the_host_is_who_puts_it_on():
     # A theater sells its own season: it is the host, whoever presents (Jesse, 2026-12-31). A name nobody knows says nothing.
     stage = of("Paramount Center for the Arts", "https://paramountarts.org/event/x", "p1", title="Great River Chorale presents: Home for the Holidays",
                start="2026-11-14T19:00:00-06:00", place="Paramount Center for the Arts")
-    assert rows([stage])[1] == [("Paramount Center for the Arts", "Home for the Holidays", [])], rows([stage])[1]
+    P = "Paramount Center for the Arts"
+    assert rows([stage])[1] == [(P, "Home for the Holidays", [])], rows([stage])[1]
+    # Nor does the choir's own page, listing it too, take it from the theater: new, or live already.
+    choir = of("Great River Chorale", "https://www.greatriverchorale.org/concerts", "", title="Great River Chorale presents: Home for the Holidays",
+               start="2026-11-14T19:00:00-06:00", place=P)
+    sold = listed(title="Home for the Holidays", event_date="2026-11-14", start_time="7 PM", end_at=None, location=P + ", St. Cloud", source_name=P,
+                  place_entry_id=places()[place_key(P)], source_uid="p1", source_url=stage["source_url"], shows_from="2026-10-30",
+                  followers_only=False, mentions=[dict(said(P, "p1"), source_url=stage["source_url"])])
+    assert [g[0] for g in rows([stage, choir])[1]] == [P] and not run([stage, choir], [sold])["hosts"], rows([stage, choir])[1]
     assert rows([apollo("The Drama Kids present: Grease")])[1] == [(A, "Grease", [])] or rows([apollo("The Drama Kids present: Grease")])[1][0][0] == A
     # A host with no page in the app keeps the Event where it was, and the report says so.
     r["hosts"] = [(was, {"source_name": "Great River Chorale"})]
-    db = FakeDb()
-    assert take_over(r, db)[0].startswith("- Its host has no page in the app") and not db.writes()
+    assert take_over(r, FakeDb(answers={"rpc/right_host": "no page"}))[0].startswith("- Its host has no page in the app")
+    assert take_over(r, FakeDb(answers={"rpc/right_host": "gone"})) == [f"[hosts] High School Musical Jr. stays under {A}: gone"]
 
 
 def t_title_names_other_host():

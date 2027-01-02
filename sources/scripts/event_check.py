@@ -162,7 +162,8 @@ def prepare(run_, read=event_parts.polite, fetch=main_source.fetch):
         for i in range(0, len(group), size):
             n += 1
             (folder / f"batch-{n}.txt").write_text("\n".join(json.dumps(laid(r), ensure_ascii=False) for r in group[i:i + size]) + "\n")
-    line = lambda r: {k: r.get(k) for k in ("id", "title", "event_date", "start_time", "end_at", "all_day", "location", "source_name", "checked_at")}
+    line = lambda r: {"game": of_a_schedule(r), **{k: r.get(k) for k in ("id", "title", "event_date", "start_time", "end_at", "all_day",
+                                                                          "location", "source_name", "checked_at")}}
     (folder / "events.json").write_text(json.dumps({"asked": [line(r) for r in rows], "bare": [line(r) for r in bare], "left": len(left),
                                                     "older": sum(not due(r, today, social) for r in every)}, indent=1, ensure_ascii=False))
     print(f"[event check] {len(rows)} new Events to check in {n} batches ({folder}), {len(bare)} held for a host with no page, "
@@ -192,18 +193,17 @@ def hosts_in(text):
 
 def right_hosts(db, events, first, second, record=None, dry_run=False):
     """{Event id: its host now}: both helpers name the same other host, and the app has a page for it. Only the name
-    changes; the next read still finds the Event by its listing's id (write_judged.lister)."""
+    changes; the next read still finds the Event by its listing's id (write_judged.lister). Never a game's or a meet's."""
     out = {}
     for e in events:
-        if e["id"] not in first or e["id"] not in second:
+        if e["id"] not in first or e["id"] not in second or e.get("game"):
             continue
         name = agree("Who puts this Event on?", e["id"], told(first[e["id"]], second[e["id"]]), settle="same", agent="event-check", record=record)
-        if not name or name == e["source_name"] or not write_judged.has_page(name, db):
+        if not name or name == e["source_name"]:
             continue
         try:
-            if not dry_run:
-                db.rest("PATCH", f"club_events?id=eq.{e['id']}&{WAITING}", {"source_name": name}, prefer="return=minimal")
-            out[e["id"]] = name
+            if dry_run or write_judged.right_host(db, e, name) == "changed":
+                out[e["id"]] = name
         except DbError as err:
             print(f"[event check] {e['title']} stays under {e['source_name']}: {' '.join(str(err).split())[:150]}")
     return out
@@ -354,20 +354,28 @@ def selftest():
         wrong = lambda who, i="s": json.dumps({"id": i * 8, **{p: ["agree", "seen"] for p in PARTS}, "host": ["disagree", "Kennedy Theater presents it", *who]})
         for a, b, now in (([K], ["Kennedy Theater"], K), ([K], ["District 742"], None), ([K], [], None), (["Nobody Knows Them"],) * 2 + (None,),
                           (["Episcopal House of Prayer"],) * 2 + (None,)):
-            db2 = FakeDb(answers={"places": lambda m, path, body: [{"id": "1"}] if "kennedy" in path else []})
+            db2 = FakeDb(answers={"rpc/right_host": lambda m, path, body: "changed" if body["p_now"] == K else "no page"})
             r2 = Run(Path(tmp) / f"host-{len(checks)}", today, db2)
             (r2.folder / "event-check").mkdir(parents=True)
             (r2.folder / "event-check" / "events.json").write_text(json.dumps({"asked": [show], "bare": [], "left": 0, "older": 0}))
             for name, who in zip(READINGS, (a, b)):
                 (r2.folder / name).write_text(wrong(who) + "\n")
-            lines, wrote = keep(r2), [b for _, _, b in db2.writes("club_events")]
+            lines, wrote = keep(r2), [b for _, _, b in db2.writes("rpc/right_host")]
             if now:
-                ok(wrote == [{"source_name": K}] and db2.writes("rpc/apply_judged")[0][2]["p_upgrades"] == ["s" * 8]
+                ok(wrote == [{"p_event": "s" * 8, "p_was": "Apollo High School", "p_now": K}] and db2.writes("rpc/apply_judged")[0][2]["p_upgrades"] == ["s" * 8]
                    and lines[1] == "- Its own host now: Sat Jan 9 · 7 PM · High School Musical Jr. · Church of St. Joseph "
                                    "(Kennedy Community School, was Apollo High School)", f"both name Kennedy: {lines} {wrote}")
             else:
-                ok(not any("source_name" in w for w in wrote) and not db2.writes("rpc/apply_judged") and "host (both helpers)" in lines[-1],
+                ok(not any(w["p_now"] == K for w in wrote) and not db2.writes("rpc/apply_judged") and "host (both helpers)" in lines[-1],
                    f"no one host with a page: {a} {b} {lines} {wrote}")
+        both = {show["id"]: K}
+        def broken(*a):
+            raise DbError("POST", "rpc/right_host", 503, "busy")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            ok(right_hosts(FakeDb(answers={"rpc/right_host": broken}), [show], both, both) == {} and "stays under Apollo" in out.getvalue(),
+               "a host the database couldn't change is a line, and the check goes on")
+        db2 = FakeDb(answers={"rpc/right_host": "changed"})
+        ok(right_hosts(db2, [{**show, "game": True}], both, both) == {} and not db2.writes(), "a game's or a meet's host is never changed")
 
         # The helpers never answered, or the step never ran: the Events wait, and the report says so.
         shutil.rmtree(r.folder / "event-check")
