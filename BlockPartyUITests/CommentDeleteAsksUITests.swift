@@ -68,19 +68,21 @@ final class CommentDeleteAsksUITests: XCTestCase {
         XCTAssertTrue(comment.waitForNonExistence(timeout: 5), "Delete left the comment in the sheet")
     }
 
-    /// The photo, then the name: each takes the sheet down with their profile up under it. A hold on the photo is the
+    /// The photo, then the name: each takes the sheet down with their profile up under it. A hold on either is the
     /// comment's menu, never the profile.
     func testACommentersPhotoAndNameOpenTheirProfile() {
         var comment = openDalesComment()
         let photo = CGVector(dx: 28, dy: 24), name = CGVector(dx: 72, dy: 14)
         let profile = app.staticTexts["Dale Brunner"].firstMatch
 
-        comment.coordinate(withNormalizedOffset: .zero).withOffset(photo).press(forDuration: 1)
         let menu = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 5), "a hold on the photo has no menu")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-        XCTAssertTrue(menu.waitForNonExistence(timeout: 5), "the menu didn't close")
-        XCTAssertTrue(comment.exists, "a hold on the photo took the comments down")
+        for spot in [photo, name] {
+            comment.coordinate(withNormalizedOffset: .zero).withOffset(spot).press(forDuration: 1)
+            XCTAssertTrue(menu.waitForExistence(timeout: 5), "a hold on the photo or the name has no menu")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            XCTAssertTrue(menu.waitForNonExistence(timeout: 5), "the menu didn't close")
+            XCTAssertTrue(comment.exists, "a hold on the photo or the name took the comments down")
+        }
 
         func opensProfile(_ spot: CGVector, _ what: String) {
             comment.coordinate(withNormalizedOffset: .zero).withOffset(spot).tap()

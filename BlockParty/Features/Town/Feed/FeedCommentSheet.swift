@@ -32,7 +32,7 @@ struct FeedCommentSheet: View {
     @State private var reporter = Reporter()
     /// The comment "Delete comment?" is asking about, by its id.
     @State private var deleting: String?
-    /// A writer's tap took: a second one while the sheet goes down opens nothing more.
+    /// A tap opened a page: a second one while the sheet goes down opens nothing more.
     @State private var leaving = false
     @FocusState private var typing: Bool
 
@@ -48,6 +48,9 @@ struct FeedCommentSheet: View {
         static let rowTrailing: CGFloat = 16
         /// Half the 16 pt between two comments on each side of a row, so a held one lifts even.
         static let rowSide: CGFloat = 8
+        /// The name line's touch area over its words: the row above's Reply reaches 6 pt into this row, and a low tap on it
+        /// must never open this row's writer.
+        static let nameUp: CGFloat = 2
         static let listTop: CGFloat = 2
         static let listBottom: CGFloat = 20
         /// "No comments yet" and the failed note, under the list's top.
@@ -152,12 +155,12 @@ struct FeedCommentSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Button { openWriter(comment) } label: {
                     nameLine(comment)
-                        // Up to the row's edge, never down over the words, where an @name or a #tag may be.
-                        .padding(.top, Metric.rowSide)
+                        // Never down over the words, where an @name or a #tag may be.
+                        .padding(.top, Metric.nameUp)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.press(.dim))
-                .padding(.top, -Metric.rowSide)
+                .padding(.top, -Metric.nameUp)
                 .allowsHitTesting(!comment.posting)
                 // The row reads as one; who wrote it opens from its actions.
                 .accessibilityRepresentation { nameLine(comment) }
@@ -389,7 +392,8 @@ struct FeedCommentSheet: View {
 
     /// A name or a #tag in a comment opens its page, as in a post's words, and the sheet goes down over it.
     private func open(_ target: PostWords.Target) {
-        guard let opener, opener.openWords(target) else { return }
+        guard !leaving, let opener, opener.openWords(target) else { return }
+        leaving = true
         dismiss()
     }
 
