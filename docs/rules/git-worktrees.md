@@ -30,7 +30,8 @@ A branch from before 2026-11-01 still has `GooglePlacesService.swift` and fails 
 ## Pushing to main
 
 Every push to main from this Mac goes through `python3 scripts/push_main.py`, after Jesse's yes or a
-standing one (`MEMORY.md`), from the worktree whose branch holds the change, as background Bash. `[prose]`
+standing one (`MEMORY.md`), from the worktree whose branch holds the change, as background Bash with no pipe
+after it. `[prose]`
 It waits its turn behind the other chats' pushes, merges main, runs GitHub's quick checks
 (`scripts/ci_checks.sh`) and reads GitHub's main back; its last line says what to do next and its docstring
 lists its exits. A typed `git push` to main is refused with that command. `[hook]` `BP_GUARD_OFF` doesn't
