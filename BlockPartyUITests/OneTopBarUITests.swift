@@ -1,8 +1,8 @@
 //
 //  OneTopBarUITests.swift
 //  Block Party — the one top row of Town, Friends and Search (BP app you-tab 20): on Town the bell at the left
-//  of your picture opens Notifications, and your picture your Profile; the house opens the Town's page from Friends and
-//  Search. A UI test because each is a push from where a thumb lands.
+//  of your picture opens Notifications, and your picture your Profile; the house opens the Town's page from all
+//  three. A UI test because each is a push from where a thumb lands.
 //
 
 import XCTest
@@ -45,8 +45,8 @@ final class OneTopBarUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Edit profile"].waitForExistence(timeout: 10), "your picture didn't open your Profile")
     }
 
-    func testTheHouseOpensTheTownsPageFromFriendsAndSearch() {
-        for (tab, label) in [("friends", "Block Party Friends"), ("search", "Block Party Search")] {
+    func testTheHouseOpensTheTownsPageFromEveryTab() {
+        for (tab, label) in [("town", "Block Party"), ("friends", "Block Party Friends"), ("search", "Block Party Search")] {
             let app = launch(tab)
             guard let house = button(label, in: app) else { return XCTFail("no house at the top of \(tab)") }
             house.tap()

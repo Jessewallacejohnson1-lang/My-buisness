@@ -13,9 +13,8 @@ import SwiftUI
 nonisolated extension SearchMetric {
     // The Sports chip (school-search 04): "BlockParty. Sports" where Apple Sports has its logo and "Sports", on the
     // app's dark colours. The mock Jesse picked (`references/school-search/sports-bp-mock-2.html`, version 8),
-    // measured at 3x beside Apple Sports (`mobbin/1.jpg`), from a 59 pt safe area: the wordmark 35 pt tall and
-    // "Sports" 34 pt, 9 pt apart on one baseline 26 pt down; the field 54-97, the chips 109-143, the first disc 167.
-    // The top is Town's own row since you-tab 20 (`TopRow`), the field under it 10 pt lower, 64-107.
+    // measured at 3x beside Apple Sports (`mobbin/1.jpg`), from a 59 pt safe area. The top is Town's own row since
+    // you-tab 20 (`TopRow`), the field under it 64-107.
     static let sportsFieldTop: CGFloat = 6
     static let sportsFieldHeight: CGFloat = 43
     static let sportsFieldIconLead: CGFloat = 14

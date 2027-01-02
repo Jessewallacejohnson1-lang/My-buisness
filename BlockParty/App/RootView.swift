@@ -724,8 +724,7 @@ struct MainTabsView: View {
             // A neighbour put back on this tab's number (LeftOff keeps the number, and the numbers moved on
             // 2026-12-24 and 2026-12-30): nothing until the Claim read sends them to Town.
             if session.owner.business { InsightsTab() }
-        // Neighbours and Groups (five-tabs 02): the Friends page as a tab; on top the Block Party tab's old top, the
-        // wordmark, Joetown's logo and the Week (five-tabs 17).
+        // Neighbours and Groups (five-tabs 02): the Friends page as a tab, under Town's and Search's own top (`TopRow`).
         case .friends:
             FriendsHomePage()
         // Places, businesses and the Town feed's Events (five-tabs 04).

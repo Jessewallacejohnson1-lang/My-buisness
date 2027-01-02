@@ -15,8 +15,6 @@ struct TownView: View {
     /// goes to its top; at the top, it reads again as a pull does (BP app town-feed 61).
     var tappedAgain = 0
 
-    /// The top bar's map, bell and the wordmark's pages (codebase-health-4 04: read here, not handed in).
-    @Environment(Opener.self) private var opener
     /// Your Event of the day, Daily's own (BP app event-card 03): the feed's top.
     @Environment(EventOfTheDay.self) private var eventOfTheDay
     /// Your Going, soonest first and not over: the feed shows the next few under the poster (town-feed 87).
