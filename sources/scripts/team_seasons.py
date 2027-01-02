@@ -712,6 +712,10 @@ def kept_lines(db, today, dry_run, every=False):
                 lines.append(f"- Team season for {what}: nothing on its pages yet")
             continue
         if played is not None:
+            # "DEWITT" on one of a school's lists is "DeWitt" on another: the spelling with the inner capital wins.
+            inner = {p["name"].lower(): p["name"] for p in db.rest(
+                "GET", f"player_season_stats?select=name&team_id=eq.{team}&name=match.%5Ba-z%5D%5BA-Z%5D") or []}
+            rows = [{**p, "name": inner.get(p["name"].lower(), p["name"])} for p in rows]
             rows = [p for p in rows if p["name"] not in hidden]
         if rows and not any(p["stats"] for p in rows) and db.rest(
                 "GET", f"player_season_stats?select=pkey&activity_id=eq.{activity}&season=eq.{season_row['season']}"
@@ -1618,6 +1622,8 @@ def selftest():
                 return []
             if path.startswith("team_activities"):
                 return [{"id": "a", "team_id": "sauk-rapids-rice", "name": "Football"}]
+            if "name=match" in path:
+                return [{"name": "C. MoE"}] * self.had
             if path.startswith("player_season_stats"):
                 return [{"name": n} for n in self.hide] if "hidden" in path else [{"pkey": "z"}] * self.had
             return [{"season": "2026"}] if path.startswith("team_seasons") else []
@@ -1640,7 +1646,7 @@ def selftest():
               [["B. Lund", "C. Moe"]])
         check("a kid hidden on one team is left out of another",
               [w[2] for w in morning(Kept(had=True, hide=["B. Lund"]), bound_page())[1] if w[2]],
-              [["A. Zimmer", "A. Zimmer", "C. Moe"]])
+              [["A. Zimmer", "A. Zimmer", "C. MoE"]])  # and an inner capital is taken from her other team
     finally:
         TEAMS[:] = colleges
     # High schools
