@@ -13,7 +13,8 @@ robots.txt asks 30 s between pages, which run.polite_turn keeps). For each team 
 and writes public.team_seasons and public.player_season_stats over the service role. The record between reads is live:
 team_season() adds the finals the live-scores function writes after the last game read (team_seasons.live).
 A sport is read the morning after a day it played (its games in club_events), and any morning it has no season yet,
-so a quiet sport costs nothing. A player hidden at a school's or a parent's ask stays hidden (hidden is never sent).
+so a quiet sport costs nothing. A player hidden at a school's or a parent's ask stays hidden (hidden is never sent),
+and a high school one's name is left out of every other team and season too (hidden_kids).
 
 High schools (team-pages 02): each scored sport's record and games from the school's own row on the state league's
 schedule, checked against the other school's row or a WJON scoreboard, read the morning after a game day (`live`
@@ -386,7 +387,8 @@ def bound_team(page, tabs):
             pl = players.setdefault(str(row["AthleteId"]), {
                 "name": short_name(first, last), "uni": uni if re.fullmatch(r"\d{1,3}", uni or "") else None,
                 "pos": a.get("PositionDisplay") or None, "stats": {}})
-            pl["stats"][tab] = line
+            if line:  # an empty row is no stats: the page lists her with the team
+                pl["stats"][tab] = line
     for key, p in people.items():
         # Who is on the team, until its coach enters stats (team-pages 16). Half a name can't be shortened: left out.
         if p.get("Active") and str(key) not in players and (p.get("FirstName") or "").strip() \
@@ -691,7 +693,7 @@ def kept_lines(db, today, dry_run, every=False):
             if act_name:
                 jobs.append((team, act_name, played, lambda a, t=team, sc=school, s=slug, sp=sport:
                              read_bound(t, a, sc, s, sp, today, teams)))
-    lines = []
+    lines, hidden = [], hidden_kids(db)
     for team, act_name, played, read in jobs:
         activity = acts.get((team, act_name))
         what = f"{team} {act_name}"
@@ -705,6 +707,13 @@ def kept_lines(db, today, dry_run, every=False):
         if not season_row:
             if played is None:  # a high school sport out of season or not on Bound says nothing
                 lines.append(f"- Team season for {what}: nothing on its pages yet")
+            continue
+        if played is not None:
+            rows = [p for p in rows if p["name"] not in hidden]
+        if rows and not any(p["stats"] for p in rows) and db.rest(
+                "GET", f"player_season_stats?select=pkey&activity_id=eq.{activity}&season=eq.{season_row['season']}"
+                       "&stats=neq.%7B%7D&limit=1"):
+            lines.append(f"- Team season for {what}: its page shows no stats this morning, so the ones we have stay")
             continue
         where = f"team_seasons?activity_id=eq.{activity}&season=eq.{season_row['season']}"
         league = played is not None and db.rest("GET", where.replace("?", "?select=season&"))
@@ -729,6 +738,14 @@ def kept_lines(db, today, dry_run, every=False):
                      f"{'-' + str(r['ties']) if r['ties'] else ''}{conf}, {len(r['games'])} games, {len(rows)} players, "
                      f"{sum(bool(p['stats']) for p in rows)} with stats")
     return lines
+
+
+def hidden_kids(db):
+    """The short names of the high school players hidden at a school's or a parent's ask. Bound gives a kid a new id in
+    each sport (22 of 22 kids in two sports, 2027-01-01), so a hidden one is left out of every other team by name:
+    another kid of that name is left out too, the safe side."""
+    return {p["name"] for p in db.rest("GET", "player_season_stats?select=name&hidden=is.true&team_id=in.("
+                                       + ",".join(HS_SCHOOLS) + ")") or []}
 
 
 def drop_stale_players(db, activity, season, rows, today):
@@ -1467,9 +1484,9 @@ STATS = """<caption class="hide">Individual Passing Statistics</caption><tbody><
  <td data-label="SCK-YDS">0.5-5</td><td data-label="INT">2</td></tr></tbody></table>"""
 
 
-def bound_page(started=True):
+def bound_page(started=True, stats=None):
     """A small Bound stats page, its data packed the way Nuxt packs it (each value an index into one list); not
-    `started`, a season with a list of players and nothing else."""
+    `started`, a season with a list of players and nothing else; `stats`, its stat tables in place of football's."""
     def side(team, name, score, home):
         return {"IDTeam": team, "Name": name, "Score": score, "HomeFlag": home}
     game = {"FinalFlag": True, "HeadToHeadFlag": True, "Status": "active", "ExhibitionFlag": False,
@@ -1494,6 +1511,8 @@ def bound_page(started=True):
                                       {"MetricId": "m2", "ValueDisplay": "1402"}, {"MetricId": "m3", "ValueDisplay": "7"}]},
                      {"CompetitorType": "athlete", "AthleteId": "z2", "AthleteData": {"JerseyNumberHome": "12"},
                       "MetricItems": []}]}]}
+    if stats is not None:
+        data["POST /api/teams/us/stats {}"] = stats
     if not started:
         data = {"GET /api/teams/slug/x": {**data["GET /api/teams/slug/mn/fb/2026-27/saukrapidsrice/v"],
                                           "Wins": 0, "CompDictionary": {}}}
@@ -1562,15 +1581,61 @@ def selftest():
           {"name": "A. Zimmer", "uni": "9", "pos": "QB/DB",
            "stats": {"Passing": {"CMP": "96", "ATT": "165", "YDS": "1402", "TD": "7"}}})
     check("two players one short name: both kept, each her own",
-          sorted((k, p["name"]) for k, p in b[2].items() if p["stats"]), [("z", "A. Zimmer"), ("z2", "A. Zimmer")])
-    check("a player with no stats is on the list; one who left, or with half a name, is not",
+          sorted(k for k, p in b[2].items() if p["name"] == "A. Zimmer"), ["z", "z2"])
+    check("a player with no stats, or an empty row of them, is on the list; one who left, or with half a name, is not",
           {k: p for k, p in b[2].items() if not p["stats"]},
-          {"r1": {"name": "B. Lund", "uni": "44", "pos": "WR/DB", "stats": {}},
+          {"z2": {"name": "A. Zimmer", "uni": "12", "pos": None, "stats": {}},
+           "r1": {"name": "B. Lund", "uni": "44", "pos": "WR/DB", "stats": {}},
            "r2": {"name": "C. Moe", "uni": None, "pos": None, "stats": {}}})
     read = lambda started: read_bound("t", "a", "saukrapidsrice", "fb", "football", date(2026, 12, 8), [],
                                       fetch=lambda url, headers: (200, bound_page(started)))
     check("a team's rows: its stats and its list", len(read(True)[1]), 4)
     check("a list of players before the season starts writes nothing", read(False), (None, []))
+    v = bound_team(bound_page(stats=[{"Title": "Offense", "HeaderItems": [
+        {"MetricId": "m1", "Abbr": "SP"}, {"MetricId": "m2", "Abbr": "KLS"}, {"MetricId": "m3", "Abbr": "AST"}],
+        "Rows": [{"CompetitorType": "athlete", "AthleteId": "r1", "AthleteData": {"PositionDisplay": "OH"}, "MetricItems": [
+            {"MetricId": "m1", "ValueDisplay": "40"}, {"MetricId": "m2", "ValueDisplay": "223"},
+            {"MetricId": "m3", "ValueDisplay": "9"}]}]}]), BOUND_TABS["volleyball"])
+    check("volleyball's kills and assists, by our column names", v[2]["r1"],
+          {"name": "B. Lund", "uni": "44", "pos": "OH", "stats": {"Offense": {"SP": "40", "K": "223", "AST": "9"}}})
+
+    class Kept:
+        """A league season already written; `had` says the table holds stats, `hide` the kids hidden."""
+        def __init__(self, had, hide=()):
+            self.had, self.hide, self.wrote = had, hide, []
+
+        def rest(self, method, path, body=None, prefer=None):
+            if method != "GET":
+                self.wrote += [(method, path.split("?")[0], sorted(r["name"] for r in body) if isinstance(body, list)
+                                else None)]
+                return []
+            if path.startswith("team_activities"):
+                return [{"id": "a", "team_id": "sauk-rapids-rice", "name": "Football"}]
+            if path.startswith("player_season_stats"):
+                return [{"name": n} for n in self.hide] if "hidden" in path else [{"pkey": "z"}] * self.had
+            return [{"season": "2026"}] if path.startswith("team_seasons") else []
+
+    def morning(db, page):
+        global read_bound
+        real = read_bound
+        read_bound = lambda *a, **k: real(*a, **{**k, "fetch": lambda url, headers: (200, page)})
+        try:
+            return kept_lines(db, date(2026, 12, 8), False, every=True), db.wrote
+        finally:
+            read_bound = real
+    colleges, TEAMS[:] = TEAMS[:], []
+    empty = bound_page(stats=[])
+    try:
+        said, wrote = morning(Kept(had=True), empty)
+        check("a page that lost its stats leaves ours as they are, and says so",
+              (wrote, ["the ones we have stay" in x for x in said]), ([], [True]))
+        check("a team with no stats yet writes its list", [w[2] for w in morning(Kept(had=False), empty)[1] if w[2]],
+              [["B. Lund", "C. Moe"]])
+        check("a kid hidden on one team is left out of another",
+              [w[2] for w in morning(Kept(had=True, hide=["B. Lund"]), bound_page())[1] if w[2]],
+              [["A. Zimmer", "A. Zimmer", "C. Moe"]])
+    finally:
+        TEAMS[:] = colleges
     # High schools
     check("our name and the league's match", [same_sport(a, b) for a, b in [
         ("Volleyball (girls)", "Volleyball, Girls"), ("Girls Hockey", "Hockey, Girls"), ("Boys Hockey", "Hockey, Girls"),

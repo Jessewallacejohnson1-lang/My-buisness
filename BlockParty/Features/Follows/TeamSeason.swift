@@ -410,9 +410,6 @@ nonisolated enum TeamSeasonWords {
                           ("Right side", "Right side", ["RS", "OPP"]), ("Setter", "Setters", ["S"]),
                           ("Libero", "Liberos", ["L"]),
                           ("Defensive specialist", "Defensive specialists", ["DS"])]),
-        (["baseball", "softball"], [("Pitcher", "Pitchers", ["P", "RHP", "LHP"]), ("Catcher", "Catchers", ["C"]),
-                                    ("Infielder", "Infielders", ["IF", "1B", "2B", "3B", "SS"]),
-                                    ("Outfielder", "Outfielders", ["OF", "LF", "CF", "RF"])]),
     ]
 
     struct Leader: Hashable { let uni: String?; let label: String; let name: String; let value: String; let unit: String }
