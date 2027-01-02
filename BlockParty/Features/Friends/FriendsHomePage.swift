@@ -280,13 +280,14 @@ struct FriendsHomePage: View {
         .onScreen { book.screenOpened(); onScreen = true } disappear: { book.screenClosed(); onScreen = false }
     }
 
-    /// The tab's top over the list: BlockParty. and the Town's logo, which the scroll carries off and the rule brings
+    /// The tab's top over the list: Town's and Search's own (`TopRow`), which the scroll carries off and the rule brings
     /// back, over the picture tabs, which stay. A plain inset, as the Town bar's, with its own paper behind the clock.
     private var tabTop: some View {
         let gone = topHidden ? mastheadHeight : topFloating ? 0 : min(topTravel, mastheadHeight)
         return VStack(spacing: 0) {
             // No "Friends" word (Jesse at five-tabs 17: "remove friends ... from the tab name").
-            FriendsMasthead { EmptyView() }
+            TopRow(word: "Friends")
+                .padding(.bottom, FriendsCardMetric.topFoot)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mastheadHeight = $0 }
                 .opacity(mastheadHeight > 0 ? 1 - gone / mastheadHeight : 1)
                 .allowsHitTesting(!topHidden)

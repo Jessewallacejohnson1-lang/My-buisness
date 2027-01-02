@@ -45,7 +45,7 @@ final class TownBarTests: XCTestCase {
     /// The band's straight edge sits 9pt under the buttons, and as the feed carries the bar out it rises by exactly
     /// that much, so its edge lands on the status bar's as the bar goes, never short of it or past it.
     func testTheBandsEdgeFollowsTheBarUpToTheStatusBar() {
-        XCTAssertEqual(TownBarRules.bandBelow, (TownBarRules.contentHeight + YouButtonMetric.ring) / 2 + 9)
+        XCTAssertEqual(TownBarRules.bandBelow, 32 + YouButtonMetric.ring / 2 + 9)
         XCTAssertEqual(TownBarRules.bandLift(carried: 0), 0)
         XCTAssertEqual(TownBarRules.bandLift(carried: TownBarRules.contentHeight), TownBarRules.bandBelow)
         XCTAssertEqual(TownBarRules.bandLift(carried: TownBarRules.contentHeight / 2), TownBarRules.bandBelow / 2,
@@ -229,76 +229,76 @@ final class TownBarTests: XCTestCase {
 
     // MARK: - What the bar carries
 
-    /// Luma's pill (BP app you-tab 18): the Event calendar's mark and the bell share one glass pill at the trailing
-    /// edge, 100pt wide. Their ink marks are what count: `ImageRenderer` draws the UIKit glass as a placeholder.
-    func testTheTrailingPillCarriesTheCalendarAndTheBell() throws {
-        let bitmap = try renderedHeaderBitmap()
-        // The pill runs 274 to 374pt of 390; each mark sits in its own half.
-        let calendar = bitmap.countPixels(xFraction: 0.70..<0.83, yFraction: 0.10..<1.00, where: isInk)
-        let bell = bitmap.countPixels(xFraction: 0.83..<0.97, yFraction: 0.10..<1.00, where: isInk)
-        XCTAssertGreaterThan(calendar, 20, "The pill's leading half carries the calendar's mark")
-        XCTAssertGreaterThan(bell, 20, "The pill's trailing half carries the bell")
+    /// Pinterest's row (BP app you-tab 20, references/pinterest-top-logo), on Jesse's 402 pt phone: the house 26.4 pt wide,
+    /// 16.3 from the left, its middle 32 under the status bar; the B 47.4 in, its capitals 20.6 tall and centred on the
+    /// house. Counted as INK: a missing house or wordmark fails.
+    func testTheHouseAndTheNameSitWherePinterestsDo() throws {
+        let bitmap = try renderedRow()
+        let all = 0.0..<1.0
+        let house = try XCTUnwrap(bitmap.span(xFraction: 0..<(45 / 402), yFraction: all, where: isInk))
+        XCTAssertEqual(Double(house.lowerBound) / 3, 16.3, accuracy: 0.7)
+        XCTAssertEqual(Double(house.upperBound + 1) / 3, 42.7, accuracy: 0.7)
+        let houseRows = try XCTUnwrap(bitmap.rows(xFraction: 0..<(45 / 402), yFraction: all, where: isInk))
+        XCTAssertEqual(Double(houseRows.lowerBound + houseRows.upperBound + 1) / 6, 32, accuracy: 0.5)
+        let name = try XCTUnwrap(bitmap.span(xFraction: (45 / 402)..<0.6, yFraction: all, where: isInk))
+        XCTAssertEqual(Double(name.lowerBound) / 3, 47.4, accuracy: 0.7)
+        // The B alone, the first letter: a capital, with nothing under the line.
+        let capital = try XCTUnwrap(bitmap.rows(xFraction: (45 / 402)..<(58 / 402), yFraction: all, where: isInk))
+        XCTAssertEqual(Double(capital.count) / 3, 20.6, accuracy: 0.7)
+        XCTAssertEqual(Double(capital.lowerBound + capital.upperBound + 1) / 6, 32, accuracy: 0.5)
     }
 
-    /// The wordmark sits at the left, 12pt after your Profile's 45pt button (BP app you-tab 18, Jesse 2026-12-22:
-    /// replaces the 2026-12-16 centred mark), so it starts 16 + 45 + 12 = 73pt in. Counted as INK: the letterforms
-    /// are `Hue.ink` on nothing, so a missing asset or a bare spot still fails.
-    func testTheWordmarkSitsBesideTheProfileButton() throws {
-        let bitmap = try renderedHeaderBitmap()
-        // From past the button to before the pill.
-        let band = 0.17..<0.68
-        let markedPixelCount = bitmap.countPixels(xFraction: band, yFraction: 0.10..<1.00, where: isInk)
-        XCTAssertGreaterThan(markedPixelCount, 400, "The Block Party wordmark must render in the Town bar")
-        let span = try XCTUnwrap(bitmap.span(xFraction: band, yFraction: 0.10..<1.00, where: isInk))
-        XCTAssertEqual(Double(span.lowerBound) / 2, 73, accuracy: 2,
-                       "BlockParty. starts 12pt after the Profile button")
+    /// Your picture is the only thing at the right (Jesse, 2027-01-01): nothing between the name's full stop and its
+    /// 45 pt ring, 16 pt from the edge, where the calendar and the bell were.
+    func testYourPictureIsAloneAtTheRight() throws {
+        let bitmap = try renderedRow()
+        let drawn = { (r: UInt8, g: UInt8, b: UInt8, a: UInt8) in a > 200 && min(r, g, b) < 225 }
+        XCTAssertEqual(bitmap.countPixels(xFraction: (190 / 402)..<(339 / 402), yFraction: 0..<1, where: drawn), 0)
+        let picture = try XCTUnwrap(bitmap.span(xFraction: (339 / 402)..<1, yFraction: 0..<1, where: drawn))
+        XCTAssertGreaterThanOrEqual(Double(picture.lowerBound) / 3, 340)
+        XCTAssertLessThanOrEqual(Double(picture.upperBound) / 3, 387)
     }
 
-    /// INVERTED on 2026-12-17. The yellow map disc sat inboard of the bell until your Profile's
-    /// round button took the trailing edge (BP app you-tab 17); the full map opens from Search's
-    /// map and an Event page's. Counted as BP yellow (#FCE804, green over 220), not `ImageRenderer`'s
-    /// yellow placeholder for the pill's UIKit glass (green 190 to 215): the bell's yellow unread dot
-    /// puts about 180 pixels here, a 44pt disc about 6,000.
-    func testTheBarCarriesNoMapDisc() throws {
-        let bitmap = try renderedHeaderBitmap()
-        let yellowPixelCount = bitmap.countPixels(
-            xFraction: 0.60..<1.00,
-            yFraction: 0.10..<1.00,
-            where: { r, g, b, a in a > 200 && r > 230 && g > 220 && b < 90 }
-        )
-        XCTAssertLessThan(yellowPixelCount, 1_000, "The Town bar's map disc left with you-tab 17")
+    /// Something new on the bell, which is a tap away on your Profile, puts its yellow dot on your picture too.
+    func testYourPictureWearsTheBellsDot() async throws {
+        let keep = try XCTUnwrap(UserDefaults(suiteName: "TopRowDot.\(UUID().uuidString)"))
+        let notices = Notices(read: { Notices.samples(now: Date()) }, keep: keep)
+        await notices.refresh()
+        XCTAssertTrue(notices.somethingNew)
+        let yellow = { (r: UInt8, g: UInt8, b: UInt8, a: UInt8) in a > 200 && r > 230 && g > 220 && b < 90 }
+        // The dot's corner of the ring, inside the glass (`ImageRenderer` draws UIKit glass as a yellow of its own, its
+        // green under 216).
+        let corner = (372.0 / 402)..<(384.0 / 402)
+        XCTAssertGreaterThan(try renderedRow(notices).countPixels(xFraction: corner, yFraction: 0..<0.45, where: yellow), 200)
+        XCTAssertEqual(try renderedRow().countPixels(xFraction: corner, yFraction: 0..<0.45, where: yellow), 0)
     }
 
-    private func renderedHeaderBitmap() throws -> HeaderBitmap {
+    private func renderedRow(_ notices: Notices? = nil) throws -> HeaderBitmap {
         let renderer = ImageRenderer(
-            content: TownBar()
-                .frame(width: 390, height: TownBarRules.contentHeight)
+            content: TopRow()
+                .environment(notices)
+                .frame(width: 402)
                 .background(Hue.paper)
         )
-        renderer.scale = 2
+        renderer.scale = 3
         return try HeaderBitmap(cgImage: XCTUnwrap(renderer.cgImage))
+    }
+
+    // MARK: - The bell (BP app you-tab 20)
+
+    /// The bell's ink fills its frame, so "24 pt tall" is what is seen: a wrong box would draw it small or cut it off.
+    func testTheBellIsAsTallAsItSays() throws {
+        let renderer = ImageRenderer(content: BellGlyph(height: 24).foregroundStyle(Hue.ink).padding(10).background(Hue.paper))
+        renderer.scale = 3
+        let bitmap = try HeaderBitmap(cgImage: XCTUnwrap(renderer.cgImage))
+        let rows = try XCTUnwrap(bitmap.rows(xFraction: 0..<1, yFraction: 0..<1, where: isInk))
+        let columns = try XCTUnwrap(bitmap.span(xFraction: 0..<1, yFraction: 0..<1, where: isInk))
+        XCTAssertEqual(Double(rows.count) / 3, 24, accuracy: 0.7)
+        XCTAssertEqual(Double(columns.count) / 3, 20.6, accuracy: 0.7)
     }
 
     private func isInk(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
         alpha > 200 && max(red, green, blue) < 90
-    }
-
-    private func isBrandColour(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> Bool {
-        guard alpha > 200 else { return false }
-        let high = max(red, green, blue)
-        let low = min(red, green, blue)
-        return high > 110 && high - low > 55
-    }
-
-    // MARK: - The calendar button (town-feed 97)
-
-    /// The calendar button opens the Event calendar on today in the Town, not the phone's UTC day: 10:30 PM on
-    /// Sunday Dec 20 in St. Joseph is already Monday in UTC.
-    func testTheCalendarButtonOpensOnTodayInTheTown() {
-        let lateSunday = Date(timeIntervalSince1970: 1_797_827_400)   // 2026-12-21 04:30 UTC, Dec 20 10:30 PM CST
-        let sundayMidnight = Date(timeIntervalSince1970: 1_797_746_400) // 2026-12-20 00:00 CST
-        XCTAssertEqual(TownBarRules.calendarDay(now: lateSunday), sundayMidnight)
-        XCTAssertEqual(TownBarRules.calendarDay(now: sundayMidnight), sundayMidnight)
     }
 }
 
@@ -378,6 +378,24 @@ private struct HeaderBitmap {
             }
         }
         guard let first = columns.first, let last = columns.last else { return nil }
+        return first...last
+    }
+
+    /// The pixel rows, first to last, that hold a pixel `predicate` takes; nil for none.
+    func rows(
+        xFraction: Range<Double>,
+        yFraction: Range<Double>,
+        where predicate: (_ red: UInt8, _ green: UInt8, _ blue: UInt8, _ alpha: UInt8) -> Bool
+    ) -> ClosedRange<Int>? {
+        let columns = max(0, Int(Double(width) * xFraction.lowerBound))..<min(width, Int(Double(width) * xFraction.upperBound))
+        let rows = (max(0, Int(Double(height) * yFraction.lowerBound))..<min(height, Int(Double(height) * yFraction.upperBound)))
+            .filter { y in
+                columns.contains { x in
+                    let (r, g, b, a) = pixel(x: x, y: y)
+                    return predicate(r, g, b, a)
+                }
+            }
+        guard let first = rows.first, let last = rows.last else { return nil }
         return first...last
     }
 }

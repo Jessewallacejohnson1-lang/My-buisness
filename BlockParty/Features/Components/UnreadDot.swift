@@ -2,7 +2,7 @@
 //  UnreadDot.swift
 //  Block Party — the quiet dot for something new: Instagram's unread dot in size and spot, in exact
 //  BP yellow, with no number (Jesse, 2026-10-13: an ink dot on the two-person mark read as a third
-//  head). The Town bar's bell wears it, and the Friends tab for a new friend request (BP app
+//  head). Your picture at the top and the bell beside your name wear it, and the Friends tab for a new friend request (BP app
 //  docs/plans/five-tabs, ticket 02; Jesse said yes to yellow in the tab bar at its Check-in 1).
 //
 
@@ -21,7 +21,7 @@ struct UnreadDot: View {
     /// 2pt inside the icon's top right (BP app references/friends/ig-heart-dot.jpg).
     static let side: CGFloat = 7.5
     static let ringWidth: CGFloat = 1.5
-    static let inset: CGFloat = 2
+    nonisolated static let inset: CGFloat = 2
 
     var body: some View {
         let reach = Self.side / 2 + Self.ringWidth

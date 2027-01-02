@@ -44,8 +44,8 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
 
 - **One slot per tab in `Tab.bar(business:)`** `[test]` (`TabBarTests`): Town, Friends, Search; an Owner's
   Town, Insights, Search. No compose entry in the bar: the Post button beside it on Town posts. Your Profile
-  is not a tab: the round button at the top right of Town and Search pushes it (`YouButton`,
-  `Opener.Target.profile`, BP app you-tab 17). The map is not a tab either: a `.fullScreenCover` from
+  is not a tab: the round button at the top right of all three pushes it (`YouButton`,
+  `Opener.Target.profile`, BP app you-tab 17, 20). The map is not a tab either: a `.fullScreenCover` from
   Search's map and an Event page's.
 - **BP's own bar, not Apple's `TabView`** (why: `DECISIONS.md`, 2026-09-25). **Every size, inset,
   scale and timing is a `TabBarMetric` constant**: change a number there, not in a doc. It never
@@ -128,8 +128,9 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
 - **The chrome is removed when hidden, not faded** `[prose]`, and **chrome that has left takes no
   taps** (`.allowsHitTesting`, `.accessibilityHidden`). Keep the `+ geometry.contentInsets.top`
   term: it makes 0 mean "at rest".
-- **No map disc** `[test]` (`TownBarTests`): it left on 2026-12-17 for your Profile's round button, the
-  bell 4 pt beside it (BP app you-tab 17); the wordmark stays centred and shrinks rather than slide aside.
+- **One row on Town, Friends and Search** `[test]` (`TopRow`, `TownBarTests`): the house and BlockParty. where
+  Pinterest's logo is, your Profile's round button alone at the right (BP app you-tab 20). The bell is beside your name
+  on your Profile (`NoticesBell`); nothing else goes in the row.
 
 ## Feed content and admin
 

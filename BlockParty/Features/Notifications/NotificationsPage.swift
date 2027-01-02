@@ -1,6 +1,6 @@
 //
 //  NotificationsPage.swift
-//  Block Party — what the Town bar's bell pushes (BP app docs/plans/school-activities, ticket 04):
+//  Block Party — what the bell beside your name pushes (BP app docs/plans/school-activities, ticket 04):
 //  the Events you follow or are Going to that were canceled or moved (`Notices`), and everything
 //  the hello pill said this past week (`HelloInbox`, hello-drop 05), in Instagram's list: Today,
 //  Yesterday, Last 7 days, a round picture, the name in bold, what happened and how long ago. A

@@ -315,13 +315,10 @@ struct TownView: View {
         // the bar brings its own frosted band instead (`TopBand`), which
         // also covers the status band when the bar is away. Height stays the constant 58pt.
         .safeAreaInset(edge: .top, spacing: 0) {
-            TownBar(onOpenNotifications: { opener.open(.notifications) },
-                        onOpenPage: { opener.open(.townPage($0)) },
-                        onOpenCalendar: { opener.open(.calendar(TownBarRules.calendarDay(now: DailyClock.now(Date())))) },
-                        chromeHidden: forcedCollapse || (chromeHidden && !forcedBack),
-                        chromeFloating: chromeFloating,
-                        travel: barTravel,
-                        fault: townFeed.fault)
+            TownBar(chromeHidden: forcedCollapse || (chromeHidden && !forcedBack),
+                    chromeFloating: chromeFloating,
+                    travel: barTravel,
+                    fault: townFeed.fault)
         }
         // The tab bar shrinks on the same signal, as Instagram's does.
         .preference(key: TabBarCompactKey.self, value: forcedCollapse || chromeHidden)

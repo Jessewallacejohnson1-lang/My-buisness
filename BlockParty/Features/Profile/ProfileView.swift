@@ -1,11 +1,11 @@
 //
 //  ProfileView.swift
 //  Block Party — your Profile (five-tabs 03), pushed on the shell's stack from the round button at the top right of
-//  Town and Search (you-tab 17; it was the You tab until then), the profile page (`ProfilePage`, BP app
+//  Town, Friends and Search (you-tab 17, 20; it was the You tab until then), the profile page (`ProfilePage`, BP app
 //  references/profile-simple, you-tab 15): Instagram's head, then four tabs, Going (your full Calendar
 //  and Agenda, `YouPage`), Posts (backlog 71), Groups and Liked (`LikedList`); only you see them. Back at the top left; at the top right
-//  ☰ in a flat white circle (and an Owner's paper plane): your settings push from it, as an Event page does. Under
-//  your bio, Edit profile and Share profile.
+//  ☰ in a flat white circle (and an Owner's paper plane): your settings push from it, as an Event page does. The bell
+//  is beside your name. Under your bio, Edit profile and Share profile.
 //
 //  Motion: press-scale on every control.
 //
@@ -54,7 +54,7 @@ struct ProfileView: View {
         ProfilePage(face: face, calendar: YouPage(model: you, open: { opener.open(.event($0)) }, openGroup: { opener.open(.group($0)) },
                                                        findEvents: { opener.open(.calendar(opener.firstEventDay(from: $0))) }),
                     liked: LikedList(model: likes), posts: posts, business: business, linkedIn: linkedInRow,
-                    canSwitch: owner.canSwitch,
+                    canSwitch: owner.canSwitch, bell: true,
                     // An Owner's tab bar has no Friends tab: the list of every Group in its place. Not before the
                     // Groups are read, so a member is never told "No Groups yet".
                     findGroups: groups.all == nil ? nil : { opener.open(owner.business ? .friends(.groups) : .friendsTab(.groups)) }) {
