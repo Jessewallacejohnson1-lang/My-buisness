@@ -215,7 +215,7 @@ final class AuthStore: ObservableObject, TokenProviding {
     /// The server texts one number this often (its `sms_max_frequency`), and the code it sent still works: sooner, a
     /// second ask answers as if it had sent, from whichever screen (Back and Next, or out and in again).
     static let resendWait: TimeInterval = 30
-    private var texted: [String: Date] = [:]
+    private(set) var texted: [String: Date] = [:]
 
     private func justTexted(_ phone: String) -> Bool {
         texted[phone].map { Date().timeIntervalSince($0) < Self.resendWait } ?? false

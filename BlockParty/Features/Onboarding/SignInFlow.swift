@@ -234,11 +234,8 @@ final class SignInFlow {
         if PhoneSignIn.isOn { phone = .signIn() } else { store.open(.create) }
     }
 
-    /// Out of the phone number: back to the Welcome.
-    func closePhone() {
-        phone = nil
-        store.open(nil)
-    }
+    /// Out of the phone number: back to what it opened over, the Welcome or Log in.
+    func closePhone() { phone = nil }
 
     /// A stand-in's account screen opens as the flow comes up (`SignInDoors.opens`).
     func openStandIn() {

@@ -224,20 +224,21 @@ final class StepSwipe {
     fileprivate(set) var on = false
     /// Moves the step on screen: each step holds its own place, so the one on its way out stays where the finger left it.
     @ObservationIgnored fileprivate var move: (CGFloat) -> Void = { _ in }
-
-    /// Springs back to its place: what the swipe did, it did inside this step.
-    func stay() { withAnimation(Motion.smooth) { move(0) } }
 }
 
 private struct FollowsSwipe: ViewModifier {
     let swipe: StepSwipe
+    let when: Bool
     @State private var x: CGFloat = 0
 
     func body(content: Content) -> some View {
         content
             .offset(x: x)
-            .onAppear { swipe.move = { x = $0 } }
+            .onAppear(perform: take)
+            .onChange(of: when) { take() }
     }
+
+    private func take() { if when { swipe.move = { x = $0 } } }
 }
 
 private struct SwipesBack: ViewModifier {
@@ -279,7 +280,7 @@ private struct SwipesBack: ViewModifier {
     }
 
     private func stay() {
-        swipe.stay()
+        withAnimation(Motion.smooth) { swipe.move(0) }
         typing.view?.becomeFirstResponder()
         typing.view = nil
     }
@@ -310,8 +311,9 @@ extension View {
         modifier(SwipesBack(swipe: swipe, back: back))
     }
 
-    /// On the flow's step, inside its `.id`: it moves with the finger.
-    func followsSwipe(_ swipe: StepSwipe) -> some View {
-        modifier(FollowsSwipe(swipe: swipe))
+    /// On the flow's step, inside its `.id`: it moves with the finger. A step with steps of its own takes turns with
+    /// them: whichever `when` holds for moves (the phone number's code, BP app onboarding 82).
+    func followsSwipe(_ swipe: StepSwipe, when: Bool = true) -> some View {
+        modifier(FollowsSwipe(swipe: swipe, when: when))
     }
 }

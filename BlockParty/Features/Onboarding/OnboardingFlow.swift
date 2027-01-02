@@ -994,7 +994,7 @@ struct OnboardingFlow: View {
     /// asked or a step still slides, nor under the launch, whose layer this gesture's view reaches past.
     private var swipeBack: (() -> Void)? {
         guard LaunchStage.shared.finished, !store.finished, sliding.open() else { return nil }
-        if let phone = flow.phone { return { if phone.back() { swipe.stay() } else { go({ flow.closePhone() })() } } }
+        if let phone = flow.phone { return { if !phone.back() { go({ flow.closePhone() })() } } }
         let still: [OnboardingScreen] = [.step(.welcome), .step(.greeting), .step(store.firstQuestion), .account(.newPassword)]
         guard !form.busy, !form.signingIn, !flow.closing, !still.contains(screen) else { return nil }
         return go { flow.back() }
@@ -1116,12 +1116,15 @@ struct OnboardingFlow: View {
                                   start: go { flow.start() },
                                   logIn: go { [store] in store.open(.logIn) })
                     .accessibilityHidden(flow.phone != nil)
+                    // A right code leaves this and the phone number at once: its photo showed through the fading code.
+                    .opacity(flow.phone?.goingOn == true ? 0 : 1)
                     .zIndex(1)
                     .transition(.opacity)
             }
             if let phone = flow.phone {
-                PhoneSignInScreen(form: phone, close: go { flow.closePhone() }, done: { await flow.loggedIn(on: here) })
-                    .followsSwipe(swipe)
+                PhoneSignInScreen(form: phone, swipe: swipe, close: go { flow.closePhone() },
+                                  done: { await flow.loggedIn(on: here) })
+                    .followsSwipe(swipe, when: !phone.stepsBack)
                     .zIndex(2)
                     .transition(swipe.on ? .move(edge: .trailing) : .opacity)
             }
@@ -1161,7 +1164,7 @@ struct OnboardingFlow: View {
                             facebook: { flow.closeTaken(to: .logIn, on: here) { signIn(.facebook) } },
                             forgot: { flow.closeTaken(to: .forgot, on: here) {} })
         }
-        // A dark clock on the white, whatever the phone is set to, as on Phone (the Photo step's too).
+        // A dark clock on the white, whatever the phone is set to (the Photo step's too).
         .onChange(of: screen.white, initial: true) { _, white in
             AppearanceStore.shared.holdClock("account", white)
         }

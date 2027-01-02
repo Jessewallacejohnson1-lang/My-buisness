@@ -170,6 +170,9 @@ final class AccountForm {
         switch way {
         case .logIn where hasPhone:
             let digits = PhoneNumber.digits(email)
+            #if DEBUG
+            if PhoneSignIn.standsIn { textedPhone = digits; refused = nil; break }
+            #endif
             refused = await auth.sendCode(to: PhoneNumber.sent(digits))
             textedPhone = refused == nil ? digits : nil
         case .logIn where !auth.hasAccount:

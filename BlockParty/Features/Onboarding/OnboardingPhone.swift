@@ -73,6 +73,8 @@ final class PhoneForm: Identifiable {
         var send: (String) async -> String?
         var verify: (_ code: String, _ phone: String) async -> AuthStore.CodeAnswer
         var signOut: () async -> Void
+        /// When a number was last texted, nil for just now.
+        var sentAt: (_ phone: String) -> Date? = { _ in nil }
     }
 
     static let codeLength = 6
@@ -99,7 +101,13 @@ final class PhoneForm: Identifiable {
     /// The code that was right: what's left is what comes after it, and a retry sends no code again.
     private(set) var right: String?
     var checked: Bool { right != nil }
+    /// A right code, and what comes next on its way: Next's wheel turns till the screen has gone.
+    var goingOn: Bool { checked && busy }
+    /// Back goes from the code to the number, to fix it. A number typed on Log in is fixed there, and a right code is
+    /// spent: from those Back closes the screen.
+    var stepsBack: Bool { stage == .code && !checked && !fromLogIn }
 
+    private let fromLogIn: Bool
     private let calls: Calls
     /// The number this account has now, which a change can't be to.
     private let current: String?
@@ -111,8 +119,9 @@ final class PhoneForm: Identifiable {
         self.digits = digits ?? ""
         self.current = current.map(PhoneNumber.digits)
         self.calls = calls
+        fromLogIn = digits != nil
         stage = digits == nil ? .number : .code
-        if digits != nil { resendWait.start() }
+        if let digits { wait(from: digits) }
     }
 
     /// Signing in or up, on the Welcome and Log in.
@@ -121,7 +130,8 @@ final class PhoneForm: Identifiable {
         return PhoneForm(texted: digits, calls: app(Calls(
             send: { await auth.sendCode(to: $0) },
             verify: { await auth.verifyCode($0, for: $1) },
-            signOut: { await auth.signOut() })))
+            signOut: { await auth.signOut() },
+            sentAt: { auth.texted[$0] })))
     }
 
     /// Settings' Phone number: the signed-in account's new one.
@@ -130,7 +140,8 @@ final class PhoneForm: Identifiable {
         return PhoneForm(changing: true, current: auth.phone, calls: app(Calls(
             send: { await auth.sendChangeCode(to: $0) },
             verify: { await auth.verifyChangeCode($0, for: $1) },
-            signOut: {})))
+            signOut: {},
+            sentAt: { auth.texted["change " + $0] })))
     }
 
     /// The server, or under DEBUG `-phone-sign-in stand-in` answers a second later with nothing sent: 000 000 0000
@@ -181,12 +192,15 @@ final class PhoneForm: Identifiable {
             guard !Task.isCancelled else { return }
             busy = false
             if let refused { return refuse(refused) }
-            resendWait.start()
+            wait(from: number)
             went()
         }
         out = task
         return task
     }
+
+    /// Send code again's minute, from when `number` was texted: Next on one just texted sends nothing (`AuthStore`).
+    private func wait(from number: String) { resendWait.start(from: calls.sentAt(PhoneNumber.sent(number)) ?? .now) }
 
     /// Next on the code: checks it, then runs `done` (what comes next), which answers a line when it couldn't go on.
     @discardableResult
@@ -213,18 +227,17 @@ final class PhoneForm: Identifiable {
                 }
             }
             let stuck = await done()
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, let stuck else { return }
             busy = false
-            if let stuck { refuse(stuck) }
+            refuse(stuck)
         }
         out = task
         return task
     }
 
-    /// The chevron, and a swipe from the left edge: from the code to the number, kept, to fix it. False when the
-    /// screen closes instead: from the number, and from a right code, which is spent.
+    /// The chevron, and a swipe from the left edge: from the code to the number, kept. False when the screen closes.
     func back() -> Bool {
-        guard stage == .code, !checked else { close(); return false }
+        guard stepsBack else { close(); return false }
         leave()
         go(to: .number)
         return true
@@ -279,6 +292,8 @@ private enum PhoneMetric {
     static let size: CGFloat = 33
     static let line: CGFloat = 36
     static let top: CGFloat = 122
+    /// SwiftUI sits a taller line's words lower than the mock's, measured.
+    static let nudge: CGFloat = -3.8
     /// Before its first letter.
     static let lead = 0.25
     /// The boxes: 46 pt under it, 56 tall, 20 pt in, 8 pt between the flag's and the number's.
@@ -305,7 +320,9 @@ private enum PhoneMetric {
 /// The two steps on one screen: the night sky, the chevron and Next stay, the step between them changes.
 struct PhoneSignInScreen: View {
     @Bindable var form: PhoneForm
-    /// Out: back to the Welcome, or Settings.
+    /// Onboarding's own, which moves the code off the number on the sky; Settings' cover has its own.
+    var swipe = StepSwipe()
+    /// Out: back to the Welcome, Log in or Settings.
     let close: () -> Void
     /// The code is right: on to what comes next, or a line when it couldn't.
     let done: () async -> String?
@@ -330,7 +347,8 @@ struct PhoneSignInScreen: View {
                 ZStack {
                     switch form.stage {
                     case .number: numberStep.transition(.opacity)
-                    case .code: codeStep.transition(.opacity)
+                    case .code: codeStep.followsSwipe(swipe, when: form.stepsBack)
+                        .transition(swipe.on ? .move(edge: .trailing) : .opacity)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -495,6 +513,7 @@ struct PhoneSignInScreen: View {
                        color: Hue.nightWords, alignment: .center, size: PhoneMetric.size, line: PhoneMetric.line,
                        typed: $form.typed, focused: $heading)
                 .frame(minHeight: PhoneMetric.line * 2, alignment: .bottom)
+                .offset(y: PhoneMetric.nudge)
                 .padding(.horizontal, PhoneMetric.side)
             Color.clear.frame(minHeight: PhoneMetric.shortGap, maxHeight: PhoneMetric.gap)
         }

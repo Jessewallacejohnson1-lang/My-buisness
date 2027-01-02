@@ -68,6 +68,8 @@ final class PhoneSignInTests: XCTestCase {
         /// Holds the answer back until the test lets it go.
         var gate: CheckedContinuation<Void, Never>?
         var slow = false
+        /// When it says it last texted, nil for just now.
+        var sentAt: Date?
 
         func wait() async { if slow { await withCheckedContinuation { gate = $0 } } }
         func letGo() { gate?.resume(); gate = nil }
@@ -81,7 +83,8 @@ final class PhoneSignInTests: XCTestCase {
                 await server.wait()
                 return server.answer
             },
-            signOut: { server.signOuts += 1 }))
+            signOut: { server.signOuts += 1 },
+            sentAt: { _ in server.sentAt }))
     }
 
     func testNextWaitsForTenDigitsThenTextsAndOpensTheCode() async {
@@ -155,6 +158,26 @@ final class PhoneSignInTests: XCTestCase {
         XCTAssertFalse(form.resent, "a first text again")
     }
 
+    /// Back and Next inside the server's 30 seconds texts nothing, so the minute goes on from the text that went.
+    func testSendCodeAgainsMinuteRunsFromTheTextNotFromNext() async {
+        let server = Server(), form = form(server)
+        server.sentAt = .now.addingTimeInterval(-25)
+        form.digits = "3205550142"
+        await form.send()?.value
+        XCTAssertEqual(form.resendWait.sentAt, server.sentAt)
+        XCTAssertTrue(form.resendWait.waiting)
+        server.sentAt = .now.addingTimeInterval(-ResendWait.wait - 1)
+        XCTAssertFalse(self.form(server, texted: "3205550142").resendWait.waiting, "Log in texted it over a minute ago")
+    }
+
+    /// Log in's number is fixed on Log in: Back there, never to a page you didn't come through.
+    func testBackFromLogInsCodeClosesTheScreen() {
+        let server = Server(), form = form(server, texted: "3205550142")
+        XCTAssertFalse(form.stepsBack)
+        XCTAssertFalse(form.back())
+        XCTAssertEqual(form.stage, .code)
+    }
+
     func testARefusedSendCodeAgainSaysSoAndCanBeTriedAgain() async {
         let server = Server(), form = form(server, texted: "3205550142")
         XCTAssertTrue(form.resendWait.waiting, "Log in just texted it")
@@ -197,6 +220,7 @@ final class PhoneSignInTests: XCTestCase {
         await form.verify { went += 1; return nil }?.value
         XCTAssertEqual(server.checks, ["482913 +13205550142"])
         XCTAssertEqual(went, 1)
+        XCTAssertTrue(form.goingOn, "the wheel turns till the screen has gone")
     }
 
     func testARetryAfterTheRightCodeChecksNoCodeAgain() async {
@@ -204,6 +228,7 @@ final class PhoneSignInTests: XCTestCase {
         form.code = "482913"
         await form.verify { AuthStore.Words.offline }?.value
         XCTAssertTrue(form.checked)
+        XCTAssertFalse(form.goingOn, "stuck: Next tries again")
         XCTAssertEqual(form.line, AuthStore.Words.offline)
         XCTAssertNil(form.resend(), "nothing left to text")
         await form.verify { nil }?.value
@@ -211,7 +236,9 @@ final class PhoneSignInTests: XCTestCase {
     }
 
     func testBackAfterARightCodeThatWentNowhereClosesAndSignsOut() async {
-        let server = Server(), form = form(server, texted: "3205550142")
+        let server = Server(), form = form(server)
+        form.digits = "3205550142"
+        await form.send()?.value
         form.code = "482913"
         await form.verify { AuthStore.Words.offline }?.value
         XCTAssertFalse(form.back(), "the code is spent: no going back to the number")
@@ -220,7 +247,9 @@ final class PhoneSignInTests: XCTestCase {
     }
 
     func testLeavingALateVerifyFreesTheScreenAndItsAnswerSignsNobodyIn() async {
-        let server = Server(), form = form(server, texted: "3205550142")
+        let server = Server(), form = form(server)
+        form.digits = "3205550142"
+        await form.send()?.value
         server.slow = true
         form.code = "482913"
         let out = form.verify { XCTFail("the screen was left"); return nil }
