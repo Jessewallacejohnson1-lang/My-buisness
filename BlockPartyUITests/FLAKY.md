@@ -10,6 +10,12 @@ flake moves to Fixed, dated, and stays there.
 
 ## Flaky
 
+- 2027-01-02 · `NewsCardGrowsUITests.testAnOutletsStoryOpensInTheAppAndADragDownClosesIt` and `NewsPostPillUITests`'
+  `testANoPhotoPostsLineOpensThePostFromItsBottom`, `testANoPhotoPostsLineOpensThePostFromItsTop`,
+  `testANoPhotoPostsNameOpensThePlace` and `testATapOnThePhotoStillOpensThePhotos` · red on GitHub at iOS main 1944d6e
+  (run 53273522523, BP app you-tab 20, the one top bar), then green on the second try of the same commit: taps landed, but
+  no drag scrolled Town or Friends for about 6 minutes of launches one after the other; green on the Mac at GitHub's
+  phone size, 17 of 17 in GitHub's own order · cause not found
 - 2027-01-01 · `SwipeOutTests.testAPageThereFromTheFirstFrameSwipesBack` ("the swipe didn't leave Settings") and
   `LaunchBallTests.testATapOnceTheYellowIsGoneReachesTown` · each red, then green on its second try in one `xc.sh test`
   on the Mac at load 28 to 50 (BP app you-tab 20, which touches neither Settings nor the launch) · cause not found; a
