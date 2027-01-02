@@ -75,10 +75,12 @@ def names(title, name, town=""):
 
 def athletics(title, name):
     """A college's athletics article names the school and adds only its nickname: "Wisconsin–Stevens Point Pointers" is
-    UW-Stevens Point's, "Wooster Fighting Scots" Wooster's. The university's own article (nothing added), another school
-    ("Wooster School") and a town ("Wooster, Ohio") are not."""
+    UW-Stevens Point's, "Wooster Fighting Scots" Wooster's. The university's own article (nothing added), a branch campus
+    ("University of Wisconsin–Platteville Baraboo Sauk County"), another school ("Wooster School") and a town
+    ("Wooster, Ohio") are not."""
     want, extra = words(name) - GENERIC, words(title) - words(name)
-    return "," not in title and bool(want) and want <= words(title) and bool(extra) and not extra & GENERIC
+    return ("," not in title and not title.startswith("University of ") and bool(want) and want <= words(title)
+            and bool(extra) and not extra & GENERIC)
 
 
 def first_school(name):
@@ -1011,6 +1013,18 @@ def selftest():
                        if p.get("prop") == "wikitext" else college_ask(p))
     ok((from_wikipedia({"name": "Trine", "college": True}, trine) or {}).get("title") == "Trine Thunder",
        "a nickname with no link: the school and its nickname, as athletics articles are named")
+    # "UW-Platteville athletics" finds a branch campus first, whose place words read as a nickname (BP app backlog 172).
+    def branch_ask(params):
+        if params.get("list") == "search":
+            return {"query": {"search": [{"title": "University of Wisconsin–Platteville Baraboo Sauk County"},
+                                         {"title": "University of Wisconsin–Platteville"}]}}
+        if params.get("prop") == "wikitext":
+            assert params["page"] == "University of Wisconsin–Platteville", params
+            return {"parse": {"wikitext": {"*": "| sports_nickname = [[Wisconsin–Platteville Pioneers|Pioneers]]\n"}}}
+        return college_ask(params)
+    got = from_wikipedia({"name": "UW-Platteville", "college": True}, branch_ask)
+    ok((got or {}).get("title") == "Wisconsin–Platteville Pioneers",
+       f"a branch campus is not the athletics article: on to the university's infobox: {got and got['title']}")
     ok(from_wikipedia({"name": "Trine", "college": True},
                       lambda p: {"parse": {}} if p.get("prop") == "wikitext" else college_ask(p)) is None,
        "a college with no athletics article: nothing, never the university's seal")

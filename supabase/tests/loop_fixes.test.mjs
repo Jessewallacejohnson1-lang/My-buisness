@@ -62,3 +62,30 @@ test("Bad Habit's three mentions open the brewery's own calendar", async () => {
   assert.deepEqual(rows.map((r) => [r.source_url, r.n]),
                    [['https://www.badhabitbeer.com/events', 3], ['https://www.instagram.com/p/DhTb5-Oj9-8/', 1]]);
 });
+
+// BP app backlog 172: UW-Stout's new name made a second team with no logo, so its hockey game against SJU on Jan 8 waited
+// (supabase/migrations/20270102012156_uw_stout_new_name.sql).
+test("UW-Stout Polytechnic is UW-Stout: its game shows with the logo, under either name, as one team", async () => {
+  await db.exec('alter table public.club_events enable trigger game_waits_for_logos');
+  const waiting = 'fe8c5b0f-d88e-44d4-bce8-0748805b0a1e', rejected = '4bbcb1a2-d1a9-4258-a682-3526e4a5b4a0';
+  await db.query(`delete from public.club_events where id = any($1)`, [[waiting, rejected]]);
+  await db.query(`insert into public.teams (id, name, short_name, logo_url) values
+      ('saint-johns', 'Saint John''s', 'SJU', 'https://x/sju.webp'), ('uw-stout', 'UW-Stout', 'UW-Stout', 'https://x/stout.webp'),
+      ('uw-stout-polytechnic', 'UW-Stout Polytechnic', 'UW-Stout Polytechnic', null)
+      on conflict (id) do update set logo_url = excluded.logo_url`);
+  await db.query(`insert into public.club_events (id, title, event_date, status, source_name, sport, team_ids) values
+      ($1, 'UW-Stout Polytechnic Hockey vs SJU', '2027-01-08', 'approved', 'SJU Athletics', 'Hockey', '{uw-stout-polytechnic,saint-johns}'),
+      ($2, 'SJU Hockey vs UW-Stout Polytechnic', '2026-11-12', 'rejected', 'SJU Athletics', 'Hockey', '{saint-johns,uw-stout-polytechnic}')`,
+                 [waiting, rejected]);
+  const games = async () => (await db.query(`select status, team_ids from public.club_events where id = any($1) order by event_date`,
+                                            [[waiting, rejected]])).rows;
+  assert.deepEqual((await games()).map((r) => r.status), ['rejected', 'waiting_logo'], 'no logo: the game waits');
+  const sql = readFileSync(new URL('../migrations/20270102012156_uw_stout_new_name.sql', import.meta.url), 'utf8');
+  await db.exec(sql);
+  await db.exec(sql);
+  assert.deepEqual(await games(), [{ status: 'rejected', team_ids: ['saint-johns', 'uw-stout'] },
+                                   { status: 'approved', team_ids: ['uw-stout', 'saint-johns'] }]);
+  const { rows } = await db.query(`select id, aliases from public.teams where id like 'uw-stout%'`);
+  assert.deepEqual(rows, [{ id: 'uw-stout', aliases: ['UW-Stout Polytechnic'] }]);
+  await db.exec('alter table public.club_events disable trigger game_waits_for_logos');
+});
