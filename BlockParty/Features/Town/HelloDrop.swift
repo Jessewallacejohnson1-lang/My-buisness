@@ -257,7 +257,8 @@ enum HelloDrop {
             return Message(text: "\(mine.called) vs \(other.called)\(at(event))", target: .event(event.item), logo: mine.logo)
         }
         if let event = followed.first(where: { Self.sides($0) == nil }) {
-            let picture = HelloItem.Added.picture(event.item)
+            // Never its place's cover (town-feed 111).
+            let picture = event.item.coverOnly ? event.pillPicture : HelloItem.Added.picture(event.item)
             return Message(text: "\(event.item.title)\(at(event))", target: .event(event.item), logo: picture?.url,
                            photo: picture?.photo ?? false, name: picture == nil ? nil : event.item.followed)
         }
