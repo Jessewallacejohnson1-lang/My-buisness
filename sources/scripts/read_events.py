@@ -1605,6 +1605,13 @@ def bound_items(text, entry, src, today):
                 listed[act] > 1 and sides[(act, t)] * 2 > sides[act] for t in g["game"]["teams"]):
             host = next((e for e in play if any(s.get("reader") == "gobound" for s in e["sources"])), play[0])
             g.update(source_name=host["_name"], activity_team=league_team(host), lent=True)
+    # Bound lists all that is held at St. Cloud State on Cathedral's calendar, whoever plays: a meet there is posted by
+    # another school that lists it, where one does (one_each; BP app watch-every-place 98: Sartell's Knowledge Bowl
+    # "Subregions" and "Regions" showed as Cathedral's). A game's host is settled above.
+    if entry["_name"] == "Cathedral High School":
+        for i in out:
+            if "game" not in i and i["place"].startswith("St Cloud State University"):
+                i["lent"] = True
     # The whole schedule was read: an event of this school's gone from it was called off. A schedule
     # with nothing on it is a feed that came back empty, not a school that called off everything.
     if not out:
@@ -1627,7 +1634,7 @@ def one_each(items):
             keep.append(it)
             continue
         same = tuple(same)  # a list once read back from a timed part's file
-        k = seen.get(it["source_uid"]) or seen.get(same)
+        k = seen.get(it["source_uid"], seen.get(same))  # never `or`: the first item's place in the list is 0
         if k is None:
             seen[it["source_uid"]] = seen[same] = len(keep)
             if lent:
@@ -3224,6 +3231,28 @@ def t_a_game_is_its_own_schools():
     assert who(coop) == [("ROCORI High School", "rocori")] * 2, who(coop)
 
 
+def t_a_meet_at_st_cloud_state_is_a_school_that_plays():
+    """Bound puts St. Cloud State's days on Cathedral's calendar with no level (BP app watch-every-place 98)."""
+    day = date(2027, 1, 2)
+    entry = {e["_name"]: e for e in load(find_root(Path(__file__).resolve().parent))[0]}
+
+    def ev(uid, title, level="", act="Knowledge Bowl", place="St Cloud State University"):
+        return (f"BEGIN:VEVENT\r\nDTSTART;TZID=America/Chicago:20270225T083000\r\nGEO:45.55;-94.15\r\nLOCATION:{place}\r\n"
+                f"SUMMARY:{act}: {title} (Varsity)\r\nUID:{uid}\r\nX-BND-ACTIVITYKEY:{act.lower().replace(' ', '')}\r\n"
+                f"X-BND-ACTIVITYLEVEL:{level}\r\nX-BND-ACTIVITYNAME:{act}\r\nEND:VEVENT\r\n")
+    cal = lambda school, *evs: [i for i in bound_items("".join(evs), entry[school], {"url": "u"}, day) if i["kind"] != "schedule"]
+    who = lambda items: [(i["title"], i["source_name"], i["activity_team"]) for i in one_each([dict(i) for i in items])]
+    theirs, ours_ = cal("Cathedral High School", ev("s1", "Subregions")), cal("Sartell High School", ev("s1", "Subregions", "Varsity"))
+    want = [("Subregions", "Sartell High School", "sartell")]
+    assert who(theirs + ours_) == want == who(ours_ + theirs), who(theirs + ours_)
+    # Its own fencing tournament there, and a meet at its own school, stay its own.
+    blitz = cal("Cathedral High School", ev("n1", "Nyx Blitz Tournament", act="Fencing", place="St Cloud State University Halenbeck Hall"))
+    assert [w[1] for w in who(blitz)] == ["Cathedral High School"], who(blitz)
+    home = [cal(s, ev("k1", "Cathedral Knowledge Bowl Meet", place="St. Cloud Cathedral High School Commons"))
+            for s in ("Sartell High School", "Cathedral High School")]
+    assert [w[1] for w in who(home[0] + home[1])] == ["Cathedral High School"], who(home[0] + home[1])
+
+
 def t_nearby_hosts_are_registry_schools():
     names ={e["_name"]: s for e in load(find_root(Path(__file__).resolve().parent))[0] for s in e.get("sources") or []
              if s.get("reader") == "mshsl"}
@@ -3931,7 +3960,7 @@ def t_town_teams():
         page[0]["source_uid"].split(":")[1], "a game opens its own ticket page, not the list's data (51)"
 
 
-TESTS = [t_a_game_is_its_own_schools, t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_abbey, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
+TESTS = [t_a_game_is_its_own_schools, t_a_meet_at_st_cloud_state_is_a_school_that_plays, t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_abbey, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_renamed_venue, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
          t_league_river_lakes_hosts, t_league_school_rinks_have_a_home_team, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
          t_bound_two_varsity_games_one_day,
