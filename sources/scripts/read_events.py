@@ -3264,7 +3264,7 @@ def t_a_shared_team_names_both_schools():
                                   entry, {"url": "u"}, day) if "game" in i]
     assert [(i["title"], i["game"]["teams"], i["source_name"], i["activity_team"]) for i in got] == [
         ("Annandale Gymnastics vs ROCORI-Albany", ["Annandale", "ROCORI-Albany"], "ROCORI High School", "rocori"),
-        ("Annandale Gymnastics vs ROCORI-Albany · JV", ["Annandale", "ROCORI-Albany"], "ROCORI High School", "rocori"),
+        ("Annandale Gymnastics vs ROCORI · JV", ["Annandale", "ROCORI-Albany"], "ROCORI High School", "rocori"),
         ("ROCORI Girls Basketball vs Albany · JV", ["ROCORI", "Albany"], "ROCORI High School", "rocori")], got
 
 
@@ -3979,7 +3979,7 @@ TESTS = [t_a_game_is_its_own_schools, t_closings_wait, t_games_complete, t_gobou
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_renamed_venue, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
          t_league_river_lakes_hosts, t_league_school_rinks_have_a_home_team, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
          t_bound_two_varsity_games_one_day,
-         t_league_collegeville_and_rocori_gyms, t_a_games_title_names_both_teams, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
+         t_league_collegeville_and_rocori_gyms, t_a_shared_team_names_both_schools, t_a_games_title_names_both_teams, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
          t_read_through_firecrawl, t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
 
 

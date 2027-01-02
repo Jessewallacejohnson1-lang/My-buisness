@@ -319,6 +319,20 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(found.first?.ids, ["p"], "the parade alone, not the meet found after it")
     }
 
+    /// An item saved before its Event was known to be one activity's leaves the bell at the next look; the rest stay.
+    func testASavedItemOfOneActivityLeavesTheBell() {
+        let (inbox, _) = inbox()
+        var gymnastics = card("g", followed: "ROCORI", found: "2026-10-21 08:00")
+        let library = card("l", followed: "Clemens Library", found: "2026-10-21 08:00")
+        let old = card("o", followed: nil, found: "2026-10-01 06:00")
+        inbox.look(at: [old], now: town("2026-10-21 07:00"))
+        inbox.look(at: [old, gymnastics, library], now: town("2026-10-21 09:00"))
+        XCTAssertEqual(Set(inbox.items.map(\.id)), ["added:ROCORI:2026-10-21", "added:Clemens Library:2026-10-21"])
+        gymnastics.oneActivity = true
+        inbox.look(at: [old, gymnastics, library], now: town("2026-10-21 10:00"))
+        XCTAssertEqual(inbox.items.map(\.id), ["added:Clemens Library:2026-10-21"])
+    }
+
     /// The bell's row says the pill's number (added-pill 07): only the item's Events still on the Town feed, each once.
     /// One left reads as that Event, not the newest kept; none left names no number.
     func testTheBellRowCountsWhatThePillCounts() {

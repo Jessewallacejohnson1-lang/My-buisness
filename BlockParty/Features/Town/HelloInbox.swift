@@ -780,6 +780,13 @@ final class HelloInbox {
         if let debugSince { seen.subtract(cards.filter { ($0.createdAt ?? .distantPast) > debugSince }.map(\.id)) }
         // Only what's on the feed now, so the list stays the feed's size.
         keep.set(cards.map(\.id), forKey: Self.seenKey)
+        // One saved before its Events were known to be one activity's (added-pill 09) goes, its bell row with it.
+        let quiet = Set(cards.filter(\.oneActivity).map(\.id))
+        let kept = items.filter { if case .added(let added) = $0.what { !quiet.isSuperset(of: added.ids) } else { true } }
+        if kept.count < items.count {
+            items = kept
+            save()
+        }
         guard stored != nil || debugSince != nil else { return }
         for added in HelloItem.Added.found(cards.filter { !seen.contains($0.id) }, now: now, follows: follows) {
             let id = HelloItem(what: .added(added), at: now).id

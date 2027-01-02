@@ -668,10 +668,11 @@ as $$
                     ec.card)
              -- `one_activity`: the caller follows the whole school, and this is one sport's, band's or club's they never
              -- starred, so no hello pill says "ROCORI added an event" (added-pill 09; Jesse, 2027-01-01). A college meet
-             -- names no activity, so Watch sports says it; a parade is the whole school's, the band's too.
+             -- names no activity, so Watch sports says it; a parade is the whole school's, whatever it's tagged, and a
+             -- game on homecoming is still a game.
              || case when s.school_whole
-                       and ('watch_sports' = any(s.tags) or s.sport is not null
-                            or s.title !~* '\m(parade|homecoming)\M' and private.of_an_activity(s.id))
+                       and (s.sport is not null or s.title !~* '\m(parade|homecoming)\M'
+                            and ('watch_sports' = any(s.tags) or private.of_an_activity(s.id)))
                      then '{"one_activity": true}'::jsonb else '{}'::jsonb end as card,
            coalesce(tg.n, 0) as going_n,
            -- Still owed its fair turn (feed-learns 23).

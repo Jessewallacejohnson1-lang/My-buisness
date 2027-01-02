@@ -3036,6 +3036,7 @@ test("a school followed whole marks its one sport's, band's or club's Events; it
   await game('Joes vs Rogers', DAY, 'Baseball', ['joes', 'rogers']);
   await one('Fall Band Concert', { team: 'cathedral', activity: 'Band' });
   await one('Homecoming Parade', { team: 'cathedral', activity: 'Band' });
+  await one('Football parade', { team: 'cathedral', interests: ['watch_sports'] });
   await one('Swim invite', { team: 'cathedral', interests: ['watch_sports'] });
   await one('Kindergarten Signing Day', { team: 'cathedral' });
   const marked = async () => Object.fromEntries((await db.query(
@@ -3052,6 +3053,7 @@ test("a school followed whole marks its one sport's, band's or club's Events; it
     'Joes vs Rogers': ['Joes', null],
     'Fall Band Concert': ['Cathedral', true],
     'Homecoming Parade': ['Cathedral', null],
+    'Football parade': ['Cathedral', null],
     'Swim invite': ['Cathedral', true],
     'Kindergarten Signing Day': ['Cathedral', null] });
   await db.exec(`reset role; reset request.jwt.claim.sub; set role anon`);
