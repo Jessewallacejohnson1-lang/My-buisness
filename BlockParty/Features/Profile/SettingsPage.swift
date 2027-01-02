@@ -175,8 +175,11 @@ struct SettingsPage: View {
                 changing = nil
                 return nil
             })
-            // The X's own way out: what the server still has out answers nobody.
-            .swipesAway { form.close(); changing = nil }
+            // The chevron's own ways: from the code back to the number, else out, and what the server still has out
+            // answers nobody.
+            .swipesAway(ask: form.stage == .code && !form.checked ? { _ = form.back() } : nil) { form.close(); changing = nil }
+            // The clock white on the night sky, on this cover alone.
+            .preferredColorScheme(.dark)
         }
         .confirmationDialog("Log out of BlockParty?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             // Back to You, which starts over for the account that follows (`AppSession`).

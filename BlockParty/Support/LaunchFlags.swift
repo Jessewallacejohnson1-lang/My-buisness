@@ -398,8 +398,8 @@ nonisolated enum LaunchFlags {
         case openTeam = "-open-team"
         /// `-phone-sign-in` shows phone sign-in as it is once texts work (BP app onboarding 17): the Welcome's Continue
         /// with phone, Log in's phone number and Settings' Phone number, in place of Continue with email, Log in with
-        /// an email and no number in Settings. Its codes come from the live server, so only a number Supabase is told
-        /// to expect gets past Phone.
+        /// an email and no number in Settings. Its texts are real. `-phone-sign-in stand-in` sends none: 000 000 0000
+        /// can't be texted, 000000 is a wrong code, and any other goes on to the first question (onboarding 82).
         case phoneSignIn = "-phone-sign-in"
         /// `-facebook-sign-in` shows Continue with Facebook (the Welcome, Log in, and the Facebook step after another
         /// sign-up) before Meta approves the app (BP app friends 09). Only the Meta app's testers get past Facebook.

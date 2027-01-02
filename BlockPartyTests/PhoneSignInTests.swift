@@ -1,6 +1,6 @@
 //
 //  PhoneSignInTests.swift
-//  BlockPartyTests — phone sign-in (BP app onboarding 17, 44, 45): what counts as a number, what the two steps do
+//  BlockPartyTests — phone sign-in (BP app onboarding 17, 82): what counts as a number, what the two steps do
 //  with the server's answers, and what is asked of GoTrue. No test here talks to the live server or keeps a session.
 //
 
@@ -22,7 +22,7 @@ final class PhoneSignInTests: XCTestCase {
         XCTAssertEqual(PhoneNumber.sent("3205550142"), "+13205550142")
     }
 
-    func testDigitsAreSpacedAsHinges() {
+    func testDigitsAreSpacedInThrees() {
         XCTAssertEqual(PhoneNumber.spaced(""), "")
         XCTAssertEqual(PhoneNumber.spaced("320"), "320")
         XCTAssertEqual(PhoneNumber.spaced("3205"), "320 5")
@@ -84,7 +84,7 @@ final class PhoneSignInTests: XCTestCase {
             signOut: { server.signOuts += 1 }))
     }
 
-    func testContinueWaitsForTenDigitsThenTextsAndOpensTheCode() async {
+    func testNextWaitsForTenDigitsThenTextsAndOpensTheCode() async {
         let server = Server(), form = form(server)
         form.digits = "320555014"
         XCTAssertFalse(form.canSend)
@@ -110,18 +110,61 @@ final class PhoneSignInTests: XCTestCase {
         XCTAssertNil(form.line)
     }
 
-    func testThePencilKeepsTheNumberAndContinueGoesBackToTheCode() async {
+    func testBackFromTheCodeKeepsTheNumberAndNextGoesOnToTheCode() async {
         let server = Server(), form = form(server)
         form.digits = "3205550142"
         await form.send()?.value
         form.code = "482"
-        form.editNumber()
+        XCTAssertTrue(form.back(), "a step back, not out of the screen")
         XCTAssertEqual(form.stage, .number)
         XCTAssertEqual(form.digits, "3205550142")
-        XCTAssertFalse(form.forward, "slides in from the left")
         await form.send()?.value
         XCTAssertEqual(form.stage, .code)
         XCTAssertEqual(form.code, "")
+        XCTAssertTrue(form.back())
+        XCTAssertFalse(form.back(), "from the number the screen closes")
+    }
+
+    /// Each question types itself once; the number you come back to is there at once (BP app onboarding 82).
+    func testAStepTypesItsQuestionButBackShowsTheNumberWhole() async {
+        let server = Server(), form = form(server)
+        XCTAssertFalse(form.typed)
+        form.typed = true
+        form.digits = "3205550142"
+        await form.send()?.value
+        XCTAssertFalse(form.typed, "Enter the code types")
+        XCTAssertTrue(form.back())
+        XCTAssertTrue(form.typed)
+    }
+
+    func testSendCodeAgainWaitsItsMinuteThenTextsTheSameNumber() async {
+        let server = Server(), form = form(server)
+        form.digits = "3205550142"
+        await form.send()?.value
+        XCTAssertTrue(form.resendWait.waiting)
+        XCTAssertNil(form.resend(), "grey for a minute after each text")
+        XCTAssertEqual(server.sent.count, 1)
+        form.resendWait.start(from: .now.addingTimeInterval(-ResendWait.wait - 1))
+        await form.resend()?.value
+        XCTAssertEqual(server.sent, ["+13205550142", "+13205550142"])
+        XCTAssertTrue(form.resent, "its link says Sent")
+        XCTAssertTrue(form.resendWait.waiting)
+        XCTAssertEqual(form.stage, .code)
+        XCTAssertTrue(form.back())
+        await form.send()?.value
+        XCTAssertFalse(form.resent, "a first text again")
+    }
+
+    func testARefusedSendCodeAgainSaysSoAndCanBeTriedAgain() async {
+        let server = Server(), form = form(server, texted: "3205550142")
+        XCTAssertTrue(form.resendWait.waiting, "Log in just texted it")
+        form.resendWait.start(from: .now.addingTimeInterval(-ResendWait.wait - 1))
+        server.refusal = AuthStore.Words.offline
+        await form.resend()?.value
+        XCTAssertEqual(form.line, AuthStore.Words.offline)
+        XCTAssertFalse(form.resent)
+        XCTAssertFalse(form.resendWait.waiting)
+        XCTAssertFalse(form.busy)
     }
 
     func testAWrongCodeSaysSoAndEmptiesAndTypingClearsTheLine() async {
@@ -162,17 +205,16 @@ final class PhoneSignInTests: XCTestCase {
         await form.verify { AuthStore.Words.offline }?.value
         XCTAssertTrue(form.checked)
         XCTAssertEqual(form.line, AuthStore.Words.offline)
-        form.editNumber()
-        XCTAssertEqual(form.stage, .code, "the code is spent: no going back to the number")
+        XCTAssertNil(form.resend(), "nothing left to text")
         await form.verify { nil }?.value
         XCTAssertEqual(server.checks.count, 1)
     }
 
-    func testTheXAfterARightCodeThatWentNowhereSignsOut() async {
+    func testBackAfterARightCodeThatWentNowhereClosesAndSignsOut() async {
         let server = Server(), form = form(server, texted: "3205550142")
         form.code = "482913"
         await form.verify { AuthStore.Words.offline }?.value
-        form.close()
+        XCTAssertFalse(form.back(), "the code is spent: no going back to the number")
         for _ in 0..<50 where server.signOuts == 0 { await Task.yield() }
         XCTAssertEqual(server.signOuts, 1)
     }
@@ -184,7 +226,7 @@ final class PhoneSignInTests: XCTestCase {
         let out = form.verify { XCTFail("the screen was left"); return nil }
         for _ in 0..<50 where server.gate == nil { await Task.yield() }
         XCTAssertTrue(form.busy)
-        form.editNumber()
+        XCTAssertTrue(form.back())
         XCTAssertFalse(form.busy, "no spinner to be trapped on")
         XCTAssertEqual(form.stage, .number)
         server.letGo()
@@ -246,7 +288,7 @@ final class PhoneSignInTests: XCTestCase {
         XCTAssertEqual(server.asked.first?.body, ["phone": "+13205550142"], "nothing says whether the number is known")
     }
 
-    /// The pencil and Continue, or the X and back in, inside the server's 30 seconds: the code sent still works, so no
+    /// Back and Next, or out and in again, inside the server's 30 seconds: the code sent still works, so no
     /// second text and no "Too many tries". A spent code's number is texted again.
     func testANumberJustTextedIsNotTextedAgain() async {
         let server = GoTrue(), auth = AuthStore(send: server.send)

@@ -183,6 +183,8 @@ extension SignInDoors {
             doors.readsFacebook = false
             doors.deleteEmpty = { true }
         }
+        // `-phone-sign-in stand-in`: a right code is a new account's, with nothing read.
+        if PhoneSignIn.standsIn { doors.account = { _ in SignedIn(onboarded: false, row: true) } }
         // `-sign-in-refused taken|offline`: that no's shake and line a second after the tap, with no sheet and nothing sent.
         if let why = LaunchFlags.value(.signInRefused) {
             doors.signIn = { _, _ in
@@ -232,7 +234,7 @@ final class SignInFlow {
         if PhoneSignIn.isOn { phone = .signIn() } else { store.open(.create) }
     }
 
-    /// Phone's X: back to the Welcome.
+    /// Out of the phone number: back to the Welcome.
     func closePhone() {
         phone = nil
         store.open(nil)

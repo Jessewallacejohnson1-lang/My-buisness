@@ -989,12 +989,12 @@ struct OnboardingFlow: View {
     @State private var sliding = SlideLock()
     @State private var swipe = StepSwipe()
 
-    /// A swipe from the left edge does what the chevron does, or the phone screen's X (BP app backlog 157). None where
+    /// A swipe from the left edge does what the chevron does, the phone screen's too (BP app backlog 157). None where
     /// back signs out (the first question, a new password), on the Welcome or the typed welcome, while the server is
     /// asked or a step still slides, nor under the launch, whose layer this gesture's view reaches past.
     private var swipeBack: (() -> Void)? {
         guard LaunchStage.shared.finished, !store.finished, sliding.open() else { return nil }
-        if let phone = flow.phone { return { phone.close(); go({ flow.closePhone() })() } }
+        if let phone = flow.phone { return { if phone.back() { swipe.stay() } else { go({ flow.closePhone() })() } } }
         let still: [OnboardingScreen] = [.step(.welcome), .step(.greeting), .step(store.firstQuestion), .account(.newPassword)]
         guard !form.busy, !form.signingIn, !flow.closing, !still.contains(screen) else { return nil }
         return go { flow.back() }
@@ -1166,9 +1166,9 @@ struct OnboardingFlow: View {
             AppearanceStore.shared.holdClock("account", white)
         }
         .onDisappear { AppearanceStore.shared.holdClock("account", false) }
-        // A white clock over Interests' blue day sky (onboarding 67), which iOS inked black, and over the typed
-        // pages' black (onboarding 73).
-        .onChange(of: screen == .step(.interests) || screen.typed, initial: true) { _, dark in
+        // A white clock over Interests' blue day sky (onboarding 67), which iOS inked black, over the typed pages'
+        // black (onboarding 73) and over the phone number's night (onboarding 82).
+        .onChange(of: flow.phone != nil || screen == .step(.interests) || screen.typed, initial: true) { _, dark in
             AppearanceStore.shared.holdWhiteClock(dark)
         }
         .onDisappear { AppearanceStore.shared.holdWhiteClock(false) }

@@ -1,10 +1,10 @@
 //
 //  OnboardingPhone.swift
-//  Block Party — phone sign-in's two steps (BP app onboarding 17, 44, 45): "What's your phone number?" and
-//  "Enter your verification code", copies of Hinge's with its layout, colours and words, in Apple's font
-//  (Jesse, 2026-11-22). Measured in BP app `references/phone-hinge/SPEC.md` and `references/code-hinge/SPEC.md`.
-//  One screen of its own, over onboarding's Welcome and Log in, and over Settings to change your number. It
-//  draws its own X and its own small black pill, not onboarding's chrome: Hinge has neither dashes nor Next.
+//  Block Party — phone sign-in's two steps (BP app onboarding 17): "What's your phone number?" and "Enter the code",
+//  on Follow places' night sky (BP app onboarding 82, Jesse's "night sky", 2027-01-01; mock v3, BP app
+//  `references/phone-sign-in-today/mock.html`). Each question types itself as the pages after it do, then its box,
+//  Next and the number pad come in. One screen of its own, over onboarding's Welcome and Log in, and over Settings
+//  to change your number.
 //
 
 import SwiftUI
@@ -16,6 +16,11 @@ nonisolated enum PhoneSignIn {
     private static let textsWork = false
 
     static var isOn: Bool { textsWork || LaunchFlags.has(.phoneSignIn) }
+
+    #if DEBUG
+    /// `-phone-sign-in stand-in`: no text goes and no code is checked (`PhoneForm.app`).
+    static var standsIn: Bool { LaunchFlags.value(.phoneSignIn) == "stand-in" }
+    #endif
 }
 
 /// Where a text may go (Jesse, 2026-11-23: two countries, so a bad day costs $10.58 and not $131). Both are +1
@@ -40,7 +45,7 @@ nonisolated enum PhoneNumber {
         return String(digits.prefix(length))
     }
 
-    /// Hinge's spacing: "320 555 0142".
+    /// "320 555 0142".
     static func spaced(_ digits: String) -> String {
         [digits.prefix(3), digits.dropFirst(3).prefix(3), digits.dropFirst(6)]
             .filter { !$0.isEmpty }.joined(separator: " ")
@@ -71,7 +76,7 @@ final class PhoneForm: Identifiable {
     }
 
     static let codeLength = 6
-    /// The boxes' shake, then they empty.
+    /// The box's shake, then it empties.
     static let shake: Duration = .milliseconds(340)
 
     /// Settings' change of number, not a sign-in.
@@ -80,14 +85,17 @@ final class PhoneForm: Identifiable {
     var digits: String { didSet { if digits != oldValue { line = nil } } }
     var code = "" { didSet { if !code.isEmpty, code != oldValue { line = nil } } }
     private(set) var stage: Stage
+    /// The step's question has typed itself: its box, Next and the number pad are in. Back shows the number whole.
+    var typed = false
     private(set) var busy = false
-    /// Why the server said no: red, where the link or the pencil line was, until you type.
+    /// Why the server said no, in the small line's place until you type.
     private(set) var line: String?
-    /// Bumped on each no, for the pill's shake, and on each wrong code, for the boxes'.
+    /// Bumped on each no, for Next's shake, and on each wrong code, for the box's.
     private(set) var refusals = 0
     private(set) var wrongs = 0
-    /// The way the last move went, so the step slides in from the right side.
-    private(set) var forward = true
+    /// Send code again went: its link says Sent while it waits. It is greyed out for a minute after each text.
+    private(set) var resent = false
+    let resendWait = ResendWait()
     /// The code that was right: what's left is what comes after it, and a retry sends no code again.
     private(set) var right: String?
     var checked: Bool { right != nil }
@@ -104,50 +112,83 @@ final class PhoneForm: Identifiable {
         self.current = current.map(PhoneNumber.digits)
         self.calls = calls
         stage = digits == nil ? .number : .code
+        if digits != nil { resendWait.start() }
     }
 
     /// Signing in or up, on the Welcome and Log in.
     static func signIn(texted digits: String? = nil) -> PhoneForm {
         let auth = AuthStore.shared
-        return PhoneForm(texted: digits, calls: Calls(
+        return PhoneForm(texted: digits, calls: app(Calls(
             send: { await auth.sendCode(to: $0) },
             verify: { await auth.verifyCode($0, for: $1) },
-            signOut: { await auth.signOut() }))
+            signOut: { await auth.signOut() })))
     }
 
     /// Settings' Phone number: the signed-in account's new one.
     static func change() -> PhoneForm {
         let auth = AuthStore.shared
-        return PhoneForm(changing: true, current: auth.phone, calls: Calls(
+        return PhoneForm(changing: true, current: auth.phone, calls: app(Calls(
             send: { await auth.sendChangeCode(to: $0) },
             verify: { await auth.verifyChangeCode($0, for: $1) },
-            signOut: {}))
+            signOut: {})))
+    }
+
+    /// The server, or under DEBUG `-phone-sign-in stand-in` answers a second later with nothing sent: 000 000 0000
+    /// can't be texted, 000000 is a wrong code, any other goes on.
+    private static func app(_ calls: Calls) -> Calls {
+        #if DEBUG
+        if PhoneSignIn.standsIn {
+            return Calls(
+                send: { try? await Task.sleep(for: .seconds(1)); return $0 == "+10000000000" ? AuthStore.Words.notTexted : nil },
+                verify: { code, _ in try? await Task.sleep(for: .seconds(1)); return code == "000000" ? .wrong : .right },
+                signOut: {})
+        }
+        #endif
+        return calls
     }
 
     var canSend: Bool { digits.count == PhoneNumber.length }
     var canVerify: Bool { code.count == Self.codeLength }
 
-    /// Continue: texts the code and goes on to its step. Short of ten digits the pill shakes instead.
+    /// Next on the number: texts the code and goes on to its step. Short of ten digits Next shakes instead.
     @discardableResult
     func send() -> Task<Void, Never>? {
         guard canSend, !busy else { return nil }
         if digits == current { refuse(AuthStore.Words.samePhone); return nil }
-        busy = true
         let number = digits
+        return text(number) { [self] in
+            // Typed on while it was out: the code went to the number sent.
+            digits = number
+            resent = false
+            go(to: .code)
+        }
+    }
+
+    /// Send code again: to the same number. A tap inside the minute sends nothing.
+    @discardableResult
+    func resend() -> Task<Void, Never>? {
+        guard !busy, !checked, !resendWait.waiting else { return nil }
+        return text(digits) { [self] in
+            resent = true
+            AccessibilityNotification.Announcement("Code sent").post()
+        }
+    }
+
+    private func text(_ number: String, _ went: @escaping () -> Void) -> Task<Void, Never> {
+        busy = true
         let task = Task {
             let refused = await calls.send(PhoneNumber.sent(number))
             guard !Task.isCancelled else { return }
             busy = false
             if let refused { return refuse(refused) }
-            // Typed on while it was out: the code went to the number sent.
-            digits = number
-            go(to: .code)
+            resendWait.start()
+            went()
         }
         out = task
         return task
     }
 
-    /// Verify: checks the code, then runs `done` (what comes next), which answers a line when it couldn't go on.
+    /// Next on the code: checks it, then runs `done` (what comes next), which answers a line when it couldn't go on.
     @discardableResult
     func verify(_ done: @escaping () async -> String?) -> Task<Void, Never>? {
         guard canVerify, !busy else { return nil }
@@ -156,7 +197,7 @@ final class PhoneForm: Identifiable {
         let task = Task {
             if !checked {
                 let answer = await calls.verify(typed, PhoneNumber.sent(digits))
-                // Left (the X, the pencil) as the answer landed: nobody is signed in behind them.
+                // Left as the answer landed: nobody is signed in behind them.
                 if Task.isCancelled {
                     if answer == .right { await calls.signOut() }
                     return
@@ -180,14 +221,16 @@ final class PhoneForm: Identifiable {
         return task
     }
 
-    /// The pencil: back to the number, kept, to fix it or text a new code.
-    func editNumber() {
-        guard !checked else { return }
+    /// The chevron, and a swipe from the left edge: from the code to the number, kept, to fix it. False when the
+    /// screen closes instead: from the number, and from a right code, which is spent.
+    func back() -> Bool {
+        guard stage == .code, !checked else { close(); return false }
         leave()
         go(to: .number)
+        return true
     }
 
-    /// The X. A right code whose next step never loaded (no signal) is signed out, so nobody is left half in.
+    /// Out of the screen. A right code whose next step never loaded (no signal) is signed out, so nobody is left half in.
     func close() {
         leave()
         if checked, !changing { Task { await calls.signOut() } }
@@ -201,21 +244,23 @@ final class PhoneForm: Identifiable {
     }
 
     private func go(to new: Stage) {
-        forward = new == .code
+        typed = new == .number
         code = ""
         line = nil
         stage = new
     }
 
-    /// The line says so at once; the boxes shake, then empty.
+    /// The line says so at once; the box shakes, then empties.
     private func wrong(_ typed: String) async {
         busy = false
         wrongs += 1
+        Haptics.error()
         say(AuthStore.Words.wrongCode)
         try? await Task.sleep(for: Self.shake)
         if code == typed { code = "" }
     }
 
+    /// Next shakes, with its own buzz.
     private func refuse(_ words: String) {
         refusals += 1
         say(words)
@@ -223,15 +268,45 @@ final class PhoneForm: Identifiable {
 
     private func say(_ words: String) {
         line = words
-        Haptics.error()
         AccessibilityNotification.Announcement(words).post()
     }
 }
 
-/// The two steps on one screen: Hinge's fade and X stay, the step between them slides.
+/// The mock's measures (BP app `references/phone-sign-in-today/mock.html`, at 402 x 874 pt).
+private enum PhoneMetric {
+    /// The question: Inter Tight SemiBold 33 on a 36 pt line, in two lines' room 122 pt down, a one-line question on
+    /// the lower one, so both steps' boxes sit in one spot.
+    static let size: CGFloat = 33
+    static let line: CGFloat = 36
+    static let top: CGFloat = 122
+    /// Before its first letter.
+    static let lead = 0.25
+    /// The boxes: 46 pt under it, 56 tall, 20 pt in, 8 pt between the flag's and the number's.
+    static let gap: CGFloat = 46
+    static let box: CGFloat = 56
+    static let side: CGFloat = 20
+    static let between: CGFloat = 8
+    static let flag: CGFloat = 113
+    static let digits: CGFloat = 22
+    /// The small line under them, a refusal broken into two even lines, then the link's 44 pt row.
+    static let under: CGFloat = 14
+    static let refusal: CGFloat = 280
+    /// Next, 12 pt over the number pad, and the line about texts 12 pt over Next.
+    static let lift: CGFloat = 12
+    /// The chevron's row, as onboarding's.
+    static let back = CGPoint(x: 6, y: 54)
+    /// On a phone too short for all that (the iPhone SE) the room over the question and over the boxes gives way, the
+    /// chevron rises, and iOS 26 draws its keypad 20 pt higher than it says (measured).
+    static let shortTop: CGFloat = 24
+    static let shortGap: CGFloat = 14
+    static let shortBack: CGFloat = 20
+    static let shortKeypad: CGFloat = 20
+}
+
+/// The two steps on one screen: the night sky, the chevron and Next stay, the step between them changes.
 struct PhoneSignInScreen: View {
     @Bindable var form: PhoneForm
-    /// The X: back to the Welcome, or Settings.
+    /// Out: back to the Welcome, or Settings.
     let close: () -> Void
     /// The code is right: on to what comes next, or a line when it couldn't.
     let done: () async -> String?
@@ -247,29 +322,43 @@ struct PhoneSignInScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
+    private var short: Bool { screenHeight < BigArt.shortScreen }
+
     var body: some View {
-        ZStack(alignment: .top) {
-            OnboardingHingeFade().ignoresSafeArea()
-            ZStack {
-                switch form.stage {
-                case .number: numberStep.transition(slide)
-                case .code: codeStep.transition(slide)
+        ZStack(alignment: .topLeading) {
+            OnboardingBackdrop(night: true)
+            VStack(spacing: 0) {
+                ZStack {
+                    switch form.stage {
+                    case .number: numberStep.transition(.opacity)
+                    case .code: codeStep.transition(.opacity)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // In the tree only once the question has typed: glass ignores opacity (swift-traps).
+                if form.typed {
+                    next.transition(reduceMotion ? .opacity : .offset(y: TypedMetric.rise).combined(with: .opacity))
                 }
             }
-            .padding(.bottom, screenHeight < BigArt.shortScreen ? Self.shortKeypad : 0)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.bottom, short ? PhoneMetric.shortKeypad : 0)
+            .contentShape(Rectangle())
+            .onTapGesture { skip() }
             .ignoresSafeArea(.container, edges: .top)
-            closeButton
+            BackButton(ink: .white) { if !form.back() { typing = nil; close() } }
+                .padding(.leading, PhoneMetric.back.x)
+                .padding(.top, short ? PhoneMetric.shortBack : PhoneMetric.back.y)
+                .ignoresSafeArea(.container, edges: .top)
                 .accessibilitySortPriority(1)
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.2) : Motion.outQuint(0.34), value: form.stage)
-        // Dark words on the fade, whatever the phone is set to.
-        .environment(\.colorScheme, .light)
-        // iOS 26 inks the clock white over the grey fade; Hinge's is black. On a dark phone it stays white: dark mode's
-        // pass is parked (iOS MEMORY.md, 2026-09-24).
-        .onAppear { AppearanceStore.shared.holdClock("phone", true); focus(); Captcha.warm() }
-        .onDisappear { AppearanceStore.shared.holdClock("phone", false) }
+        .animation(.linear(duration: reduceMotion ? 0.2 : TypedScript.leave), value: form.stage)
+        .animation(reduceMotion ? nil : Motion.outQuint(TypedMetric.riseTime), value: form.typed)
+        // White words and a dark number pad, whatever the phone is set to.
+        .environment(\.colorScheme, .dark)
+        // Large text grows the words, never under Next, as on the typed pages.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .onAppear { focus(); Captcha.warm() }
         .onChange(of: form.stage) { focus() }
+        .onChange(of: form.typed) { focus() }
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: {
             screenHeight = $0
         }
@@ -277,97 +366,83 @@ struct PhoneSignInScreen: View {
         .sheet(isPresented: $whyOpen, onDismiss: focus) { whySheet }
     }
 
-    /// The new step slides in as the old one fades, as a question does (no blank frame between them).
-    private var slide: AnyTransition {
-        reduceMotion ? .opacity : .asymmetric(
-            insertion: .offset(x: form.forward ? 36 : -36).combined(with: .opacity), removal: .opacity)
-    }
-
+    /// The number pad, once the question has typed; VoiceOver hears the question first.
     private func focus() {
         typed = form.digits
-        // VoiceOver hears the question first; everyone else gets the number pad.
+        guard form.typed else { typing = nil; return }
         if voiceOver { heading = true } else { typing = form.stage == .number ? .number : .code }
     }
 
-    // MARK: Phone (onboarding 44)
+    /// A tap anywhere shows the words and the rest at once.
+    private func skip() {
+        guard !form.typed else { return }
+        withAnimation(.easeOut(duration: TypedScript.skip)) { form.typed = true }
+    }
+
+    // MARK: The number
 
     private var numberStep: some View {
         VStack(spacing: 0) {
-            lead(Self.numberTop)
-            question("What's your phone\nnumber?", gutter: 40)
-            Text("We only ask to verify it's you. It won't show up anywhere, including your profile.")
-                .appleFont(14)
-                .lineHeight(.multiple(factor: 17 / 14))
-                .foregroundStyle(Hue.hingeSub)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 40)
-                .padding(.top, 16)
-            HStack(spacing: 8.3) {
-                countryBox
-                numberBox
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 61)
-            underBoxes {
-                if !form.changing {
-                    Button { whyOpen = true } label: { underLine("What if my number changes?") }
-                        .buttonStyle(.press(.dim))
+            question("What’s your phone\nnumber?", spoken: "What’s your phone number?")
+            VStack(spacing: 0) {
+                HStack(spacing: PhoneMetric.between) {
+                    countryBox
+                    numberBox
                 }
+                .padding(.horizontal, PhoneMetric.side)
+                small(Text("Only you see this."))
+                if !form.changing {
+                    OnboardingLink(title: "What if my number changes?", ink: .white) { whyOpen = true }
+                        .padding(.top, 2)
+                }
+                Spacer(minLength: 4)
+                Text("We'll text you a code. Message and data rates may apply.")
+                    .font(.apple(13))
+                    .foregroundStyle(Hue.nightSoft)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, PhoneMetric.side)
+                    .padding(.bottom, PhoneMetric.lift)
             }
-            .padding(.top, 3)
-            Spacer(minLength: 4)
-            OnboardingHingePill(title: "Continue", size: 15, allowed: form.canSend, busy: form.busy,
-                                refused: form.refusals) { form.send() }
-            Text("BlockParty will send you a text with a verification code. Message and data rates may apply.")
-                .appleFont(10)
-                .foregroundStyle(Hue.hingeSmall)
-                .multilineTextAlignment(.center)
-                .frame(width: 300)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 20)
-                .padding(.bottom, 1)
+            .typedRest(form.typed)
         }
     }
 
     private var countryBox: some View {
         Button { countryOpen = true } label: {
             HStack(spacing: 0) {
-                Text(form.country.flag).appleFont(20).fixedSize().frame(width: 20)
-                Text(PhoneCountry.code).appleFont(18).lineLimit(1).fixedSize().padding(.leading, 11)
+                Text(form.country.flag).appleFont(20).fixedSize()
+                Text(PhoneCountry.code).appleFont(18).lineLimit(1).fixedSize().padding(.leading, 10)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.down")
-                    .font(.glyph(18.5, weight: .bold))
-                    .foregroundStyle(Hue.hingeChevron)
+                    .font(.glyph(13, weight: .bold))
+                    .foregroundStyle(Hue.nightMark)
             }
-            .foregroundStyle(Hue.hingeInk)
-            .padding(.leading, 17)
-            .padding(.trailing, 16)
-            .frame(width: 113)
-            .frame(minHeight: 56)
-            .background(Hue.hingeBox, in: Self.box)
-            .contentShape(Self.box)
+            .foregroundStyle(Hue.nightWords)
+            .padding(.leading, 16)
+            .padding(.trailing, 15)
+            .frame(width: PhoneMetric.flag)
+            .frame(minHeight: PhoneMetric.box)
+            .nightBox(focused: false)
         }
         .buttonStyle(.press(.squish))
         .accessibilityLabel("Country, \(form.country.name), \(PhoneCountry.code)")
     }
 
-    /// The number in Hinge's groups, over a field you can't see: rewriting the field's own words as they were typed
+    /// The number in its groups, over a field you can't see: rewriting the field's own words as they were typed
     /// lost digits typed fast.
     private var numberBox: some View {
-        HStack(spacing: 1) {
+        HStack(spacing: 2) {
             Text(PhoneNumber.spaced(form.digits))
+                .font(.displaySemi(PhoneMetric.digits))
                 .monospacedDigit()
-                .kerning(0.2)
-                .foregroundStyle(Hue.hingeInk)
-            if typing == .number { HingeCaret() }
+                .foregroundStyle(Hue.nightWords)
+            if typing == .number { PhoneCaret() }
         }
-        .appleFont(18)
         .accessibilityHidden(true)
-        .padding(.leading, 21)
-        .padding(.trailing, 12)
-        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-        .background(Hue.hingeBox, in: Self.box)
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, minHeight: PhoneMetric.box, alignment: .leading)
+        .nightBox(focused: typing == .number)
         .overlay {
             TextField("", text: $typed)
                 .textContentType(.telephoneNumber)
@@ -375,7 +450,7 @@ struct PhoneSignInScreen: View {
                 .focused($typing, equals: .number)
                 .foregroundStyle(.clear)
                 .tint(.clear)
-                .padding(.horizontal, 21)
+                .padding(.horizontal, 20)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel("Phone number")
                 .onChange(of: typed) { _, now in
@@ -383,167 +458,81 @@ struct PhoneSignInScreen: View {
                     if form.digits != now { typed = form.digits }
                 }
         }
-        .contentShape(Self.box)
         .onTapGesture { typing = .number }
     }
 
-    // MARK: Code (onboarding 45)
+    // MARK: The code
 
     private var codeStep: some View {
         VStack(spacing: 0) {
-            lead(Self.codeTop)
-            question("Enter your verification\ncode", gutter: 30)
-            boxes
-                .padding(.top, 64)
-            underBoxes {
-                Button { form.editNumber() } label: {
-                    HStack(spacing: 9) {
-                        underLine("Sent to \(PhoneNumber.spaced(form.digits)) •")
-                        HingePencil()
-                            .stroke(Hue.hingeInk, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
-                            .frame(width: 13, height: 13)
-                    }
-                }
-                .buttonStyle(.press(.dim))
-                .accessibilityLabel("Sent to \(PhoneNumber.spaced(form.digits)). Edit number")
-            }
-            .padding(.top, 6)
-            Spacer(minLength: 4)
-            OnboardingHingePill(title: "Verify", size: 16, allowed: form.canVerify, busy: form.busy,
-                                refused: form.refusals, shakesEarly: false) { form.verify(done) }
-                .padding(.bottom, 1)
-        }
-    }
-
-    /// Six boxes over one field you can't see, so iOS offers the code from Messages over the keypad and one tap
-    /// fills them all.
-    private var boxes: some View {
-        let typed = Array(form.code)
-        return HStack(spacing: 14) {
-            ForEach(0..<PhoneForm.codeLength, id: \.self) { i in
-                ZStack {
-                    Self.digit.fill(Hue.hingeDigit)
-                    Self.digit.inset(by: -1).strokeBorder(Hue.hingeRing, lineWidth: 1)
-                    if i < typed.count {
-                        Text(String(typed[i]))
-                            .appleFont(18)
-                            .monospacedDigit()
-                            .foregroundStyle(Hue.hingeInk)
-                            .transition(reduceMotion ? .identity : .asymmetric(
-                                insertion: .scale(scale: 0.6).combined(with: .opacity), removal: .identity))
-                    } else if i == typed.count, typing == .code {
-                        HingeCaret().transition(.identity)
-                    }
-                }
-                .frame(width: 42.8, height: 98)
-            }
-        }
-        .animation(Motion.outQuint(0.18), value: form.code)
-        // The field over it reads the code out.
-        .accessibilityHidden(true)
-        .overlay {
-            TextField("", text: $form.code)
-                .textContentType(.oneTimeCode)
-                .keyboardType(.numberPad)
-                .focused($typing, equals: .code)
-                .foregroundStyle(.clear)
-                .tint(.clear)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityLabel("Verification code")
-                .onChange(of: form.code) { _, typed in
+            question("Enter the code", spoken: "Enter the code")
+            VStack(spacing: 0) {
+                OnboardingCodeBox(code: $form.code, focused: typing == .code, night: true)
+                    .focused($typing, equals: .code)
                     // A right code stays, and the number pad with it, till the next step loads.
-                    if let right = form.right {
-                        if typed != right { form.code = right }
-                        return
-                    }
-                    let kept = String(typed.filter { $0.isASCII && $0.isNumber }.prefix(PhoneForm.codeLength))
-                    if kept != typed { form.code = kept }
-                }
+                    .onChange(of: form.code) { if let right = form.right, form.code != right { form.code = right } }
+                    .modifier(HingeShake(trigger: form.wrongs, way: (-8, 7, -4, 2), seconds: 0.34))
+                small(Text("We texted it to \(Text(PhoneNumber.spaced(form.digits)).fontWeight(.semibold).foregroundStyle(Hue.nightWords))."))
+                // Greyed out for a minute after each text, saying Sent after a tap, as Enter the code's for an email.
+                let waiting = form.resendWait.waiting
+                OnboardingLink(title: form.resent && waiting ? "Sent" : "Send code again", greyed: waiting, ink: .white,
+                               grey: Hue.nightOff) { form.resend() }
+                    .disabled(waiting || form.checked)
+                    .contentTransition(.opacity)
+                    .animation(.easeInOut(duration: 0.2), value: waiting)
+                    .padding(.top, 2)
+            }
+            .typedRest(form.typed)
         }
-        .contentShape(Rectangle())
-        .onTapGesture { typing = .code }
-        .modifier(HingeShake(trigger: form.wrongs, way: (-8, 7, -4, 2), seconds: 0.34))
     }
 
     // MARK: Shared
 
-    /// Where each step's question starts, down Hinge's screen; less on a phone too short for it (the iPhone SE).
-    private static let numberTop: CGFloat = 122
-    private static let codeTop: CGFloat = 136
-    /// On the iPhone SE iOS 26 draws its keypad 20 pt higher than it says (measured).
-    private static let shortKeypad: CGFloat = 20
-    /// There the question starts higher, and the X stays level with its first line.
-    private static let shortClose: CGFloat = 24
-    private static let box = RoundedRectangle(cornerRadius: Radius.hingeBox, style: .continuous)
-    private static let digit = RoundedRectangle(cornerRadius: Radius.hingeDigit, style: .continuous)
-
-    /// The room over the question, taken first and given up first.
-    private func lead(_ top: CGFloat) -> some View {
-        Color.clear.frame(minHeight: 24, maxHeight: top).layoutPriority(1)
+    /// The room over the question, taken first and given up first, then its two lines' room, then the boxes' gap.
+    private func question(_ words: String, spoken: String) -> some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(minHeight: PhoneMetric.shortTop, maxHeight: PhoneMetric.top)
+            TypedWords(script: TypedScript.timed(TypedScript.question(words), lead: PhoneMetric.lead), spoken: spoken,
+                       color: Hue.nightWords, alignment: .center, size: PhoneMetric.size, line: PhoneMetric.line,
+                       typed: $form.typed, focused: $heading)
+                .frame(minHeight: PhoneMetric.line * 2, alignment: .bottom)
+                .padding(.horizontal, PhoneMetric.side)
+            Color.clear.frame(minHeight: PhoneMetric.shortGap, maxHeight: PhoneMetric.gap)
+        }
+        .layoutPriority(1)
     }
 
-    /// Hinge's big centred question in Apple's font: 33 regular on a 36 pt line (Jesse: "yes apple regular").
-    private func question(_ words: String, gutter: CGFloat) -> some View {
-        Text(words)
-            .appleFont(33)
-            .lineHeight(.multiple(factor: 36 / 33))
-            .foregroundStyle(Hue.hingeInk)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .offset(y: -2.6)   // SwiftUI sits a taller line's words lower than the mock's, measured
-            .padding(.horizontal, gutter)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityFocused($heading)
-    }
-
-    private func underLine(_ words: String) -> some View {
-        Text(words).appleFont(12, weight: .semibold).foregroundStyle(Hue.hingeInk)
-    }
-
-    /// The one line under the boxes: the link or the pencil, or the server's no in red till you type.
-    private func underBoxes<Line: View>(@ViewBuilder _ line: () -> Line) -> some View {
-        ZStack {
-            line()
-                .padding(.horizontal, 8)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-                .opacity(form.line == nil ? 1 : 0)
-                .allowsHitTesting(form.line == nil)
-                .accessibilityHidden(form.line != nil)
-            if let words = form.line {
-                Text(words)
-                    .appleFont(12, weight: .semibold)
-                    .foregroundStyle(Hue.hingeError)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20)
+    /// The one line under the boxes: who sees it or where it went, or the server's no until you type.
+    private func small(_ words: Text) -> some View {
+        Group {
+            if let no = form.line {
+                Label { Text(no) } icon: { Image(systemName: "exclamationmark.circle.fill") }
+                    .foregroundStyle(Hue.nightWords)
+                    .frame(maxWidth: PhoneMetric.refusal)
+                    .transition(.opacity)
+            } else {
+                words
+                    .foregroundStyle(Hue.nightSoft)
                     .transition(.opacity)
             }
         }
-        .frame(minHeight: 44)
+        .font(.apple(15))
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, PhoneMetric.under)
         .animation(.easeOut(duration: 0.16), value: form.line)
     }
 
-    private var closeButton: some View {
-        Button {
-            form.close()
-            typing = nil
-            close()
-        } label: {
-            Image(systemName: "xmark")
-                .font(.glyph(15.75, weight: .bold))
-                .foregroundStyle(Hue.hingeInk)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+    private var next: some View {
+        let code = form.stage == .code
+        return OnboardingNextBar(title: "Next", allowed: code ? form.canVerify : form.canSend, busy: form.busy,
+                                 refused: form.refusals, glass: true, id: "phone-next") {
+            if code { form.verify(done) } else { form.send() }
         }
-        .buttonStyle(.press(.dim))
-        .accessibilityLabel("Close")
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.trailing, 8)
-        .padding(.top, screenHeight < BigArt.shortScreen ? Self.shortClose : 61)
-        .ignoresSafeArea(.container, edges: .top)
+        .padding(.horizontal, TypedMetric.pillSide)
+        .padding(.bottom, PhoneMetric.lift)
     }
 
-    /// Hinge's grey, top to bottom as far as the keypad, then flat under it.
     // MARK: The two sheets, Apple's
 
     private var countrySheet: some View {
@@ -559,13 +548,14 @@ struct PhoneSignInScreen: View {
                             Text(country.flag)
                             Text(country.name)
                             Spacer(minLength: 8)
-                            Text(PhoneCountry.code).foregroundStyle(Hue.hingeGrey)
+                            Text(PhoneCountry.code).foregroundStyle(Hue.nightMark)
                             Image(systemName: "checkmark")
                                 .fontWeight(.semibold)
+                                .foregroundStyle(Hue.brandDisc)
                                 .opacity(form.country == country ? 1 : 0)
                         }
                         .font(.apple(17))
-                        .foregroundStyle(Hue.hingeInk)
+                        .foregroundStyle(Hue.nightWords)
                         .frame(minHeight: 46)
                         .contentShape(Rectangle())
                     }
@@ -577,20 +567,13 @@ struct PhoneSignInScreen: View {
     }
 
     private var whySheet: some View {
-        sheet("What if my number changes?", height: 170) {
+        sheet("What if my number changes?", height: 186) {
             Text("Your number is how you log in. Got a new one? Log in with your old number, then change it in Settings.")
                 .font(.apple(15))
-                .foregroundStyle(Hue.hingeSheetWords)
+                .foregroundStyle(Hue.nightSoft)
                 .fixedSize(horizontal: false, vertical: true)
-            Button { whyOpen = false } label: {
-                Text("Got it")
-                    .font(.apple(16, weight: .semibold))
-                    .foregroundStyle(Hue.hingeWhite)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Hue.hingePill, in: Capsule())
-            }
-            .buttonStyle(.press(.squish))
-            .padding(.top, 12)
+            OnboardingNextBar(title: "Got it", glass: true, id: "phone-why-close") { whyOpen = false }
+                .padding(.top, 6)
         }
     }
 
@@ -598,7 +581,7 @@ struct PhoneSignInScreen: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
                 .appleFont(19, weight: .semibold)
-                .foregroundStyle(Hue.hingeInk)
+                .foregroundStyle(Hue.nightWords)
                 .accessibilityAddTraits(.isHeader)
             content()
         }
@@ -607,42 +590,35 @@ struct PhoneSignInScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
-        .presentationBackground(Hue.hingeWhite)
+        .presentationBackground(Hue.nightSheet)
+        .environment(\.colorScheme, .dark)
     }
 }
 
-/// The blinking caret the two steps draw where the next digit goes (the mock's 2 x 22).
-private struct HingeCaret: View {
+extension View {
+    /// A box on the night sky: faint white, a thin edge, white and thicker while typed in.
+    func nightBox(focused: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.nightBox, style: .continuous)
+        return background(Hue.nightBox, in: shape)
+            .overlay(shape.strokeBorder(focused ? Hue.nightWords : Hue.nightBoxEdge, lineWidth: focused ? 1.5 : 1))
+            .contentShape(shape)
+    }
+}
+
+/// The blinking caret where the number's next digit goes (the mock's 2 x 24).
+private struct PhoneCaret: View {
     @State private var shown = Date()
 
     var body: some View {
         // Not a phase animator: its delay held the caret back half a second as the digits moved it.
         TimelineView(.periodic(from: .now, by: 0.5)) { tick in
-            Capsule().fill(Hue.hingeCaret).frame(width: 2, height: 22)
+            Capsule().fill(Hue.brandDisc).frame(width: 2, height: 24)
                 .opacity(Int(tick.date.timeIntervalSince(shown) * 2) % 2 == 0 ? 1 : 0)
         }
     }
 }
 
-/// Hinge's pencil, an outline (the mock's path, 13 pt): Apple's `pencil` is a filled stroke.
-struct HingePencil: Shape {
-    func path(in rect: CGRect) -> Path {
-        var pencil = Path()
-        pencil.move(to: CGPoint(x: 8.6, y: 1.6))
-        pencil.addLine(to: CGPoint(x: 11.4, y: 4.4))
-        pencil.move(to: CGPoint(x: 1.4, y: 11.6))
-        pencil.addLine(to: CGPoint(x: 2, y: 8.6))
-        pencil.addLine(to: CGPoint(x: 9.4, y: 1.2))
-        pencil.addQuadCurve(to: CGPoint(x: 11.2, y: 1.2), control: CGPoint(x: 10.3, y: 0.45))
-        pencil.addLine(to: CGPoint(x: 11.8, y: 1.8))
-        pencil.addQuadCurve(to: CGPoint(x: 11.8, y: 3.6), control: CGPoint(x: 12.55, y: 2.7))
-        pencil.addLine(to: CGPoint(x: 4.4, y: 11))
-        pencil.closeSubpath()
-        return pencil
-    }
-}
-
-/// A sideways shake, in points: the Continue pill's and the code boxes'. Reduce Motion skips it.
+/// A sideways shake, in points: a wrong code's box, and a refused link's row. Reduce Motion skips it.
 struct HingeShake: ViewModifier {
     let trigger: Int
     let way: (CGFloat, CGFloat, CGFloat, CGFloat)

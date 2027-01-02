@@ -135,7 +135,7 @@ final class SwipeOutTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Phone number'")).firstMatch
         see(row, "no Phone number row")
         row.tap()
-        let next = app.buttons["Close"].firstMatch
+        let next = app.buttons["phone-next"].firstMatch
         see(next, "Phone didn't open")
         sleep(1)
         swipe()

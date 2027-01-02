@@ -224,6 +224,9 @@ final class StepSwipe {
     fileprivate(set) var on = false
     /// Moves the step on screen: each step holds its own place, so the one on its way out stays where the finger left it.
     @ObservationIgnored fileprivate var move: (CGFloat) -> Void = { _ in }
+
+    /// Springs back to its place: what the swipe did, it did inside this step.
+    func stay() { withAnimation(Motion.smooth) { move(0) } }
 }
 
 private struct FollowsSwipe: ViewModifier {
@@ -276,7 +279,7 @@ private struct SwipesBack: ViewModifier {
     }
 
     private func stay() {
-        withAnimation(Motion.smooth) { swipe.move(0) }
+        swipe.stay()
         typing.view?.becomeFirstResponder()
         typing.view = nil
     }
