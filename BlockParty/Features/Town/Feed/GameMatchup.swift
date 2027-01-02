@@ -73,11 +73,8 @@ struct GameMatchup: View {
                     middle(live: live, fresh: fresh, at: context.date).frame(width: Metric.middle)
                     side(1, live: live, fresh: fresh)
                 }
-                // The page's heading, in the title's place: "Live, Alumnae Day, Football, Saint John's 14, Gustavus 3, Q3,
-                // 4:12", a Big game's own name after Live, as the top says it (game-card 53).
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel((fresh ? "Live, " : "") + (game.occasion.flatMap { $0.isEmpty ? nil : $0 + ", " } ?? "")
-                                    + game.spoken + (fresh ? clock(live, at: context.date).map { ", \($0)" } ?? "" : ""))
+                .accessibilityLabel(heading(live: live, fresh: fresh, at: context.date))
                 .accessibilityValue(cancelled ? "Canceled" : "")
                 .accessibilityAddTraits(.isHeader)
                 // Basketball's court rides the score, so its circle stays round the clock on every phone.
@@ -126,6 +123,18 @@ struct GameMatchup: View {
         .animation(Motion.smooth, value: game.shootout)
         // A scoring play while it's on screen: the clock line says it, that logo pops (ticket 07).
         .playsMoments(of: game)
+    }
+
+    /// The page's heading, in the title's place: "Live, Alumnae Day, Football, Saint John's 14, Gustavus 3, Q3, 4:12", a
+    /// Big game's own name after Live, as the top says it (game-card 53). Said part by part: as one line in the view,
+    /// GitHub's compiler ran out of time on it (run 53286381890).
+    private func heading(live: Game.Live?, fresh: Bool, at date: Date) -> String {
+        var parts: [String] = []
+        if fresh { parts.append("Live") }
+        if let occasion = game.occasion, !occasion.isEmpty { parts.append(occasion) }
+        parts.append(game.spoken)
+        if fresh, let clock = clock(live, at: date) { parts.append(clock) }
+        return parts.joined(separator: ", ")
     }
 
     /// The clock as VoiceOver says it: soccer's running minute, or halftime, as its ring shows them; else the
