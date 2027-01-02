@@ -436,7 +436,8 @@ struct TownNewsCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The place's name in semibold (`named`), then its post's own words (else its short line), two lines and "… more",
+    /// The place's name in semibold (`named`), then its post's own words (else its short line, under its title with
+    /// no photo), two lines and "… more",
     /// which opens the rest in place. A web address in them is a link in Instagram's blue, as a neighbour's `@` names are
     /// (post-card 13): the shell opens it, as any website.
     private func postWords(named: Bool = true) -> some View {
