@@ -504,7 +504,9 @@ final class Opener {
     /// page as Search has it; a Place Search hasn't read opens nothing.
     private func openHost(_ row: FollowRow) {
         switch row.targetType {
-        case .profile: push(FollowedPersonRoute(row: row))
+        // Your own name, on your comment, your post or your Event: your Profile, not your page as a stranger sees it.
+        case .profile:
+            if row.targetId.lowercased() == userId() { open(.profile) } else { push(FollowedPersonRoute(row: row)) }
         // The shell's page swaps in the school as Search has it (ShellPages).
         case .team: push(Game.Team(followed: row))
         case .page: push(TownPageKind.of(row))
