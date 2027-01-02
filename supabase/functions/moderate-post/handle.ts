@@ -41,9 +41,9 @@ Also name what kind of everyday post it is, in the same JSON object as "kind", u
 - aroundTown: a photo whose subject is a place around town (a street, a building, a park)
 The words decide first: a lost dog with its photo is lostPet, not pet. The last five need a photo, and never apply when people are the photo's subject: then "none".
 
-Also say whether the post is an emergency, as "emergency": true or false. An emergency is a danger to people happening now in or near St. Joseph (a fire, a gas leak, a crash that blocks a road, someone with a weapon, a person hurt who needs help now, a storm's damage that puts people in danger, a warning to stay away or stay inside), or a person or child who is missing now. Not an emergency: a lost or found pet, a danger that is over, a question about sirens or police that names no danger, a drill or a test, a weather forecast, news from far away, a fundraiser, a sale, a joke, or the word "emergency" used for something everyday. When unsure, false.
+Also say whether the post is an emergency, as "emergency": "danger", "missing" or false. "danger": a danger to people happening now in or near St. Joseph (a fire, a gas leak, a crash that blocks a road, someone with a weapon, a person hurt who needs help now, a storm's damage that puts people in danger, a warning to stay away or stay inside). "missing": a person or child who is missing now. Not an emergency (false): a lost or found pet, a danger that is over, a missing person who was found, a question about sirens or police that names no danger, a drill or a test, a weather forecast, news from far away, a fundraiser, a sale, a joke, or the word "emergency" used for something everyday. When unsure, false.
 
-Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>", "kind": "<one name or none>", "emergency": true|false}`
+Respond with ONLY a JSON object: {"ok": true|false, "reason": "<short reason; empty when ok>", "kind": "<one name or none>", "emergency": "danger"|"missing"|false}`
 
 // A neighbour's note on a "Wrong info" report (BP app backlog 26): only BlockParty's admin reads it, to fix the Event.
 const NOTE_RULE = `You read short notes neighbors add when they report that an Event on BlockParty, a warm, calm, hyper-local community app for the real town of St. Joseph, Minnesota, has wrong information: its time, day, place, or that it was called off. Only BlockParty's admin reads these notes.
@@ -209,7 +209,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
 
   // The model's yes or no under one rule, on the facts and photo links it is shown, read here and never taken from
   // the caller; null when it gave no answer.
-  const verdict = async (system: string, facts: string, links: unknown[] = []): Promise<{ ok: boolean, reason: string, kind?: string, emergency?: boolean } | null> => {
+  const verdict = async (system: string, facts: string, links: unknown[] = []): Promise<{ ok: boolean, reason: string, kind?: string, emergency?: 'danger' | 'missing' } | null> => {
     const content: any[] = [{ type: 'text', text: facts }]
     // Every photo, in the poster's order (BP app town-feed 46): one alone as before, several each after its number.
     const photos = links.filter((u) => typeof u === 'string')
@@ -241,8 +241,8 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
       // The post's kind (backlog 74) as the model named it: the app keeps the names it knows.
       return { ok: !!parsed.ok, reason: String(parsed.reason ?? ''),
         ...(typeof parsed.kind === 'string' && parsed.kind !== 'none' ? { kind: parsed.kind } : {}),
-        // An emergency (BP app friends 38): only a plain true counts.
-        ...(parsed.emergency === true ? { emergency: true } : {}) }
+        // An emergency (BP app friends 38): only one of its two names counts.
+        ...(parsed.emergency === 'danger' || parsed.emergency === 'missing' ? { emergency: parsed.emergency } : {}) }
     } catch (err) {
       console.error('moderate-post: model call failed', String(err).slice(0, 200))
       return null
@@ -305,7 +305,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
       // friends 29's rules on whose posts may go hold (town-wide, an adult's own, nobody blocked or reported). A failed
       // write leaves the post live, off Community.
       if (e.kind === 'post' && said.emergency) {
-        const { data: added, error: story } = await admin.rpc('add_emergency_story', { p_post: id })
+        const { data: added, error: story } = await admin.rpc('add_emergency_story', { p_post: id, p_missing: said.emergency === 'missing' })
         if (story) console.error('moderate-post: emergency story not written', story.message)
         // Kept out by a rule on whose post may go: no trace but this line, so a missed one can be counted.
         else if (!added) console.log('moderate-post: emergency kept out', id)
@@ -411,7 +411,7 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     if (up) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
     if (!applied) return reply({ ok: false, reason: 'Gone.' }, 410)
     // New words are no longer the emergency the check read (BP app friends 38): its Community story goes.
-    await admin.from('community_stories').delete().eq('post_id', id).eq('why', 'emergency')
+    await admin.from('community_stories').delete().eq('post_id', id).in('why', ['emergency', 'missing person'])
     return reply({ ok: true, reason: '' })
   }
 

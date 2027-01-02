@@ -27,7 +27,8 @@ async function post(who, set = {}) {
   for (const [col, v] of Object.entries(set)) await db.query(`update public.club_events set ${col} = $2 where id = $1`, [p, v]);
   return p;
 }
-const add = async (p) => (await as('service', `select public.add_emergency_story($1) as ok`, [p]))[0].ok;
+const add = async (p, missing = false) =>
+  (await as('service', `select public.add_emergency_story($1, $2) as ok`, [p, missing]))[0].ok;
 const story = async (p) => (await db.query(`select why from public.community_stories where post_id = $1`, [p])).rows[0]?.why;
 const seen = async (who, p) => (await as(who, `select post_id from public.community_stories where post_id = $1`, [p])).length;
 
@@ -73,8 +74,8 @@ test('nor a post by someone blocked, reported, banned, anonymous or nameless, no
 
 test('only the server writes one', async () => {
   const p = await post(ADULT);
-  await assert.rejects(as(ADULT, `select public.add_emergency_story($1)`, [p]));
-  await assert.rejects(as(null, `select public.add_emergency_story($1)`, [p]));
+  await assert.rejects(as(ADULT, `select public.add_emergency_story($1, false)`, [p]));
+  await assert.rejects(as(null, `select public.add_emergency_story($1, true)`, [p]));
   assert.equal(await story(p), undefined);
 });
 
@@ -102,9 +103,16 @@ test('its own poster still reads a reported one, so Take out of Community still 
   assert.equal(await seen(READER, p), 0);
 });
 
-test('an emergency leaves 2 days after it was posted, for everyone; another post story stays', async () => {
+test('an emergency leaves 2 days after it was posted, a missing person 7, for everyone; another post story stays', async () => {
   const old = await post(ADULT);
   await add(old);
+  const gone = await post(ADULT);
+  await add(gone, true);
+  assert.equal(await story(gone), 'missing person');
+  await db.query(`update public.club_events set created_at = now() - interval '6 days 23 hours' where id = $1`, [gone]);
+  assert.equal(await seen(READER, gone), 1);
+  await db.query(`update public.club_events set created_at = now() - interval '7 days 1 hour' where id = $1`, [gone]);
+  assert.equal(await seen(READER, gone), 0);
   const picked = await post(ADULT);
   await db.query(`insert into public.community_stories (post_id, why) values ($1, 'neighbour post; two checks agreed')`, [picked]);
   await db.query(`update public.club_events set created_at = now() - interval '47 hours' where id = $1`, [old]);

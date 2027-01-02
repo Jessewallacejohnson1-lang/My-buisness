@@ -34,6 +34,7 @@ function fakeDb({ rpc = {}, rows = {}, failWrite = {} }) {
         update: (set) => (delete call.read, Object.assign(call, { write: table, set }), q),
         delete: () => (delete call.read, Object.assign(call, { drop: table }), q),
         eq: (col, v) => (call.where = { ...call.where, [col]: v }, q),
+        in: (col, v) => (call.where = { ...call.where, [col]: v }, q),
         // An embedded table, `polls(choices)`, comes back under its own name, as PostgREST sends it.
         single: async () => ({ data: row ? Object.fromEntries(cols.map((c) => c.replace(/\(.*\)$/, '')).map((c) => [c, row[c] ?? null]))
                                          : null, error: null }),
@@ -183,22 +184,26 @@ test('submit, a post (backlog 74): the same reading names its kind, sent back on
       Response.json({ stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: JSON.stringify(yes) }] }));
     await handle({ submit: 'e1' }, ME, fakeDb({ ...claimed, rows: { club_events: row } }), ask);
   }
-  assert.match(systems[0], /^You moderate posts[\s\S]*"kind": "<one name or none>", "emergency": true\|false\}$/);
+  assert.match(systems[0], /^You moderate posts[\s\S]*"kind": "<one name or none>", "emergency": "danger"\|"missing"\|false\}$/);
   assert.doesNotMatch(systems[1], /kind"/);
 });
 
 test('submit, an emergency post (BP app friends 38): once live, its Community story is asked for; nothing else asks', async () => {
   const claimed = { rpc: { claim_submit: { data: true, error: null } }, rows: { club_events: POST } };
   const asks = (r) => r.calls.filter((c) => c.rpc === 'add_emergency_story');
-  const live = await send({ submit: 'e1' }, { ...claimed, answers: [{ ...yes, emergency: true }] });
+  const live = await send({ submit: 'e1' }, { ...claimed, answers: [{ ...yes, emergency: 'danger' }] });
   assert.deepEqual([live.answer, live.calls.at(-1)],
-    [{ ok: true, reason: '' }, { rpc: 'add_emergency_story', args: { p_post: 'e1' } }]);
+    [{ ok: true, reason: '' }, { rpc: 'add_emergency_story', args: { p_post: 'e1', p_missing: false } }]);
+  // A missing person is marked so: it stays 7 days, not 2.
+  const missing = await send({ submit: 'e1' }, { ...claimed, answers: [{ ...yes, emergency: 'missing' }] });
+  assert.deepEqual(missing.calls.at(-1), { rpc: 'add_emergency_story', args: { p_post: 'e1', p_missing: true } });
   // Approved first: the database's rule reads the post as live.
   assert.deepEqual(live.calls.map((c) => c.rpc ?? c.read ?? c.write), ['claim_submit', 'club_events', 'club_events', 'add_emergency_story']);
-  // Not one: everyday, unsure or only a word like "true" in quotes; declined; an Event; or approving it failed.
-  for (const [answer, row, failWrite] of [[yes, POST], [{ ...yes, emergency: false }, POST], [{ ...yes, emergency: 'true' }, POST],
-                                          [{ ...no('Keep it kind.'), emergency: true }, POST], [{ ...yes, emergency: true }, EVENT],
-                                          [{ ...yes, emergency: true }, POST, { club_events: { message: 'down' } }]]) {
+  // Not one: everyday, unsure, or a name it doesn't have; declined; an Event; or approving it failed.
+  for (const [answer, row, failWrite] of [[yes, POST], [{ ...yes, emergency: false }, POST], [{ ...yes, emergency: true }, POST],
+                                          [{ ...yes, emergency: 'fire' }, POST],
+                                          [{ ...no('Keep it kind.'), emergency: 'danger' }, POST], [{ ...yes, emergency: 'danger' }, EVENT],
+                                          [{ ...yes, emergency: 'danger' }, POST, { club_events: { message: 'down' } }]]) {
     assert.deepEqual(asks(await send({ submit: 'e1' }, { ...claimed, rows: { club_events: row }, failWrite, answers: [answer] })), []);
   }
   // One a rule keeps out says so in the logs; a written one doesn't.
@@ -207,14 +212,14 @@ test('submit, an emergency post (BP app friends 38): once live, its Community st
   console.log = (...a) => logged.push(a.join(' '));
   try {
     await send({ submit: 'e1' }, { rpc: { ...claimed.rpc, add_emergency_story: { data: false, error: null } }, rows: claimed.rows,
-                                   answers: [{ ...yes, emergency: true }] });
+                                   answers: [{ ...yes, emergency: 'danger' }] });
     await send({ submit: 'e1' }, { rpc: { ...claimed.rpc, add_emergency_story: { data: true, error: null } }, rows: claimed.rows,
-                                   answers: [{ ...yes, emergency: true }] });
+                                   answers: [{ ...yes, emergency: 'danger' }] });
   } finally { console.log = log; }
   assert.deepEqual(logged.filter((l) => l.includes('emergency')), ['moderate-post: emergency kept out e1']);
   // A story the database won't write leaves the post live.
   const refused = await send({ submit: 'e1' }, { rpc: { ...claimed.rpc, add_emergency_story: { data: null, error: { message: 'down' } } },
-                                                 rows: claimed.rows, answers: [{ ...yes, emergency: true }] });
+                                                 rows: claimed.rows, answers: [{ ...yes, emergency: 'danger' }] });
   assert.deepEqual([refused.status, refused.answer], [200, { ok: true, reason: '' }]);
 });
 
@@ -391,7 +396,7 @@ test("a post edit: read with the post's own photos; only a yes writes the words,
       { rpc: 'apply_post_edit', args: { p_event: 'e1', p_user: ME, p_words: 'Sledding again', p_place: 'Klinefelter Park',
                                         p_names: ['user-2'] } },
       // New words are not the emergency the check read (friends 38): its Community story goes, any other stays.
-      { drop: 'community_stories', where: { post_id: 'e1', why: 'emergency' } },
+      { drop: 'community_stories', where: { post_id: 'e1', why: ['emergency', 'missing person'] } },
     ],
     asked: [{ rule: 'post', says: ['Kind: post\nWords: Sledding again\nLocation: Klinefelter Park',
                                    'Photo 1 of 2', PHOTO('user-1/e1.jpg'), 'Photo 2 of 2', PHOTO('user-1/e1-2.jpg')] }],
