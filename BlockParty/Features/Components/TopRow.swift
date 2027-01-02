@@ -69,6 +69,6 @@ struct TopRow: View {
         .accessibilityHint("Opens what's happening in \(TownPageKind.town.name)")
         .accessibilityAddTraits(.isHeader)
         // The mark never grows with Dynamic Type, so a long press enlarges it.
-        .accessibilityShowsLargeContentViewer { Text("Block Party") }
+        .accessibilityShowsLargeContentViewer { Text("BlockParty") }
     }
 }
