@@ -225,77 +225,77 @@ end $$;
 
 -- 2. Twelve hidden copies of Events that are live: none has shown, each has its live twin on the same day and time
 
--- Taken out (duplicate), kept 0193103e: A hidden copy of a live Event.
+-- Taken out (other), kept 0193103e: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as 0193103e. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = '98adc93f-681d-4886-8ecd-2bcf331edd86';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = '98adc93f-681d-4886-8ecd-2bcf331edd86';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = '98adc93f-681d-4886-8ecd-2bcf331edd86';
 
--- Taken out (duplicate), kept e09fb5ed: A hidden copy of a live Event.
+-- Taken out (other), kept e09fb5ed: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as e09fb5ed. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = 'fe8d08d4-e14d-4ff4-84fd-930814f944cc';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = 'fe8d08d4-e14d-4ff4-84fd-930814f944cc';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = 'fe8d08d4-e14d-4ff4-84fd-930814f944cc';
 
--- Taken out (duplicate), kept 8f5ef4b0: A hidden copy of a live Event.
+-- Taken out (other), kept 8f5ef4b0: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as 8f5ef4b0. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = '1d34578b-d2e5-4e6f-abdf-035da009455d';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = '1d34578b-d2e5-4e6f-abdf-035da009455d';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = '1d34578b-d2e5-4e6f-abdf-035da009455d';
 
--- Taken out (duplicate), kept 189cb90d: A hidden copy of a live Event.
+-- Taken out (other), kept 189cb90d: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as 189cb90d. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = 'cc78cb18-bab0-4481-b9c9-97b235451e9c';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = 'cc78cb18-bab0-4481-b9c9-97b235451e9c';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = 'cc78cb18-bab0-4481-b9c9-97b235451e9c';
 
--- Taken out (duplicate), kept 5fde5311: A hidden copy of a live Event.
+-- Taken out (other), kept 5fde5311: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as 5fde5311. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = '9a8e3de9-b357-46ea-944f-5bf3ddb98eef';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = '9a8e3de9-b357-46ea-944f-5bf3ddb98eef';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = '9a8e3de9-b357-46ea-944f-5bf3ddb98eef';
 
--- Taken out (duplicate), kept dba9a74d: A hidden copy of a live Event.
+-- Taken out (other), kept dba9a74d: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as dba9a74d. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = 'b37f40aa-d2aa-4d4d-aa2b-9ccadec71173';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = 'b37f40aa-d2aa-4d4d-aa2b-9ccadec71173';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = 'b37f40aa-d2aa-4d4d-aa2b-9ccadec71173';
 
--- Taken out (duplicate), kept 3a94c455: A hidden copy of a live Event.
+-- Taken out (other), kept 3a94c455: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as 3a94c455. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = 'e1052c86-a11c-4e02-952a-3df732749a59';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = 'e1052c86-a11c-4e02-952a-3df732749a59';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = 'e1052c86-a11c-4e02-952a-3df732749a59';
 
--- Taken out (duplicate), kept 2185f06a: A hidden copy of a live Event.
+-- Taken out (other), kept 2185f06a: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as 2185f06a. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = '9c5a0d7b-77b0-434d-88dd-1e2a80df780e';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = '9c5a0d7b-77b0-434d-88dd-1e2a80df780e';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = '9c5a0d7b-77b0-434d-88dd-1e2a80df780e';
 
--- Taken out (duplicate), kept 71669ad8: A hidden copy of a live Event.
+-- Taken out (other), kept 71669ad8: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as 71669ad8. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = '60d9f297-bc87-4fe6-930d-db61d9b585f0';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = '60d9f297-bc87-4fe6-930d-db61d9b585f0';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = '60d9f297-bc87-4fe6-930d-db61d9b585f0';
 
--- Taken out (duplicate), kept 47fe470d: A hidden copy of a live Event.
+-- Taken out (other), kept 47fe470d: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as 47fe470d. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = '82fb27bf-b021-433c-8f51-6f253decc92f';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = '82fb27bf-b021-433c-8f51-6f253decc92f';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = '82fb27bf-b021-433c-8f51-6f253decc92f';
 
--- Taken out (duplicate), kept e49e032e: A hidden copy of a live Event.
+-- Taken out (other), kept e49e032e: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as e49e032e. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = '0b7ad6e7-f8cc-46ab-8695-dbda7f7fbf6a';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = '0b7ad6e7-f8cc-46ab-8695-dbda7f7fbf6a';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = '0b7ad6e7-f8cc-46ab-8695-dbda7f7fbf6a';
 
--- Taken out (duplicate), kept 1acb4bd4: A hidden copy of a live Event.
+-- Taken out (other), kept 1acb4bd4: A hidden copy of a live Event.
 insert into public.feed_judgments (event_id, title, read_as, outcome, why, was)
 select id, title, 'by hand', 'taken out', 'Same as 1acb4bd4. By hand, duplicate: A hidden copy of a live Event.', jsonb_build_object('status', status)
 from public.club_events where id = '86b8efd4-a7c0-4ffe-8f61-4103bb01c678';
-update public.club_events set status = 'rejected', review_reason = 'duplicate' where id = '86b8efd4-a7c0-4ffe-8f61-4103bb01c678';
+update public.club_events set status = 'rejected', review_reason = 'other' where id = '86b8efd4-a7c0-4ffe-8f61-4103bb01c678';
 
 -- 3. Two visiting teams were in the app twice; the one with the logo stays and learns the other name
 update public.teams set aliases = array['MSC Fusion'] where id = 'fusion' and aliases = '{}';
