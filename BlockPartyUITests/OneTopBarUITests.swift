@@ -39,7 +39,8 @@ final class OneTopBarUITests: XCTestCase {
         XCTAssertLessThan(bell.frame.midX, you.frame.minX, "the bell is at the left of your picture")
         bell.tap()
         XCTAssertTrue(app.staticTexts["Notifications"].waitForExistence(timeout: 10), "the bell didn't open Notifications")
-        app.buttons["Back"].firstMatch.tap()
+        // Its frame is the whole bar, the arrow at the left.
+        app.buttons["Back"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
         guard let again = button("Your profile", in: app) else { return XCTFail("Back didn't land on Town") }
         again.tap()
         XCTAssertTrue(app.buttons["Edit profile"].waitForExistence(timeout: 10), "your picture didn't open your Profile")
