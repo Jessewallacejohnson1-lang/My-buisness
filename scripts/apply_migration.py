@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Apply one migration to Block Party's live database, but only when it is safe to.
 
-    python3 scripts/apply_migration.py supabase/migrations/<file>.sql            # checks only
-    python3 scripts/apply_migration.py supabase/migrations/<file>.sql --apply    # checks, then applies
+    python3 scripts/apply_migration.py supabase/migrations/<file>.sql --apply    # the checks, then applies
+    python3 scripts/apply_migration.py supabase/migrations/<file>.sql            # the checks alone, before a yes
 
 Run it from the worktree whose branch holds the migration, after Jesse's yes for the change.
 It refuses, naming every reason, when:
@@ -17,7 +17,9 @@ It refuses, naming every reason, when:
     applied a change that isn't on main, and a copy of the repo's version would undo it. On
     2026-10-17 a get_town_feed copied from before the friends change took the friends lift out
     of the live Town feed (BP app retro);
-  - the database stories fail (scripts/ci_checks.sh db).
+  - the database stories fail (scripts/ci_checks.sh db). They take about 5 minutes, and a pass counts again while
+    nothing they read has changed, so --apply after the checks alone doesn't run them twice. Every read of the
+    live database above is made again each time.
 With --apply it then applies the file through Composio and checks each remade function is live
 as the file wrote it. Exit 0 applied and confirmed (or checks pass), 1 refused or nothing applied,
 3 applied but not confirmed: the last line says what to run to check (BP app agent-guardrails 03).
@@ -25,14 +27,18 @@ as the file wrote it. Exit 0 applied and confirmed (or checks pass), 1 refused o
     python3 scripts/test_apply_migration.py
 """
 import difflib
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sources' / 'scripts'))
 from composio import ComposioError, execute  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import push_main  # noqa: E402
 
 REF = 'lxdgwhvqjqmqliobwjpi'  # Block Party's project (docs/rules/identifiers.md)
 FUNCTION = re.compile(r'create\s+(?:or\s+replace\s+)?function\s+(\w+)\.(\w+)\s*\(', re.I)
@@ -119,6 +125,37 @@ def live_bodies(names):
     return {r['name']: r['prosrc'] for r in rows}
 
 
+def stories_read(root):
+    """"here-db:<hash>" of the files the database stories read, as they are in this folder now, new ones too; None
+    when git can't say. Staged in a throwaway index, so the folder's own is never touched."""
+    paths = ['scripts/ci_checks.sh', *push_main.READS['db']]
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, 'GIT_INDEX_FILE': f'{tmp}/index'}
+        for cmd in (['add', '--', *paths], ['write-tree']):
+            out = subprocess.run(['git', *cmd], cwd=root, env=env, capture_output=True, text=True)
+            if out.returncode:
+                return None
+    return f'here-db:{out.stdout.strip()}'
+
+
+def stories(root):
+    """(problem, note): the database stories, run unless they passed here on these same files. The pass is kept in
+    push_main.py's record under a name of its own ("here-"): a push runs them on a clean copy and never takes this
+    one for it."""
+    read = stories_read(root)
+    try:
+        if read and read in push_main.passed():
+            return None, 'database stories passed before on the same files'
+    except push_main.Stop:
+        read = None  # no record to read or write: run them
+    tests = sh('bash', 'scripts/ci_checks.sh', 'db', cwd=root)
+    if tests.returncode != 0:
+        return 'the database stories fail: bash scripts/ci_checks.sh db\n' + tests.stdout[-1500:], None
+    if read and read == stories_read(root):  # another chat's edit meanwhile was not in the run
+        push_main.passed(read)
+    return None, 'database stories pass'
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     if len(args) != 1:
@@ -167,11 +204,8 @@ def main():
         else:
             notes.append(f'{fn}: live matches the repo, safe to remake')
 
-    tests = sh('bash', 'scripts/ci_checks.sh', 'db', cwd=root)
-    if tests.returncode != 0:
-        problems.append('the database stories fail: bash scripts/ci_checks.sh db\n' + tests.stdout[-1500:])
-    else:
-        notes.append('database stories pass')
+    problem, note = stories(root)
+    (problems if problem else notes).append(problem or note)
 
     for n in notes:
         print('ok  ', n)
