@@ -3,7 +3,7 @@
 //  Block Party — a sport's own feed (BP app school-search 15; Jesse, 2026-12-30: "i want it to open up like the town page
 //  think as it as feed for that sport and at the top theirs tabs to filter to find exactly what your looking for", then
 //  "yes build it but make it have a nice clean bp taste feel. use a diffrent calender icon"). A sport on Search's Sports
-//  page opens on its coming games, by day, today's top game on the photo card; one News after today's games and one
+//  page opens on its coming games, by day, today's top game on the big game card; one News after today's games and one
 //  after the later days; its other Events; its teams. Tabs at the top filter it: All, Games, Scores, News, Events, Teams,
 //  each shown only with something in it (All and Teams always). Every card is the Town feed's own.
 //  Mock: `references/sport-games/mock.html` (https://claude.ai/artifact/HSXdBV6nZ1FTFUFteBjTQ8).
@@ -20,8 +20,6 @@ import SwiftUI
 /// for another Event whether it is one to watch (a meet, a tournament) or one to join.
 struct SportCard: Equatable, Identifiable {
     let item: FeedCardItem
-    /// The game on a photo, for the photo card (`FeedCardItem.onPhoto`).
-    let photo: FeedCardItem
     var level = 1
     var watch = false
     /// A coming varsity game's lower games that day, JV first.
@@ -33,7 +31,6 @@ struct SportCard: Equatable, Identifiable {
 
     init(_ event: UpcomingEvent, level: Int = 1, watch: Bool = false, levels: [SportLevel] = []) {
         item = FeedCardItem(event)
-        photo = item.onPhoto(event)
         self.level = level
         self.watch = watch
         self.levels = levels
@@ -110,7 +107,7 @@ struct SportFeed: Equatable {
         }
     }
 
-    /// Today's top game, on the photo card at the top: the first of today's in `order`'s order (on now first, those over
+    /// Today's top game, on the big game card at the top: the first of today's in `order`'s order (on now first, those over
     /// last, else the read's), `order` being `SportsGames.order` with the live scores.
     func top(now: Date, order: ([FeedCardItem]) -> [FeedCardItem]) -> SportCard? {
         let today = games.filter { $0.day == Town.day(now) }
@@ -118,7 +115,7 @@ struct SportFeed: Equatable {
         return today.first { $0.id == first.id }
     }
 
-    /// The photo card for today's top game and for each game of level 1 and up (college, town teams, pro), the small game
+    /// The big game card for today's top game and for each game of level 1 and up (college, town teams, pro), the small game
     /// card for the rest (Jesse's pick 2, round 2).
     static func big(_ card: SportCard, top: SportCard?) -> Bool { card.id == top?.id || card.level <= 1 }
 
@@ -237,7 +234,7 @@ nonisolated enum SportFeedMetric {
     static let dayBottom: CGFloat = 4
     /// The feed's top under the tabs.
     static let feedTop: CGFloat = 6
-    /// The line of lower games: 28 and 6 under it on a small card, 40 under the photo card and 6 from it (school-search
+    /// The line of lower games: 28 and 6 under it on a small card, 40 under the big game card and 6 from it (school-search
     /// 17's mock).
     static let levels: CGFloat = 28
     static let levelsGap: CGFloat = 6
@@ -284,7 +281,7 @@ struct SportTabs: View {
     }
 }
 
-/// The feed's rows as the Town feed draws them: today's top game and the bigger games on the photo card (on a photo, as
+/// The feed's rows as the Town feed draws them: today's top game and the bigger games on the big game card (as
 /// a school's page's), the rest on the small game card, a News as Nextdoor's card, an Event with its own photo as the
 /// small card and one without as the small game card's row with the Event page's date tile.
 struct SportFeedRows: View {
@@ -303,7 +300,7 @@ struct SportFeedRows: View {
                 SportFeedHead(words: words)
             case .photo(let card):
                 VStack(spacing: 0) {
-                    FeedEventCard(item: newest(card.photo), onShare: { share(card) }, inset: TownFeedMetric.cardInset)
+                    FeedEventCard(item: newest(card.item), onShare: { share(card) }, inset: TownFeedMetric.cardInset)
                         .environment(\.gameUnderDay, underDay.contains(card.id))
                         .padding(.top, TownFeedMetric.cardGap)
                     if !card.levels.isEmpty {

@@ -340,8 +340,7 @@ struct TeamPage: View {
     private func card(_ card: SchoolFeed.Card, _ event: UpcomingEvent, now: Date) -> some View {
         let item = FeedCardItem(event)
         if SchoolEvents.big(card, now: now) {
-            FeedEventCard(item: item.onPhoto(event), onShare: { ShareCenter.shared.present(.event(item)) },
-                          inset: TownFeedMetric.cardInset, schoolGame: true)
+            FeedEventCard(item: item, onShare: { ShareCenter.shared.present(.event(item)) }, inset: TownFeedMetric.cardInset)
         } else {
             SmallEventCard(item: item, now: now, onShare: { ShareCenter.shared.present(.event(item)) },
                            school: SmallCardSchool(
@@ -876,15 +875,5 @@ struct SchoolFeedSkeleton: View {
         .accessibilityHidden(count > 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading")
-    }
-}
-
-extension FeedCardItem {
-    /// A game always on a photo (Jesse, 2026-12-17: "always choose the image as card background"): its team's action
-    /// photo, else the photo the Town feed picks for it. A school's page and a sport's page (school-search 15) both.
-    func onPhoto(_ event: UpcomingEvent) -> FeedCardItem {
-        var item = self
-        item.game = item.game?.onPhoto(event.placePicture?.kind == .photo ? event.placePicture : nil)
-        return item
     }
 }

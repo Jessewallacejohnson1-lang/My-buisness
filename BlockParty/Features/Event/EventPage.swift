@@ -235,14 +235,11 @@ struct EventPage: View {
             // backlog 136).
             VStack(alignment: .leading, spacing: 0) {
                 if let game {
-                    if let url = gamePhoto {
-                        gamePhotoTop(game, url: url)
-                    } else {
-                        GameMatchup(game: game, when: current.whenLine?.text, cancelled: item.cancelled)
-                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).maxY } action: { scrolled.titleFoot = $0 }
-                            .padding(.horizontal, Metric.inset)
-                            .padding(.top, Metric.buttonTop + Metric.tapBox)
-                    }
+                    // Every game opens on its teams' colors, never a photo (Jesse, 2027-01-01, game-card 53).
+                    GameMatchup(game: game, when: current.whenLine?.text, cancelled: item.cancelled)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).maxY } action: { scrolled.titleFoot = $0 }
+                        .padding(.horizontal, Metric.inset)
+                        .padding(.top, Metric.buttonTop + Metric.tapBox)
                     PagePart { sheet }
                 } else if sun {
                     PagePart { musicWords }
@@ -309,7 +306,7 @@ struct EventPage: View {
         }
         // The picture runs up under the status bar, and the white page lays out from the screen's top too; a
         // game's page starts below it.
-        .ignoresSafeArea(edges: game == nil || gamePhoto != nil ? .top : [])
+        .ignoresSafeArea(edges: game == nil ? .top : [])
         // The page's own safe area at the top, which the back button keeps to: the clock's band on a pushed page, about
         // nothing in a sheet (Start a group's). Never the scroll's offset or content size (swift-traps).
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
@@ -317,7 +314,7 @@ struct EventPage: View {
         // (game-card 08); an Event's is its picture's colour, near-black at the foot, fixed the same way. With no
         // photo, Apple Music's ground in the host's colour, the same down the page from 600 pt.
         .background {
-            if let game, gamePhoto == nil {
+            if let game {
                 GameMatchup.backdrop(game).ignoresSafeArea()
             } else if sun {
                 let ground = musicGround
@@ -347,7 +344,7 @@ struct EventPage: View {
         // screen's very top (the mock's), over the picture and under the buttons. A flexible clear view
         // ignores the safe area; a fixed frame can't (swift-traps).
         .overlay(alignment: .top) {
-            if game == nil || gamePhoto != nil {
+            if game == nil {
                 // Near-black until the picture's colour is here, never a grey band (review).
                 let top = sun ? Color(hex: musicGround.top) : wash.map { Color(hex: $0.top) } ?? Hue.gameNight
                 ScrolledFade(scrolled: scrolled) {
@@ -436,49 +433,6 @@ struct EventPage: View {
             actions.pageClosed(item.id)
             live?.hold(liveHolder, [])
         }
-    }
-
-    /// Our team's action photo on a game's page (game-card 41), until it fails: the page opens with it and takes its
-    /// colour, as an Event's does, in place of the teams' colours.
-    private var gamePhoto: URL? {
-        game?.photo.map(\.url).flatMap { failedPhotos.contains($0) ? nil : $0 }
-    }
-
-    /// A game's page with our team's photo (game-card 41, Jesse's A: `references/game-action-photo/mock.html`): the photo
-    /// from the screen's top melting into its own colour, the matchup low on it, the credit at its foot as a place
-    /// photo's.
-    private func gamePhotoTop(_ game: Game, url: URL) -> some View {
-        EventMeltHero(url: url, width: width, height: photoHeight, pale: pale, cancelled: item.cancelled,
-                      ready: PhotoPager.isShown(url, in: shownPhotos), onReady: { shown(url) }, onFailure: { drop(url) })
-            .accessibilityElement(children: .ignore)
-            // The credit says itself (PhotoCredit), so the photo is just a photo.
-            .accessibilityLabel("Photo")
-            // The mock's shade at the top, so the clock, the buttons and the title read over any photo (review).
-            .overlay(alignment: .top) {
-                LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: photoHeight * 0.24)
-                    .allowsHitTesting(false)
-            }
-            .overlay(alignment: .top) {
-                if !PhotoPager.isShown(url, in: shownPhotos) {
-                    SkeletonBlock(cornerRadius: 0).frame(height: photoHeight).shimmering().transition(.opacity)
-                }
-            }
-            .animation(Motion.smooth, value: shownPhotos)
-            .pullStretch()
-            .overlay(alignment: .bottom) {
-                GameMatchup(game: game, when: current.whenLine?.text, cancelled: item.cancelled)
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.page)).maxY } action: { scrolled.titleFoot = $0 }
-                    .padding(.horizontal, Metric.inset)
-                    .padding(.bottom, EventLook.creditLine + EventLook.creditAboveFoot)
-            }
-            .overlay(alignment: .bottomLeading) {
-                if let credit = game.photo?.creditLine, PhotoPager.isShown(url, in: shownPhotos) {
-                    PhotoCredit(names: [credit])
-                        .padding(.leading, EventLook.heartInset - PhotoCredit.edgeInset)
-                        .padding(.bottom, EventLook.creditAboveFoot - PhotoCredit.edgeInset)
-                }
-            }
     }
 
 
@@ -1459,25 +1413,24 @@ struct EventPage: View {
         }
         // A game's sport between the buttons, as Apple Sports names its league (the Football draft); the
         // score below says it to VoiceOver.
-        // Over its action photo (game-card 41, mock A), a Big game's name leads, the sport under it, both shaded.
+        // A Big game's name leads, the sport under it (game-card 41; 53: with or without a photo).
         .overlay {
             if let game {
-                let onPhoto = gamePhoto != nil
+                let occasion = game.occasion.flatMap { $0.isEmpty ? nil : $0 }
                 GameTopPart(scrolled: scrolled) {
                     VStack(spacing: 0) {
-                        if onPhoto, let occasion = game.occasion {
+                        if let occasion {
                             Text(occasion)
                                 .font(.sansSemibold(15))
                                 .foregroundStyle(.white)
                         }
                         Text(game.sport)
-                            .font(onPhoto && game.occasion != nil ? .sans(13) : .sansMedium(15))
-                            .foregroundStyle(.white.opacity(onPhoto ? 0.85 : 0.72))
+                            .font(occasion != nil ? .sans(13) : .sansMedium(15))
+                            .foregroundStyle(.white.opacity(occasion != nil ? 0.85 : 0.72))
                     }
                     .lineLimit(1)
                     // "Boys Basketball · 7th Grade" still fits between the buttons, as on the white card.
                     .minimumScaleFactor(0.8)
-                    .shadow(color: .black.opacity(onPhoto ? 0.45 : 0), radius: 3, y: 1)
                     .padding(.horizontal, 2 * PageMetric.circle + ProfileMetric.glassBoxGap + Metric.inset)
                     .accessibilityHidden(true)
                 }

@@ -1,7 +1,7 @@
 //
 //  GamePhotoTests.swift
-//  A game's action photo (BP app game-card 41): read from `private.event_game`'s `photo`, credited to its source, kept
-//  through a realtime score, and none when it doesn't read, so the card stays split.
+//  A game never shows a photo (Jesse, 2027-01-01, BP app game-card 53): `private.event_game` still sends its team's
+//  action photo, and the app reads the game as if it had none, so its card and its page are its teams' colors.
 //
 
 import XCTest
@@ -14,27 +14,14 @@ final class GamePhotoTests: XCTestCase {
         return try XCTUnwrap(try JSONDecoder().decode(Game.Lenient.self, from: Data(json.utf8)).value)
     }
 
-    func testThePhotoReadsWithItsCredit() throws {
-        let photo = try XCTUnwrap(try game(#","photo":{"url":"https://x/csb.webp","credit":"Saint Ben's Athletics","site":"https://gobennies.com/news/a"}"#).photo)
-        XCTAssertEqual(photo.url.absoluteString, "https://x/csb.webp")
-        XCTAssertEqual(photo.kind, .photo)
-        XCTAssertEqual(photo.creditLine, "Saint Ben's Athletics")
+    func testASentPhotoIsTheSameGameAsNone() throws {
+        let sent = try game(#","photo":{"url":"https://x/csb.webp","credit":"Saint Ben's Athletics","site":"https://gobennies.com/news/a"}"#)
+        XCTAssertEqual(sent, try game())
+        XCTAssertEqual(sent.with(final: [2, 3], live: nil), try game().with(final: [2, 3], live: nil), "a realtime score brings none either")
     }
 
-    func testNoCreditIsTheSitesName() throws {
-        let photo = try XCTUnwrap(try game(#","photo":{"url":"https://x/a.webp","credit":null,"site":"https://www.csbsjurecord.com/x/"}"#).photo)
-        XCTAssertEqual(photo.creditLine, "csbsjurecord")
-    }
-
-    func testNoPhotoOrOneThatDoesntReadKeepsTheSplitCard() throws {
-        XCTAssertNil(try game().photo)
-        XCTAssertNil(try game(#","photo":{"credit":"x"}"#).photo, "no url")
-        XCTAssertEqual(try game(#","photo":7"#).sport, "Hockey", "a bad photo never costs the game")
-    }
-
-    func testARealtimeScoreKeepsThePhoto() throws {
-        let scored = try game(#","photo":{"url":"https://x/csb.webp"}"#).with(final: [2, 3], live: nil)
-        XCTAssertEqual(scored.photo?.url.absoluteString, "https://x/csb.webp")
-        XCTAssertEqual(scored.final, [2, 3])
+    func testABadPhotoNeverCostsTheGame() throws {
+        XCTAssertEqual(try game(#","photo":7"#).sport, "Hockey")
+        XCTAssertEqual(try game(#","photo":{"credit":"x"}"#).sport, "Hockey")
     }
 }

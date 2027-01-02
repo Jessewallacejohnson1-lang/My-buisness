@@ -34,24 +34,12 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
     /// (`club_events.player_stats`, `private.sidearm_box`); nil until both teams have some. The Town feed sends none: a
     /// game's page reads them, and a live game's realtime row brings them.
     private(set) var players: [Box]?
-    /// Our team's action photo (BP app game-card 41): the one team around St. Joseph's, else the host's, in this sport,
-    /// as two helpers agreed it shows that team playing (`private.event_game`, `place_photos` kind `action`). It fills
-    /// the Town card and tops the game's page, with its credit there; nil keeps the split card.
-    private(set) var photo: PlacePicture?
     /// A Big game (importance 4 or 5: a playoff, homecoming or rivalry), which keeps the split card in the Town feed;
     /// every other game there is a small row (BP app game-card 48). False from a read that doesn't send it.
     private(set) var big = false
     /// The side you follow, as its team's uuid (`Team.id`), when the Town feed lifted it for a school or activity
     /// you follow (BP app daily-tab 27); nil from any other read.
     var mine: String? = nil
-
-    /// This game over a photo: its own action photo, else `photo` (a school page's game today, on its sport's photo,
-    /// BP app school-feed 02).
-    func onPhoto(_ photo: PlacePicture?) -> Game {
-        var game = self
-        game.photo = self.photo ?? photo
-        return game
-    }
 
     /// How penalty kicks, or hockey's shootout, settled a tie, as `live_score.shootout` keeps it (`private.sidearm_shootout`).
     nonisolated struct Shootout: Decodable, Hashable, Sendable {
@@ -384,10 +372,7 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case sport, occasion, teams, final, live, plays, mine, players, photo, big }
-
-    /// The photo as `event_game` sends it: no kind, since it is always a photo.
-    private struct Photo: Decodable { let url: URL; let credit: String?; let site: URL? }
+    private enum CodingKeys: String, CodingKey { case sport, occasion, teams, final, live, plays, mine, players, big }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -397,8 +382,8 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         mine = try? c.decodeIfPresent(String.self, forKey: .mine)
         big = (try? c.decodeIfPresent(Bool.self, forKey: .big)) ?? false
         players = Box.pair((try? c.decodeIfPresent([Box].self, forKey: .players)) ?? nil)
-        photo = ((try? c.decodeIfPresent(Photo.self, forKey: .photo)) ?? nil)
-            .map { PlacePicture(url: $0.url, kind: .photo, credit: $0.credit, site: $0.site) }
+        // `event_game` still sends its team's action photo as `photo`: a game never shows one (Jesse, 2027-01-01,
+        // BP app game-card 53), so it isn't read.
         let final = (try? c.decodeIfPresent([Int].self, forKey: .final)) ?? nil
         setScores(final: final, live: (try? c.decodeIfPresent(Live.self, forKey: .live)) ?? nil,
                   plays: ((try? c.decodeIfPresent([LenientItem<Play>].self, forKey: .plays)) ?? nil)?.compactMap(\.value) ?? [])
@@ -410,13 +395,6 @@ nonisolated struct Game: Decodable, Hashable, Sendable {
         var game = self
         game.setScores(final: final, live: live, plays: plays ?? self.plays)
         game.players = Box.pair(players) ?? self.players
-        return game
-    }
-
-    /// The same game with this action photo (`-town-game-photo`'s samples, game-card 41).
-    func with(photo: PlacePicture?) -> Game {
-        var game = self
-        game.photo = photo
         return game
     }
 

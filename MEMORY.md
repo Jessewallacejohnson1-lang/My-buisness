@@ -69,6 +69,10 @@ or its `docs/rules/` file and leaves here.
   codebase-health-2 15). The Welcome and onboarding come first, then their page opens on Cancel request, and
   the neighbour still taps Confirm. Never friends at once: Share sends a picture of a code that never
   changes. Someone who already has an account lands on the page and taps Add friend.
+- 2027-01-01 — **A game's page and its cards never show a photo**, only its teams' logos and colors, so its score, logos
+  and words read at once (Jesse: "we never show a photo of the game. We just show like the logos in the background";
+  BP app game-card 53; replaces 2026-11-30 and 2026-12-17). A Big game's name still leads. The Team page keeps its
+  Action photo: no score is on it.
 - App Store target is spring 2027. The months before that are networking and local
   partnerships, not features.
 - 2026-11-01 — **Users never pay** (Jesse). Block Party is a passion project, not a

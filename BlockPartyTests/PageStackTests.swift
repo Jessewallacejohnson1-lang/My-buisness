@@ -30,13 +30,12 @@ final class PageStackTests: XCTestCase {
     func testAGroupYouRunFits() throws { try assertFits("a Group you run", TownGroup.sample(admin: "requests")) }
     func testAGroupYouAreInFits() throws { try assertFits("a Group you are in", TownGroup.sample(admin: "member")) }
     func testAGroupYouAreOutsideFits() throws { try assertFits("a Group you're outside", TownGroup.sample(admin: "outsider")) }
-    func testAGameFits() throws { try assertFits("a game", event(game: game(photo: false), photo: false)) }
-    func testAGameWithAPhotoFits() throws { try assertFits("a game with a photo", event(game: game(photo: true), photo: false)) }
+    func testAGameFits() throws { try assertFits("a game", event(game: game(), photo: false)) }
     func testAnEventWithAPhotoFits() throws { try assertFits("an Event with a photo", event(game: nil, photo: true)) }
     func testAnEventWithNoPhotoFits() throws { try assertFits("an Event with no photo", event(game: nil, photo: false)) }
     func testANeighboursPageFits() throws { try assertFits("a neighbour", XCTUnwrap(Neighbor.samples.first)) }
     func testYourProfileFits() throws { try assertFits("your Profile", ProfileRoute()) }
-    func testATeamsPageFits() throws { try assertFits("a team", XCTUnwrap(game(photo: false).teams.first)) }
+    func testATeamsPageFits() throws { try assertFits("a team", XCTUnwrap(game().teams.first)) }
 
     func testAPlacesPageFits() throws {
         var place = SearchItem(id: "p:1", kind: .restaurant, name: "Flour & Flower")
@@ -146,12 +145,11 @@ final class PageStackTests: XCTestCase {
 
     private static let picture = Bundle.main.url(forResource: "millstream-arts-festival", withExtension: "jpg")
 
-    private func game(photo: Bool) -> Game {
-        let photoJSON = photo ? #", "photo": {"url": "https://x.test/a.jpg", "kind": "photo"}"# : ""
+    private func game() -> Game {
         let line = #"{"uni": "4", "name": "A. Player", "pos": "G", "pts": 9, "reb": 3, "ast": 2, "fg": "3-9", "tp": "1-4"}"#
         let box = "{\"rows\": [\(line)], \"total\": \(line)}"
         let json = """
-        {"sport": "Girls Basketball", "occasion": "Homecoming"\(photoJSON), "final": [61, 55],
+        {"sport": "Girls Basketball", "occasion": "Homecoming", "final": [61, 55],
          "plays": [{"id": "1", "text": "Layup by A. Player", "period": "Q4", "clock": "4:12", "side": 0, "score": [61, 55]}],
          "players": [\(box), \(box)],
          "teams": [{"name": "Apollo", "short": "Apollo"}, {"name": "Tech", "short": "Tech"}]}

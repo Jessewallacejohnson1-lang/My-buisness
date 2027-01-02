@@ -389,9 +389,6 @@ enum TownFixtures {
             var game = g["game"] as? [String: Any] ?? [:]
             // A game replaying starts with no score: `-town-shootout`'s sample is its final.
             if started { game["final"] = nil; game["live"] = nil; game["plays"] = [] }
-            if let photo = LaunchFlags.value(.townGamePhoto) {
-                game["photo"] = ["url": photo, "kind": "photo", "credit": "Saint John's Athletics"] as [String: Any]
-            }
             // `-town-game-no-place`: the first game is away at a town alone (no-one-place 01).
             let nowhere = i == 0 && LaunchFlags.has(.townGameNoPlace)
             let card: [String: Any] = [

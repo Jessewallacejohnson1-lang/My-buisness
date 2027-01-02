@@ -661,9 +661,6 @@ nonisolated enum LaunchFlags {
         /// whole), for a pale or busy photo no sample has, such as checking the time under the title on a pale gallery
         /// photo (inside-cards 26). `-whole-flyer` wins over it on the first card and on the Event of the day samples.
         case townPhoto = "-town-photo"
-        /// `-town-game-photo <url>` (with `-town-games`) gives every sample game that photo as its team's action photo,
-        /// credited "Saint John's Athletics": the card fills with it and the game's page opens with it (game-card 41).
-        case townGamePhoto = "-town-game-photo"
         /// `-town-posts` (with `-town-samples`) adds two invented neighbours' posts after the first card (town-feed
         /// 29): Marlene's with four 4:3 photos, downtown first, that swipe (town-feed 46), its words naming @Sam Rivera
         /// and @Bad Habit Brewing (the real place's id, so it opens its page once Search has read it) and tagging
