@@ -23,15 +23,6 @@ enum BigArt {
     static let glide: Animation = Motion.outQuint(0.42)
 }
 
-/// Hinge's grey fade, behind Phone and its code (onboarding 44, 45).
-struct OnboardingHingeFade: View {
-    var body: some View {
-        LinearGradient(stops: Hue.hingeFade.map { .init(color: $0.color, location: $0.y / 874) },
-                       startPoint: .top, endPoint: .bottom)
-            .accessibilityHidden(true)
-    }
-}
-
 /// What lies behind every onboarding screen after the Welcome: the app's white (BP app backlog 46; Luma's pale grey,
 /// mock v8 `--canvas`, before). A step in the Big art look passes its colour: solid for the top 150 pt, then fading
 /// into the white by 440 pt.
@@ -395,6 +386,9 @@ struct OnboardingNextBar: View {
     /// The glass in light blue with white words, at 35% until it can go on: Business setup's (BP app
     /// business-accounts 29).
     var blue = false
+    /// The glass in see-through light grey with white words, both fainter until it can go on: phone sign-in's two
+    /// night pages (Jesse, 2027-01-01, BP app onboarding 82).
+    var night = false
     /// Onboarding's glass in the color picked on "pick a color", from that page to Done (BP app onboarding 76); BP
     /// yellow with none.
     var color: OnboardingColor?
@@ -404,12 +398,16 @@ struct OnboardingNextBar: View {
 
     private var tint: Color {
         if blue { return Hue.businessBlue }
+        if night { return allowed ? Hue.nightNext : Hue.nightNextOff }
         return allowed ? color?.hue ?? Hue.brandDisc : OnboardingColor.waiting(color)
     }
 
     /// The words: white on the blue and on the four deep colors, ink on the rest, and ink on the pale shade of a
     /// pill that can't go on yet (the mock's `.pill.wait`, BP app onboarding 76).
-    private var ink: Color { blue ? Hue.businessBlueInk : allowed ? OnboardingColor.words(color) : Hue.onBrandDisc }
+    private var ink: Color {
+        if night { return allowed ? Hue.nightWords : Hue.nightOff }
+        return blue ? Hue.businessBlueInk : allowed ? OnboardingColor.words(color) : Hue.onBrandDisc
+    }
 
     static let height: CGFloat = 48
 
@@ -616,63 +614,6 @@ private struct NextBarStyle: ButtonStyle {
     }
 }
 
-/// The Phone and Code steps' small black pill, Hinge's (BP app onboarding 44 and 45): 120 x 48, faded to 28% until
-/// it may go, sinking to 97% as the mock's does. Tapped too early, Continue shakes.
-struct OnboardingHingePill: View {
-    let title: String
-    let size: CGFloat
-    let allowed: Bool
-    let busy: Bool
-    /// Bumped when the server said no: the pill shakes as on a tap too early.
-    let refused: Int
-    /// Verify faded answers nothing (the mock's).
-    var shakesEarly = true
-    let action: () -> Void
-
-    @State private var shakes = 0
-
-    var body: some View {
-        Button {
-            if busy { return }
-            if allowed { action() } else if shakesEarly { shakes += 1; Haptics.error() }
-        } label: {
-            ZStack {
-                if busy {
-                    ProgressView().tint(Hue.hingeWhite)
-                } else {
-                    Text(title).appleFont(size, weight: .medium)
-                }
-            }
-            .foregroundStyle(Hue.hingeWhite)
-            .frame(minWidth: 120, minHeight: 48)
-        }
-        .buttonStyle(HingePillStyle(allowed: allowed && !busy))
-        .opacity(allowed ? 1 : 0.28)
-        .animation(.easeOut(duration: 0.16), value: allowed)
-        .modifier(HingeShake(trigger: shakes, way: (-7, 6, -4, 2), seconds: 0.32))
-        .onChange(of: refused) { shakes += 1 }
-        .accessibilityIdentifier("phone-next")
-        .accessibilityLabel(title)   // the spinner too
-        .accessibilityHint(allowed ? "" : "Not yet: fill it in first")
-    }
-}
-
-private struct HingePillStyle: ButtonStyle {
-    let allowed: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        let down = configuration.isPressed && allowed
-        return configuration.label
-            .background {
-                Capsule().fill(down ? Hue.hingePillDown : Hue.hingePill)
-            }
-            .contentShape(Capsule())
-            .scaleEffect(down ? Press.shallowest : 1)
-            .animation(down ? .easeOut(duration: Press.inSeconds) : Motion.outQuint(0.16), value: down)
-            .onChange(of: down) { _, pressed in if pressed { Haptics.light() } }
-    }
-}
-
 /// Luma's field: a soft grey box, 46 pt tall, 12 pt corners, the words 16 pt in. Focused, a 1.5 pt
 /// ink line inside its edge (mock v8 `.field.on`). Grows with the text inside it. On a white screen (the account
 /// screens, BP app launch-ready 30) it is white with a thin grey edge till typed in.
@@ -721,14 +662,15 @@ struct OnboardingLink: View {
     /// Grey words while it waits: Send code again's minute between codes (BP app onboarding-fixes 07).
     var greyed = false
     var size: CGFloat = 15
-    /// White on a night step (Contacts' "See all contacts", BP app onboarding 52).
+    /// White on a night step (Contacts' "See all contacts", BP app onboarding 52), and its grey there.
     var ink = Hue.ink
+    var grey = Hue.inkSecondary
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Text(title)
                 .font(.apple(size, weight: .semibold))
-                .foregroundStyle(greyed ? Hue.inkSecondary : ink)
+                .foregroundStyle(greyed ? grey : ink)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
