@@ -27,7 +27,7 @@ seller, a news story or another town calendar never outweighs the host.
 | Part | `agree` when |
 |---|---|
 | `real` | the host's own words list this Event on this day, and nothing says it is cancelled, moved or sold out. A host's calendar that covers the day and doesn't have it is `disagree` |
-| `host` | `host_shown` is who puts it on: not only the building it is in, a news site or a ticket seller. A theater that lists a show in its own season and sells its tickets is a right host, whoever performs or presents it (Jesse, 2026-12-31). A club's meeting in a bar is the club's. A parish group's breakfast on the parish's own calendar is the parish's, and so a college's calendar for its own offices, clubs and departments. An outside organisation a calendar only lists (the Episcopal House of Prayer on the college's) is the host itself; a school's calendar item marked as the district's is the district's |
+| `host` | `host_shown` is who puts it on: not only the building it is in, a news site or a ticket seller. A theater that lists a show in its own season and sells its tickets is a right host, whoever performs or presents it (Jesse, 2026-12-31). A club's meeting in a bar is the club's. A parish group's breakfast on the parish's own calendar is the parish's, and so a college's calendar for its own offices, clubs and departments. An outside organisation a calendar only lists (the Episcopal House of Prayer on the college's) is the host itself; a school's calendar item marked as the district's is the district's. "Kennedy Theater presents …" on Apollo's calendar is Kennedy's. When you `disagree`, say who it is: below |
 | `when` | the day and `start` are the host's. A start the host gives and the card lacks is `disagree`, and so is a start the host never gives (a bar's opening hours are no start). `ends` counts only when both give one and they differ |
 | `place` | `place` is where the host says it is. With no place in the host's words, its own building is right |
 | `link` | the page is about this Event, or is the host's own list or post that names it |
@@ -45,4 +45,7 @@ no, so look before you use it. A small word that only the About would explain is
 
 One JSON line per Event, nothing else, every part in it, each with its reason in one short line that quotes the host:
 
-`{"id": "…", "real": ["agree", "its page lists 'Fish Fry, Sat Jan 9'"], "host": ["disagree", "the Lions Club's meeting; Sal's is the room"], "when": ["agree", "'7-9 PM'"], "place": ["agree", "…"], "link": ["agree", "…"], "open": ["agree", "…"], "single": ["agree", "…"]}`
+When `host` is wrong and the host's words say who puts it on, give that name as a third value, the way they write it. Two
+helpers who name the same host put it right, and the Event can go live; no name, or a guess, keeps it hidden. Name only who the words name.
+
+`{"id": "…", "real": ["agree", "its page lists 'Fish Fry, Sat Jan 9'"], "host": ["disagree", "the Lions Club's meeting; Sal's is the room", "St. Joseph Lions Club"], "when": ["agree", "'7-9 PM'"], "place": ["agree", "…"], "link": ["agree", "…"], "open": ["agree", "…"], "single": ["agree", "…"]}`

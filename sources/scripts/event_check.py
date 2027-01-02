@@ -8,7 +8,8 @@ waiting Events, the soonest first, each beside its host's own words: its page, t
 pages (event_parts.pages_of, from the copies the morning already read), its post's saved words and pictures, and for a game
 its school's schedule. Two helpers read each one on their own and answer seven PARTS (sources/models/event-check.md).
 `keep` puts an Event live only when both say every part is right (Two-checks, `both`); any other stays hidden, and the
-report names it with why. An Event whose host has no page in the app is held before any helper reads it, and looked at
+report names it with why. When both call the host wrong and name the same one, and it has a page, the Event gets that host
+and its host counts as right (BP app right-host). An Event whose host has no page in the app is held before any helper reads it, and looked at
 again the next time. No answers, or a step that fails, leaves the Events waiting; those already live stay live.
 
 A held Event (`checked_at` set) is read again the morning after it came, in its last SOON days, and every AGAIN days. A
@@ -177,6 +178,37 @@ def answers_in(text):
     return out
 
 
+def hosts_in(text):
+    """{Event id: the host a helper names where it calls the shown one wrong, as the registry names it}."""
+    out = {}
+    for a in json_lines(text):
+        said = a.get("host")
+        if isinstance(a.get("id"), str) and isinstance(said, list) and len(said) > 2 and isinstance(said[2], str) and not as_yes(said[0]):
+            entry = write_judged.entry_at(write_judged.places().get(write_judged.place_key(said[2])))
+            if entry:
+                out[a["id"]] = entry["_name"]
+    return out
+
+
+def right_hosts(db, events, first, second, record=None, dry_run=False):
+    """{Event id: its host now}: both helpers name the same other host, and the app has a page for it. Only the name
+    changes; the next read still finds the Event by its listing's id (write_judged.lister)."""
+    out = {}
+    for e in events:
+        if e["id"] not in first or e["id"] not in second:
+            continue
+        name = agree("Who puts this Event on?", e["id"], told(first[e["id"]], second[e["id"]]), settle="same", agent="event-check", record=record)
+        if not name or name == e["source_name"] or not write_judged.has_page(name, db):
+            continue
+        try:
+            if not dry_run:
+                db.rest("PATCH", f"club_events?id=eq.{e['id']}&{WAITING}", {"source_name": name}, prefer="return=minimal")
+            out[e["id"]] = name
+        except DbError as err:
+            print(f"[event check] {e['title']} stays under {e['source_name']}: {' '.join(str(err).split())[:150]}")
+    return out
+
+
 def settle(events, first, second, record=None):
     """(the ids to put live, {id: why it waits}, the ids with fewer than two whole answers)."""
     live, held, silent = [], {}, []
@@ -216,8 +248,13 @@ def kept_lines(run_, dry_run):
     if done.saved is not None:
         return done.saved
     laid = json.loads((folder / "events.json").read_text())
-    first, second = (answers_in(f.read_text() if f.exists() else "") for f in (run_.folder / n for n in READINGS))
+    texts = [f.read_text() if f.exists() else "" for f in (run_.folder / n for n in READINGS)]
+    first, second = map(answers_in, texts)
     splits = []
+    renamed = right_hosts(run_.db, laid["asked"], *map(hosts_in, texts), splits.append, dry_run)
+    for said_by in (first, second):
+        for i in renamed.keys() & said_by.keys():
+            said_by[i]["host"] = (True, "")
     live, held, silent = settle(laid["asked"], first, second, splits.append)
     if not dry_run:
         if live:  # the writer's own door: it takes only a waiting Event, and a game still waits for its logos (game-card 16)
@@ -230,6 +267,7 @@ def kept_lines(run_, dry_run):
     why = {**held, **{e["id"]: f"host (no page in the app): {e['source_name']}" for e in laid["bare"]}}
     lines = [f"[event check] {len(live)} of {len(laid['asked']) + len(laid['bare'])} Events checked are live, {len(why)} wait"
              + (" (dry run: nothing written)" if dry_run else "")]
+    lines += [f"- Its own host now: {said(by_id[i])} ({name}, was {by_id[i]['source_name']})" for i, name in renamed.items()]
     lines += [f"- {len(silent)} Events wait: two whole answers never came"] * bool(silent)
     lines += [f"- {laid['left']} more wait for the next check"] * bool(laid["left"])
     lines += [f"- {laid['older']} held on earlier mornings still wait"] * bool(laid["older"])
@@ -309,6 +347,27 @@ def selftest():
                      "- Sat Jan 9 · 7 PM · Lions Meeting · Church of St. Joseph (bbbbbbbb): host (no page in the app): Lions Club"],
            "the report says how many are live, and names each that waits with why:\n" + "\n".join(lines))
         ok(keep(r) == lines and len(db.writes("rpc/apply_judged")) == 1, "called again it writes nothing again")
+
+        # Both call the host wrong and name the same one, which has a page: the Event gets it and goes live. Two names, or
+        # one the app has no page for: it waits, as it was.
+        show, K = row("s", "High School Musical Jr.", source_name="Apollo High School"), "Kennedy Community School"
+        wrong = lambda who, i="s": json.dumps({"id": i * 8, **{p: ["agree", "seen"] for p in PARTS}, "host": ["disagree", "Kennedy Theater presents it", *who]})
+        for a, b, now in (([K], ["Kennedy Theater"], K), ([K], ["District 742"], None), ([K], [], None), (["Nobody Knows Them"],) * 2 + (None,),
+                          (["Episcopal House of Prayer"],) * 2 + (None,)):
+            db2 = FakeDb(answers={"places": lambda m, path, body: [{"id": "1"}] if "kennedy" in path else []})
+            r2 = Run(Path(tmp) / f"host-{len(checks)}", today, db2)
+            (r2.folder / "event-check").mkdir(parents=True)
+            (r2.folder / "event-check" / "events.json").write_text(json.dumps({"asked": [show], "bare": [], "left": 0, "older": 0}))
+            for name, who in zip(READINGS, (a, b)):
+                (r2.folder / name).write_text(wrong(who) + "\n")
+            lines, wrote = keep(r2), [b for _, _, b in db2.writes("club_events")]
+            if now:
+                ok(wrote == [{"source_name": K}] and db2.writes("rpc/apply_judged")[0][2]["p_upgrades"] == ["s" * 8]
+                   and lines[1] == "- Its own host now: Sat Jan 9 · 7 PM · High School Musical Jr. · Church of St. Joseph "
+                                   "(Kennedy Community School, was Apollo High School)", f"both name Kennedy: {lines} {wrote}")
+            else:
+                ok(not any("source_name" in w for w in wrote) and not db2.writes("rpc/apply_judged") and "host (both helpers)" in lines[-1],
+                   f"no one host with a page: {a} {b} {lines} {wrote}")
 
         # The helpers never answered, or the step never ran: the Events wait, and the report says so.
         shutil.rmtree(r.folder / "event-check")

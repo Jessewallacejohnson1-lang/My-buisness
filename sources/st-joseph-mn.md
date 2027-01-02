@@ -185,6 +185,7 @@ status: active
 tier: watched
 aka:
   - Kennedy Elementary
+  - Kennedy Theater
 category: school
 added_by: agent:claude
 address: "1300 Jade Rd"
@@ -204,6 +205,9 @@ sources:
     reader: finalsite-calendar
     read_from: firecrawl
     own_calendar: Kennedy Calendar
+    # The page shows the district's calendar too: its events are District 742's, not Kennedy's (BP app right-host).
+    calendars:
+      District Calendar: District 742
     # Under the robots-disallowed /fs/: the school said yes to reading it (Jesse, 2026-11-16).
     descriptions: "https://kennedy.isd742.org/fs/calendar-manager/events.ics?calendar_ids[]=8"
   - url: https://kennedy.isd742.org/kennedy-news

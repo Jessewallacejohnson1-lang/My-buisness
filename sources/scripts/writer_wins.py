@@ -21,8 +21,11 @@ from datetime import datetime
 from pathlib import Path
 
 TABLE = {
-    "host": "Who listed it first, until its host's own calendar lists it (write_judged.host_listing; Jesse, 2026-12-30): then "
-            "that host's name, link and id. Never over an official listing.",
+    "host": "Who puts it on (write_judged.who_hosts; BP app right-host, Jesse, 2027-01-01): the name its listing's own words or "
+            "its calendar's label give, else who listed it first; two schools that both list it are both its hosts. Then only the name "
+            "changes: link and id stay the listing's. An Event first listed by a paper takes its host's name, link and id once the "
+            "host's own calendar lists it (host_listing; Jesse, 2026-12-30). Before it is live, the name both event_check helpers "
+            "give. A host set by hand stands.",
     "title": "The source's re-read, but a long one (over TITLE_MAX) keeps a short one already listed: the morning or "
              "Jesse shortened it. Not a game's, which names both teams however long (event-of-the-day 04). The judge's fix stands while the source says what it replaced.",
     "time": "The source's re-read (start, all day, end). The plan never hands a time-less Mention over (Jesse, "
