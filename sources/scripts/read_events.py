@@ -16,7 +16,9 @@ exact dates, no model. A source is read when its entry is active and it names a 
   finalsite-calendar  a Finalsite calendar page, this month and next (?cal_date=). Its iCal
                       export sits under the robots-disallowed /fs/, read only where the school
                       said yes (`descriptions`, Kennedy): each event's own words; with
-                      `own_calendar_only`, only the school's own calendar, not the district's beside it (Tech)
+                      `own_calendar_only`, only the school's own calendar, not the district's beside it (Tech);
+                      `calendars` names who puts on a calendar's events when it is another body's (the
+                      district's on Kennedy's page)
   csbsju-music        the CSB/SJU music department's season page, a page made by hand: each concert on
                       campus, on its ensemble's row
   abbey               Saint John's Abbey's page for a season, made by hand: Christmas's Masses and Holy Week's services
@@ -954,11 +956,16 @@ def finalsite_calendar_items(page, url, entry, src, today, words=None):
         elif not place and calendar == src.get("own_calendar"):
             place = entry["_name"]
         news = is_news(title, "Start" not in times)
+        # Whose calendar it is on: the school's own, or another body's the page shows beside it (`calendars`). One that
+        # names the school stays the school's. write_judged.who_hosts decides the host by it (BP app right-host).
+        other = (src.get("calendars") or {}).get(calendar)
+        whose = {"own_calendar": True} if calendar and calendar == src.get("own_calendar") else \
+            {"marked_host": other} if other and entry["_name"].split()[0].lower() not in title.lower() else {}
         about = (words or {}).get((title, start[:16])) or (words or {}).get(title)
         out.append(judged(entry, src, kind="news" if news else "event", category="school" if news else None,
                           **({"blurb": about} if about else {}), title=title, start=start, end=times.get("End") or (last if last > start else None), all_day="Start" not in times,
                           place="" if place.lower() in ("multiple", "tbd", "tba") else place,
-                          source_url=url, source_uid=occur, **({} if news else calendar_activity(title, entry))))
+                          source_url=url, source_uid=occur, **({} if news else {**calendar_activity(title, entry), **whose})))
     return out
 
 
@@ -2584,6 +2591,13 @@ def t_kennedy_calendar():
                       "School Board Meeting and Work Session", "PTO Meeting at the House",
                       "No School - MEA Conference", "Trunk or Treat"], titles
     forum, walk, _, pto, no_school, trunk = got
+    # The page shows the district's calendar beside the school's: its items are marked as the district's (BP app right-host).
+    assert [i.get("own_calendar") for i in got] == [None, True, None, True, None, True] and not any("marked_host" in i for i in got), got
+    marked = lambda page: {i["title"]: i.get("marked_host") for i in finalsite_calendar_items(
+        page, url, {"_name": "Kennedy Community School"}, {"own_calendar": "Kennedy Calendar", "calendars": {"District Calendar": "District 742"}},
+        date(2026, 10, 1))}
+    assert {t for t, h in marked(sample("kennedy-calendar.html")).items() if h == "District 742"} == {titles[0], titles[2]}, "a day off is News"
+    assert marked(sample("kennedy-calendar.html").replace("League of Women Voters", "Kennedy"))["Kennedy School Board Candidate Forum"] is None
     # The district writes the label in double quotes since November 2026 (BP app school-search 09): the same places.
     double = sample("kennedy-calendar.html").replace("fsStyleSROnly'>", 'fsStyleSROnly">')
     read = lambda page: [i["place"] for i in finalsite_calendar_items(page, url, {"_name": "Kennedy Community School"},
