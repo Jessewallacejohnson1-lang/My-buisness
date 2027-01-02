@@ -290,6 +290,9 @@ nonisolated enum Hue {
     static let nightBoxEdge = Color(hex: 0xFFFFFF, alpha: 0.28)
     static let nightMark    = Color(hex: 0xFFFFFF, alpha: 0.6)
     static let nightSlot    = Color(hex: 0xFFFFFF, alpha: 0.4)
+    /// Next's glass there, light grey and see-through (its white words 4.6 to 1), and while it can't go on yet.
+    static let nightNext    = Color(hex: 0xFFFFFF, alpha: 0.36)
+    static let nightNextOff = Color(hex: 0xFFFFFF, alpha: 0.1)
     /// The two sheets over it.
     static let nightSheet   = Color(hex: 0x242841)
 

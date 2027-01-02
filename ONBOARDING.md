@@ -114,7 +114,8 @@ bottom or 12 over the keyboard or the wheel, and it rises in once the page has t
 From Photo on, the pill is every step's again. The
 third (Jesse's "night sky", 2027-01-01, BP app onboarding 82, mock v3 in BP app `references/phone-sign-in-today/`):
 Phone and Code sit on Follow places' night sky, each question typed 33 pt and centred with no logo and no dashes, then
-its box, Next (16 pt in from each side, 12 over the number pad) and the number pad. The chevron goes from the code back
+its box, Next (see-through light grey glass with white words, 16 pt in from each side, 12 over the number pad) and the
+number pad. The chevron goes from the code back
 to the number, and from the number to the Welcome; Next waits for the server, as signing in can't go on without it,
 with the chevron live the whole time. The fourth (Jesse's yes, 2026-12-09, BP app launch-ready 30): the account
 screens (Create account, Log in, Forgot password's three and the emailed code) put their Next right under their boxes,

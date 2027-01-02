@@ -552,7 +552,7 @@ struct PhoneSignInScreen: View {
     private var next: some View {
         let code = form.stage == .code
         return OnboardingNextBar(title: "Next", allowed: code ? form.canVerify : form.canSend, busy: form.busy,
-                                 refused: form.refusals, glass: true, id: "phone-next") {
+                                 refused: form.refusals, glass: true, night: true, id: "phone-next") {
             if code { form.verify(done) } else { form.send() }
         }
         .padding(.horizontal, TypedMetric.pillSide)
@@ -598,7 +598,7 @@ struct PhoneSignInScreen: View {
                 .font(.apple(15))
                 .foregroundStyle(Hue.nightSoft)
                 .fixedSize(horizontal: false, vertical: true)
-            OnboardingNextBar(title: "Got it", glass: true, id: "phone-why-close") { whyOpen = false }
+            OnboardingNextBar(title: "Got it", glass: true, night: true, id: "phone-why-close") { whyOpen = false }
                 .padding(.top, 6)
         }
     }

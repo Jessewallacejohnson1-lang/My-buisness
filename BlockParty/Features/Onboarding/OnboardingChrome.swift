@@ -386,6 +386,9 @@ struct OnboardingNextBar: View {
     /// The glass in light blue with white words, at 35% until it can go on: Business setup's (BP app
     /// business-accounts 29).
     var blue = false
+    /// The glass in see-through light grey with white words, both fainter until it can go on: phone sign-in's two
+    /// night pages (Jesse, 2027-01-01, BP app onboarding 82).
+    var night = false
     /// Onboarding's glass in the color picked on "pick a color", from that page to Done (BP app onboarding 76); BP
     /// yellow with none.
     var color: OnboardingColor?
@@ -395,12 +398,16 @@ struct OnboardingNextBar: View {
 
     private var tint: Color {
         if blue { return Hue.businessBlue }
+        if night { return allowed ? Hue.nightNext : Hue.nightNextOff }
         return allowed ? color?.hue ?? Hue.brandDisc : OnboardingColor.waiting(color)
     }
 
     /// The words: white on the blue and on the four deep colors, ink on the rest, and ink on the pale shade of a
     /// pill that can't go on yet (the mock's `.pill.wait`, BP app onboarding 76).
-    private var ink: Color { blue ? Hue.businessBlueInk : allowed ? OnboardingColor.words(color) : Hue.onBrandDisc }
+    private var ink: Color {
+        if night { return allowed ? Hue.nightWords : Hue.nightOff }
+        return blue ? Hue.businessBlueInk : allowed ? OnboardingColor.words(color) : Hue.onBrandDisc
+    }
 
     static let height: CGFloat = 48
 
