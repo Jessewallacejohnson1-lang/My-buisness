@@ -41,8 +41,8 @@ enum SearchWaiting: Identifiable {
     /// The first thing that waits; nil, and the tiles have the page. `below`: the X put away this rank and all after it.
     static func next(requests: [Neighbor], notice: BellRow?, going: [DailyEvent], suggested: [Neighbor],
                      below: Int = .max) -> SearchWaiting? {
-        // The soonest with a picture: the card is one.
-        let event = going.first { $0.photo != nil } ?? going.first
+        // The soonest with a picture of its own, not its place's cover: the card is one.
+        let event = going.first { $0.squarePhoto != nil } ?? going.first
         let line: [SearchWaiting?] = [requests.isEmpty ? nil : .requests(requests), notice.map(Self.notice),
                                       event.map(Self.going), suggested.isEmpty ? nil : .suggested(suggested)]
         return line.compactMap { $0 }.first { $0.rank < below }
@@ -328,7 +328,7 @@ private struct GoingCard: View {
             .contentShape(shape)
         }
         // Its place's logo, with no photo, squishes (framed-card 04).
-        .buttonStyle(.press(event.photo == nil ? .squish : .picture(corner: Radius.card)))
+        .buttonStyle(.press(event.squarePhoto == nil ? .squish : .picture(corner: Radius.card)))
         // One height for its words, whatever room the page has: the tiles take the rest.
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
@@ -371,12 +371,17 @@ private struct GoingCard: View {
         .accessibilityHidden(true)
     }
 
-    /// The Event's own, else its place's, whole at the left (BP app event-photos 39) and filling the glass; with
-    /// neither, the place's logo on the light fill.
+    /// The Event's own, never its place's cover (Jesse, 2027-01-01, town-feed 111), whole at the left (BP app event-photos
+    /// 39) and filling the glass; with none, the place's logo on the light fill, else what its small card shows.
     private func photo(whole: CGFloat?) -> some View {
-        PhotoOr(event.photo, loadingFill: Hue.chatFill, whole: whole) {
+        PhotoOr(event.squarePhoto, loadingFill: Hue.chatFill, whole: whole) {
             Hue.chatFill.overlay {
-                if let logo = event.item.image.logo { CastLogo(logo: logo, side: Metric.card / 2) }
+                if let logo = event.item.image.logo {
+                    CastLogo(logo: logo, side: Metric.card / 2)
+                } else {
+                    SmallCardPicture(photo: nil, logo: event.item.squareLogo, name: event.item.squareFace(on: nil).name,
+                                     size: Metric.card / 2)
+                }
             }
         }
     }

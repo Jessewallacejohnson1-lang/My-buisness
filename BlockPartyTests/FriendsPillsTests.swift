@@ -103,6 +103,13 @@ final class FriendsPillsTests: XCTestCase {
         XCTAssertEqual(ChatMetric.eventPhotoHeight(.eventPhoto(url)), 250, "a photo of unknown shape is square")
         XCTAssertEqual(ChatMetric.eventPhotoHeight(.eventPhoto(url), decoded: 2), 125, "until it lands")
         XCTAssertEqual(ChatMetric.eventPhotoHeight(.placeLogo(PlacePicture(url: url, kind: .logo))), ChatMetric.eventPhoto)
+        // Its place's cover isn't drawn, so it lends no shape either (town-feed 111).
+        var gym = FeedCardItem(UpcomingEvent(id: "gym", title: "Floor Hockey", eventDate: "2027-01-05", startTime: "6 PM",
+                                             location: "Gym", goingCount: 0, createdAt: "", imageUrl: url.absoluteString))
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(gym), 250, "its own photo")
+        gym.place = gym.image
+        gym.placeCover = true
+        XCTAssertEqual(ChatMetric.eventPhotoHeight(gym), ChatMetric.eventPhoto, "the logo's strip")
     }
 
     /// Whole in its own shape, as big as its room beside the words, never over it (event-photos 39).

@@ -994,6 +994,24 @@ final class HelloDropTests: XCTestCase {
                        "Johnnies vs Gusties tonight at 7", "a game first")
     }
 
+    /// One whose only picture is its place's cover shows its logo, else initials, never the cover (town-feed 111).
+    func testSomethingYouFollowTodayNeverShowsItsPlacesCover() {
+        let logo = URL(string: "https://x/city-logo.png")!
+        var card = FeedCardItem(UpcomingEvent(id: "Floor Hockey", title: "Floor Hockey", eventDate: "2026-10-21",
+                                              startTime: "6 PM", location: nil, goingCount: 0, createdAt: "",
+                                              imageUrl: "https://x/gym.jpg"))
+        card.followed = "City of St. Joseph"
+        card.place = card.image
+        card.placeCover = true
+        card.placeLogo = logo
+        let said = line("2026-10-21 09:00", town: [YouCalendar.event(from: card)!])
+        XCTAssertEqual(said?.text, "Floor Hockey tonight at 6")
+        XCTAssertEqual(said?.logo, logo)
+        XCTAssertEqual(said?.photo, false)
+        card.placeLogo = nil
+        XCTAssertNil(line("2026-10-21 09:00", town: [YouCalendar.event(from: card)!])?.logo, "initials, never the cover")
+    }
+
     /// Friends going still beats them; they beat your event tomorrow.
     func testWhatYouFollowSitsFourthAndFifth() {
         let football = followed("Football", "1 PM", game: game())
