@@ -1,8 +1,8 @@
 //
 //  TopRow.swift
 //  Block Party — the one top of Town, Friends and Search (BP app you-tab 20, references/pinterest-top-logo): the house
-//  and BlockParty. at the left at Pinterest's logo size and spot, your Profile's round button alone at the right. The
-//  bell is beside your name on your Profile (`NoticesBell`); the Event calendar opens from Search.
+//  and BlockParty. at the left at Pinterest's logo size and spot, your Profile's round button at the right. On Town
+//  the bell is at its left (`NoticesBell`; Jesse, 2027-01-01); the Event calendar opens from Search.
 //
 
 import SwiftUI
@@ -21,12 +21,16 @@ nonisolated enum TopRowMetric {
     static let wordmarkDrop: CGFloat = wordmark * 0.0833
     /// Everything above what comes under it, on all three.
     static let height: CGFloat = TownBarRules.contentHeight
+    /// The bell's middle to your picture's, as Pinterest's + to its chat mark.
+    static let bellToYou: CGFloat = 48
 }
 
 struct TopRow: View {
     /// The tab's word, for VoiceOver alone: no page word shows (Jesse, 2026-12-10: "i want the page words gone"). Town
     /// has none.
     var word: String? = nil
+    /// Town's: the bell.
+    var bell = false
     /// Optional, so the Town bar renders alone in a test.
     @Environment(Opener.self) private var opener: Opener?
 
@@ -34,6 +38,10 @@ struct TopRow: View {
         HStack(spacing: 0) {
             logo
             Spacer(minLength: 0)
+            if bell {
+                NoticesBell()
+                    .padding(.trailing, TopRowMetric.bellToYou - (PageMetric.tapMin + YouButtonMetric.ring) / 2)
+            }
             YouButton()
         }
         .padding(.leading, TopRowMetric.lead)

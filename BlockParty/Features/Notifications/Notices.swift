@@ -1,6 +1,6 @@
 //
 //  Notices.swift
-//  Block Party — what the bell beside your name holds (BP app docs/plans/school-activities, ticket 04):
+//  Block Party — what the Town bar's bell holds (BP app docs/plans/school-activities, ticket 04):
 //  an Event you follow (an activity starred, or its whole school) or are Going to that was
 //  canceled, or moved more than 15 minutes or to another place, and one you hearted that was
 //  canceled (BP app inside-cards 16; a heart never hears of a move) (`get_my_changes`). Nothing pops
@@ -254,7 +254,7 @@ final class Notices {
         (list?.contains { !seen.contains($0.id) } ?? false) || named.contains { !seen.contains($0.id) }
     }
 
-    /// The quiet dot on the bell and on your picture at the top: a canceled or moved Event you follow or are Going to
+    /// The bell's quiet dot, all it counts: a canceled or moved Event you follow or are Going to
     /// (school-activities 04), or something the hello pill hasn't said yet (hello-drop 05). Gone once the page opens.
     var somethingNew: Bool { dot || HelloInbox.shared.unseen(now: Date()) }
 

@@ -248,10 +248,10 @@ final class TownBarTests: XCTestCase {
         XCTAssertEqual(Double(capital.lowerBound + capital.upperBound + 1) / 6, 32, accuracy: 0.5)
     }
 
-    /// Your picture is the only thing at the right (Jesse, 2027-01-01): nothing between the name's full stop and its
-    /// 45 pt ring, 16 pt from the edge, where the calendar and the bell were.
-    func testYourPictureIsAloneAtTheRight() throws {
-        let bitmap = try renderedRow()
+    /// On Friends and Search your picture is the only thing at the right (Jesse, 2027-01-01): nothing between the
+    /// name's full stop and its 45 pt ring, 16 pt from the edge.
+    func testYourPictureIsAloneAtTheRightOffTown() throws {
+        let bitmap = try renderedRow(bell: false)
         let drawn = { (r: UInt8, g: UInt8, b: UInt8, a: UInt8) in a > 200 && min(r, g, b) < 225 }
         XCTAssertEqual(bitmap.countPixels(xFraction: (190 / 402)..<(339 / 402), yFraction: 0..<1, where: drawn), 0)
         let picture = try XCTUnwrap(bitmap.span(xFraction: (339 / 402)..<1, yFraction: 0..<1, where: drawn))
@@ -259,23 +259,36 @@ final class TownBarTests: XCTestCase {
         XCTAssertLessThanOrEqual(Double(picture.upperBound) / 3, 387)
     }
 
-    /// Something new on the bell, which is a tap away on your Profile, puts its yellow dot on your picture too.
-    func testYourPictureWearsTheBellsDot() async throws {
+    /// Town's bell is at the left of your picture, its middle 48 pt from the picture's, as Pinterest's + is from its
+    /// chat mark, and level with the house (Jesse, 2027-01-01: "left to the profile on the home screen").
+    func testTownsBellIsLeftOfYourPicture() throws {
+        let bitmap = try renderedRow()
+        let between = (190.0 / 402)..<(339.0 / 402)
+        let bell = try XCTUnwrap(bitmap.span(xFraction: between, yFraction: 0..<1, where: isInk))
+        XCTAssertEqual(Double(bell.lowerBound + bell.upperBound + 1) / 6, 402 - 16 - 22.5 - 48, accuracy: 0.7)
+        XCTAssertEqual(Double(bell.count) / 3, 20.6, accuracy: 0.7)
+        let rows = try XCTUnwrap(bitmap.rows(xFraction: between, yFraction: 0..<1, where: isInk))
+        XCTAssertEqual(Double(rows.lowerBound + rows.upperBound + 1) / 6, 32, accuracy: 0.7)
+    }
+
+    /// Something new puts the yellow dot on the bell, and nowhere else in the row.
+    func testSomethingNewPutsTheDotOnTheBell() async throws {
         let keep = try XCTUnwrap(UserDefaults(suiteName: "TopRowDot.\(UUID().uuidString)"))
         let notices = Notices(read: { Notices.samples(now: Date()) }, keep: keep)
         await notices.refresh()
         XCTAssertTrue(notices.somethingNew)
         let yellow = { (r: UInt8, g: UInt8, b: UInt8, a: UInt8) in a > 200 && r > 230 && g > 220 && b < 90 }
-        // The dot's corner of the ring, inside the glass (`ImageRenderer` draws UIKit glass as a yellow of its own, its
-        // green under 216).
-        let corner = (372.0 / 402)..<(384.0 / 402)
-        XCTAssertGreaterThan(try renderedRow(notices).countPixels(xFraction: corner, yFraction: 0..<0.45, where: yellow), 200)
-        XCTAssertEqual(try renderedRow().countPixels(xFraction: corner, yFraction: 0..<0.45, where: yellow), 0)
+        // `ImageRenderer` draws UIKit glass as a yellow of its own, its green under 216: the ring's corner is read apart.
+        let bell = (300.0 / 402)..<(339.0 / 402), corner = (372.0 / 402)..<(384.0 / 402)
+        let new = try renderedRow(notices)
+        XCTAssertGreaterThan(new.countPixels(xFraction: bell, yFraction: 0..<0.5, where: yellow), 200)
+        XCTAssertEqual(new.countPixels(xFraction: corner, yFraction: 0..<0.45, where: yellow), 0)
+        XCTAssertEqual(try renderedRow().countPixels(xFraction: bell, yFraction: 0..<1, where: yellow), 0)
     }
 
-    private func renderedRow(_ notices: Notices? = nil) throws -> HeaderBitmap {
+    private func renderedRow(_ notices: Notices? = nil, bell: Bool = true) throws -> HeaderBitmap {
         let renderer = ImageRenderer(
-            content: TopRow()
+            content: TopRow(bell: bell)
                 .environment(notices)
                 .frame(width: 402)
                 .background(Hue.paper)

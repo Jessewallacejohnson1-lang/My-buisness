@@ -138,8 +138,7 @@ private struct LoadingTop: View {
 }
 
 /// A Place or Organizer page's name: on You, switched to it, with Switch's arrow, opening Switch as your name on your
-/// Profile does (business-accounts 14), and the bell after it, as on your Profile (you-tab 20); anywhere else the name
-/// alone.
+/// Profile does (business-accounts 14); anywhere else the name alone.
 struct SwitchName: View {
     let name: String
     @Environment(\.ownerYou) private var ownerYou
@@ -147,22 +146,19 @@ struct SwitchName: View {
 
     var body: some View {
         if ownerYou {
-            HStack(spacing: 0) {
-                Button {
-                    Haptics.selection()
-                    owner.switching = true
-                } label: {
-                    HStack(spacing: 6) {
-                        text
-                        SwitchArrow()
-                    }
-                    .frame(minHeight: PageMetric.tapMin)
-                    .contentShape(Rectangle())
+            Button {
+                Haptics.selection()
+                owner.switching = true
+            } label: {
+                HStack(spacing: 6) {
+                    text
+                    SwitchArrow()
                 }
-                .buttonStyle(.press(.squish))
-                .accessibilityHint("Switch accounts")
-                NoticesBell()
+                .frame(minHeight: PageMetric.tapMin)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.press(.squish))
+            .accessibilityHint("Switch accounts")
         } else {
             text
         }

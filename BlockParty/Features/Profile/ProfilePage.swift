@@ -213,8 +213,6 @@ struct ProfilePage<Buttons: View, Row: View>: View {
     var linkedIn: AddLinkedInRow? = nil
     /// Your name opens Switch (`switchName`): your own page once a Place is yours (business-accounts 09).
     var canSwitch = false
-    /// Your own page: the bell beside your name (you-tab 20).
-    var bell = false
     /// Your own page with no Groups, once they're read: Find Groups over Start a group, every Group to join (you-tab 16).
     var findGroups: (() -> Void)? = nil
     /// The flat white circles at the top (`TopButton`): your ☰ (and an Owner's paper plane), or a
@@ -393,7 +391,7 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 counts
             }
 
-            HStack(spacing: 0) {
+            Group {
                 if canSwitch {
                     // Facebook's name with an arrow: a tap opens Switch.
                     Button(action: switchName) {
@@ -409,7 +407,6 @@ struct ProfilePage<Buttons: View, Row: View>: View {
                 } else {
                     nameText
                 }
-                if bell { NoticesBell(ink: ink, ring: glass == nil ? Hue.paper : .clear) }
             }
             .padding(.top, ProfileMetric.nameUnder)
 

@@ -173,7 +173,7 @@ nonisolated enum LaunchFlags {
         /// sent (start-a-group 12). `code` also opens Code at once wherever the Group page's invite ways show
         /// (`GroupInviteWays`, start-a-group 07).
         case groupInvite = "-group-invite"
-        /// `-header-collapsed` pins the Town bar to its scrolled-away state: the house, the wordmark and your picture
+        /// `-header-collapsed` pins the Town bar to its scrolled-away state: the house, the wordmark, the bell and your picture
         /// gone, the band left to the feed and its soft edge gradient, and the tab bar resting small as on a scroll
         /// down. Nothing here can scroll, so without it that state can't be screenshotted; pair with `-feed-scrolled`
         /// for content under the band. It wins over `-feed-bar-back`.

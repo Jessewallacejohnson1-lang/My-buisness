@@ -1,10 +1,9 @@
 //
 //  YouButton.swift
-//  Block Party — your Profile's round button, alone at the top right of Town, Friends and Search (`TopRow`, BP app
+//  Block Party — your Profile's round button, at the top right of Town, Friends and Search (`TopRow`, BP app
 //  you-tab 20; the top left from you-tab 18): Luma's, a ring of Apple's glass round your picture.
 //  Your photo; else your initials in Apple's rounded font on the App Store's blue; no name yet, the blank person.
-//  Switched to your Place, its picture, as the You tab's was. A tap pushes your Profile on the shell's stack. The
-//  bell on that page has something new: its quiet dot shows here too.
+//  Switched to your Place, its picture, as the You tab's was. A tap pushes your Profile on the shell's stack.
 //
 
 import SwiftUI
@@ -17,9 +16,6 @@ nonisolated enum YouButtonMetric {
     static let face: CGFloat = 38
     /// Its right edge from the screen's.
     static let side: CGFloat = 16
-    /// How far in from the picture's square its circle's top right edge is, past the dot's own 2 pt: the dot sits on
-    /// that edge.
-    static let dotIn: CGFloat = face / 2 * (1 - 0.7071) - UnreadDot.inset
     /// The ring's hairline edge, the Town bar's glass's (`TownGlass.rimInk`).
     static let rim: CGFloat = 0.5
 }
@@ -29,7 +25,6 @@ struct YouButton: View {
     @Environment(ProfileModel.self) private var profile: ProfileModel?
     @Environment(OwnerModel.self) private var owner: OwnerModel?
     @Environment(Opener.self) private var opener: Opener?
-    @Environment(Notices.self) private var notices: Notices?
 
     var body: some View {
         Button {
@@ -39,11 +34,6 @@ struct YouButton: View {
             face
                 .frame(width: YouButtonMetric.face, height: YouButtonMetric.face)
                 .clipShape(Circle())
-                .overlay(alignment: .topTrailing) {
-                    if somethingNew {
-                        UnreadDot(ring: Hue.surface.onLightCanvas, inkRight: YouButtonMetric.dotIn, inkTop: YouButtonMetric.dotIn)
-                    }
-                }
                 .frame(width: YouButtonMetric.ring, height: YouButtonMetric.ring)
                 // Apple's glass through UIKit (Jesse, you-tab 18): SwiftUI's glass ignored the
                 // Town bar's fade and went dark over a dark photo (eyes pass 2026-12-17); this one fades with the bar
@@ -54,11 +44,8 @@ struct YouButton: View {
         }
         .buttonStyle(.press(.squish))
         .accessibilityLabel(place.map { "\($0.name), your page" } ?? "Your profile")
-        .accessibilityValue(somethingNew ? "New notifications" : "")
         .accessibilityShowsLargeContentViewer { Text("Your profile") }
     }
-
-    private var somethingNew: Bool { notices?.somethingNew == true }
 
     /// Switched to your Place: its picture (business-accounts 14).
     private var place: PostingAs? { owner?.pageAs }

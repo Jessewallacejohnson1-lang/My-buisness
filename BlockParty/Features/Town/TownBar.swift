@@ -1,7 +1,7 @@
 //
 //  TownBar.swift
-//  Block Party — the Town tab's fixed top bar: the house and BlockParty. at the left, your Profile's round button
-//  alone at the right (`TopRow`, Friends' and Search's own; BP app you-tab 20), on Luma's frosted band (you-tab 18).
+//  Block Party — the Town tab's fixed top bar: the house and BlockParty. at the left, the bell and your Profile's round
+//  button at the right (`TopRow`, Friends' and Search's own; BP app you-tab 20), on Luma's frosted band (you-tab 18).
 //
 //  Replaces `Masthead`, the 34pt wordmark + date line that used to scroll away with
 //  the content. This bar is chrome: it is present immediately (no spring entrance),
@@ -38,8 +38,8 @@
 //  (`TopBand`), shrinking to the clock's strip when the bar leaves.
 //
 //  On 2027-01-01 the row became Pinterest's (BP app you-tab 20, references/pinterest-top-logo), one on all three tabs:
-//  the house joined the wordmark at the left, the Profile button went back to the right, and the glass pill left. The
-//  bell is beside your name on your Profile; the Event calendar opens from Search.
+//  the house joined the wordmark at the left, the Profile button went back to the right with the bell at its left, here
+//  alone, and the glass pill left. The Event calendar opens from Search.
 //
 
 import SwiftUI
@@ -307,9 +307,9 @@ struct TownBar: View {
 
     // MARK: - Layers
 
-    /// Friends' and Search's own row. All of it belongs to the top of the feed and all of it leaves together.
+    /// Friends' and Search's own row, with the bell. All of it belongs to the top of the feed and all of it leaves together.
     private var controls: some View {
-        TopRow()
+        TopRow(bell: true)
             // Chrome that has left the screen must stop TAKING TAPS. The first version
             // of the fade did not, and an invisible map disc (here until 2026-12-17)
             // swallowed touches at the top of a scrolled feed. VoiceOver gets the same treatment: gone is gone.

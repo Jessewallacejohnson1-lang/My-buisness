@@ -129,8 +129,8 @@ belongs. It holds only the rules: where a thing lives and how it works today, th
   taps** (`.allowsHitTesting`, `.accessibilityHidden`). Keep the `+ geometry.contentInsets.top`
   term: it makes 0 mean "at rest".
 - **One row on Town, Friends and Search** `[test]` (`TopRow`, `TownBarTests`): the house and BlockParty. where
-  Pinterest's logo is, your Profile's round button alone at the right (BP app you-tab 20). The bell is beside your name
-  on your Profile (`NoticesBell`); nothing else goes in the row.
+  Pinterest's logo is, your Profile's round button at the right, and on Town the bell at its left (`NoticesBell`, BP app
+  you-tab 20); nothing else goes in the row.
 
 ## Feed content and admin
 

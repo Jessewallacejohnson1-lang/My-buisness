@@ -1,8 +1,8 @@
 //
 //  OneTopBarUITests.swift
-//  Block Party — the one top row of Town, Friends and Search (BP app you-tab 20): your picture at its right opens your
-//  Profile, whose bell beside your name opens Notifications, now the bell's only way in; the house opens the Town's page
-//  from each tab. A UI test because each is a push from where a thumb lands.
+//  Block Party — the one top row of Town, Friends and Search (BP app you-tab 20): on Town the bell at the left
+//  of your picture opens Notifications, and your picture your Profile; the house opens the Town's page from Friends and
+//  Search. A UI test because each is a push from where a thumb lands.
 //
 
 import XCTest
@@ -29,17 +29,20 @@ final class OneTopBarUITests: XCTestCase {
         return nil
     }
 
-    func testYourPictureThenTheBellOpensNotifications() {
+    func testTownsBellOpensNotificationsAndYourPictureYourProfile() {
         let app = launch("town")
         guard let you = button("Your profile", in: app) else { return XCTFail("no picture at the top of Town") }
         XCTAssertGreaterThan(you.frame.midX, app.windows.firstMatch.frame.midX, "your picture is at the right")
-        XCTAssertNil(app.buttons.matching(identifier: "Notifications").onScreen(in: app), "the bell left Town")
         XCTAssertNil(app.buttons.matching(identifier: "Event calendar").onScreen(in: app), "the calendar left Town")
-        you.tap()
         let bell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Notifications'")).firstMatch
-        XCTAssertTrue(bell.waitForExistence(timeout: 10), "no bell beside your name")
+        XCTAssertTrue(bell.exists, "no bell on Town")
+        XCTAssertLessThan(bell.frame.midX, you.frame.minX, "the bell is at the left of your picture")
         bell.tap()
         XCTAssertTrue(app.staticTexts["Notifications"].waitForExistence(timeout: 10), "the bell didn't open Notifications")
+        app.buttons["Back"].firstMatch.tap()
+        guard let again = button("Your profile", in: app) else { return XCTFail("Back didn't land on Town") }
+        again.tap()
+        XCTAssertTrue(app.buttons["Edit profile"].waitForExistence(timeout: 10), "your picture didn't open your Profile")
     }
 
     func testTheHouseOpensTheTownsPageFromFriendsAndSearch() {

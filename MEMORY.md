@@ -59,7 +59,7 @@ or its `docs/rules/` file and leaves here.
   finds Groups and neighbours. **Your Profile**, with your full Calendar and Agenda seen only by you
   (five-tabs 03), opens from the round button at the top right of all three: your photo,
   else your initials, else the blank person. All three share one top (2027-01-01, you-tab 20, `TopRow`): the house and
-  BlockParty. at Pinterest's logo size, then your picture alone; the bell is beside your name on your Profile. Ordered per person: the Town feed, friend suggestions, the Event of the day
+  BlockParty. at Pinterest's logo size, then your picture, on Town with the bell at its left. Ordered per person: the Town feed, friend suggestions, the Event of the day
   and the Event calendar's day card (BP app feed-learns 24);
   every other list keeps a fixed order (BP app town-feed 14). The map is not a tab: it opens
   full-screen from Search's map and an Event page's (the Town bar's yellow disc left with you-tab 17).
