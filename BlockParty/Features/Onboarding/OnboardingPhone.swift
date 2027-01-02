@@ -288,9 +288,8 @@ private enum PhoneMetric {
     static let between: CGFloat = 8
     static let flag: CGFloat = 113
     static let digits: CGFloat = 22
-    /// The small line under them, a refusal broken into two even lines, then the link's 44 pt row.
+    /// The small line under them, then the link's 44 pt row.
     static let under: CGFloat = 14
-    static let refusal: CGFloat = 280
     /// Next, 12 pt over the number pad, and the line about texts 12 pt over Next.
     static let lift: CGFloat = 12
     /// The chevron's row, as onboarding's.
@@ -506,10 +505,14 @@ struct PhoneSignInScreen: View {
     private func small(_ words: Text) -> some View {
         Group {
             if let no = form.line {
-                Label { Text(no) } icon: { Image(systemName: "exclamationmark.circle.fill") }
-                    .foregroundStyle(Hue.nightWords)
-                    .frame(maxWidth: PhoneMetric.refusal)
-                    .transition(.opacity)
+                // On one line where it fits, else a line for each sentence.
+                ViewThatFits(in: .horizontal) {
+                    refusal(no)
+                    refusal(no.replacing(". ", with: ".\n", maxReplacements: 1))
+                }
+                .foregroundStyle(Hue.nightWords)
+                .padding(.horizontal, PhoneMetric.side)
+                .transition(.opacity)
             } else {
                 words
                     .foregroundStyle(Hue.nightSoft)
@@ -521,6 +524,10 @@ struct PhoneSignInScreen: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, PhoneMetric.under)
         .animation(.easeOut(duration: 0.16), value: form.line)
+    }
+
+    private func refusal(_ words: String) -> some View {
+        Label { Text(words).multilineTextAlignment(.center) } icon: { Image(systemName: "exclamationmark.circle.fill") }
     }
 
     private var next: some View {
