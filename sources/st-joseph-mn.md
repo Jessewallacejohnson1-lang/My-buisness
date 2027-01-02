@@ -1413,6 +1413,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56699, -94.323
 id: central-mn-realty
 status: active
 tier: watched
+hours_from: website
 added_by: agent:discover
 phone: "+13203634363"
 sources:
@@ -1422,6 +1423,7 @@ sources:
     trust: official
 ```
 Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: its site says 8:30 to 4:30, Monday to Friday; Google says open 24 hours, so `hours_from: website` keeps the monthly hours read off it (BP app data-audit-2027-01).
 
 ## China One
 ```yaml
@@ -3376,7 +3378,7 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from a Google Maps sweep. Verified 2026-10-04: Google Maps lists it, not closed. Named by its own website, https://amyjohnsonrealty.com/ (ADR-016). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
 
-## Anfinson Thompson & Company, Pa
+## Haga Kommer
 ```yaml
 id: anfinson-thompson-pa
 status: active
@@ -3386,18 +3388,16 @@ place_type: "Business"
 address: "710 County Road 75 E  Ste 102"
 at: [45.56708, -94.30802]  # Overture's point; the state's address point is 118 m off (two checks, watch-every-place 60)
 phone: "13204412989"
+aka: ["Anfinson Thompson & Company, Pa", "Anfinson Thompson & Company"]
 added_by: agent:town-verify
 sources:
-  - url: https://anfinsonthompson.com/feed/
-    kind: rss
-    method: fetch
-    trust: official
-  - url: https://anfinsonthompson.com/events/
+  - url: https://www.hagakommer.com/st-joseph-office
     kind: website
     method: fetch
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-02: Firm's live website lists the St. Joseph office with staff and current phone.. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: renamed from Anfinson Thompson & Company: its own address forwards to hagakommer.com, whose St. Joseph page has the same suite and phone; two checks agreed (BP app data-audit-2027-01).
 
 ## Angela Larcom Counseling
 ```yaml
@@ -3409,6 +3409,7 @@ place_type: "Business"
 address: "1511 E Minnesota St"
 at: [45.56602, -94.29697]  # Overture's point; the Census geocoder's is 24 m off (two checks, watch-every-place 60)
 phone: "+13202603471"
+hours_from: website
 added_by: agent:town-verify
 sources:
   - url: https://www.angelalarcomcounseling.com/
@@ -3417,6 +3418,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Closed · Opens 8 AM Mon). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: its site says Monday 8 to 8, Tuesday 8 to 5, Wednesday 8 to 4, Thursday 8 to 3; Google differs on three days, so `hours_from: website` keeps the monthly hours read off it (BP app data-audit-2027-01).
 
 ## Angel's Touch Massage
 ```yaml
@@ -4153,6 +4155,7 @@ address: "235 Cedar St E"
 at: [45.56791, -94.31263]  # Overture's point; the Census geocoder's is 158 m off (two checks, watch-every-place 60)
 phone: "+13203630200"
 aka: ["Aveda", "Cedar Street Salon & Spa"]
+hours_from: website
 added_by: agent:town-verify
 sources:
   - url: https://cedarstreetsalonandspa.squarespace.com/
@@ -4161,6 +4164,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Closed · Opens 9 AM Mon). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website moved 2026-10-19: https://www.aveda.com no longer opens; https://cedarstreetsalonandspa.squarespace.com/ is its site now (the old link was aveda.com's homepage, not the salon's) (place-photos 07, Jesse's yes). 2026-11-01: Google now lists facebook.com/MEKAR99 and instagram.com/MEKAR99 for it, an Indonesian online-gambling account, so the social watch follows neither; turn them down when the monthly accounts check proposes them again (Jesse: "yes to all").
+2027-01-01: its site says Monday to Wednesday 9 to 7 and Thursday 9 to 2, no other day; Google differs, so `hours_from: website` keeps the monthly hours read off it (BP app data-audit-2027-01).
 
 ## Cedar Trails Apartments
 ```yaml
@@ -4755,6 +4759,7 @@ place_type: "Business"
 address: "12463 Co Rd 160"
 at: [45.52569, -94.36705]  # Overture's point; the state's address point is 43 m off (two checks, watch-every-place 60)
 phone: "+13204910522"
+hours_from: website
 added_by: agent:town-verify
 sources:
   - url: https://darlingdogcare.com/
@@ -4763,6 +4768,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Closed · Opens 3 PM). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: its site says weekdays 7:30 to 11 and 2:30 to 5:30; Google says 7 to 11 and 3 to 5:30, so `hours_from: website` keeps the monthly hours read off it (BP app data-audit-2027-01).
 
 ## Dented K Auto Body
 ```yaml
@@ -7446,7 +7452,7 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from a Google Maps sweep. Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 4 PM). Named by its own website, https://www.prairiesupply.com/ (ADR-016). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
 
-## PrairieScapes
+## Prairiescapes
 ```yaml
 id: prairiescapes
 status: proposed
@@ -7456,6 +7462,7 @@ place_type: "Business"
 address: "29641 95th Ave"
 at: [45.55202, -94.30717]  # Overture's point; the Census geocoder's is 135 m off (two checks, watch-every-place 60)
 phone: "+13203335931"
+aka: ["PrairieScapes", "Steve's Landscape Service", "Steve's Landscape Services"]
 added_by: agent:town-verify
 sources:
   - url: https://www.prairie-scapes.com
@@ -7727,6 +7734,7 @@ place_type: "Business"
 address: "209 Keystone Ct"
 at: [45.54708, -94.31385]  # Overture's point; the state's address point is 16 m off (two checks, watch-every-place 60)
 phone: "3206569324"
+hours_from: website
 added_by: agent:town-verify
 sources:
   - url: https://www.athomeapartments.com/feed/
@@ -7735,6 +7743,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 5 PM). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: its leasing office's hours on athomeapartments.com are 8:30 to 5, Monday to Friday; Google differs, so `hours_from: website` keeps the monthly hours read off it (BP app data-audit-2027-01).
 
 ## Roadway Sport-N-Trailer
 ```yaml
@@ -8435,15 +8444,14 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Google Maps listing (via Composio search), same address and phone, listed as Heymans Design, open. Unreviewed — tier `listed`, so it publishes nothing until promoted.
 
-## Prairiescapes
+## Steve's Landscape Service
 ```yaml
 id: steves-landscape-service
-status: proposed
+status: retired
 tier: listed
 place_type: "Business"
 address: "29641 95th Avenue"
 phone: "(320) 333-5931"
-aka: ["Steve's Landscape Services", "Steve's Landscape Service"]
 added_by: agent:town-verify
 sources:
   - url: TODO
@@ -8453,6 +8461,7 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Google Maps lists it open at the same address and phone; its LLC ended in 2018, so it likely runs without one. Unreviewed — tier `listed`, so it publishes nothing until promoted.
 2026-12-04: renamed from Steve's Landscape Service: prairie-scapes.com names Steve Heymans with the same phone and address; two agent checks agreed (BP app data-audit 03).
+Retired 2027-01-01: the same business as `prairiescapes` (same address, website and Facebook); its About moved there and its app page is closed (BP app data-audit-2027-01).
 
 ## StorageLink
 ```yaml

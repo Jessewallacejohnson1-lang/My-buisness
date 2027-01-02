@@ -41,9 +41,26 @@ test('a neighbour\'s Event is claimed as before; one that names partners is not'
 
 test('a field only the readers set keeps a neighbour\'s Event from being claimed', async () => {
   for (const [col, value] of [['called_off_by', 'weather'], ['signups_closed_by', 'page'],
-                              ['player_stats', '[]'], ['source_words', 'From the page'], ['importance_signals', '{}']]) {
+                              ['player_stats', '[]'], ['source_words', 'From the page'], ['importance_signals', '{}'],
+                              // The January audit's (BP app data-audit-2027-01 SEC-01): newer columns the old list missed.
+                              ['price', 'Free beer'], ['share_card_url', 'https://x.test/a.jpg'], ['meet_teams', ['kennedy']],
+                              ['school_visit', true], ['signup_by', '2026-12-01'], ['length', '5 miles'], ['difficulty', 'easy'],
+                              ['photo_checked_at', '2026-12-01T00:00:00Z'], ['about_written_at', '2026-12-01T00:00:00Z']]) {
     assert.equal(await claim(await event({ [col]: value })), false, col);
   }
+});
+
+test('a column added later is refused by itself, and everything the app sends still goes through', async () => {
+  await db.exec('alter table public.club_events add column brand_new text');
+  assert.equal(await claim(await event({ brand_new: 'x' })), false);
+  assert.equal(await claim(await event({ description: 'Bring a chair', ages: '21+', for_gender: 'female', all_day: false,
+    more_places: ['Klinefelter Park'], end_at: '2026-12-06T03:00:00Z', friends_only: true })), true, 'an Event');
+  const photo = `https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/event-images/${ME}/`;
+  const post = `00000000-0000-0000-0000-${String(n + 1).padStart(12, '0')}`;
+  await posted({ kind: 'post', title: 'Snow on the lilacs', location: 'Millstream Park', image_url: `${photo}${post}.jpg`,
+                 image_aspect: 1.25, more_photos: [`${photo}${post}-2.jpg`], tagged: [PAL] });
+  assert.equal(await claim(post), true, 'a post');
+  await db.exec('alter table public.club_events drop column brand_new');
 });
 
 test('a friends-only post\'s poster reaches their friend, never a stranger or someone signed out', async () => {
