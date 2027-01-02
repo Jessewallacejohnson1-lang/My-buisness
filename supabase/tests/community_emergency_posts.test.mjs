@@ -82,7 +82,7 @@ test("a report takes it off Community at once; the Review queue's Keep brings it
   const p = await post(ADULT);
   await add(p);
   await db.query(`insert into public.reports (event_id, reason) values ($1, 'scam')`, [p]);
-  assert.deepEqual([await seen(READER, p), await seen(null, p), await seen(ADULT, p)], [0, 0, 0]);
+  assert.deepEqual([await seen(READER, p), await seen(null, p)], [0, 0]);
   await db.query(`delete from public.reports where event_id = $1`, [p]); // resolve_reports' Keep
   assert.equal(await seen(READER, p), 1);
   // A News story never hides for a report.
@@ -90,4 +90,25 @@ test("a report takes it off Community at once; the Review queue's Keep brings it
   await db.query(`insert into public.board_items (id, title, category, source_name) values ($1, 'Food drive', 'business', 'Krewe')`, [news]);
   await db.query(`insert into public.community_stories (news_id) values ($1)`, [news]);
   assert.equal((await as(READER, `select 1 from public.community_stories where news_id = $1`, [news])).length, 1);
+});
+
+test('its own poster still reads a reported one, so Take out of Community still takes it out', async () => {
+  const p = await post(ADULT);
+  await add(p);
+  await db.query(`insert into public.reports (event_id, reason) values ($1, 'scam')`, [p]);
+  assert.equal(await seen(ADULT, p), 1);
+  await as(ADULT, `delete from public.community_stories where post_id = $1`, [p]);
+  await db.query(`delete from public.reports where event_id = $1`, [p]);
+  assert.equal(await seen(READER, p), 0);
+});
+
+test('an emergency leaves 2 days after it was posted, for everyone; another post story stays', async () => {
+  const old = await post(ADULT);
+  await add(old);
+  const picked = await post(ADULT);
+  await db.query(`insert into public.community_stories (post_id, why) values ($1, 'neighbour post; two checks agreed')`, [picked]);
+  await db.query(`update public.club_events set created_at = now() - interval '47 hours' where id = $1`, [old]);
+  assert.equal(await seen(READER, old), 1);
+  await db.query(`update public.club_events set created_at = now() - interval '49 hours' where id = any($1)`, [[old, picked]]);
+  assert.deepEqual([await seen(READER, old), await seen(ADULT, old), await seen(READER, picked)], [0, 0, 1]);
 });

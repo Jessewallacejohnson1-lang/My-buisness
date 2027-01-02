@@ -8,27 +8,34 @@
 -- business page or place), an adult's (private.chat_minor: under 18 or no birthday is out), an author nobody blocked,
 -- with no open report, not banned, anonymous or nameless, and a post nobody reported.
 --
--- A report takes a neighbour's post off Community at once, until someone looks: the read rule hides a post's story row
--- while the post has a report. The Review queue's Keep deletes the reports (resolve_reports), so the story comes back;
--- Take down rejects the post, so it is gone everywhere.
+-- The read rule on a post's story row (private.post_on_community):
+--   - A report takes it off Community at once, until someone looks. The Review queue's Keep deletes the reports
+--     (resolve_reports), so the story comes back; Take down rejects the post, so it is gone everywhere. Its own poster
+--     still reads it, so their Take out of Community still deletes it.
+--   - An emergency leaves 2 days after it was posted, for its poster too: a danger that is over is no emergency (the
+--     check's own rule), and an incident's window is 2 days (friends 36).
 --
 -- Adds only: no column or row goes. Rolls back: drop function public.add_emergency_story(uuid); alter policy
--- "read community stories" on public.community_stories using (true); drop function private.post_reported(uuid).
+-- "read community stories" on public.community_stories using (true); drop function private.post_on_community(uuid, text).
 
-create function private.post_reported(p_post uuid)
+create function private.post_on_community(p_post uuid, p_why text)
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select exists (select 1 from public.reports r where r.event_id = p_post)
+  select exists (
+    select 1 from public.club_events e
+    where e.id = p_post
+      and (p_why is distinct from 'emergency' or e.created_at > now() - interval '2 days')
+      and (e.submitted_by = auth.uid() or not exists (select 1 from public.reports r where r.event_id = e.id)))
 $$;
-revoke execute on function private.post_reported(uuid) from public;
-grant execute on function private.post_reported(uuid) to anon, authenticated;
+revoke execute on function private.post_on_community(uuid, text) from public;
+grant execute on function private.post_on_community(uuid, text) to anon, authenticated;
 
 alter policy "read community stories" on public.community_stories
-  using (post_id is null or not private.post_reported(post_id));
+  using (post_id is null or private.post_on_community(post_id, why));
 
 -- True when it wrote the story; false when a rule keeps the post out, or it is one already.
 create function public.add_emergency_story(p_post uuid)

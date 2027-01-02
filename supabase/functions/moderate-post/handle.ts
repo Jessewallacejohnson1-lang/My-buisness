@@ -305,8 +305,10 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
       // friends 29's rules on whose posts may go hold (town-wide, an adult's own, nobody blocked or reported). A failed
       // write leaves the post live, off Community.
       if (e.kind === 'post' && said.emergency) {
-        const { error: story } = await admin.rpc('add_emergency_story', { p_post: id })
+        const { data: added, error: story } = await admin.rpc('add_emergency_story', { p_post: id })
         if (story) console.error('moderate-post: emergency story not written', story.message)
+        // Kept out by a rule on whose post may go: no trace but this line, so a missed one can be counted.
+        else if (!added) console.log('moderate-post: emergency kept out', id)
       }
       return reply({ ok: true, reason: '', ...(e.kind === 'post' && said.kind ? { kind: said.kind } : {}) })
     }
@@ -407,7 +409,10 @@ export async function handle(body: any, caller: string, admin: SupabaseClient, a
     const { data: applied, error: up } = await admin.rpc('apply_post_edit',
       { p_event: id, p_user: caller, p_words: words, p_place: place, p_names: names })
     if (up) return reply({ ok: false, reason: 'Could not auto-check.' }, 502)
-    return applied ? reply({ ok: true, reason: '' }) : reply({ ok: false, reason: 'Gone.' }, 410)
+    if (!applied) return reply({ ok: false, reason: 'Gone.' }, 410)
+    // New words are no longer the emergency the check read (BP app friends 38): its Community story goes.
+    await admin.from('community_stories').delete().eq('post_id', id).eq('why', 'emergency')
+    return reply({ ok: true, reason: '' })
   }
 
   // A "Wrong info" report's notes (BP app backlog 26), read before the admin sees them. claim_notes lets each note

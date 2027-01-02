@@ -18,7 +18,7 @@ const PHOTO = (file) => `https://db.example/storage/v1/object/public/event-image
 
 // The database: each rpc's answer by name ({ data, error }), each table's row for .single() (only the columns asked
 // for come back, as from the real one), each table's write error, and every call made, in order: { rpc, args },
-// { read, where }, { write, set, where }, { remove }.
+// { read, where }, { write, set, where }, { drop, where }, { remove }.
 function fakeDb({ rpc = {}, rows = {}, failWrite = {} }) {
   const calls = [];
   return {
@@ -32,6 +32,7 @@ function fakeDb({ rpc = {}, rows = {}, failWrite = {} }) {
       const q = {
         select: (list) => (cols = list.split(',').map((c) => c.trim()), q),
         update: (set) => (delete call.read, Object.assign(call, { write: table, set }), q),
+        delete: () => (delete call.read, Object.assign(call, { drop: table }), q),
         eq: (col, v) => (call.where = { ...call.where, [col]: v }, q),
         // An embedded table, `polls(choices)`, comes back under its own name, as PostgREST sends it.
         single: async () => ({ data: row ? Object.fromEntries(cols.map((c) => c.replace(/\(.*\)$/, '')).map((c) => [c, row[c] ?? null]))
@@ -200,6 +201,17 @@ test('submit, an emergency post (BP app friends 38): once live, its Community st
                                           [{ ...yes, emergency: true }, POST, { club_events: { message: 'down' } }]]) {
     assert.deepEqual(asks(await send({ submit: 'e1' }, { ...claimed, rows: { club_events: row }, failWrite, answers: [answer] })), []);
   }
+  // One a rule keeps out says so in the logs; a written one doesn't.
+  const logged = [];
+  const log = console.log;
+  console.log = (...a) => logged.push(a.join(' '));
+  try {
+    await send({ submit: 'e1' }, { rpc: { ...claimed.rpc, add_emergency_story: { data: false, error: null } }, rows: claimed.rows,
+                                   answers: [{ ...yes, emergency: true }] });
+    await send({ submit: 'e1' }, { rpc: { ...claimed.rpc, add_emergency_story: { data: true, error: null } }, rows: claimed.rows,
+                                   answers: [{ ...yes, emergency: true }] });
+  } finally { console.log = log; }
+  assert.deepEqual(logged.filter((l) => l.includes('emergency')), ['moderate-post: emergency kept out e1']);
   // A story the database won't write leaves the post live.
   const refused = await send({ submit: 'e1' }, { rpc: { ...claimed.rpc, add_emergency_story: { data: null, error: { message: 'down' } } },
                                                  rows: claimed.rows, answers: [{ ...yes, emergency: true }] });
@@ -378,6 +390,8 @@ test("a post edit: read with the post's own photos; only a yes writes the words,
       { read: 'club_events', where: { id: 'e1' } },
       { rpc: 'apply_post_edit', args: { p_event: 'e1', p_user: ME, p_words: 'Sledding again', p_place: 'Klinefelter Park',
                                         p_names: ['user-2'] } },
+      // New words are not the emergency the check read (friends 38): its Community story goes, any other stays.
+      { drop: 'community_stories', where: { post_id: 'e1', why: 'emergency' } },
     ],
     asked: [{ rule: 'post', says: ['Kind: post\nWords: Sledding again\nLocation: Klinefelter Park',
                                    'Photo 1 of 2', PHOTO('user-1/e1.jpg'), 'Photo 2 of 2', PHOTO('user-1/e1-2.jpg')] }],
