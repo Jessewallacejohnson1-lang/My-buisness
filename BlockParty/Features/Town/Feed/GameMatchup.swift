@@ -73,9 +73,11 @@ struct GameMatchup: View {
                     middle(live: live, fresh: fresh, at: context.date).frame(width: Metric.middle)
                     side(1, live: live, fresh: fresh)
                 }
-                // The page's heading, in the title's place: "Live, Football, Saint John's 14, Gustavus 3, Q3, 4:12".
+                // The page's heading, in the title's place: "Live, Alumnae Day, Football, Saint John's 14, Gustavus 3, Q3,
+                // 4:12", a Big game's own name after Live, as the top says it (game-card 53).
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel((fresh ? "Live, " : "") + game.spoken + (fresh ? clock(live, at: context.date).map { ", \($0)" } ?? "" : ""))
+                .accessibilityLabel((fresh ? "Live, " : "") + (game.occasion.flatMap { $0.isEmpty ? nil : $0 + ", " } ?? "")
+                                    + game.spoken + (fresh ? clock(live, at: context.date).map { ", \($0)" } ?? "" : ""))
                 .accessibilityValue(cancelled ? "Canceled" : "")
                 .accessibilityAddTraits(.isHeader)
                 // Basketball's court rides the score, so its circle stays round the clock on every phone.

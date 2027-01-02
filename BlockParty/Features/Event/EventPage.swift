@@ -61,8 +61,6 @@ struct EventPage: View {
     @State private var pageColor: UInt32?
     /// The no-photo page's host picture failed to load (`face`).
     @State private var faceFailed = false
-    /// A pale picture (mean brightness over 60%): its melt ends sooner.
-    @State private var pale = false
     /// Each later picture's colour, when the page swipes from the Event's own photo through an exhibit's other pieces
     /// (event-photos 25) to its flyer (town-feed 59), as each lands.
     @State private var pageColors: [URL: UInt32] = [:]
@@ -495,7 +493,6 @@ struct EventPage: View {
     /// once it's called off, since its photo is black and white (`EventLook`, tested).
     private func takeColor(from image: CGImage) {
         let pixels = EventLook.pixels(of: image)
-        pale = EventLook.brightness(pixels: pixels) > EventLook.pale
         pageColor = item.cancelled ? EventLook.grey : EventLook.dominant(pixels: pixels)
     }
 

@@ -947,10 +947,6 @@ final class EventPageTests: XCTestCase {
         XCTAssertEqual(EventLook.dominant(pixels: pixels([(0xFF2020, 100, 20), (0x2020FF, 10, 255)])) & 0xFF, 0xFF,
                        "see-through pixels don't count")
         XCTAssertEqual(EventLook.dominant(pixels: []), EventLook.grey)
-
-        XCTAssertGreaterThan(EventLook.brightness(pixels: pixels([(0xF0F0F0, 10, 255)])), EventLook.pale, "a pale picture")
-        XCTAssertLessThan(EventLook.brightness(pixels: pixels([(0x203040, 10, 255), (0xFFFFFF, 10, 0)])), EventLook.pale,
-                          "a dark one, its see-through pixels not counted")
     }
 
     /// White reads on the page's top colour at 5 to 1 or better for every hue (Apple's measures 2.7; Jesse
