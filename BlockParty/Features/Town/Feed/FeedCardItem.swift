@@ -71,6 +71,8 @@ struct FeedCardItem: Identifiable, Hashable {
     /// Town feed's follow reason (BP app school-activities 03, town-feed 37): what Daily's Following
     /// reads. nil otherwise.
     var followed: String? = nil
+    /// `followed` is a whole school, and this is one of its activities you never starred (`UpcomingEvent.oneActivity`).
+    var oneActivity = false
     /// The Town feed's one reason for it is about you (`TodaySection.reasons`): your Interests, a friend Going,
     /// something you follow, or like what you open. With GLOSSARY Fits you, what the Today section takes (town-feed 96).
     var reasonIsYours = false

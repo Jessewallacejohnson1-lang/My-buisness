@@ -1,5 +1,5 @@
 {
- "about": "The school pages of 2026-12-28, the night Kennedy Community School's page showed 50 high school games (BP app school-feed 08, learning-loops 30 and 31). teams: every local school and team and the co-ops they play in. kennedy_rows: the 19 team rows Kennedy borrowed from Apollo, from school-feed 08's saved file. events: the approved school Events of Dec 28 to Jan 17 as live had them on 2026-12-29, and each later one that was wrong on a page; days are counted from Dec 28.",
+ "about": "The school pages of 2026-12-28, the night Kennedy Community School's page showed 50 high school games (BP app school-feed 08, learning-loops 30 and 31). teams: every local school and team and the co-ops they play in. kennedy_rows: the 19 team rows Kennedy borrowed from Apollo, from school-feed 08's saved file. events: the approved school Events of Dec 28 to Jan 17 as live had them on 2026-12-29, and each later one that was wrong on a page; days are counted from Dec 28. The two gymnastics games ROCORI's team with Albany plays carry its team of 2027-01-01, rocori-albany (game-card 54).",
  "teams_are": ["id", "name", "short_name", "local", "school_name", "town", "logo_url", "color", "colors"],
  "teams": [
   ["albany", "Albany", "Albany", false, null, null, "https://lxdgwhvqjqmqliobwjpi.supabase.co/storage/v1/object/public/places/teams/albany/logo-3e1988cd71.webp", "#380058", ["#370657", "#020103", "#2E2E2E"]],
@@ -169,7 +169,7 @@
   [8, "Fusion Boys Swim vs Sauk Rapids-Rice", "Boys Swim", ["fusion", "sauk-rapids-rice"], null, "sauk-rapids-rice", "Swimming and Diving, Boys", "6 PM"],
   [8, "Holdingford Girls Basketball vs Royalton", "Girls Basketball", ["holdingford", "royalton"], null, null, null, "7 PM"],
   [8, "Kimball Girls Basketball vs Maple Lake", "Girls Basketball", ["kimball", "maple-lake"], null, null, null, "7 PM"],
-  [8, "Maple Lake Gymnastics vs Albany", "Gymnastics", ["maple-lake", "albany"], null, "rocori", "Gymnastics, Girls", "6 PM"],
+  [8, "Maple Lake Gymnastics vs ROCORI-Albany", "Gymnastics", ["maple-lake", "rocori-albany"], null, "rocori", "Gymnastics, Girls", "6 PM"],
   [8, "Moorhead Nordic Skiing Invite", null, null, null, "apollo", "Nordic Ski Racing, Boys", "12 PM"],
   [8, "ROCORI Boys Basketball vs Hutchinson", "Boys Basketball", ["rocori", "hutchinson"], null, null, null, "7:15 PM"],
   [8, "ROCORI Boys Basketball vs Hutchinson · B-squad", "Boys Basketball · B-squad", ["rocori", "hutchinson"], null, "rocori", "Boys Basketball", "5:45 PM"],
@@ -425,7 +425,7 @@
   [17, "Wrestling Quadrangular · JV", null, null, null, "sartell", "Wrestling", "5 PM"],
   [18, "Albany Boys Basketball vs Pequot Lakes", "Boys Basketball", ["albany", "pequot-lakes"], null, null, null, "7:15 PM"],
   [18, "Albany Girls Basketball vs Pequot Lakes", "Girls Basketball", ["albany", "pequot-lakes"], null, null, null, "5:30 PM"],
-  [18, "Albany Gymnastics vs Little Falls", "Gymnastics", ["albany", "little-falls"], null, null, null, "6 PM"],
+  [18, "ROCORI-Albany Gymnastics vs Little Falls", "Gymnastics", ["rocori-albany", "little-falls"], null, null, null, "6 PM"],
   [18, "Apollo Boys Basketball vs Fergus Falls", "Boys Basketball", ["apollo", "fergus-falls"], null, null, null, "7:15 PM"],
   [18, "Apollo Boys Basketball vs Fergus Falls · C-squad", "Boys Basketball · C-squad", ["apollo", "fergus-falls"], null, "apollo", "Basketball, Boys", "5:45 PM"],
   [18, "Apollo Boys Basketball vs Fergus Falls · JV", "Boys Basketball · JV", ["apollo", "fergus-falls"], null, "apollo", "Basketball, Boys", "5:45 PM"],

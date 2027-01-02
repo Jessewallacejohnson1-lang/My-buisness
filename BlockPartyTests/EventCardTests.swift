@@ -48,6 +48,21 @@ final class EventCardTests: XCTestCase {
         XCTAssertTrue(event.hearted, "and yours", file: file, line: line)
     }
 
+    /// One activity of a school followed whole (added-pill 09) reaches the card the hello pill reads; a card that doesn't
+    /// say so is none, as every other read's and one kept from before.
+    func testACardSaysItIsOneActivitys() throws {
+        let marked = card.replacingOccurrences(of: #""recurrence":"Every Thursday"}"#,
+                                               with: #""recurrence":"Every Thursday","one_activity":true}"#)
+        XCTAssertNotEqual(marked, card)
+        let json = """
+        [{"id":"e1","leaves_at":"2026-11-06T04:00:00+00:00","kind":"event","reason":"follow","reason_name":"CSB","card":\(marked)},
+         {"id":"e2","leaves_at":"2026-11-06T04:00:00+00:00","kind":"event","reason":"follow","reason_name":"CSB",
+          "card":\(card.replacingOccurrences(of: #""id":"e1""#, with: #""id":"e2""#))}]
+        """
+        let items = try CommunityAPI.townFeedRows(from: Data(json.utf8)).map(TownFeed.card)
+        XCTAssertEqual(items.map(\.oneActivity), [true, false])
+    }
+
     /// Two businesses, one Event (BP app town-feed 58): the card names the business it was made with, a broken one is
     /// left out and never the card, a card from before names none, and a pick opens it as a Place's page.
     func testACardNamesTheBusinessesItWasMadeWith() throws {

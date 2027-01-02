@@ -2138,7 +2138,7 @@ test("a tie in overtime takes its penalty kicks with its final, and the job read
     ('saint-benedict', 'Saint Benedict', 'Saint Ben''s', true), ('macalester', 'Macalester', 'Macalester', false)
     on conflict (id) do nothing`);
   await db.query(`insert into public.town_follows (follower_id, target_type, target_id)
-    select $1, 'team', uuid from public.teams where id = 'saint-benedict'`, [FAN]);
+    select $1, 'activity', id from public.team_activities where team_id = 'saint-benedict' and name ~ 'Soccer'`, [FAN]);
   const pill = async () => {
     await db.exec(`set request.jwt.claim.sub = '${FAN}'`);
     const rows = (await db.query(`select game, mine from public.my_team_finals('2026-01-01')`)).rows;
@@ -3016,6 +3016,84 @@ test("a followed school's JV, squad, grade and middle school games stay out of t
   await signIn(ME);
   assert.deepEqual((await titles('2026-10-08 12:00')).sort(),
                    ['Adapted Floor Hockey vs Sartell · CI', 'Cathedral Volleyball vs Sartell', 'Football vs Sartell · JV']);
+});
+
+// Hello pills only for what relates to you (added-pill 09; Jesse, 2027-01-01): "you might follow ROCORI, but you might
+// not want anything to do with gymnastics". The card says which of a followed school's Events are one activity's.
+test("a school followed whole marks its one sport's, band's or club's Events; its own, a parade and a starred one stay plain", async () => {
+  await reset();
+  await schools();
+  await db.exec(`insert into public.teams (id, name, short_name, local, town) values
+    ('joes', 'St. Joseph Joes', 'Joes', true, 'St. Joseph'), ('rogers', 'Rogers', 'Rogers', false, null) on conflict do nothing`);
+  const DAY = '2026-10-09';
+  const one = async (title, more) => {
+    const id = await add(title, DAY, { start_time: '7 PM' });
+    await db.query(`update public.club_events set activity_team = $2, activity_name = $3, interests = $4, interests_tagged_at = now(), importance = 4
+                    where id = $1`, [id, more.team, more.activity ?? null, more.interests ?? []]);
+  };
+  await game('Cathedral Volleyball vs Sartell', DAY, 'Volleyball', ['cathedral', 'sartell']);
+  await game('Cathedral Girls Basketball vs Sartell', DAY, 'Girls Basketball', ['cathedral', 'sartell']);
+  await game('Joes vs Rogers', DAY, 'Baseball', ['joes', 'rogers']);
+  await one('Fall Band Concert', { team: 'cathedral', activity: 'Band' });
+  await one('Homecoming Parade', { team: 'cathedral', activity: 'Band' });
+  await one('Football parade', { team: 'cathedral', interests: ['watch_sports'] });
+  await one('Swim invite', { team: 'cathedral', interests: ['watch_sports'] });
+  await one('Kindergarten Signing Day', { team: 'cathedral' });
+  const marked = async () => Object.fromEntries((await db.query(
+    `select f.card->>'title' as title, f.card->'one_activity' as one, f.reason_name as named
+     from public.get_town_feed(('2026-10-08 12:00'::timestamp at time zone 'America/Chicago')) f where f.kind = 'event'`)).rows
+    .map((r) => [r.title, [r.named, r.one]]));
+  await follow(ME, 'team', 'cathedral');
+  await follow(ME, 'team', 'joes');
+  await follow(ME, 'activity', 'cathedral', 'Volleyball (girls)');
+  await signIn(ME);
+  assert.deepEqual(await marked(), {
+    'Cathedral Volleyball vs Sartell': ['Cathedral Volleyball (girls)', null],
+    'Cathedral Girls Basketball vs Sartell': ['Cathedral', true],
+    'Joes vs Rogers': ['Joes', null],
+    'Fall Band Concert': ['Cathedral', true],
+    'Homecoming Parade': ['Cathedral', null],
+    'Football parade': ['Cathedral', null],
+    'Swim invite': ['Cathedral', true],
+    'Kindergarten Signing Day': ['Cathedral', null] });
+  await db.exec(`reset role; reset request.jwt.claim.sub; set role anon`);
+  assert.ok(Object.values(await marked()).every(([, one]) => one === null), 'signed out, nothing is marked');
+});
+
+test("the hello pill's finals are your starred sports' and town teams', one row a game; a school followed whole has none", async () => {
+  await reset();
+  await schools();
+  await db.exec(`insert into public.teams (id, name, short_name, local, town) values
+    ('joes', 'St. Joseph Joes', 'Joes', true, 'St. Joseph'), ('rogers', 'Rogers', 'Rogers', false, null),
+    ('st-cloud', 'St. Cloud', 'St. Cloud', false, null) on conflict do nothing`);
+  const played = async (title, sport, teams, more = '') => {
+    const id = await game(title, '2026-10-07', sport, teams);
+    await db.query(`update public.club_events set final_score = array[3, 1], final_checked_at = now() ${more} where id = $1`, [id]);
+  };
+  await played('Cathedral Volleyball vs Sartell', 'Volleyball', ['cathedral', 'sartell']);
+  await played('Sartell Girls Basketball vs Cathedral', 'Girls Basketball', ['sartell', 'cathedral']);
+  await played('Sartell Wrestling vs St. Cloud', 'Wrestling', ['sartell', 'st-cloud']);
+  await played('Rogers vs Joes', 'Baseball', ['rogers', 'joes']);
+  await played('Cathedral Volleyball vs Apollo', 'Volleyball', ['cathedral', 'apollo'], ', cancelled_at = now()');
+  const finals = async () => Object.fromEntries((await db.query(
+    `select e.title, f.mine from public.my_team_finals(now() - interval '1 hour') f join public.club_events e on e.id = f.event_id`)).rows
+    .map((r) => [r.title, r.mine]));
+  await follow(ME, 'team', 'cathedral');
+  await signIn(ME);
+  assert.deepEqual(await finals(), {}, 'the whole school');
+  await follow(ME, 'team', 'joes');
+  await signIn(ME);
+  assert.deepEqual(await finals(), { 'Rogers vs Joes': 1 }, 'a town team is its one sport');
+  await follow(ME, 'activity', 'cathedral', 'Volleyball (girls)');
+  await follow(ME, 'activity', 'cathedral', 'Wrestling');
+  await signIn(ME);
+  assert.deepEqual(await finals(), { 'Rogers vs Joes': 1, 'Cathedral Volleyball vs Sartell': 0, 'Sartell Wrestling vs St. Cloud': 1 },
+    "a starred sport's, a co-op's side too");
+  await follow(ME, 'activity', 'sartell', 'Volleyball (girls)');
+  await signIn(ME);
+  const { rows } = await db.query(`select mine from public.my_team_finals(now() - interval '1 hour') f
+                                   join public.club_events e on e.id = f.event_id where e.title ~ 'Volleyball'`);
+  assert.deepEqual(rows, [{ mine: 0 }], 'both sides starred: one row');
 });
 
 // A whole school followed (town-feed 67): the feed keeps a row only for its activities that play under another
