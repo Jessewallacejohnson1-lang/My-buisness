@@ -182,8 +182,28 @@ test('submit, a post (backlog 74): the same reading names its kind, sent back on
       Response.json({ stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: JSON.stringify(yes) }] }));
     await handle({ submit: 'e1' }, ME, fakeDb({ ...claimed, rows: { club_events: row } }), ask);
   }
-  assert.match(systems[0], /^You moderate posts[\s\S]*"kind": "<one name or none>"\}$/);
+  assert.match(systems[0], /^You moderate posts[\s\S]*"kind": "<one name or none>", "emergency": true\|false\}$/);
   assert.doesNotMatch(systems[1], /kind"/);
+});
+
+test('submit, an emergency post (BP app friends 38): once live, its Community story is asked for; nothing else asks', async () => {
+  const claimed = { rpc: { claim_submit: { data: true, error: null } }, rows: { club_events: POST } };
+  const asks = (r) => r.calls.filter((c) => c.rpc === 'add_emergency_story');
+  const live = await send({ submit: 'e1' }, { ...claimed, answers: [{ ...yes, emergency: true }] });
+  assert.deepEqual([live.answer, live.calls.at(-1)],
+    [{ ok: true, reason: '' }, { rpc: 'add_emergency_story', args: { p_post: 'e1' } }]);
+  // Approved first: the database's rule reads the post as live.
+  assert.deepEqual(live.calls.map((c) => c.rpc ?? c.read ?? c.write), ['claim_submit', 'club_events', 'club_events', 'add_emergency_story']);
+  // Not one: everyday, unsure or only a word like "true" in quotes; declined; an Event; or approving it failed.
+  for (const [answer, row, failWrite] of [[yes, POST], [{ ...yes, emergency: false }, POST], [{ ...yes, emergency: 'true' }, POST],
+                                          [{ ...no('Keep it kind.'), emergency: true }, POST], [{ ...yes, emergency: true }, EVENT],
+                                          [{ ...yes, emergency: true }, POST, { club_events: { message: 'down' } }]]) {
+    assert.deepEqual(asks(await send({ submit: 'e1' }, { ...claimed, rows: { club_events: row }, failWrite, answers: [answer] })), []);
+  }
+  // A story the database won't write leaves the post live.
+  const refused = await send({ submit: 'e1' }, { rpc: { ...claimed.rpc, add_emergency_story: { data: null, error: { message: 'down' } } },
+                                                 rows: claimed.rows, answers: [{ ...yes, emergency: true }] });
+  assert.deepEqual([refused.status, refused.answer], [200, { ok: true, reason: '' }]);
 });
 
 test('submit, a poll (BP app backlog 95): its choices are read with its question', async () => {
