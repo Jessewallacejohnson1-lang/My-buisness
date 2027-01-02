@@ -66,7 +66,9 @@ A read asks the kept pairs, never the check (`public.activity_has_event`) one Ev
 the check, and a Team page's season read 2.2 s on 2026-12-30 while it asked it of all 4,023 Events (BP app
 `docs/plans/fast-reads`). The pairs are `private.activity_events` (one row for each activity and each Event of it,
 kept right as rows change): read the table from a function that runs as its owner, or
-`private.activity_events_of(<activities>)` from one that runs as its caller. `tests/activity_events.test.mjs` fails
+`private.activity_events_of(<activities>)` from one that runs as its caller. The Events of what the caller follows, a
+followed school's co-ops too, are `private.my_activity_events()` (fast-reads 10). A start time is text: order by
+`private.start_minutes(start_time)`, or "10 AM" comes before "9 AM". `tests/activity_events.test.mjs` fails
 when anything but the pairs' own fill names the check. A migration that remakes `activity_has_event`, `sport_base`,
 `sport_gender`, `activity_may_have` or `slash_bases` must contain `select private.activity_events_keep();`: no row
 changes, so no trigger works the pairs out again. One that remakes `sport_base` or `sport_gender` refreshes

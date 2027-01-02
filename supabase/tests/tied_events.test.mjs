@@ -69,6 +69,24 @@ for (const [id, gym] of [[503, 'A'], [501, 'B'], [502, 'A']]) {
     `insert into public.club_events (id, status, title, event_date, start_time, sport, activity_team)
      values ($1, 'approved', $2, $3, '9 AM', 'Wrestling', 'tie-high')`, [E(id), `Wrestling at ${gym} gym`, townDay(7)]);
 }
+// A start time is text ("9 AM"), and as text "10 AM" and "1 PM" come before it. Each read orders by the time it says
+// (private.start_minutes; BP app fast-reads 10): six games on one day to come, and six on one day played, added out
+// of order, so the one a list of five leaves out is told by the time too.
+const [LACROSSE, SOFTBALL] = [A(9), '00000000-0000-0000-0000-0000000008b1'];
+const clock = ['8 AM', '9 AM', '10 AM', '11:30 AM', '12 PM', '1 PM'];
+await db.exec(`
+  insert into public.teams (id, name, short_name, local, school_name) values
+    ('clock-high', 'Clock High', 'Clock High', true, 'Clock High School');
+  insert into public.team_activities (id, team_id, name, kind, sort) values
+    ('${LACROSSE}', 'clock-high', 'Lacrosse - Girls', 'sport', 1), ('${SOFTBALL}', 'clock-high', 'Softball', 'sport', 2)`);
+for (const time of ['10 AM', '1 PM', '8 AM', '12 PM', '9 AM', '11:30 AM']) {
+  for (const [sport, day] of [['Girls Lacrosse', 4], ['Softball', -4]]) {
+    await db.query(
+      `insert into public.club_events (status, title, event_date, start_time, sport, team_ids)
+       values ('approved', 'Clock High vs Away', $1, $2, $3, '{clock-high,tie-away}')`, [townDay(day), time, sport]);
+  }
+}
+const { rows: [clockHigh] } = await db.query(`select uuid from public.teams where id = 'clock-high'`);
 const { rows: [school] } = await db.query(`select uuid from public.teams where id = 'tie-high'`);
 
 const girlsInOrder = [E(1), E(900), ...Array.from({ length: 20 }, (_, i) => E(100 + 19 - i))]; // 01, 01, 02 … 21
@@ -142,4 +160,24 @@ test("a Team page's meet takes the Event first by title, then id, when several o
   const [{ s }] = await as(null, 'select public.team_season($1) s', [WRESTLING]);
   assert.deepEqual(s.schedule.map((r) => [r.kind, r.name, r.id]), [['meet', 'Tie Invite', E(502)]],
     '"at A gym" before "at B gym", and of the two "at A gym" the lower id');
+});
+
+test("a school's page, a Team page's season and Search name the day's earliest game as next, not the first as text", async () => {
+  const [{ p }] = await as(null, 'select public.team_page($1) p', [clockHigh.uuid]);
+  assert.equal(p.activities.find((a) => a.id === LACROSSE).next.time, '8 AM');
+  assert.deepEqual(p.games.map((g) => g.time), clock.slice(0, 5));
+  assert.deepEqual(p.events.map((e) => e.time), clock);
+  const [{ s }] = await as(null, 'select public.team_season($1) s', [LACROSSE]);
+  assert.equal(s.next.time, '8 AM');
+  // The day and time under the activity in Search.
+  const [{ n }] = await as(null, `select public.activities_next('{clock-high}') n`);
+  assert.equal(n.find((x) => x.id === LACROSSE).time, '8 AM');
+});
+
+test("an activity's games and Events of one day come by the time they say, and the 5 kept are the first, or the last played", async () => {
+  const times = async (activity) => (await as(null, 'select public.activity_games($1) g', [activity]))[0].g.map((c) => c.start_time);
+  assert.deepEqual(await times(LACROSSE), clock.slice(0, 5));
+  assert.deepEqual(await times(SOFTBALL), clock.slice(1).reverse());
+  const [{ e }] = await as(null, 'select public.activity_events($1) e', [LACROSSE]);
+  assert.deepEqual(e.map((x) => x.time), clock);
 });
