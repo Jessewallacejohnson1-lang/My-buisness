@@ -59,7 +59,7 @@ page, another group's are only a lead.
   | High School Musical Jr. | Kennedy Community School puts on this musical at Apollo High School. |
   | School Board Reorganization Meeting | The District 742 school board picks its officers for the year. Open to the public. |
   | Chi Kung | A group practice of movement and breath, done in a circle. No experience or sign-up needed. |
-  | Intro to Yoga Flow | A beginner yoga class in a heated room. Bring a towel, water and a mat, and book through KPower's Instagram. |
+  | Intro to Yoga Flow | A beginner yoga class in a heated room. Bring a towel, water, and a mat if you have one; book through KPower's Instagram. |
 - Nothing likely, usual or nice: no "bring the kids", "great for beginners" or "stay for a drink" unless the host says it. No count of
   teams or people: hosts change it until the day.
 - Never where it was found (Bound, MSHSL, a calendar, a listing, a flyer), what a page lacks ("no details yet"), "check back", or a
@@ -81,7 +81,8 @@ page, another group's are only a lead.
 - When you can't be certain what the Event is, answer with an empty `about`: the words it has stay.
 - An Event that has its `price` or `ages` already: leave yours empty, unless its page says otherwise. An age limit the `about` names
   ("ages 8–13") goes in `ages` even over a word such as "Kids": the app shows it beside the About.
-- Keep from a long `about` what someone must know before they go (sign up, bring, who can come), and its cost in `price`. The rest
+- Keep from a long `about` what someone must know before they go (sign up, where tickets are sold, bring, who can come), and its cost in `price`. What is a
+  choice stays a choice ("a mat if you have one"), and "Registration is not open yet" becomes "Register ahead": your words stay long after it opens. The rest
   goes: a listing's text pasted whole (its date, time, address, sponsors), the story, the talk of where it was found.
 - Say who hosts only when a source names them. A school calendar lists its teams' away meets too, so a
   school at another school's `place` is taking part: "at Litchfield High School, with Tech on the schedule".
