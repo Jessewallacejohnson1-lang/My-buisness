@@ -1,7 +1,7 @@
 // A read's speed in yardsticks, for a speed story that holds on a slow or busy machine. One yardstick is the time
 // this fixed query takes on the same machine in the same seconds, hashing, grouping and sorting 60,000 rows on no
-// table: only the machine's speed moves it, and a slower read moves only the read. The same query as the Town
-// feed's speed story (town_feed.test.mjs, which says how the measure was proved).
+// table: only the machine's speed moves it, and a slower read moves only the read. The Town feed's speed
+// story (town_feed.test.mjs) says how the measure was proved.
 export const YARDSTICK = `select count(*) from (select md5(g::text) h, g % 977 k from generate_series(1, 60000) g) x
   group by k order by count(*) desc, min(h)`;
 
