@@ -17,7 +17,8 @@ person puts one live by hand with BP app's `takeout.py back <id>`.
 
   python3 sources/scripts/event_check.py prepare           after `morning.py save`
   python3 sources/scripts/event_check.py page <url>        one more page of a host's, politely, for a helper
-  python3 sources/scripts/event_check.py keep [--dry-run]  a social check's; a morning's is `morning.py checked`
+  python3 sources/scripts/event_check.py keep [--dry-run]  a social check's, and the map points of what is live now (a
+                                                           morning's is `morning.py checked`, its finish fills the points)
   python3 sources/scripts/event_check.py --selftest
 """
 
@@ -35,6 +36,7 @@ import event_parts  # noqa: E402
 import main_source  # noqa: E402
 import registry  # noqa: E402
 import run  # noqa: E402
+import spots  # noqa: E402
 import write_judged  # noqa: E402
 from batch import json_lines  # noqa: E402
 from db import DbError, every_row  # noqa: E402
@@ -276,6 +278,18 @@ def kept_lines(run_, dry_run):
     return lines
 
 
+def keep_social(run_, dry_run=False, fill=spots.fill):
+    """`keep`, then the map points the morning's finish gives its own Events: one that goes live at midday had no map until
+    the next morning (BP app watch-every-place 99). A fill that breaks is one line, and the Events stay live."""
+    lines = keep(run_, dry_run)
+    if dry_run:
+        return lines
+    try:
+        return lines + fill(run_.db, run_.today, True)[:1]
+    except Exception as e:
+        return lines + [f"[event check] map points failed, a new Event has no map until the morning: {' '.join(str(e).split())[:200]}"]
+
+
 def said(row):
     """One Event as the report says it (morning.new_event)."""
     day = date.fromisoformat(str(row["event_date"])[:10])
@@ -347,6 +361,24 @@ def selftest():
                      "- Sat Jan 9 · 7 PM · Lions Meeting · Church of St. Joseph (bbbbbbbb): host (no page in the app): Lions Club"],
            "the report says how many are live, and names each that waits with why:\n" + "\n".join(lines))
         ok(keep(r) == lines and len(db.writes("rpc/apply_judged")) == 1, "called again it writes nothing again")
+
+        # A social check's Events get their map point with it, not the next morning (watch-every-place 99); a fill that
+        # breaks is one line, and what went live stays live.
+        r3 = Run(Path(tmp) / "social", today, FakeDb())
+        (r3.folder / "event-check").mkdir(parents=True)
+        (r3.folder / "event-check" / "events.json").write_text(json.dumps({"asked": [rows[0]], "bare": [], "left": 0, "older": 0}))
+        for name in READINGS:
+            (r3.folder / name).write_text(whole("a") + "\n")
+        asked = []
+        fill = lambda *a: asked.append((a, len(r3.db.writes("rpc/apply_judged")))) or ["- Map spots: set 1, 9 placed", "- New spots: 1"]
+        def broken_fill(*a):
+            raise DbError("PATCH", "club_events", 503, "busy")
+        ok(len(keep_social(r3, True, fill)) == 1 and not asked, "a dry run asks for no map points")
+        lines = keep_social(r3, False, fill)
+        ok(asked == [((r3.db, today, True), 1)] and lines == ["[event check] 1 of 1 Events checked are live, 0 wait", "- Map spots: set 1, 9 placed"],
+           f"its map points are filled once it is live, in one line: {asked} {lines}")
+        lines = keep_social(r3, False, broken_fill)
+        ok(len(lines) == 2 and lines[1].startswith("[event check] map points failed") and "busy" in lines[1], f"a fill that breaks is one line: {lines}")
 
         # Both call the host wrong and name the same one, which has a page: the Event gets it and goes live. Two names, or
         # one the app has no page for: it waits, as it was.
@@ -431,7 +463,7 @@ def main():
     if a.step == "prepare":
         prepare(r)
     elif a.step == "keep":
-        print("\n".join(keep(r, a.dry_run)))
+        print("\n".join(keep_social(r, a.dry_run)))
     else:
         ap.print_help()
 
