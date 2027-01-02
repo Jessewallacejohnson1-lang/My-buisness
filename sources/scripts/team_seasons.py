@@ -392,9 +392,10 @@ def bound_team(page, tabs):
             if line:  # an empty row is no stats: the page lists her with the team
                 pl["stats"][tab] = line
     for key, p in people.items():
-        # Who is on the team, until its coach enters stats (team-pages 16). Half a name can't be shortened: left out.
+        # Who is on the team, until its coach enters stats (team-pages 16). Half a name can't be shortened: left out,
+        # and so is a child listed under 7th grade, where varsity starts (Tech's soccer page had three, 2027-01-01).
         if p.get("Active") and str(key) not in players and (p.get("FirstName") or "").strip() \
-                and (p.get("LastName") or "").strip():
+                and (p.get("LastName") or "").strip() and not re.fullmatch("0?[1-6]", p.get("YearInSchool") or ""):
             uni = p.get("JerseyNumberHome")
             players[str(key)] = {
                 "name": short_name(p["FirstName"], p["LastName"]),
@@ -1500,9 +1501,11 @@ def bound_page(started=True, stats=None):
         "AthleteDictionary": {"z": {"FirstName": "Aiden", "LastName": "Zimmer"},
                               "z2": {"FirstName": "Alex", "LastName": "Zimmer"},
                               "r1": {"FirstName": "bo", "LastName": "Lund", "JerseyNumberHome": "44", "Active": True,
+                                     "YearInSchool": "08",
                                      "Position1": "WR", "Position2": "DB"},
                               "r2": {"FirstName": "Cy", "LastName": "Moe", "JerseyNumberHome": "00 or 1",
                                      "Active": True, "Position1": None},
+                              "fifth": {"FirstName": "Flo", "LastName": "Orr", "Active": True, "YearInSchool": "05"},
                               "gone": {"FirstName": "Di", "LastName": "Ness", "Active": False},
                               "half": {"FirstName": "Ed", "LastName": None, "Active": True}}},
         "POST /api/teams/us/stats {}": [{"Title": "Passing", "HeaderItems": [
@@ -1586,7 +1589,7 @@ def selftest():
            "stats": {"Passing": {"CMP": "96", "ATT": "165", "YDS": "1402", "TD": "7"}}})
     check("two players one short name: both kept, each her own",
           sorted(k for k, p in b[2].items() if p["name"] == "A. Zimmer"), ["z", "z2"])
-    check("a player with no stats, or an empty row of them, is on the list; one who left, or with half a name, is not",
+    check("a player with no stats, or an empty row of them, is on the list; one who left, with half a name or in 5th grade is not",
           {k: p for k, p in b[2].items() if not p["stats"]},
           {"z2": {"name": "A. Zimmer", "uni": "12", "pos": None, "stats": {}},
            "r1": {"name": "B. Lund", "uni": "44", "pos": "WR/DB", "stats": {}},
