@@ -3560,6 +3560,7 @@ Notes: Proposed on 2026-10-05 from a Google Maps sweep. Verified 2026-10-04: Goo
 ```yaml
 id: astech
 status: active
+hours_from: website
 tier: watched
 category: "b2b_service"
 place_type: "Business"
@@ -3575,6 +3576,8 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.85). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: its site says 8 to 4:30, Monday to Friday; Google's list says 4:30 AM, so `hours_from: website` keeps the monthly
+hours read off it (BP app data-audit-2027-01 03).
 
 ## Audio Video Extremes
 ```yaml
@@ -8238,7 +8241,7 @@ phone: "+13202713117"
 aka: ["J L Nails"]
 added_by: agent:town-verify
 sources:
-  - url: https://solarnailsmn.com/home
+  - url: https://solarnailsmn.com/
     kind: website
     method: fetch
     trust: official
@@ -9476,6 +9479,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ```yaml
 id: city-of-st-joseph-dog-park
 status: proposed
+hours_from: website
 tier: listed
 category: "dog_park"
 place_type: "Government"
@@ -9490,6 +9494,8 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 4:30 PM). Unreviewed — tier `listed`, so it publishes nothing until promoted.
 2026-12-04: it is in Millstream Park (WJON 2017; the city's park page gives 725 County Rd 75 W); no source backs 31015 County Rd 3. Two agent checks agreed (BP app data-audit 03).
+2027-01-01: its hours were City Hall's (8 to 4:30), so they are cleared; `hours_from: website` keeps the monthly hours read off it
+until the city gives the park's own (BP app data-audit-2027-01 03).
 
 ## St. Joseph Government Center
 ```yaml
