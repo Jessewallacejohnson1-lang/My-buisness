@@ -131,6 +131,54 @@ final class TeamSeasonTests: XCTestCase {
         XCTAssertEqual(leaders[1].uni, "23")
     }
 
+    // MARK: The team before a coach enters stats (team-pages 16)
+
+    private func team(_ sport: String, _ players: [(String?, String, String?)], stats: [String: [String: String]] = [:])
+        throws -> TeamSeason {
+        let rows: [[String: Any]] = players.map { uni, name, pos in
+            ["uni": uni ?? NSNull() as Any, "name": name, "pos": pos ?? NSNull() as Any, "stats": stats]
+        }
+        var all = try XCTUnwrap(JSONSerialization.jsonObject(with: rocori) as? [String: Any])
+        all["activity"] = ["id": "a", "name": sport]
+        all["players"] = rows
+        all["tabs"] = [["name": "Players", "cols": ["PTS"], "sort": "PTS", "leaders": []] as [String: Any]]
+        return try Supabase.decode(JSONSerialization.data(withJSONObject: all), as: TeamSeason.self)
+    }
+
+    private func words(_ s: TeamSeason) -> [String] {
+        TeamSeasonWords.squad(s).map { "\($0.heading ?? "-"): " + $0.players.map { $0.uni ?? "?" }.joined(separator: " ") }
+    }
+
+    func testTheTeamIsListedByPositionThenByNumber() throws {
+        let s = try team("Basketball - Boys", [("12", "C. Nystrom", "G"), ("3", "M. Okafor", "PG/SG"), ("44", "G. Vanderhoof", "C"),
+                                              ("11", "N. Ekstrand", "SF"), ("5", "J. Halvorsen", "g"), (nil, "A. Lund", "G")])
+        XCTAssertEqual(words(s), ["Guards: 3 5 12 ?", "Forward: 11", "Center: 44"])
+    }
+
+    /// "G" is a guard, a goalie or a goalkeeper, and "D" the Defense or Defenders: the sport says which.
+    func testALetterIsReadByItsSport() throws {
+        let line: [(String?, String, String?)] = [("1", "A. A", "G"), ("2", "B. B", "D"), ("3", "C. C", "D"), ("4", "D. D", "F")]
+        XCTAssertEqual(words(try team("Hockey - Girls", line)), ["Forward: 4", "Defense: 2 3", "Goalie: 1"])
+        XCTAssertEqual(words(try team("Soccer (boys)", line)), ["Goalkeeper: 1", "Defenders: 2 3", "Forward: 4"])
+        XCTAssertEqual(words(try team("Football", [("7", "A. A", "WR/DB"), ("50", "B. B", "OL/DL"), ("51", "C. C", "OL")])),
+                       ["Receiver: 7", "Offensive line: 50 51"])
+        XCTAssertEqual(words(try team("Volleyball (girls)", [("2", "A. A", "S"), ("9", "B. B", "MH"), ("4", "C. C", "MH")])),
+                       ["Middle hitters: 4 9", "Setter: 2"])
+    }
+
+    func testAPositionTheAppDoesNotKnowComesLastAndATeamOfThemHasNoHeading() throws {
+        XCTAssertEqual(words(try team("Girls Hockey", [("1", "A. A", nil), ("2", "B. B", "XX"), ("3", "C. C", "F")])),
+                       ["Forward: 3", "Players: 1 2"])
+        XCTAssertEqual(words(try team("Girls Hockey", [("2", "B. B", nil), ("1", "A. A", nil)])), ["-: 1 2"])
+    }
+
+    /// One player's line brings the stats table back; a player with none stays out of it.
+    func testTheListGivesWayToTheStatsTable() throws {
+        XCTAssertFalse(TeamSeasonWords.hasStats(try team("Football", [("1", "A. A", "QB")])))
+        XCTAssertTrue(TeamSeasonWords.hasStats(try team("Football", [("1", "A. A", "QB")], stats: ["Players": ["PTS": "4"]])))
+        XCTAssertTrue(TeamSeasonWords.hasStats(try season()))
+    }
+
     /// A second number of 0 says nothing ("55 hits · 0 HR"), so the leader line leaves it out.
     func testALeadersSecondNumberOfZeroIsLeftOut() throws {
         let zero = Data(String(decoding: answer, as: UTF8.self)

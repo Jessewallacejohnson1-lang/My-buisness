@@ -18,8 +18,9 @@ so a quiet sport costs nothing. A player hidden at a school's or a parent's ask 
 High schools (team-pages 02): each scored sport's record and games from the school's own row on the state league's
 schedule, checked against the other school's row or a WJON scoreboard, read the morning after a game day (`live`
 false). See the High schools section below. Their player stats (team-pages 03) come from Bound, the league's site,
-one page a team (BOUND), each kid as first initial and last name: Bound fills the stat tabs and the players, and the
-record and games only for a season the league's reader hasn't written yet, so the two never take turns.
+one page a team (BOUND), each kid as first initial and last name; a player with no stats is kept too, so the page lists
+the team until its coach enters some (team-pages 16). Bound fills the stat tabs and the players, and the record and
+games only for a season the league's reader hasn't written yet, so the two never take turns.
 A meet's place comes from the team's Bound page first (team-pages 08), then WJON, then the league's own section and
 state results (team-pages 09; pictures are read on the Mac only, pdf_ocr.swift). A meet sport is read again once a week (each team its own day)
 until four weeks after its season, for places entered late.
@@ -112,6 +113,7 @@ HS_SPORTS = [
     ("girlssoccer", "soccer", ["Girls Soccer"], ["Girls Soccer", "Soccer - Girls", "Soccer (girls)"]),
     ("baseball", "baseball", ["Baseball"], ["Baseball"]),
     ("softball", "softball", ["Softball"], ["Softball", "Softball (Fastpitch)"]),
+    ("gvb", "volleyball", ["Volleyball"], ["Volleyball (girls)"]),
 ]
 # As TABS, with Bound's group title for the caption; a column (Bound's, ours, i) keeps the i-th of "96/165".
 BOUND_TABS = {
@@ -144,6 +146,13 @@ BOUND_TABS = {
     ],
 }
 BOUND_TABS["softball"] = BOUND_TABS["baseball"]
+BOUND_TABS["volleyball"] = [
+    ("Offense", "Offense", ["SP", ("KLS", "K"), ("ERR", "E"), ("ATT", "TA"), ("EFF", "PCT"), "AST"], "K",
+     [("K", "Kills", "kills", None), ("AST", "Assists", "ast", None)]),
+    ("Defense", "Defense", ["SP", "DIG", ("SOLO", "BS"), ("AST", "BA"), "BLK"], "DIG",
+     [("DIG", "Digs", "digs", None), ("BLK", "Blocks", "blk", None)]),
+    ("Serving", "Serving", ["SP", "ACE", ("ATT", "TA"), ("EFF", "PCT")], "ACE", [("ACE", "Aces", "aces", None)]),
+]
 # A "made-and-more" cell keeps one count: tackles for loss before their yards, minutes after the penalties.
 FIRST = {"TFL-YDS", "SCK-YDS", "GP-GS", "W-L", "SB"}
 LAST = {"PN-PIM"}
@@ -327,12 +336,12 @@ def page_data(page):
 def short_name(first, last):
     """High school players as first initial and last name (Jesse's yes, team-pages 01 question 2)."""
     first, last = (first or "").strip(), (last or "").strip()
-    return f"{first[:1]}. {last}" if first and last else last or first
+    return f"{first[:1].upper()}. {last}" if first and last else last or first
 
 
 def bound_team(page, tabs):
     """A Bound stats page as (record, games, players) for its team, players by Bound's athlete id:
-    {"name", "uni", "pos", "stats"}."""
+    {"name", "uni", "pos", "stats"}. A player on the team's list with no line yet has empty stats (team-pages 16)."""
     data = page_data(page)
     team = next(v for k, v in data.items() if k.startswith("GET /api/teams/slug/"))
     us = team["IDTeam"]
@@ -378,6 +387,15 @@ def bound_team(page, tabs):
                 "name": short_name(first, last), "uni": uni if re.fullmatch(r"\d{1,3}", uni or "") else None,
                 "pos": a.get("PositionDisplay") or None, "stats": {}})
             pl["stats"][tab] = line
+    for key, p in people.items():
+        # Who is on the team, until its coach enters stats (team-pages 16). Half a name can't be shortened: left out.
+        if p.get("Active") and str(key) not in players and (p.get("FirstName") or "").strip() \
+                and (p.get("LastName") or "").strip():
+            uni = p.get("JerseyNumberHome")
+            players[str(key)] = {
+                "name": short_name(p["FirstName"], p["LastName"]),
+                "uni": uni if re.fullmatch(r"\d{1,3}", uni or "") else None,
+                "pos": "/".join(x for x in (p.get("Position1"), p.get("Position2")) if x) or None, "stats": {}}
     return (team.get("Wins", 0), team.get("Losses", 0), team.get("Ties", 0)), sorted(games, key=lambda g: g["date"]), \
         players
 
@@ -635,8 +653,8 @@ def read_bound(team, activity, school, slug, sport, today, teams, fetch=run.fetc
         return None, []  # last spring's season needs a sign-in; this sport's next one hasn't started
     url = f"{BOUND}/{school}/{slug}/v/stats/{year}"
     (w, l, t), games, players = bound_team(fetch(url, headers={"User-Agent": BOUND_UA})[1], BOUND_TABS[sport])
-    if not games and not players and not (w or l or t):
-        return None, []
+    if not games and not any(p["stats"] for p in players.values()) and not (w or l or t):
+        return None, []  # a list of players alone is a season that hasn't started
     games = [{**g, "team_id": team_id(g["opponent"], teams)} for g in games]
     season_row = {"team_id": team, "activity_id": activity, "season": name, "wins": w, "losses": l, "ties": t,
                   "conf_name": None, "conf_wins": None, "conf_losses": None, "conf_ties": None, "games": games,
@@ -708,7 +726,8 @@ def kept_lines(db, today, dry_run, every=False):
         r = season_row
         conf = f", {r['conf_wins']}-{r['conf_losses']} {r['conf_name']}" if r["conf_name"] else ""
         lines.append(f"- Team season for {what} {r['season']}: {r['wins']}-{r['losses']}"
-                     f"{'-' + str(r['ties']) if r['ties'] else ''}{conf}, {len(r['games'])} games, {len(rows)} players")
+                     f"{'-' + str(r['ties']) if r['ties'] else ''}{conf}, {len(r['games'])} games, {len(rows)} players, "
+                     f"{sum(bool(p['stats']) for p in rows)} with stats")
     return lines
 
 
@@ -1448,8 +1467,9 @@ STATS = """<caption class="hide">Individual Passing Statistics</caption><tbody><
  <td data-label="SCK-YDS">0.5-5</td><td data-label="INT">2</td></tr></tbody></table>"""
 
 
-def bound_page():
-    """A small Bound stats page, its data packed the way Nuxt packs it (each value an index into one list)."""
+def bound_page(started=True):
+    """A small Bound stats page, its data packed the way Nuxt packs it (each value an index into one list); not
+    `started`, a season with a list of players and nothing else."""
     def side(team, name, score, home):
         return {"IDTeam": team, "Name": name, "Score": score, "HomeFlag": home}
     game = {"FinalFlag": True, "HeadToHeadFlag": True, "Status": "active", "ExhibitionFlag": False,
@@ -1459,7 +1479,13 @@ def bound_page():
         "IDTeam": "us", "Wins": 1, "Losses": 0, "Ties": 0,
         "CompDictionary": {"g1": game, "g2": {**game, "ExhibitionFlag": True}, "g3": {**game, "FinalFlag": False}},
         "AthleteDictionary": {"z": {"FirstName": "Aiden", "LastName": "Zimmer"},
-                              "z2": {"FirstName": "Alex", "LastName": "Zimmer"}}},
+                              "z2": {"FirstName": "Alex", "LastName": "Zimmer"},
+                              "r1": {"FirstName": "bo", "LastName": "Lund", "JerseyNumberHome": "44", "Active": True,
+                                     "Position1": "WR", "Position2": "DB"},
+                              "r2": {"FirstName": "Cy", "LastName": "Moe", "JerseyNumberHome": "00 or 1",
+                                     "Active": True, "Position1": None},
+                              "gone": {"FirstName": "Di", "LastName": "Ness", "Active": False},
+                              "half": {"FirstName": "Ed", "LastName": None, "Active": True}}},
         "POST /api/teams/us/stats {}": [{"Title": "Passing", "HeaderItems": [
             {"MetricId": "m1", "Abbr": "C/ATT"}, {"MetricId": "m2", "Abbr": "YDS"}, {"MetricId": "m3", "Abbr": "TDS"}],
             "Rows": [{"CompetitorType": "athlete", "AthleteId": "z",
@@ -1468,6 +1494,9 @@ def bound_page():
                                       {"MetricId": "m2", "ValueDisplay": "1402"}, {"MetricId": "m3", "ValueDisplay": "7"}]},
                      {"CompetitorType": "athlete", "AthleteId": "z2", "AthleteData": {"JerseyNumberHome": "12"},
                       "MetricItems": []}]}]}
+    if not started:
+        data = {"GET /api/teams/slug/x": {**data["GET /api/teams/slug/mn/fb/2026-27/saukrapidsrice/v"],
+                                          "Wins": 0, "CompDictionary": {}}}
     flat = []
 
     def put(v):
@@ -1532,8 +1561,16 @@ def selftest():
     check("Bound's lines: C/ATT split, renamed, by Bound's athlete id", b[2]["z"],
           {"name": "A. Zimmer", "uni": "9", "pos": "QB/DB",
            "stats": {"Passing": {"CMP": "96", "ATT": "165", "YDS": "1402", "TD": "7"}}})
-    check("two players one short name: both kept, each her own", sorted((k, p["name"]) for k, p in b[2].items()),
-          [("z", "A. Zimmer"), ("z2", "A. Zimmer")])
+    check("two players one short name: both kept, each her own",
+          sorted((k, p["name"]) for k, p in b[2].items() if p["stats"]), [("z", "A. Zimmer"), ("z2", "A. Zimmer")])
+    check("a player with no stats is on the list; one who left, or with half a name, is not",
+          {k: p for k, p in b[2].items() if not p["stats"]},
+          {"r1": {"name": "B. Lund", "uni": "44", "pos": "WR/DB", "stats": {}},
+           "r2": {"name": "C. Moe", "uni": None, "pos": None, "stats": {}}})
+    read = lambda started: read_bound("t", "a", "saukrapidsrice", "fb", "football", date(2026, 12, 8), [],
+                                      fetch=lambda url, headers: (200, bound_page(started)))
+    check("a team's rows: its stats and its list", len(read(True)[1]), 4)
+    check("a list of players before the season starts writes nothing", read(False), (None, []))
     # High schools
     check("our name and the league's match", [same_sport(a, b) for a, b in [
         ("Volleyball (girls)", "Volleyball, Girls"), ("Girls Hockey", "Hockey, Girls"), ("Boys Hockey", "Hockey, Girls"),
