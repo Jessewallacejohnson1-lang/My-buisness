@@ -1336,6 +1336,11 @@ tier: watched
 added_by: agent:discover
 address: "154 5th Ave SE"
 sources:
+  - url: https://mcbrunopress.com/workshops-3
+    kind: website
+    method: fetch
+    trust: official
+    added_by: agent:hunt 2027-01-01
   - url: https://www.mcbrunopress.com/bpevents
     kind: website
     method: fetch
@@ -2553,16 +2558,20 @@ nothing-scheduled 02 and 07). A place line ending with another town never lands 
 ```yaml
 id: area-chamber-cloud-commerce-of-st
 status: active
-tier: listed
+tier: watched
 category: business-services
+place_type: "Community group"
+address: "1411 W St. Germain St, Ste 101"
+at: [45.55668, -94.1691]  # Overture's point; the Census geocoder's for its address is 34 m off (two checks, 2027-01-01)
 added_by: agent:discover
 sources:
-  - url: TODO
+  - url: https://stcloudareachamber.com/programs/professional-leadership-development/lunchtime-learning/
     kind: website
-    method: submission
+    method: fetch
     trust: official
+venues: [Coldspring Conference Room]
 ```
-Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Unreviewed — tier `listed`, so it publishes nothing until promoted. Watched since 2027-01-01 (BP app watch-every-place 96; Jesse: "Yes, to all" to reading the St. Cloud and Sartell Chamber pages every morning): in St. Cloud, kept for business Events a newcomer may come to (`judge.md`, Area). The Lunchtime Learning page (open to the public, $35). Not read: the Waite Park Chamber's page (its meetings name no place, "locations vary"; waits for Jesse), the Sauk Rapids page and Business After Hours (members and their guests), and its full calendar at chambermaster.stcloudareachamber.com, which answers 403.
 
 ## St. Joseph Health & Wellness
 ```yaml
@@ -2602,6 +2611,27 @@ venue_at:
   "schneider field": [45.56532, -94.32355]
 ```
 Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. The town baseball team (Class B, Sauk Valley League), home at Schneider Field in Memorial Park. Watched for its games since 2026-11-21 (Jesse, BP app school-search 11 and 12: town teams get their own team page); `team` is its row in public.teams. Its fish fry and camps on the same page are not read as games. The address is the City's own for Memorial Park (stjosephmn.gov, read 2027-01-01); the team's site says 33 2nd Ave NW, the park's other side.
+
+## Sartell Area Chamber of Commerce
+```yaml
+id: sartell-area-chamber-of-commerce
+status: active
+tier: watched
+category: business-services
+place_type: "Community group"
+phone: "+13202586061"
+added_by: agent:claude
+aka: [Sartell Chamber]
+sources:
+  - url: https://www.sartellchamber.com/events
+    kind: website
+    method: fetch
+    trust: official
+venue_at:
+  "sartell community center": [45.59331, -94.21837]  # Overture's point, inside OpenStreetMap's outline; the Census geocoder's for 850 19th St S is 155 m off (two checks, 2027-01-01)
+  "the waters church": [45.63819, -94.22427]  # Overture's point, inside OpenStreetMap's outline; the Census geocoder's for 1227 Pinecone Rd is 235 m off (two checks, 2027-01-01)
+```
+Notes: Added and watched 2027-01-01 (BP app watch-every-place 96; Jesse: "Yes, to all" to reading the St. Cloud and Sartell Chamber pages every morning). It is in Sartell and kept for the business Events a newcomer may come to (`judge.md`, Area): Coffee Connect is free and open to non-members, and a guest may come to two monthly meetings before joining. Its page gives only a mailing address (P.O. Box 82), so it has none here. The list gives days alone; each Event's own page, linked from it, has the time and place. Not its RSS feed: every link in it goes to sartellchamber.smartcms.site, which doesn't answer (2027-01-01). `/events/search` is disallowed by its robots.txt.
 
 ## Sartell Muskies
 ```yaml
