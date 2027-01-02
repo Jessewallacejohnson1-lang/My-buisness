@@ -16,7 +16,7 @@ extension HelloItem {
         let week: String
         let eventId: String
         let title: String
-        /// Its photo (its place's when it has none of its own), else who puts it on.
+        /// Its photo, never its place's cover, else who puts it on (`DailyEvent.pillPicture`).
         let picture: URL?
         /// `picture` is a photo, round and filled; else a logo on white.
         let photo: Bool
@@ -31,14 +31,9 @@ extension HelloItem {
             self.week = week
             eventId = event.item.id
             title = event.item.title
-            if let own = event.photo {
-                picture = own
-                photo = true
-            } else {
-                let found = HelloItem.Added.picture(event.item)
-                picture = found?.url
-                photo = found?.photo ?? false
-            }
+            let found = event.pillPicture
+            picture = found?.url
+            photo = found?.photo ?? false
             self.line = line
             eventDate = event.item.eventDate
             startTime = event.item.startTime

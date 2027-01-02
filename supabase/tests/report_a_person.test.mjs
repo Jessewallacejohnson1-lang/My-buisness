@@ -114,3 +114,25 @@ test('the 8 AM email counts people reported and comment reports', async () => {
   assert.ok((await lines()).includes('1 comment report is waiting: bullying. See the Review queue.'));
   await db.exec('delete from private.comment_reports');
 });
+
+// The January audit's SEC-05 (supabase/migrations/*_post_report_group_safety.sql, BP app data-audit-2027-01).
+test('20 reports a day for an account, all four kinds together; only who and the day is kept', async () => {
+  await reset();
+  const event = id(900);
+  await db.query(`insert into public.club_events (id, title, event_date, status) values ($1, 'Porch concert', current_date, 'approved')
+                  on conflict do nothing`, [event]);
+  for (let i = 0; i < 19; i++) await report(BEN, ANA);
+  await refuses(report(BEN, NOPROFILE), 'person_not_found');
+  await as(BEN, 'select public.report_event($1, $2)', [event, 'wrong_info']);
+  for (const [call, args] of [['report_person($1, $2)', [ANA, 'bullying']], ['report_event($1, $2)', [event, 'wrong_info']],
+                              ['report_comment($1, $2)', [id(901), 'bullying']], ['report_chat_message($1, $2)', [id(902), 'bullying']]]) {
+    await refuses(as(BEN, `select public.${call}`, args), 'report_limit');
+  }
+  const { rows } = await db.query('select * from private.report_counts');
+  assert.deepEqual(rows.map((r) => [r.user_id, r.reports]), [[BEN, 20]], 'a refused one is not counted');
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['day', 'reports', 'user_id']);
+  await report(DEE, ANA);
+  await refuses(as(BEN, 'select * from private.report_counts'), 'permission denied');
+  await db.query(`update private.report_counts set day = day - 1 where user_id = $1`, [BEN]);
+  await report(BEN, ANA);
+});

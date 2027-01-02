@@ -392,7 +392,7 @@ struct FriendsHomePage: View {
         case .goingCard(let event):
             var pictures = FeedPictures(faces: event.item.friendsGoing.compactMap(\.photo),
                                         height: FriendsCardMetric.cardMin + FriendsCardMetric.cardGap)
-            if let url = event.photo { pictures.photos.append(.init(url: url, box: CGSize(width: FriendsCardMetric.labelPicture, height: FriendsCardMetric.labelPicture), fit: true)) }
+            if let url = event.squarePhoto { pictures.photos.append(.init(url: url, box: CGSize(width: FriendsCardMetric.labelPicture, height: FriendsCardMetric.labelPicture), fit: true)) }
             return pictures
         case .requests:
             return faces(Array(book.requests.prefix(2)), side: FriendsCardMetric.requestFace, height: FriendsMetric.row)

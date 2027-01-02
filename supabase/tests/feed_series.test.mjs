@@ -65,8 +65,9 @@ await add('Middle school meet', 5, { interests: ['middle_school', 'watch_sports'
                                      team_ids: ['tech', 'albany'], source: 'Tech Middle School' });
 
 const NOW = new Date().toISOString();
+// But `one_activity`, which the feed says since added-pill 09 (its own story is in town_feed.test.mjs).
 const read = (fn, who, roll, later = false) => as(who,
-  `select id, recurrence, reason, reason_name, leaves_at, score, card from private.${fn}($1::timestamptz, true, null, $2, $3, null)`,
+  `select id, recurrence, reason, reason_name, leaves_at, score, card - 'one_activity' as card from private.${fn}($1::timestamptz, true, null, $2, $3, null)`,
   [NOW, later, roll]);
 const titles = (rows) => rows.map((r) => r.card?.title).filter(Boolean);
 

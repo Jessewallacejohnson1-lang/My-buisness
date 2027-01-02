@@ -425,7 +425,7 @@ struct OnePicture: View {
     var body: some View {
         let m = FriendsCardMetric.self
         let size = m.picture(aspect: decoded ?? CGFloat(card.image.ownAspect))
-        PhotoOr(card.image.url) { url, failed in
+        PhotoOr(card.coverOnly ? nil : card.image.url) { url, failed in
             FeedCardURLPhoto(url: url, onReady: { decoded = decoded ?? FeedCardImageLoader.shared.shape(of: url) },
                              onFailure: failed, loadingFill: Hue.chatFill, whole: 0)
                 .frame(width: size.width, height: size.height)

@@ -306,6 +306,40 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(one.row(now: now, town: feed(cards)).words, "added an event: Board Game Night, Fri 6 PM.")
     }
 
+    /// Following ROCORI is not following its gymnastics (added-pill 09; Jesse, 2027-01-01): a school followed whole
+    /// says only its own Events, like a parade. A starred activity's come named for it, unmarked.
+    func testASchoolsOneActivityEventsAddNoItem() {
+        let now = town("2026-10-21 09:00")
+        var gymnastics = card("g", followed: "ROCORI", found: "2026-10-21 08:00")
+        gymnastics.oneActivity = true
+        XCTAssertEqual(HelloItem.Added.found([gymnastics], now: now), [], "no pill, no bell row")
+
+        let parade = card("p", followed: "ROCORI", found: "2026-10-21 07:00")
+        let starred = card("s", followed: "ROCORI Volleyball (girls)", found: "2026-10-21 06:00")
+        let found = HelloItem.Added.found([gymnastics, parade, starred], now: now)
+        XCTAssertEqual(found.map(\.name), ["ROCORI", "ROCORI Volleyball (girls)"])
+        XCTAssertEqual(found.first?.ids, ["p"], "the parade alone, not the meet found after it")
+        XCTAssertEqual(HelloItem(what: .added(found[1]), at: now).message(town: feed([starred]), now: now)?.text,
+                       "ROCORI Volleyball added an event")
+        XCTAssertEqual(HelloItem(what: .added(found[1]), at: now).row(now: now, town: feed([starred])).name, "ROCORI Volleyball")
+        let gender = HelloItem.Added.found([card("b", followed: "ROCORI Basketball - Girls", found: "2026-10-21 06:00")], now: now)
+        XCTAssertEqual(gender.first?.spoken, "ROCORI Basketball - Girls", "boys play it too: whose stays said")
+    }
+
+    /// An item saved before its Event was known to be one activity's leaves the bell at the next look; the rest stay.
+    func testASavedItemOfOneActivityLeavesTheBell() {
+        let (inbox, _) = inbox()
+        var gymnastics = card("g", followed: "ROCORI", found: "2026-10-21 08:00")
+        let library = card("l", followed: "Clemens Library", found: "2026-10-21 08:00")
+        let old = card("o", followed: nil, found: "2026-10-01 06:00")
+        inbox.look(at: [old], now: town("2026-10-21 07:00"))
+        inbox.look(at: [old, gymnastics, library], now: town("2026-10-21 09:00"))
+        XCTAssertEqual(Set(inbox.items.map(\.id)), ["added:ROCORI:2026-10-21", "added:Clemens Library:2026-10-21"])
+        gymnastics.oneActivity = true
+        inbox.look(at: [old, gymnastics, library], now: town("2026-10-21 10:00"))
+        XCTAssertEqual(inbox.items.map(\.id), ["added:Clemens Library:2026-10-21"])
+    }
+
     /// The bell's row says the pill's number (added-pill 07): only the item's Events still on the Town feed, each once.
     /// One left reads as that Event, not the newest kept; none left names no number.
     func testTheBellRowCountsWhatThePillCounts() {
@@ -965,6 +999,24 @@ final class HelloDropTests: XCTestCase {
         XCTAssertEqual(line("2026-10-21 09:00", town: [followed("Cardio Drumming", "5 PM", followed: "Bad Habit Brewing"),
                                                         followed("Football", "7 PM", game: game())])?.text,
                        "Johnnies vs Gusties tonight at 7", "a game first")
+    }
+
+    /// One whose only picture is its place's cover shows its logo, else initials, never the cover (town-feed 111).
+    func testSomethingYouFollowTodayNeverShowsItsPlacesCover() {
+        let logo = URL(string: "https://x/city-logo.png")!
+        var card = FeedCardItem(UpcomingEvent(id: "Floor Hockey", title: "Floor Hockey", eventDate: "2026-10-21",
+                                              startTime: "6 PM", location: nil, goingCount: 0, createdAt: "",
+                                              imageUrl: "https://x/gym.jpg"))
+        card.followed = "City of St. Joseph"
+        card.place = card.image
+        card.placeCover = true
+        card.placeLogo = logo
+        let said = line("2026-10-21 09:00", town: [YouCalendar.event(from: card)!])
+        XCTAssertEqual(said?.text, "Floor Hockey tonight at 6")
+        XCTAssertEqual(said?.logo, logo)
+        XCTAssertEqual(said?.photo, false)
+        card.placeLogo = nil
+        XCTAssertNil(line("2026-10-21 09:00", town: [YouCalendar.event(from: card)!])?.logo, "initials, never the cover")
     }
 
     /// Friends going still beats them; they beat your event tomorrow.

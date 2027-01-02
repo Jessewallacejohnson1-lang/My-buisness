@@ -71,6 +71,8 @@ struct FeedCardItem: Identifiable, Hashable {
     /// Town feed's follow reason (BP app school-activities 03, town-feed 37): what Daily's Following
     /// reads. nil otherwise.
     var followed: String? = nil
+    /// `followed` is a whole school, and this is one of its activities you never starred (`UpcomingEvent.oneActivity`).
+    var oneActivity = false
     /// The Town feed's one reason for it is about you (`TodaySection.reasons`): your Interests, a friend Going,
     /// something you follow, or like what you open. With GLOSSARY Fits you, what the Today section takes (town-feed 96).
     var reasonIsYours = false
@@ -88,7 +90,10 @@ struct FeedCardItem: Identifiable, Hashable {
     var placeLogo: URL? = nil
     /// `image` is its place's cover, not a photo of the Event: its Town card is the white card and
     /// its Event of the day is passed over (Jesse, 2026-11-04, BP app town-feed 40). Its page drops the cover too
-    /// (town-feed 72), and so does its square in a list (`DailyEvent.squarePhoto`); the map keeps it.
+    /// (town-feed 72), and so does its square in a list (`DailyEvent.squarePhoto`), the calendar's day circle, the
+    /// hello pills, Friends' cards, the page's small map, its Going chat, its card sent in a chat, Search's card of a
+    /// friend going and what typing finds (town-feed 111). Search's Events page leaves the Event out; the other maps keep
+    /// the cover.
     var coverOnly: Bool { placeCover && image == place }
     /// `image` is a flyer: the Event page shows it whole, over a blurred copy
     /// of itself (Jesse, 2026-11-05, BP app event-photos 16).

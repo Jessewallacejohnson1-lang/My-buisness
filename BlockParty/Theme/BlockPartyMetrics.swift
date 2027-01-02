@@ -56,10 +56,8 @@ enum Radius {
     static let newsCard: CGFloat = 12
     /// A small card's host face, Luma's rounded square (BP app town-feed 87, measured off `references/small-cards/luma-upcoming.jpg`).
     static let hostSquare: CGFloat = 3.5
-    /// The Phone and Code steps' boxes, measured off Hinge's (BP app onboarding 44 and 45,
-    /// `references/phone-hinge/SPEC.md`, `references/code-hinge/SPEC.md`).
-    static let hingeBox: CGFloat = 20.3
-    static let hingeDigit: CGFloat = 18.3
+    /// The phone number's and its code's boxes on the night sky (BP app onboarding 82).
+    static let nightBox: CGFloat = 20
     static let faceShare: CGFloat = 0.5
 }
 

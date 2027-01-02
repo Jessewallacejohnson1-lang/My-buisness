@@ -9,10 +9,10 @@ Built and on (BP app onboarding tickets 16 to 24, 2026-10-30): `Features/Onboard
 OnboardingFlow.swift` holds the steps, the saved place (`OnboardingStore`) and the Welcome;
 `OnboardingChrome.swift` the backdrop, back chevron, progress bar and Next bar;
 `OnboardingDone.swift` the Done pill. Phone and its texted code (`OnboardingPhone.swift`, BP app onboarding
-17, 44 and 45) are built behind one switch, `PhoneSignIn`, off until Jesse's Twilio account is open; on, they
+17 and 82) are built behind one switch, `PhoneSignIn`, off until Jesse's own yes (BP app onboarding 56); on, they
 come first, under "Continue with phone", on a screen over the Welcome that a relaunch never reopens. Continue
 with Google (BP app onboarding 39, 2026-11-25) is the Welcome's first pill and Log in's first row (ClassPass's order:
-the title, Google, "or", the boxes; no icon circle; like the other account screens, on Phone's grey fade): Google's page in Apple's web sign-in sheet (`GoogleSignIn.swift`),
+the title, Google, "or", the boxes; no icon circle; like the other account screens, on white): Google's page in Apple's web sign-in sheet (`GoogleSignIn.swift`),
 no SDK. An Apple or Google email that already has an account signs into it (BP app onboarding 60): Create account
 proves its email with an emailed code (Forgot password's code screen), so GoTrue's own rule joins a proved account and
 takes an unproved one's password away;
@@ -112,10 +112,12 @@ The second exception: the typed pages' pill (Jesse's yes to mock v6, 2026-12-24,
 steps' and Photo's before, onboarding 57) is 16 pt in from each side, 48 tall and round, 58 pt from the
 bottom or 12 over the keyboard or the wheel, and it rises in once the page has typed itself.
 From Photo on, the pill is every step's again. The
-third (Jesse's yes, 2026-11-22, BP app onboarding 44 and 45): Phone and Code copy Hinge's, so each has Hinge's
-small black pill, 120 x 48 and centred, 45 pt over the number pad on Phone and 1 pt on Code; an X back to the
-Welcome and no dashes or back; and Continue waits for the server, as signing in can't go on without it, with
-the X and the pencil live the whole time. The fourth (Jesse's yes, 2026-12-09, BP app launch-ready 30): the account
+third (Jesse's "night sky", 2027-01-01, BP app onboarding 82, mock v3 in BP app `references/phone-sign-in-today/`):
+Phone and Code sit on Follow places' night sky, each question typed 33 pt and centred with no logo and no dashes, then
+its box, Next (see-through light grey glass with white words, 16 pt in from each side, 12 over the number pad) and the
+number pad. The chevron goes from the code back
+to the number, and from the number to the Welcome; Next waits for the server, as signing in can't go on without it,
+with the chevron live the whole time. The fourth (Jesse's yes, 2026-12-09, BP app launch-ready 30): the account
 screens (Create account, Log in, Forgot password's three and the emailed code) put their Next right under their boxes,
 as Instagram's, with Send code again or Forgot password? centred under it; it scrolls with them. Every onboarding
 pill is Apple's glass button with black words, butter (`Hue.nextButter`) while it can't go on yet and BlockParty's

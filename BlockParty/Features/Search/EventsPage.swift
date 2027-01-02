@@ -26,17 +26,17 @@ enum EventsPage {
     }
 
     /// The page's rows, soonest first, one host's repeat once (`PlaceEvents.rows`): only those with a photo (Jesse, 2026-12-27:
-    /// "I need a photo there or that not shown").
+    /// "I need a photo there or that not shown"). Its place's cover is none (Jesse, 2027-01-01, town-feed 111).
     static func rows(_ events: [DailyEvent], now: Date) -> [PlaceEventRow] {
-        PlaceEvents.rows(events.filter(\.item.image.isPhoto).sorted { ($0.starts, $0.item.title) < ($1.starts, $1.item.title) },
-                         now: now, byHost: true)
+        PlaceEvents.rows(events.filter { $0.squarePhoto != nil }
+                            .sorted { ($0.starts, $0.item.title) < ($1.starts, $1.item.title) }, now: now, byHost: true)
     }
 
     /// The rows with a big card, by row id: the best third in the Town feed's order (`rank`), one at least and three a
-    /// day at most. Never a place's cover photo, a game, or an Event the feed doesn't rank.
+    /// day at most. Never a game, or an Event the feed doesn't rank.
     static func big(_ rows: [PlaceEventRow], rank: [String: Int], now: Date) -> Set<String> {
         let ranked = rows.compactMap { row in rank[row.event.id].map { (row: row, at: $0) } }
-        let best = ranked.filter { !$0.row.event.item.coverOnly && $0.row.event.item.game == nil }.sorted { $0.at < $1.at }
+        let best = ranked.filter { $0.row.event.item.game == nil }.sorted { $0.at < $1.at }
         var big = Set<String>(), onDay: [Date: Int] = [:]
         for (row, _) in best.prefix(max(1, Int((Double(ranked.count) / oneIn).rounded()))) {
             let day = max(PlaceEvents.calendar.startOfDay(for: row.event.starts), PlaceEvents.calendar.startOfDay(for: now))
@@ -204,7 +204,7 @@ struct EventsPageList: View {
         .animation(Motion.smooth, value: failed)
         .onChange(of: model.calendar.events != nil, initial: true) { _, isIn in
             guard isIn, bars == nil else { return }
-            bars = BrowseByCategory.shown((model.calendar.events ?? []).filter(\.item.image.isPhoto),
+            bars = BrowseByCategory.shown((model.calendar.events ?? []).filter { $0.squarePhoto != nil },
                                           now: DailyClock.now(.now), picked: Interests.get())
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

@@ -3,7 +3,8 @@
 push there from this Mac.
 
     python3 scripts/push_main.py     from the worktree whose branch holds the change; as background Bash,
-                                     since it waits its turn
+                                     since it waits its turn, with no `| tail` after it: a pipe holds back the
+                                     lines that say whose turn it is and what runs, until the end
 
 GitHub refused 13 pushes in 7 days because main moved while a push's own checks ran (BP app
 agent-guardrails 30). So the pushes of every chat wait in one line, a machine-wide lock whose waiters go

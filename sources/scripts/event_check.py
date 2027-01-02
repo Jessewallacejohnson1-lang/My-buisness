@@ -8,7 +8,8 @@ waiting Events, the soonest first, each beside its host's own words: its page, t
 pages (event_parts.pages_of, from the copies the morning already read), its post's saved words and pictures, and for a game
 its school's schedule. Two helpers read each one on their own and answer seven PARTS (sources/models/event-check.md).
 `keep` puts an Event live only when both say every part is right (Two-checks, `both`); any other stays hidden, and the
-report names it with why. An Event whose host has no page in the app is held before any helper reads it, and looked at
+report names it with why. When both call the host wrong and name the same one, and it has a page, the Event gets that host
+and its host counts as right (BP app right-host). An Event whose host has no page in the app is held before any helper reads it, and looked at
 again the next time. No answers, or a step that fails, leaves the Events waiting; those already live stay live.
 
 A held Event (`checked_at` set) is read again the morning after it came, in its last SOON days, and every AGAIN days. A
@@ -16,7 +17,8 @@ person puts one live by hand with BP app's `takeout.py back <id>`.
 
   python3 sources/scripts/event_check.py prepare           after `morning.py save`
   python3 sources/scripts/event_check.py page <url>        one more page of a host's, politely, for a helper
-  python3 sources/scripts/event_check.py keep [--dry-run]  a social check's; a morning's is `morning.py checked`
+  python3 sources/scripts/event_check.py keep [--dry-run]  a social check's, and the map points of what is live now (a
+                                                           morning's is `morning.py checked`, its finish fills the points)
   python3 sources/scripts/event_check.py --selftest
 """
 
@@ -34,6 +36,7 @@ import event_parts  # noqa: E402
 import main_source  # noqa: E402
 import registry  # noqa: E402
 import run  # noqa: E402
+import spots  # noqa: E402
 import write_judged  # noqa: E402
 from batch import json_lines  # noqa: E402
 from db import DbError, every_row  # noqa: E402
@@ -161,7 +164,8 @@ def prepare(run_, read=event_parts.polite, fetch=main_source.fetch):
         for i in range(0, len(group), size):
             n += 1
             (folder / f"batch-{n}.txt").write_text("\n".join(json.dumps(laid(r), ensure_ascii=False) for r in group[i:i + size]) + "\n")
-    line = lambda r: {k: r.get(k) for k in ("id", "title", "event_date", "start_time", "end_at", "all_day", "location", "source_name", "checked_at")}
+    line = lambda r: {"game": of_a_schedule(r), **{k: r.get(k) for k in ("id", "title", "event_date", "start_time", "end_at", "all_day",
+                                                                          "location", "source_name", "checked_at")}}
     (folder / "events.json").write_text(json.dumps({"asked": [line(r) for r in rows], "bare": [line(r) for r in bare], "left": len(left),
                                                     "older": sum(not due(r, today, social) for r in every)}, indent=1, ensure_ascii=False))
     print(f"[event check] {len(rows)} new Events to check in {n} batches ({folder}), {len(bare)} held for a host with no page, "
@@ -174,6 +178,36 @@ def answers_in(text):
     for a in json_lines(text):
         if isinstance(a.get("id"), str) and all(isinstance(a.get(p), list) and a[p] and isinstance(a[p][0], str) for p in PARTS):
             out[a["id"]] = {p: (as_yes(a[p][0]), " ".join(str(a[p][1]).split()) if len(a[p]) > 1 else "") for p in PARTS}
+    return out
+
+
+def hosts_in(text):
+    """{Event id: the host a helper names where it calls the shown one wrong, as the registry names it}."""
+    out = {}
+    for a in json_lines(text):
+        said = a.get("host")
+        if isinstance(a.get("id"), str) and isinstance(said, list) and len(said) > 2 and isinstance(said[2], str) and not as_yes(said[0]):
+            entry = write_judged.entry_at(write_judged.places().get(write_judged.place_key(said[2])))
+            if entry:
+                out[a["id"]] = entry["_name"]
+    return out
+
+
+def right_hosts(db, events, first, second, record=None, dry_run=False):
+    """{Event id: its host now}: both helpers name the same other host, and the app has a page for it. Only the name
+    changes; the next read still finds the Event by its listing's id (write_judged.lister). Never a game's or a meet's."""
+    out = {}
+    for e in events:
+        if e["id"] not in first or e["id"] not in second or e.get("game"):
+            continue
+        name = agree("Who puts this Event on?", e["id"], told(first[e["id"]], second[e["id"]]), settle="same", agent="event-check", record=record)
+        if not name or name == e["source_name"]:
+            continue
+        try:
+            if dry_run or write_judged.right_host(db, e, name) == "changed":
+                out[e["id"]] = name
+        except DbError as err:
+            print(f"[event check] {e['title']} stays under {e['source_name']}: {' '.join(str(err).split())[:150]}")
     return out
 
 
@@ -216,8 +250,13 @@ def kept_lines(run_, dry_run):
     if done.saved is not None:
         return done.saved
     laid = json.loads((folder / "events.json").read_text())
-    first, second = (answers_in(f.read_text() if f.exists() else "") for f in (run_.folder / n for n in READINGS))
+    texts = [f.read_text() if f.exists() else "" for f in (run_.folder / n for n in READINGS)]
+    first, second = map(answers_in, texts)
     splits = []
+    renamed = right_hosts(run_.db, laid["asked"], *map(hosts_in, texts), splits.append, dry_run)
+    for said_by in (first, second):
+        for i in renamed.keys() & said_by.keys():
+            said_by[i]["host"] = (True, "")
     live, held, silent = settle(laid["asked"], first, second, splits.append)
     if not dry_run:
         if live:  # the writer's own door: it takes only a waiting Event, and a game still waits for its logos (game-card 16)
@@ -230,12 +269,25 @@ def kept_lines(run_, dry_run):
     why = {**held, **{e["id"]: f"host (no page in the app): {e['source_name']}" for e in laid["bare"]}}
     lines = [f"[event check] {len(live)} of {len(laid['asked']) + len(laid['bare'])} Events checked are live, {len(why)} wait"
              + (" (dry run: nothing written)" if dry_run else "")]
+    lines += [f"- Its own host now: {said(by_id[i])} ({name}, was {by_id[i]['source_name']})" for i, name in renamed.items()]
     lines += [f"- {len(silent)} Events wait: two whole answers never came"] * bool(silent)
     lines += [f"- {laid['left']} more wait for the next check"] * bool(laid["left"])
     lines += [f"- {laid['older']} held on earlier mornings still wait"] * bool(laid["older"])
     lines += ["Waiting, not in the app:"] * bool(why) + [f"- {said(by_id[i])} ({i[:8]}): {w}" for i, w in why.items()]
     done.save(lines)
     return lines
+
+
+def keep_social(run_, dry_run=False, fill=spots.fill):
+    """`keep`, then the map points the morning's finish gives its own Events: one that goes live at midday had no map until
+    the next morning (BP app watch-every-place 99). A fill that breaks is one line, and the Events stay live."""
+    lines = keep(run_, dry_run)
+    if dry_run:
+        return lines
+    try:
+        return lines + fill(run_.db, run_.today, True)[:1]
+    except Exception as e:
+        return lines + [f"[event check] map points failed, a new Event has no map until the morning: {' '.join(str(e).split())[:200]}"]
 
 
 def said(row):
@@ -310,6 +362,53 @@ def selftest():
            "the report says how many are live, and names each that waits with why:\n" + "\n".join(lines))
         ok(keep(r) == lines and len(db.writes("rpc/apply_judged")) == 1, "called again it writes nothing again")
 
+        # A social check's Events get their map point with it, not the next morning (watch-every-place 99); a fill that
+        # breaks is one line, and what went live stays live.
+        r3 = Run(Path(tmp) / "social", today, FakeDb())
+        (r3.folder / "event-check").mkdir(parents=True)
+        (r3.folder / "event-check" / "events.json").write_text(json.dumps({"asked": [rows[0]], "bare": [], "left": 0, "older": 0}))
+        for name in READINGS:
+            (r3.folder / name).write_text(whole("a") + "\n")
+        asked = []
+        fill = lambda *a: asked.append((a, len(r3.db.writes("rpc/apply_judged")))) or ["- Map spots: set 1, 9 placed", "- New spots: 1"]
+        def broken_fill(*a):
+            raise DbError("PATCH", "club_events", 503, "busy")
+        ok(len(keep_social(r3, True, fill)) == 1 and not asked, "a dry run asks for no map points")
+        lines = keep_social(r3, False, fill)
+        ok(asked == [((r3.db, today, True), 1)] and lines == ["[event check] 1 of 1 Events checked are live, 0 wait", "- Map spots: set 1, 9 placed"],
+           f"its map points are filled once it is live, in one line: {asked} {lines}")
+        lines = keep_social(r3, False, broken_fill)
+        ok(len(lines) == 2 and lines[1].startswith("[event check] map points failed") and "busy" in lines[1], f"a fill that breaks is one line: {lines}")
+
+        # Both call the host wrong and name the same one, which has a page: the Event gets it and goes live. Two names, or
+        # one the app has no page for: it waits, as it was.
+        show, K = row("s", "High School Musical Jr.", source_name="Apollo High School"), "Kennedy Community School"
+        wrong = lambda who, i="s": json.dumps({"id": i * 8, **{p: ["agree", "seen"] for p in PARTS}, "host": ["disagree", "Kennedy Theater presents it", *who]})
+        for a, b, now in (([K], ["Kennedy Theater"], K), ([K], ["District 742"], None), ([K], [], None), (["Nobody Knows Them"],) * 2 + (None,),
+                          (["Episcopal House of Prayer"],) * 2 + (None,)):
+            db2 = FakeDb(answers={"rpc/right_host": lambda m, path, body: "changed" if body["p_now"] == K else "no page"})
+            r2 = Run(Path(tmp) / f"host-{len(checks)}", today, db2)
+            (r2.folder / "event-check").mkdir(parents=True)
+            (r2.folder / "event-check" / "events.json").write_text(json.dumps({"asked": [show], "bare": [], "left": 0, "older": 0}))
+            for name, who in zip(READINGS, (a, b)):
+                (r2.folder / name).write_text(wrong(who) + "\n")
+            lines, wrote = keep(r2), [b for _, _, b in db2.writes("rpc/right_host")]
+            if now:
+                ok(wrote == [{"p_event": "s" * 8, "p_was": "Apollo High School", "p_now": K}] and db2.writes("rpc/apply_judged")[0][2]["p_upgrades"] == ["s" * 8]
+                   and lines[1] == "- Its own host now: Sat Jan 9 · 7 PM · High School Musical Jr. · Church of St. Joseph "
+                                   "(Kennedy Community School, was Apollo High School)", f"both name Kennedy: {lines} {wrote}")
+            else:
+                ok(not any(w["p_now"] == K for w in wrote) and not db2.writes("rpc/apply_judged") and "host (both helpers)" in lines[-1],
+                   f"no one host with a page: {a} {b} {lines} {wrote}")
+        both = {show["id"]: K}
+        def broken(*a):
+            raise DbError("POST", "rpc/right_host", 503, "busy")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            ok(right_hosts(FakeDb(answers={"rpc/right_host": broken}), [show], both, both) == {} and "stays under Apollo" in out.getvalue(),
+               "a host the database couldn't change is a line, and the check goes on")
+        db2 = FakeDb(answers={"rpc/right_host": "changed"})
+        ok(right_hosts(db2, [{**show, "game": True}], both, both) == {} and not db2.writes(), "a game's or a meet's host is never changed")
+
         # The helpers never answered, or the step never ran: the Events wait, and the report says so.
         shutil.rmtree(r.folder / "event-check")
         ok(keep(r) == ["[event check] did not run: 3 new Events wait, not in the app yet"], f"a check that never ran is a line: {keep(r)}")
@@ -364,7 +463,7 @@ def main():
     if a.step == "prepare":
         prepare(r)
     elif a.step == "keep":
-        print("\n".join(keep(r, a.dry_run)))
+        print("\n".join(keep_social(r, a.dry_run)))
     else:
         ap.print_help()
 

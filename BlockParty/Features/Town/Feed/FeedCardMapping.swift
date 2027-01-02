@@ -62,6 +62,7 @@ extension FeedCardItem {
         )
         interest = event.interest
         friendsOnly = event.friendsOnly
+        oneActivity = event.oneActivity
         teams = event.teams
     }
 

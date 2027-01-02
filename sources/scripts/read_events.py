@@ -16,7 +16,9 @@ exact dates, no model. A source is read when its entry is active and it names a 
   finalsite-calendar  a Finalsite calendar page, this month and next (?cal_date=). Its iCal
                       export sits under the robots-disallowed /fs/, read only where the school
                       said yes (`descriptions`, Kennedy): each event's own words; with
-                      `own_calendar_only`, only the school's own calendar, not the district's beside it (Tech)
+                      `own_calendar_only`, only the school's own calendar, not the district's beside it (Tech);
+                      `calendars` names who puts on a calendar's events when it is another body's (the
+                      district's on Kennedy's page)
   csbsju-music        the CSB/SJU music department's season page, a page made by hand: each concert on
                       campus, on its ensemble's row
   abbey               Saint John's Abbey's page for a season, made by hand: Christmas's Masses and Holy Week's services
@@ -401,10 +403,10 @@ def campus_town(place):
 ROUND = re.compile(r"^(tbd|tba)$|\b(quarterfinals?|semifinals?|finals?|playoffs?)\b", re.I)
 
 
-def campus_game(title, place, host):
+def campus_game(title, place, host, hosted=True):
     """An Athletics calendar's game as the writer reads it ("SJU Football vs Concordia: Homecoming",
     tidy_title and game_of, so the card reads the same), and its About from the schedule's facts
-    (smooth-mornings 06): (title, About), or (title, None) for a meet."""
+    (smooth-mornings 06): (title, About), or (title, None) for a meet. `hosted`: played at the college's own place."""
     from write_judged import tidy_title, tidy_place, game_of  # the writer imports this file
     read = tidy_title(title, host, event=False)  # a game keeps its night's name, however long
     g = game_of({"source_name": host}, read)
@@ -413,7 +415,7 @@ def campus_game(title, place, host):
     (home, away), night, place = g["teams"], g["occasion"], tidy_place(place)
     if ROUND.search(away):  # its opponent still to come
         away, night = f"the {night if ROUND.match(away) and night else away}", None
-    return read, game_about("", g["sport"], home, away, occasion=night)
+    return read, game_about("", g["sport"], home, away, hosted=hosted, occasion=night)
 
 
 def campus_blurb(markup, cal):
@@ -761,7 +763,7 @@ def sidearm_items(text, entry, src, today, portal=None):
             and campus_town(place) in NEAR_TOWNS
         kw = {}
         if home or meet:
-            title, about = campus_game(title, place, host)
+            title, about = campus_game(title, place, host, hosted=home)
         else:
             # Away, or on ground neither college's: the host's team first (Jesse, title-and-place rules).
             teams = [them, ours] if g["how"] == "at" else [ours, them]
@@ -954,11 +956,16 @@ def finalsite_calendar_items(page, url, entry, src, today, words=None):
         elif not place and calendar == src.get("own_calendar"):
             place = entry["_name"]
         news = is_news(title, "Start" not in times)
+        # Whose calendar it is on: the school's own, or another body's the page shows beside it (`calendars`). One that
+        # names the school stays the school's. write_judged.who_hosts decides the host by it (BP app right-host).
+        other = (src.get("calendars") or {}).get(calendar)
+        whose = {"own_calendar": True} if calendar and calendar == src.get("own_calendar") else \
+            {"marked_host": other} if other and entry["_name"].split()[0].lower() not in title.lower() else {}
         about = (words or {}).get((title, start[:16])) or (words or {}).get(title)
         out.append(judged(entry, src, kind="news" if news else "event", category="school" if news else None,
                           **({"blurb": about} if about else {}), title=title, start=start, end=times.get("End") or (last if last > start else None), all_day="Start" not in times,
                           place="" if place.lower() in ("multiple", "tbd", "tba") else place,
-                          source_url=url, source_uid=occur, **({} if news else calendar_activity(title, entry))))
+                          source_url=url, source_uid=occur, **({} if news else {**calendar_activity(title, entry), **whose})))
     return out
 
 
@@ -1183,6 +1190,19 @@ def short_team(name):
     return re.sub(r"\s*/\s*", "-", re.sub(r" Area$", "", name))
 
 
+# A team two schools share that the schedules name for one of them: ROCORI's gymnasts compete as Albany, so ROCORI's
+# page and card said only Albany (Jesse, 2027-01-01; BP app game-card 54). By the name they write and the sport; its
+# row is that name as a slug (rocori-albany), and its members' activities name it as their `coop`. An id made from
+# the schedule's own name (source_uid) keeps it.
+SHARED_TEAMS = {("Albany", "Gymnastics"): "ROCORI-Albany"}
+
+
+def sport_team(name, sport):
+    """The team that plays this sport under this name: its short name, or the shared team it stands for."""
+    name = short_team(name)
+    return SHARED_TEAMS.get((name, sport), name)
+
+
 def school_id(team):
     """A school's row in public.teams, from the name the league gives its team."""
     return re.sub(r"[^a-z0-9]+", "-", short_team(team).lower().replace("'", "")).strip("-")
@@ -1306,7 +1326,7 @@ def games(listings, today):
             # third school's ground has no host. On ground that is no school's, the host line is the lister's.
             hosts = ([n for n, t in enumerate(pair) if plays_for(t, home)] or (mine(home) if own else [])) if home else []
             us, them = pair[::-1] if hosts == [1] else pair
-            teams = [short_team(us), short_team(them)]
+            teams = [sport_team(us, first["sport"]), sport_team(them, first["sport"])]
             play = ours(teams)
             theirs = [l for l in sorted(ls, key=lambda l: l["lister"]) if l["lister"] in [e["_name"] for e in play]]
             # A gym lent to two other schools hosts nothing: ROCORI vs St. Croix Prep in Guild Hall showed St. John's
@@ -1546,11 +1566,11 @@ def bound_items(text, entry, src, today):
             # Bound names the visitors first ("Brainerd vs St. Cloud Apollo" at Apollo); a title and a game
             # card put the home team first, as the league's do.
             # Its own brackets stay out of a name: "St. Cloud Tech (Varsity) (Time TBA) vs Osseo".
-            away, home = [BOUND_TEAMS.get(t, short_team(t)) for t in
+            sport = bound_sport(get("X-BND-ACTIVITYNAME"))
+            away, home = [BOUND_TEAMS.get(t, sport_team(t, sport)) for t in
                           (re.sub(r"\s*\([^)]*\)?", "", n).strip() for n in name.split(" vs ", 1))]
             if {away.lower(), home.lower()} & PLACEHOLDERS or UNDECIDED.search(name):
                 continue  # an opponent not named yet
-            sport = bound_sport(get("X-BND-ACTIVITYNAME"))
             words = "" if level == "Varsity" else BOUND_LEVEL_WORDS.get(level, level)
             game = judged(entry, src, title="", start=start_at, all_day=all_day, place=place,
                           area="announced" if far else "game", interest="watch_sports",
@@ -1605,6 +1625,13 @@ def bound_items(text, entry, src, today):
                 listed[act] > 1 and sides[(act, t)] * 2 > sides[act] for t in g["game"]["teams"]):
             host = next((e for e in play if any(s.get("reader") == "gobound" for s in e["sources"])), play[0])
             g.update(source_name=host["_name"], activity_team=league_team(host), lent=True)
+    # Bound lists all that is held at St. Cloud State on Cathedral's calendar, whoever plays: a meet there is posted by
+    # another school that lists it, where one does (one_each; BP app watch-every-place 98: Sartell's Knowledge Bowl
+    # "Subregions" and "Regions" showed as Cathedral's). A game's host is settled above.
+    if entry["_name"] == "Cathedral High School":
+        for i in out:
+            if "game" not in i and i["place"].startswith("St Cloud State University"):
+                i["lent"] = True
     # The whole schedule was read: an event of this school's gone from it was called off. A schedule
     # with nothing on it is a feed that came back empty, not a school that called off everything.
     if not out:
@@ -1627,7 +1654,7 @@ def one_each(items):
             keep.append(it)
             continue
         same = tuple(same)  # a list once read back from a timed part's file
-        k = seen.get(it["source_uid"]) or seen.get(same)
+        k = seen.get(it["source_uid"], seen.get(same))  # never `or`: the first item's place in the list is 0
         if k is None:
             seen[it["source_uid"]] = seen[same] = len(keep)
             if lent:
@@ -2564,6 +2591,13 @@ def t_kennedy_calendar():
                       "School Board Meeting and Work Session", "PTO Meeting at the House",
                       "No School - MEA Conference", "Trunk or Treat"], titles
     forum, walk, _, pto, no_school, trunk = got
+    # The page shows the district's calendar beside the school's: its items are marked as the district's (BP app right-host).
+    assert [i.get("own_calendar") for i in got] == [None, True, None, True, None, True] and not any("marked_host" in i for i in got), got
+    marked = lambda page: {i["title"]: i.get("marked_host") for i in finalsite_calendar_items(
+        page, url, {"_name": "Kennedy Community School"}, {"own_calendar": "Kennedy Calendar", "calendars": {"District Calendar": "District 742"}},
+        date(2026, 10, 1))}
+    assert {t for t, h in marked(sample("kennedy-calendar.html")).items() if h == "District 742"} == {titles[0], titles[2]}, "a day off is News"
+    assert marked(sample("kennedy-calendar.html").replace("League of Women Voters", "Kennedy"))["Kennedy School Board Candidate Forum"] is None
     # The district writes the label in double quotes since November 2026 (BP app school-search 09): the same places.
     double = sample("kennedy-calendar.html").replace("fsStyleSROnly'>", 'fsStyleSROnly">')
     read = lambda page: [i["place"] for i in finalsite_calendar_items(page, url, {"_name": "Kennedy Community School"},
@@ -3100,9 +3134,9 @@ def t_league_collegeville_and_rocori_gyms():
                             family="Gymnastics", sport="Gymnastics", activity=124)], LEAGUE_DAY)
     assert not left["unplaced"], left["unplaced"]
     assert [(i["title"], i["town"]) for i in got] == [
-        ("Albany Gymnastics vs Foley", "Albany"),
         ("ROCORI Boys Basketball vs Big Lake", "Cold Spring"),
         ("ROCORI Boys Basketball vs Cathedral", "Collegeville"), ("ROCORI Boys Basketball vs Delano", "Cold Spring"),
+        ("ROCORI-Albany Gymnastics vs Foley", "Albany"),
         ("Sartell Boys Basketball vs Albany", "Collegeville"),
         ("St. John's Prep Boys Basketball vs Kimball", "Collegeville")], got
     assert got[-1]["source_name"] == "St. John's Prep" and got[-1]["blurb"] == "Varsity boys basketball: St. John's Prep hosts Kimball."
@@ -3222,6 +3256,59 @@ def t_a_game_is_its_own_schools():
     # ROCORI's gymnasts compete as Albany: its calendar's Albany meets stay ROCORI's, for those who follow it.
     coop = cal("ROCORI High School", ev("r1", "Gymnastics", "Albany vs Maple Lake", "Maple Lake Gym"), ev("r2", "Gymnastics", "Albany vs Annandale", "Annandale Gym"))
     assert who(coop) == [("ROCORI High School", "rocori")] * 2, who(coop)
+
+
+def t_a_shared_team_names_both_schools():
+    """ROCORI's gymnasts compete as Albany, and the page said "Albany vs Little Falls" with no ROCORI on it (Jesse,
+    2027-01-01; BP app game-card 54). Both readers name the team for both schools, in that sport alone; the id stays
+    made of the league's names, so the live Event is kept and not doubled."""
+    day = date(2027, 1, 8)
+    row = lambda sport, team, them, venue, **more: {
+        "lister": "Albany High School", "page": f"{LEAGUE}/group/8/full-schedule", "activity": 131, "family": sport,
+        "sport": sport, "day": day, "time": "6:00 PM", "team": team, "opponent": them, "named": False, "venue": venue, "n": 1, **more}
+    got = {i["source_uid"]: i for i in games([row("Gymnastics", "Albany", "Little Falls", "Albany High School"),
+                                              row("Wrestling", "Albany", "Foley", "Albany High School", activity=137)], day)[0]}
+    meet, other = got["mshsl:131:albany|little falls:1"], got["mshsl:137:albany|foley:1"]
+    assert (meet["title"], meet["blurb"], meet["source_name"], meet["game"]["teams"]) == (
+        "ROCORI-Albany Gymnastics vs Little Falls", "Varsity gymnastics: ROCORI-Albany hosts Little Falls.",
+        "Albany High School", ["ROCORI-Albany", "Little Falls"]), meet
+    assert (other["title"], other["game"]["teams"]) == ("Albany Wrestling vs Foley", ["Albany", "Foley"]), other
+
+    def ev(uid, teams, place, level, act="Gymnastics, Girls"):
+        return (f"BEGIN:VEVENT\r\nDTSTART;TZID=America/Chicago:20270119T180000\r\nGEO:45.26;-94.12\r\nLOCATION:{place}\r\n"
+                f"SUMMARY:{act}: {teams} ({level})\r\nUID:{uid}\r\nX-BND-ACTIVITYKEY:{act.lower()}\r\nX-BND-ACTIVITYLEVEL:{level}\r\n"
+                f"X-BND-ACTIVITYNAME:{act}\r\nEND:VEVENT\r\n")
+    entry = {e["_name"]: e for e in load(find_root(Path(__file__).resolve().parent))[0]}["ROCORI High School"]
+    got = [i for i in bound_items(ev("v", "Albany vs Annandale", "Annandale High School", "Varsity")
+                                  + ev("j", "Albany vs Annandale", "Annandale High School", "Junior Varsity")
+                                  + ev("b", "Albany vs ROCORI", "ROCORI High School", "Junior Varsity", "Basketball, Girls"),
+                                  entry, {"url": "u"}, day) if "game" in i]
+    assert [(i["title"], i["game"]["teams"], i["source_name"], i["activity_team"]) for i in got] == [
+        ("Annandale Gymnastics vs ROCORI-Albany", ["Annandale", "ROCORI-Albany"], "ROCORI High School", "rocori"),
+        ("Annandale Gymnastics vs ROCORI · JV", ["Annandale", "ROCORI-Albany"], "ROCORI High School", "rocori"),
+        ("ROCORI Girls Basketball vs Albany · JV", ["ROCORI", "Albany"], "ROCORI High School", "rocori")], got
+
+
+def t_a_meet_at_st_cloud_state_is_a_school_that_plays():
+    """Bound puts St. Cloud State's days on Cathedral's calendar with no level (BP app watch-every-place 98)."""
+    day = date(2027, 1, 2)
+    entry = {e["_name"]: e for e in load(find_root(Path(__file__).resolve().parent))[0]}
+
+    def ev(uid, title, level="", act="Knowledge Bowl", place="St Cloud State University"):
+        return (f"BEGIN:VEVENT\r\nDTSTART;TZID=America/Chicago:20270225T083000\r\nGEO:45.55;-94.15\r\nLOCATION:{place}\r\n"
+                f"SUMMARY:{act}: {title} (Varsity)\r\nUID:{uid}\r\nX-BND-ACTIVITYKEY:{act.lower().replace(' ', '')}\r\n"
+                f"X-BND-ACTIVITYLEVEL:{level}\r\nX-BND-ACTIVITYNAME:{act}\r\nEND:VEVENT\r\n")
+    cal = lambda school, *evs: [i for i in bound_items("".join(evs), entry[school], {"url": "u"}, day) if i["kind"] != "schedule"]
+    who = lambda items: [(i["title"], i["source_name"], i["activity_team"]) for i in one_each([dict(i) for i in items])]
+    theirs, ours_ = cal("Cathedral High School", ev("s1", "Subregions")), cal("Sartell High School", ev("s1", "Subregions", "Varsity"))
+    want = [("Subregions", "Sartell High School", "sartell")]
+    assert who(theirs + ours_) == want == who(ours_ + theirs), who(theirs + ours_)
+    # Its own fencing tournament there, and a meet at its own school, stay its own.
+    blitz = cal("Cathedral High School", ev("n1", "Nyx Blitz Tournament", act="Fencing", place="St Cloud State University Halenbeck Hall"))
+    assert [w[1] for w in who(blitz)] == ["Cathedral High School"], who(blitz)
+    home = [cal(s, ev("k1", "Cathedral Knowledge Bowl Meet", place="St. Cloud Cathedral High School Commons"))
+            for s in ("Sartell High School", "Cathedral High School")]
+    assert [w[1] for w in who(home[0] + home[1])] == ["Cathedral High School"], who(home[0] + home[1])
 
 
 def t_nearby_hosts_are_registry_schools():
@@ -3515,6 +3602,14 @@ def t_sidearm():
     assert sidearm_results(sample("sidearm-gojohnnies.ics"), date(2026, 11, 5)) == {}, "older than 3 days: left alone"
     meet = csb["CSB Swim and Dive vs Rochester Invite"]
     assert meet["followers_only"] and meet["all_day"] and "game" not in meet and meet["blurb"] is None, "a meet away"
+    # A dual in a meet's sport on neutral ground, Jan 8 2027: SJU hosts nobody in Plymouth, Wis. (BP app backlog 177).
+    dual = lambda place: sidearm_items("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:d\nDTSTART:20270108T213000Z\n"  # noqa: E731
+                                       "SUMMARY:Saint John's University Wrestling vs UW-Platteville\n"
+                                       f"LOCATION:{place}\nEND:VEVENT\nEND:VCALENDAR", {"_name": "gojohnnies"},
+                                       {"url": "https://gojohnnies.com/calendar.ashx/calendar.ics"}, date(2027, 1, 1))[0]
+    assert [(d["title"], d["blurb"]) for d in map(dual, ("Plymouth\\, Wis.", "Collegeville\\, Minn., Sexton Arena"))] == [
+        ("SJU Wrestling vs UW-Platteville", "Wrestling: Saint John's and UW-Platteville play."),
+        ("SJU Wrestling vs UW-Platteville", "Wrestling: Saint John's hosts UW-Platteville.")], "who hosts a dual"
 
 def t_game_ticket_prices():
     """A game's ticket price from the site that sells it (BP app watch-every-place 51): the colleges' portal gives each
@@ -3931,11 +4026,11 @@ def t_town_teams():
         page[0]["source_uid"].split(":")[1], "a game opens its own ticket page, not the list's data (51)"
 
 
-TESTS = [t_a_game_is_its_own_schools, t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_abbey, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
+TESTS = [t_a_game_is_its_own_schools, t_a_meet_at_st_cloud_state_is_a_school_that_plays, t_closings_wait, t_games_complete, t_gobound, t_sidearm, t_robots, t_ical, t_diocese, t_diocese_repeats, t_pathify, t_roads, t_league_retries, t_kennedy_calendar, t_tech_calendar, t_csbsju_music, t_abbey, t_kennedy_news, t_county, t_rec1, t_rec1_signup_by, t_game_ticket_prices, t_rec1_year_of_a_run, t_rec1_skips_its_days, t_league,
          t_league_tournament_and_moves, t_league_dance_show, t_league_conference_meet, t_league_undecided_opponent, t_league_renamed_venue, t_league_schedule_line, t_league_stops_past_the_part, t_nearby_hosts_are_registry_schools,
          t_league_river_lakes_hosts, t_league_school_rinks_have_a_home_team, t_league_quad_is_a_meet, t_league_meet_is_its_hosts_followers, t_league_dual_is_no_team,
          t_bound_two_varsity_games_one_day,
-         t_league_collegeville_and_rocori_gyms, t_a_games_title_names_both_teams, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
+         t_league_collegeville_and_rocori_gyms, t_a_shared_team_names_both_schools, t_a_games_title_names_both_teams, t_bound_second_game_same_level_same_day, t_bound_level_only_in_description,
          t_read_through_firecrawl, t_failure_in_summary, t_items_fit_the_writer, t_parts, t_part_file, t_town_teams]
 
 

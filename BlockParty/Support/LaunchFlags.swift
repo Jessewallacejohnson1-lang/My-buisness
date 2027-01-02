@@ -83,6 +83,10 @@ nonisolated enum LaunchFlags {
         /// samples. It shows samples as `-town-samples` does, so every other screen shows its own and nothing leaves the
         /// phone (codebase-health-3 26).
         case dailySamples = "-daily-samples"
+        /// `-sample-covers` (with `-daily-samples`) makes every Daily sample's photo its place's cover, not a photo of the
+        /// Event, so the spots that drop a cover (the pills, Friends' cards, Going chats, a chat's Event card, Search's
+        /// card of a friend going) can be shot on samples (BP app town-feed 111).
+        case sampleCovers = "-sample-covers"
         /// `-feed-bar-back` holds the Town bar out over a `-feed-scrolled` feed, so the floating bar's edge can be shot
         /// still.
         case feedBarBack = "-feed-bar-back"
@@ -398,8 +402,8 @@ nonisolated enum LaunchFlags {
         case openTeam = "-open-team"
         /// `-phone-sign-in` shows phone sign-in as it is once texts work (BP app onboarding 17): the Welcome's Continue
         /// with phone, Log in's phone number and Settings' Phone number, in place of Continue with email, Log in with
-        /// an email and no number in Settings. Its codes come from the live server, so only a number Supabase is told
-        /// to expect gets past Phone.
+        /// an email and no number in Settings. Its texts are real. `-phone-sign-in stand-in` sends none: 000 000 0000
+        /// can't be texted, 000000 is a wrong code, and any other goes on to the first question (onboarding 82).
         case phoneSignIn = "-phone-sign-in"
         /// `-facebook-sign-in` shows Continue with Facebook (the Welcome, Log in, and the Facebook step after another
         /// sign-up) before Meta approves the app (BP app friends 09). Only the Meta app's testers get past Facebook.

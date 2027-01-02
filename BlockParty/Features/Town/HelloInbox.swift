@@ -323,7 +323,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
             // pill (added-pill 02); none left says nothing. One saved with no picture said photo by its old default:
             // the letter's white disc all the same.
             HelloDrop.opens(added.shown(in: town), now: now).map { count, target in
-                HelloDrop.Message(text: "\(added.name) added \(count == 1 ? "an event" : "\(count) events")",
+                HelloDrop.Message(text: "\(added.spoken) added \(count == 1 ? "an event" : "\(count) events")",
                                   target: target, logo: added.picture,
                                   photo: added.picture != nil && added.pictureIsPhoto,
                                   name: added.name, team: added.isTeam)
@@ -418,7 +418,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
             (final.team, (final.text.hasPrefix(final.team + " ") ? String(final.text.dropFirst(final.team.count + 1))
                           : final.text) + ".", .team(final.logo))
         case .added(let added):
-            (added.name, added.words(town: town, now: now),
+            (added.spoken, added.words(town: town, now: now),
              added.picture != nil && added.pictureIsPhoto ? .place(added.picture)
                 : added.isTeam ? .team(added.picture) : .logo(added.picture))
         // Waiting a clock, turned down an x, live the tick, as the mock (BP app break-it 03).
@@ -453,6 +453,13 @@ extension HelloItem.Added {
         EventWhen.short(date: eventDate, time: startTime, now: now)
     }
 
+    /// `name` as a person says it: "ROCORI Gymnastics" for the school's "ROCORI Gymnastics - Girls", where only girls
+    /// play that sport in the app's titles too (added-pill 09's mock). Another sport keeps its words.
+    var spoken: String {
+        name.replacingOccurrences(of: #"(Gymnastics|Volleyball|Softball)( - Girls| \(girls\))$"#, with: "$1",
+                                  options: .regularExpression)
+    }
+
     /// Its Events' ids: every one found that day, else the one an item saved before kept.
     var ids: [String] { eventIds ?? [eventId] }
 
@@ -478,9 +485,11 @@ extension HelloItem.Added {
     }
 
     /// New cards on the Town feed: each of something you follow, grouped by what it's of, the
-    /// newest found first within. `follows`: what you follow, as the Following list read it; nil before a read.
+    /// newest found first within. Following a school is not following its gymnastics, so one activity's Event
+    /// counts only once it's starred (added-pill 09). `follows`: what you follow, as the Following list read it; nil
+    /// before a read.
     static func found(_ cards: [FeedCardItem], now: Date, follows: [FollowRow]? = nil) -> [HelloItem.Added] {
-        let fresh = cards.filter { !$0.cancelled && $0.followed != nil }
+        let fresh = cards.filter { !$0.cancelled && $0.followed != nil && !$0.oneActivity }
         let byName = Dictionary(grouping: fresh) { $0.followed ?? "" }
         return byName.keys.sorted().compactMap { name in
             let group = (byName[name] ?? []).sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
@@ -782,6 +791,13 @@ final class HelloInbox {
         if let debugSince { seen.subtract(cards.filter { ($0.createdAt ?? .distantPast) > debugSince }.map(\.id)) }
         // Only what's on the feed now, so the list stays the feed's size.
         keep.set(cards.map(\.id), forKey: Self.seenKey)
+        // One saved before its Events were known to be one activity's (added-pill 09) goes, its bell row with it.
+        let quiet = Set(cards.filter(\.oneActivity).map(\.id))
+        let kept = items.filter { if case .added(let added) = $0.what { !quiet.isSuperset(of: added.ids) } else { true } }
+        if kept.count < items.count {
+            items = kept
+            save()
+        }
         guard stored != nil || debugSince != nil else { return }
         for added in HelloItem.Added.found(cards.filter { !seen.contains($0.id) }, now: now, follows: follows) {
             let id = HelloItem(what: .added(added), at: now).id
