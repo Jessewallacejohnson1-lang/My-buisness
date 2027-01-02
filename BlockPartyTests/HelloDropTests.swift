@@ -317,6 +317,11 @@ final class HelloDropTests: XCTestCase {
         let found = HelloItem.Added.found([gymnastics, parade, starred], now: now)
         XCTAssertEqual(found.map(\.name), ["ROCORI", "ROCORI Volleyball (girls)"])
         XCTAssertEqual(found.first?.ids, ["p"], "the parade alone, not the meet found after it")
+        XCTAssertEqual(HelloItem(what: .added(found[1]), at: now).message(town: feed([starred]), now: now)?.text,
+                       "ROCORI Volleyball added an event")
+        XCTAssertEqual(HelloItem(what: .added(found[1]), at: now).row(now: now, town: feed([starred])).name, "ROCORI Volleyball")
+        let gender = HelloItem.Added.found([card("b", followed: "ROCORI Basketball - Girls", found: "2026-10-21 06:00")], now: now)
+        XCTAssertEqual(gender.first?.spoken, "ROCORI Basketball - Girls", "boys play it too: whose stays said")
     }
 
     /// An item saved before its Event was known to be one activity's leaves the bell at the next look; the rest stay.

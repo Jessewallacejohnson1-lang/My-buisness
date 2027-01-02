@@ -323,7 +323,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
             // pill (added-pill 02); none left says nothing. One saved with no picture said photo by its old default:
             // the letter's white disc all the same.
             HelloDrop.opens(added.shown(in: town), now: now).map { count, target in
-                HelloDrop.Message(text: "\(added.name) added \(count == 1 ? "an event" : "\(count) events")",
+                HelloDrop.Message(text: "\(added.spoken) added \(count == 1 ? "an event" : "\(count) events")",
                                   target: target, logo: added.picture,
                                   photo: added.picture != nil && added.pictureIsPhoto,
                                   name: added.name, team: added.isTeam)
@@ -418,7 +418,7 @@ struct HelloItem: Codable, Hashable, Identifiable {
             (final.team, (final.text.hasPrefix(final.team + " ") ? String(final.text.dropFirst(final.team.count + 1))
                           : final.text) + ".", .team(final.logo))
         case .added(let added):
-            (added.name, added.words(town: town, now: now),
+            (added.spoken, added.words(town: town, now: now),
              added.picture != nil && added.pictureIsPhoto ? .place(added.picture)
                 : added.isTeam ? .team(added.picture) : .logo(added.picture))
         // Waiting a clock, turned down an x, live the tick, as the mock (BP app break-it 03).
@@ -451,6 +451,13 @@ extension HelloItem.Added {
     /// The bell's short when (`EventWhen.short`): "Tonight 7 PM", "Tomorrow 6 PM", "Fri 6 PM", "Nov 20".
     func when(now: Date) -> String? {
         EventWhen.short(date: eventDate, time: startTime, now: now)
+    }
+
+    /// `name` as a person says it: "ROCORI Gymnastics" for the school's "ROCORI Gymnastics - Girls", where only girls
+    /// play that sport in the app's titles too (added-pill 09's mock). Another sport keeps its words.
+    var spoken: String {
+        name.replacingOccurrences(of: #"(Gymnastics|Volleyball|Softball)( - Girls| \(girls\))$"#, with: "$1",
+                                  options: .regularExpression)
     }
 
     /// Its Events' ids: every one found that day, else the one an item saved before kept.
