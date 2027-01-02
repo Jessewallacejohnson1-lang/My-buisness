@@ -385,21 +385,26 @@ def home_icon(page, site, least=120):
     return max(icons)[1] if icons else None
 
 
+def nickname_in(title, name):
+    """What an athletics article's title adds to its school's name: "Pioneers" in "UW-Platteville Pioneers"."""
+    return " ".join(w for w in re.split(r"[\s–-]+", title) if words(w) - words(name))
+
+
 def from_infobox(name, university, ask=wiki):
     """The athletics article a university's infobox names as its nickname: its link ("[[Transylvania Pioneers|Pioneers]]"),
-    or the school and the nickname for one with no link ("Thunder": "Trine Thunder"); None when that is no athletics
-    title of this school."""
+    or the school and the nickname for one with no link ("Thunder": "Trine Thunder"), and the colors it gives; (None, "")
+    when that is no athletics title of this school."""
     if not university:
-        return None
+        return None, ""
     text = ask({"action": "parse", "page": university, "prop": "wikitext", "section": 0, "redirects": 1}
                ).get("parse", {}).get("wikitext", {}).get("*", "")
     said = re.search(r"^\s*\|\s*(?:sports_)?nickname\s*=\s*(.+)$", text, re.M)
     if not said:
-        return None
+        return None, ""
+    plain = lambda m: re.sub(r"<ref.*|\{\{.*|\[\[|\]\]", "", m.group(1)).strip() if m else ""
     link = re.match(r"\[\[([^|\]]+)", said.group(1).strip())
-    plain = re.sub(r"<ref.*|\{\{.*|\[\[|\]\]", "", said.group(1)).strip()
-    title = link.group(1).strip() if link else f"{name} {plain}"
-    return title if athletics(title, name) else None
+    title = link.group(1).strip() if link else f"{name} {plain(said)}"
+    return (title, plain(re.search(r"^\s*\|\s*colors\s*=\s*(.+)$", text, re.M))) if athletics(title, name) else (None, "")
 
 
 def from_wikipedia(team, ask=wiki, get=run.fetch):
@@ -408,11 +413,13 @@ def from_wikipedia(team, ask=wiki, get=run.fetch):
     first (learning-loops 26: a university's article shows a seal)."""
     fits, said = (athletics, "athletics") if team.get("college") else (names, "school")
     hits = ask({"action": "query", "list": "search", "srsearch": f"{team['name']} {said}", "srlimit": 5})["query"]["search"]
-    title = next((h["title"] for h in hits if fits(h["title"], team["name"])), None)
+    title, shades = next((h["title"] for h in hits if fits(h["title"], team["name"])), None), ""
     if not title and team.get("college"):
-        title = from_infobox(team["name"], next((h["title"] for h in hits if names(h["title"], team["name"])), None), ask)
+        title, shades = from_infobox(team["name"], next((h["title"] for h in hits if names(h["title"], team["name"])), None), ask)
     if not title:
         return None
+    # What the helper checks a picture with no words by: crossed pickaxes alone name no school (backlog 172).
+    told = {"nickname": nickname_in(title, team["name"]) if team.get("college") else "", "colors": shades, "town": ""}
     site = official_site(title, ask) if team.get("college") else None
     try:
         logo = site and from_sidearm_site(site, get)
@@ -420,17 +427,16 @@ def from_wikipedia(team, ask=wiki, get=run.fetch):
         print(f"[logos] {site} not read: {' '.join(str(e).split())[:100]}")
         logo = None
     if logo:
-        return {"title": title, "logo": logo, "nickname": "", "colors": "", "town": "", "page": site,
-                "source": "its athletics site", "coop": None}
+        return {"title": title, "logo": logo, **told, "page": site, "source": "its athletics site", "coop": None}
     files = [f for f in ask({"action": "parse", "page": title, "prop": "images", "redirects": 1}).get("parse", {}).get("images", [])
              if WIKI_LOGO.search(f) and "commons-logo" not in f.lower()]
     if not files:  # no logo here: the school's own site, the last source, from the article's Wikidata item
         site = site or official_site(title, ask)
-        return site and {"title": title, "logo": None, "nickname": "", "colors": "", "town": "", "site": site,
+        return site and {"title": title, "logo": None, **told, "site": site,
                          "page": site, "source": "its school's site", "coop": None}
     info = next(iter(ask({"action": "query", "titles": "File:" + files[0], "prop": "imageinfo", "iiprop": "url",
                           "iiurlwidth": SIDE})["query"]["pages"].values()))["imageinfo"][0]
-    return {"title": title, "logo": info.get("thumburl") or info["url"], "nickname": "", "colors": "", "town": "",
+    return {"title": title, "logo": info.get("thumburl") or info["url"], **told,
             "page": f"https://en.wikipedia.org/wiki/{urllib.parse.quote(title.replace(' ', '_'))}",
             "source": "Wikipedia", "coop": None}
 
@@ -1020,11 +1026,17 @@ def selftest():
                                          {"title": "University of Wisconsin–Platteville"}]}}
         if params.get("prop") == "wikitext":
             assert params["page"] == "University of Wisconsin–Platteville", params
-            return {"parse": {"wikitext": {"*": "| sports_nickname = [[Wisconsin–Platteville Pioneers|Pioneers]]\n"}}}
+            return {"parse": {"wikitext": {"*": "| sports_nickname = [[Wisconsin–Platteville Pioneers|Pioneers]]\n"
+                                                 "| colors = Orange and blue<ref>{{Cite web |title=x}}</ref>\n"}}}
         return college_ask(params)
     got = from_wikipedia({"name": "UW-Platteville", "college": True}, branch_ask)
     ok((got or {}).get("title") == "Wisconsin–Platteville Pioneers",
        f"a branch campus is not the athletics article: on to the university's infobox: {got and got['title']}")
+    ok((got["nickname"], got["colors"]) == ("Pioneers", "Orange and blue"),
+       f"the helper is told a college's nickname and colors: {got['nickname']}, {got['colors']}")
+    ok([nickname_in(t, n) for t, n in (("Wisconsin–Stevens Point Pointers", "UW-Stevens Point"), ("Wooster Fighting Scots", "Wooster"),
+                                       ("UW-Platteville Pioneers", "UW-Platteville"))] == ["Pointers", "Fighting Scots", "Pioneers"],
+       "an athletics article's title gives the nickname")
     ok(from_wikipedia({"name": "Trine", "college": True},
                       lambda p: {"parse": {}} if p.get("prop") == "wikitext" else college_ask(p)) is None,
        "a college with no athletics article: nothing, never the university's seal")
