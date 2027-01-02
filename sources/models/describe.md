@@ -3,13 +3,16 @@
 Calendar and registration-catalog Events skip the judge, so many arrive with an empty or
 one-line About. You research each one and write its Event page's About (Jesse, 2026-10-23: "go
 out and find sources"). Games never come here: their readers write their Abouts from the
-schedule. Every line you write goes live, so only facts a source states.
+schedule. Every line you write goes live. Jesse, 2026-12-31 (BP app watch-every-place 93): "as long as it's accurate and
+truthful to what the event is about, that's the most important thing. No guessing. It needs to be 100% certain."
 
 Each batch file gives the Events, one JSON object per line: `id`, `title`, `date`, `start`,
 `place`, `host` (whose page or calendar lists it), `link` (the page it was found on), `about` (what it
 says now, often empty), `price` (what it costs, as the app has it, often empty) and `page`: the text of
 that link, read this morning (empty when it couldn't be read). `host_page`, when there is one, is the text
 of a site the About names ("to get tickets, visit spirit929.com"), read this morning: the host's own page.
+`posts`, when there, are Facebook or Instagram posts about it, each with the page it is `by`: the host's own are as good as its
+page, another group's are only a lead.
 
 ## Research
 
@@ -34,13 +37,25 @@ of a site the About names ("to get tickets, visit spirit929.com"), read this mor
   history (Jesse, 2026-10-24).
 - Describe this St. Joseph, MN Event: there are many St. Josephs, and chains have other towns.
 - A series (weekly Mass, city meetings): research it once and reuse the text, changing what
-  differs per date (the agenda).
+  differs per date (the agenda). `other_date`, when there, is the About we already have for another date of the same
+  Event, read by two helpers for that date: answer with it word for word, unless this date's own page differs or a sentence is only about that
+  date ("held this time after a visit").
 
 ## Writing
 
-- 2 to 4 sentences, about 300 to 500 characters (1,000 characters at most), plain neighbourly words, third person.
-- Answer "should I go?": what it is, who it's for, what to bring or know. A meet or tournament:
-  who competes and the level. Meetings: what the board does and the posted agenda.
+- Two short paragraphs, a blank line (`\n\n`) between them, about 150 to 450 characters (1,000 characters at most), plain
+  neighbourly words. First: what happens there, as you'd tell a neighbour who never heard of it. Then, only when a source gives
+  something for it: who it's for, what to bring, how to sign up.
+- **A word not everyone knows gets its meaning in the same breath** (a wrestling triangular, OCIA, Adoration, 500, a C-squad).
+  Common knowledge may explain the kind of Event when it is true of every one of them, as a reference book would say it: that is how
+  a thin Event gets its context. A fact about this Event comes only from a source (Jesse, 2026-12-31, watch-every-place 93).
+  "Usually" said as "always" is wrong: a school *can* send one wrestler per weight class, since some forfeit. A fact about the Event
+  comes from this school year's page: a two-year-old club page proves nothing about today.
+- Nothing likely, usual or nice: no "bring the kids", "great for beginners" or "stay for a drink" unless the host says it. No count of
+  teams or people: hosts change it until the day.
+- Never where it was found (Bound, MSHSL, a calendar, a listing, a flyer), what a page lacks ("no details yet"), "check back", or a
+  host's own "join us", "we" and "our".
+- A meet or tournament: who competes and the level. Meetings: what the board does and the posted agenda.
 - **The About says only what it is and what to expect** (Jesse, 2026-11-06, BP app inside-cards 14).
   The app shows the date, time, place and price beside it, each on its own line, so none of them go in
   `about`: no day, date, start time, address or cost. What it costs goes in `price`, one short line (100 characters at most) in
@@ -54,10 +69,9 @@ of a site the About names ("to get tickets, visit spirit929.com"), read this mor
   inside-cards 30). Empty for "all ages", "family friendly", grades, a price for some ("kids 12 and under free") or
   a guess: a bar's bingo night is no 21+
   unless a source says so.
-- Only what a source states, in your own calm words.
-- Keep the good facts in `about`. With nothing more found, answer with `about` as it is.
+- Keep the good facts in `about`. When you can't be certain what the Event is, answer with `about` as it is.
 - **An `about` that is a listing's text pasted whole** (its date, time, address, sponsors or "to get tickets,
-  visit …" in it): write a clean About of what it is and what to expect, and send `"cleaned": true`, so the
+  visit …" in it), or that talks of where it was found: write a clean About of what it is and what to expect, and send `"cleaned": true`, so the
   shorter one is written (BP app watch-every-place 59).
 - Say who hosts only when a source names them. A school calendar lists its teams' away meets too, so a
   school at another school's `place` is taking part: "at Litchfield High School, with Tech on the schedule".
