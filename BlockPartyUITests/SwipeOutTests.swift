@@ -207,9 +207,19 @@ final class SwipeOutTests: XCTestCase {
         XCTAssertTrue(name.exists, "a swipe on the first question signed out")
     }
 
-    /// The texted code is a step of the phone number's own screen (BP app onboarding 82). Nothing is sent.
+    /// The Welcome with phone sign-in on and nothing sent. By the name page's Log out: an account an earlier test left
+    /// signed up goes past the Welcome.
+    private func welcome() {
+        launch("-onboarding", "-onboarding.step", "name", "-onboarding.finished", "NO", "-phone-sign-in", "stand-in")
+        let out = app.buttons["Log out"].firstMatch
+        see(out, "not on the name page")
+        sleep(2)
+        out.tap()
+    }
+
+    /// The texted code is a step of the phone number's own screen (BP app onboarding 82).
     func testTheTextedCodeGoesBackToTheNumberThenTheWelcome() {
-        launch("-onboarding", "-phone-sign-in", "stand-in")
+        welcome()
         let start = app.buttons["Continue with phone"].firstMatch
         see(start, "not on the Welcome")
         start.tap()
@@ -234,7 +244,7 @@ final class SwipeOutTests: XCTestCase {
 
     /// A number typed on Log in is fixed there: its code goes back to Log in, by the swipe and by the chevron.
     func testLogInsTextedCodeGoesBackToLogIn() {
-        launch("-onboarding", "-phone-sign-in", "stand-in")
+        welcome()
         let door = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Log in'")).firstMatch
         see(door, "not on the Welcome")
         door.tap()
