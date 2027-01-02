@@ -112,6 +112,7 @@ enum TownFixtures {
         // `-town-posts`: two neighbours' posts among the events (town-feed 29), a photo one second.
         if LaunchFlags.has(.townPosts) { events.insert(contentsOf: postRows(now: now), at: min(1, events.count)) }
         if LaunchFlags.has(.townNewsFlyer) { return [flyerRow(now: now)] + events }
+        if LaunchFlags.has(.townNewsTitle) { return titleRows(now: now) + events }
         guard LaunchFlags.has(.townNews) else { return events }
         // `-town-news`: tonight's social watch posts as the feed places them (town-feed 35): one that
         // shares your interests among the events, the rest after the last one. Logos read from Storage.
@@ -359,6 +360,19 @@ enum TownFixtures {
         // `-town-news-plain`: the same post with no pictures, the no-photo News (post-card 12).
         if LaunchFlags.has(.townNewsPlain) { row["image_url"] = nil; row["poster"] = nil }
         return row
+    }
+
+    /// `-town-news-title`: two live News with no photo and no words of their own, as the feed sent them on 2026-12-28
+    /// (BP app backlog 169): Kennedy's, whose line is only a day, and the Meat Market's, whose line says its title.
+    static func titleRows(now: Date) -> [[String: Any]] {
+        [("t1", "Kennedy Community School", "Out Early", "Wednesday, Dec 23", "https://wjon.com/weather-announcements-2/",
+          "kennedy-community-school/logo-134f1f56.webp"),
+         ("t2", "Saint Joseph Meat Market", "Holiday Hours: closed Jan 1", "Holiday Hours: closed January 1st.",
+          "https://www.facebook.com/St.JosephMeatMarket/", "ChIJoSTgPNBZtFIR8Uaf5spTM9U/logo-a2cfc9bf.webp")].map {
+            ["id": $0.0, "kind": "news", "source_name": $0.1, "title": $0.2, "description": $0.3, "source_url": $0.4,
+             "leaves_at": stamp(now.addingTimeInterval(7 * 86_400)), "created_at": stamp(now.addingTimeInterval(-8 * 86_400)),
+             "place_picture": ["url": logos + $0.5, "kind": "logo"]] as [String: Any]
+        }
     }
 
     /// `-town-games`: four games first, as `get_town_feed` sends them (game-card 02): SJU vs

@@ -622,6 +622,9 @@ nonisolated enum LaunchFlags {
         /// with no photo (post-card 03) whose saved read still brings its place's id: its name opens the place's page and
         /// its grey line the post (post-card 12).
         case townNewsPlain = "-town-news-plain"
+        /// `-town-news-title` (with `-town-samples`) puts two News with no photo and no words of their own first (BP app
+        /// backlog 169): Kennedy's, whose title leads its line, and the Meat Market's, whose line says its title already.
+        case townNewsTitle = "-town-news-title"
         /// `-town-now` (with `-town-samples`) starts the first sample card (`e1`, Music in Millstream Park, a photo
         /// card) and the photo-less City Council meeting (`e5`, a white card) an hour ago, so both say Now behind the
         /// green dot under their titles (inside-cards 26). Between midnight and 1 AM they start at 12:00 AM, so they
