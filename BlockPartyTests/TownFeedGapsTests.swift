@@ -96,19 +96,32 @@ final class TownFeedGapsTests: XCTestCase {
 
     private func settle(_ seconds: Double = 1) async throws { try await Task.sleep(for: .seconds(seconds)) }
 
+    /// The blank left once the cards have come to rest. A gap gets up to 10 s to close: GitHub's machine had drawn three
+    /// frames of a card's fold a second after it began, and its picture of that moment read as a gap (BP app backlog
+    /// 176). One still there after that is the feed's.
+    private func blankAtRest(_ name: String) async throws -> CGFloat {
+        try await settle()
+        var blank = try tallestBlank(name)
+        let giveUp = Date().addingTimeInterval(10)
+        while blank >= 40, Date() < giveUp {
+            try await settle(0.5)
+            blank = try tallestBlank("\(name), read again")
+        }
+        return blank
+    }
+
     func testDeletingYourPostLeavesNoBlankCard() async throws {
         let entries = [TownFeedEntry(item: .post(post("mine")), leavesAt: now.addingTimeInterval(86_400))] + (1...9).map(event)
         let feed = TownFeed { entries }
         await feed.refresh()
         try show(feed)
-        try await settle()
-        let before = try tallestBlank("before")
+        let before = try await blankAtRest("before")
 
         await feed.hides.delete(post("mine"))
-        try await settle()
+        let after = try await blankAtRest("after")
 
         XCTAssertLessThan(before, 40, "the feed had a gap to begin with")
-        XCTAssertLessThan(try tallestBlank("after"), 40, "a card's space stayed blank after the post above it was deleted")
+        XCTAssertLessThan(after, 40, "a card's space stayed blank after the post above it was deleted")
     }
 
     /// Your post goes up and the feed reads a new order: a card you saw sinks, and the one under them all comes up.
@@ -121,9 +134,9 @@ final class TownFeedGapsTests: XCTestCase {
 
         order = [2, 3, 4, 5, 6, 7, 1, 8, 9]
         await feed.reload()
-        try await settle()
+        let blank = try await blankAtRest("new order")
 
-        XCTAssertLessThan(try tallestBlank("new order"), 40, "a card that moved up went blank")
+        XCTAssertLessThan(blank, 40, "a card that moved up went blank")
     }
 
     /// Not interested, once its Undo line has gone.
@@ -135,9 +148,9 @@ final class TownFeedGapsTests: XCTestCase {
 
         await feed.hides.hide(id: "e2", host: "", mute: false)
         feed.hides.undoEnded("e2")
-        try await settle()
+        let blank = try await blankAtRest("not interested")
 
-        XCTAssertLessThan(try tallestBlank("not interested"), 40, "a card went blank after the one above it was hidden")
+        XCTAssertLessThan(blank, 40, "a card went blank after the one above it was hidden")
     }
 
     /// No grey strip between cards (Jesse, 2026-12-28): under a neighbour's words, a business's, or round a Newsroom's.

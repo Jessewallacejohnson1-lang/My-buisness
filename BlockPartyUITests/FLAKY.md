@@ -23,15 +23,11 @@ flake moves to Fixed, dated, and stays there.
 - 2027-01-01 · `HelloPillPushUITests.testASlowPushUpSendsThePillAway` ("pushed up, the pill came back down") and
   `NewsPostPillUITests.testANoPhotoPostsLineOpensThePostFromItsBottom` ("the tap didn't open", both tries) · red in one
   `xc.sh test` on the Mac after another run's build and test there (BP app town-feed 111, which changes only which picture
-  a pill and its list show); green in the full run four hours before, and both green alone right after, at load 4 ·
-  cause not found
+  a pill and its list show); green in the full run four hours before, and both green alone right after, at load 4; the
+  first also red on GitHub at bf4a604, then green on its second try (BP app backlog 168) · cause not found
 - 2026-12-31 · `OnboardingDoubleTapTests.testADoubleTapOnBackStopsOnTheFirstQuestion` ("never reached the name page") ·
   red, then green on its second try in one `xc.sh test` on the Mac, the load near 57 after it (BP app backlog 170, which
   changes the Events page only) · cause not found
-- 2026-12-30 · `TownFeedGapsTests.testNotInterestedLeavesNoBlankCard` ("80.0 is not less than 40.0 - a card went blank
-  after the one above it was hidden") · red once on GitHub at iOS main f513f05 (run 52893196586), then green on the second
-  try of the same commit (BP app onboarding 52, an onboarding step, no Town feed code); green in GitHub's 15 main runs
-  before and three full runs on the Mac · cause not found
 - 2026-12-30 · `EventCardPhotoTapTests.testSingleTapOnPhotoPushesTheEventPage` ("a single tap on the photo did not push
   the event page") and `PollTitleTapUITests.testATapJustOffTheTitlePutsTheCursorInIt` ("at the finger, not the end:
   First post is up nowV") · each red, then green on its second try in one `xc.sh test` on the Mac that began at load 3
@@ -185,6 +181,12 @@ flake moves to Fixed, dated, and stays there.
 
 ## Fixed
 
+- 2027-01-02 · `TownFeedGapsTests.testNotInterestedLeavesNoBlankCard` ("80.0 is not less than 40.0 - a card went blank
+  after the one above it was hidden", 80 or 81 each time) · red on GitHub at iOS mains f513f05, 5afeb88, bf4a604 and
+  49403c1 (2026-12-30 to 2027-01-01), never on the Mac · no blank card: its picture is the third frame of an ordinary
+  fold, which the Mac passes through 0.1 s after the tap and closes 0.3 s later; GitHub's machine was still there after
+  the test's one second · the class now gives a gap up to 10 s to close, and one that stays is red (BP app backlog 176)
+  · fix in this commit
 - 2026-12-31 · `town_feed.test.mjs` "the mix spreads the ads: each once a round, at most 1 card in 15 over the rounds,
   never by its own host, gone once hidden, muted or taken down (town-feed 108)" ("0 !== 1": 14 Events and 4 ads gave no
   ad) · red once on the Mac 2026-12-30 and once on GitHub (run 52912882723, iOS main 1630353e) · the 14 Events were a
