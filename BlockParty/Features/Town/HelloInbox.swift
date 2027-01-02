@@ -739,6 +739,10 @@ final class HelloInbox {
         }.reversed()
     }
 
+    /// The bell's dot: a row the pill hasn't said and the page hasn't shown. Only its own rows: the page never lists
+    /// the week's first Event, so a dot for it would stay on after a visit (you-tab 20).
+    func unseen(now: Date) -> Bool { recent(now: now).contains { !$0.told } }
+
     /// Someone blocked: nothing about them stays (FriendsBook: a block leaves every list at once).
     func forget(_ userId: String) {
         let before = items.count

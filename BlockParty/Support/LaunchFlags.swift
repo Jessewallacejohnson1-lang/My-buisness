@@ -177,7 +177,7 @@ nonisolated enum LaunchFlags {
         /// sent (start-a-group 12). `code` also opens Code at once wherever the Group page's invite ways show
         /// (`GroupInviteWays`, start-a-group 07).
         case groupInvite = "-group-invite"
-        /// `-header-collapsed` pins the Town bar to its scrolled-away state: the wordmark, the map disc and the bell
+        /// `-header-collapsed` pins the Town bar to its scrolled-away state: the house, the wordmark, the bell and your picture
         /// gone, the band left to the feed and its soft edge gradient, and the tab bar resting small as on a scroll
         /// down. Nothing here can scroll, so without it that state can't be screenshotted; pair with `-feed-scrolled`
         /// for content under the band. It wins over `-feed-bar-back`.
@@ -370,7 +370,7 @@ nonisolated enum LaunchFlags {
         /// `-open-notifications` raises the screen behind the bell, whose only real way in is a tap; `-notice-samples`
         /// fills it with sample changes. Pair with `-open-tab town`.
         case openNotifications = "-open-notifications"
-        /// `-open-page town|city` pushes the Town's own page or its City's, as the Town bar's wordmark menu does
+        /// `-open-page town|city` pushes the Town's own page or its City's, as a tap on the house at the top of a tab does
         /// (follows 04); `-open-page <uuid>` any other page by its id, an Organizer's drawn as a Place's (business-accounts 08). Under `-town-samples` both read samples: the first Event of each (Shop Small Crawl on the
         /// Town's, City Council Meeting on the City's, also the City Council board's meeting) carries a hearted card
         /// with 12 hearts, so its Event page shows the heart red from the row's card alone (inside-cards 27).

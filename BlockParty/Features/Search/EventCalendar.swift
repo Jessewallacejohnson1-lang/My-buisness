@@ -324,7 +324,7 @@ enum EventCalendar {
 struct EventCalendarPage: View {
     /// The day it opens on; nil is today.
     var day: Date? = nil
-    /// Its title in the bar: Search's tile gives one (BP app backlog 89); the Town bar's button, none.
+    /// Its title in the bar: Search's tile gives one (BP app backlog 89).
     var title: String? = nil
     @Environment(\.dismiss) private var dismiss
 

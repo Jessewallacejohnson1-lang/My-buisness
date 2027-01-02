@@ -39,9 +39,9 @@ nonisolated extension SearchMetric {
     static let tileWord: CGFloat = 20
     static let tallTileWord: CGFloat = 22
     /// From the header's foot to the content at rest: the field's foot, with no pills under it.
-    static let fieldFoot: CGFloat = sportsTitle + sportsFieldTop + sportsFieldHeight
+    static let fieldFoot: CGFloat = TopRowMetric.height + sportsFieldTop + sportsFieldHeight
     /// A tile's page: its field under the back arrow's bar, on the very spot Search's own field has.
-    static let tileFieldTop: CGFloat = sportsTitle + sportsFieldTop - PageMetric.bar
+    static let tileFieldTop: CGFloat = TopRowMetric.height + sportsFieldTop - PageMetric.bar
     /// Under that field, the first of the rows the typed words find.
     static let tileResultsTop: CGFloat = 14
 }

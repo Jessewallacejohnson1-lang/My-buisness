@@ -1,7 +1,7 @@
 //
 //  YouButton.swift
-//  Block Party — your Profile's round button at the top left of Town and Search (BP app you-tab 18,
-//  references/profile-top-left; the top right from you-tab 17): Luma's, a ring of Apple's glass round your picture.
+//  Block Party — your Profile's round button, at the top right of Town, Friends and Search (`TopRow`, BP app
+//  you-tab 20; the top left from you-tab 18): Luma's, a ring of Apple's glass round your picture.
 //  Your photo; else your initials in Apple's rounded font on the App Store's blue; no name yet, the blank person.
 //  Switched to your Place, its picture, as the You tab's was. A tap pushes your Profile on the shell's stack.
 //
@@ -14,10 +14,8 @@ nonisolated enum YouButtonMetric {
     static let ring: CGFloat = 45
     /// Your picture inside it.
     static let face: CGFloat = 38
-    /// Its left edge from the screen's.
+    /// Its right edge from the screen's.
     static let side: CGFloat = 16
-    /// Between it and the wordmark after it, on Town and Search: the approved mock's 12 pt, Luma's 13 (you-tab 18).
-    static let wordmarkGap: CGFloat = 12
     /// The ring's hairline edge, the Town bar's glass's (`TownGlass.rimInk`).
     static let rim: CGFloat = 0.5
 }
@@ -37,7 +35,7 @@ struct YouButton: View {
                 .frame(width: YouButtonMetric.face, height: YouButtonMetric.face)
                 .clipShape(Circle())
                 .frame(width: YouButtonMetric.ring, height: YouButtonMetric.ring)
-                // Apple's glass through UIKit, the pill's beside it (Jesse, you-tab 18): SwiftUI's glass ignored the
+                // Apple's glass through UIKit (Jesse, you-tab 18): SwiftUI's glass ignored the
                 // Town bar's fade and went dark over a dark photo (eyes pass 2026-12-17); this one fades with the bar
                 // and stays light, in dark mode too.
                 .background { TownGlass() }

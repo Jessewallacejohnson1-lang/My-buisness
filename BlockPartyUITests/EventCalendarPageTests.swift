@@ -33,20 +33,7 @@ final class EventCalendarPageTests: XCTestCase {
         XCTAssertTrue(app.buttons["All Events"].waitForExistence(timeout: 10), "the filter's menu didn't open")
     }
 
-    /// The Town bar's calendar button opens the Event calendar on today (BP app town-feed 97).
-    func testTownsCalendarButtonOpensTheEventCalendarOnToday() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-ui-tests", "-skip-onboarding"]
-        app.launch()
-        let button = onScreenCalendarButton(app)
-        XCTAssertNotNil(button, "the Town bar's calendar button isn't there")
-        button?.tap()
-        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch
-        XCTAssertTrue(today.waitForExistence(timeout: 20), "the Event calendar didn't open on today")
-    }
-
-    /// Town's bar and Search both carry an "Event calendar" button, and every tab stays built: the one on screen.
+    /// Every tab stays built: the "Event calendar" button on screen.
     private func onScreenCalendarButton(_ app: XCUIApplication) -> XCUIElement? {
         let all = app.buttons.matching(NSPredicate(format: "label == 'Event calendar'"))
         guard all.firstMatch.waitForExistence(timeout: 20) else { return nil }

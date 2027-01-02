@@ -54,12 +54,12 @@ or its `docs/rules/` file and leaves here.
 - 2026-12-30 — **Tabs: Town, Friends, Search** (Jesse: "flip flop seach and people tab", BP app backlog 165; BP app
   `docs/plans/five-tabs/SPEC.md`; the Block Party tab left 2026-12-10, five-tabs 17, You left 2026-12-17
   for a round button at the top right, you-tab 17, and an Owner's bar puts **Insights** in the middle, in Friends' place). **Town**: everything coming up in the Town, today included, the
-  Event of the day on top. **Friends** (its top: the wordmark, Joetown's logo and the Week; the
-  leftover `Daily` code names stay): neighbours, Groups and People you may know, whose only
+  Event of the day on top. **Friends** (the leftover `Daily` code names stay): neighbours, Groups and People you may know, whose only
   other home is a Profile. **Search**: places, businesses and the Town feed's Events; typing still
   finds Groups and neighbours. **Your Profile**, with your full Calendar and Agenda seen only by you
-  (five-tabs 03), opens from the round button at the top right of Town and Search (not Friends): your photo,
-  else your initials, else the blank person. Ordered per person: the Town feed, friend suggestions, the Event of the day
+  (five-tabs 03), opens from the round button at the top right of all three: your photo,
+  else your initials, else the blank person. All three share one top (2027-01-01, you-tab 20, `TopRow`): the house and
+  BlockParty. at Pinterest's logo size, then your picture, on Town with the bell at its left. Ordered per person: the Town feed, friend suggestions, the Event of the day
   and the Event calendar's day card (BP app feed-learns 24);
   every other list keeps a fixed order (BP app town-feed 14). The map is not a tab: it opens
   full-screen from Search's map and an Event page's (the Town bar's yellow disc left with you-tab 17).

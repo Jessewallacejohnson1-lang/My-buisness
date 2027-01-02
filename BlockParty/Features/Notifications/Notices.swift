@@ -254,6 +254,10 @@ final class Notices {
         (list?.contains { !seen.contains($0.id) } ?? false) || named.contains { !seen.contains($0.id) }
     }
 
+    /// The bell's quiet dot, all it counts: a canceled or moved Event you follow or are Going to
+    /// (school-activities 04), or something the hello pill hasn't said yet (hello-drop 05). Gone once the page opens.
+    var somethingNew: Bool { dot || HelloInbox.shared.unseen(now: Date()) }
+
     /// The newest thing the dot is on for, for Search's top (BP app backlog 148): a change or a post you haven't opened
     /// the page to, or one of `items` (the bell's, `HelloInbox.recent`) the hello pill hasn't said.
     func newest(_ items: [HelloItem]) -> BellRow? {

@@ -201,97 +201,47 @@ nonisolated struct PlusShape: Shape {
 
 // MARK: - Bell
 
-/// The notifications mark: a domed body on vertical walls that splay into a base bar,
-/// with a clapper hanging under it.
-///
-/// **No badge.** The reference carries none — a colour census over the mark returns
-/// only black, white and their antialias neighbours, in both frames — and the app has
-/// no notifications feature to badge honestly. A permanently-lit dot over nothing is
-/// the "fabricated counts" DESIGN.md bans.
+/// The notifications mark: Luma's bell, the one in Jesse's picture (BP app you-tab 20,
+/// references/pinterest-top-logo/ref-bell.png): a dome whose sides flare into a round foot, and under it, cut off from
+/// it, half a ring for the clapper.
 struct BellGlyph: View {
-    var size: CGFloat = 21
+    /// Its ink, top to bottom.
+    var height: CGFloat = 24
 
     var body: some View {
         BellShape()
-            .stroke(style: StrokeStyle(
-                lineWidth: size * BellShape.strokeFraction,
-                lineCap: .round,
-                lineJoin: .round
-            ))
-            .frame(width: size, height: size)
+            .stroke(style: StrokeStyle(lineWidth: height * BellShape.strokeFraction, lineCap: .butt, lineJoin: .round))
+            .frame(width: height * BellShape.aspect, height: height)
             .accessibilityHidden(true)
     }
 }
 
-/// The bell, traced 1:1 off the reference. Unit: the body's half-width `b`
-/// (19.87 px = 6.62 pt on the reference).
-///
-/// Unusually for a traced glyph there are no eyeballed control points here — five
-/// measurements describe the whole outline, and the one curve in it is an exact
-/// semicircle. Fit a semicircle of radius `b` centred at the reference's y = 222.47
-/// and it predicts the measured outer edge to 0.06 px at y = 215 and 0.10 px at
-/// y = 210.
-///
-/// The one place the first pass got it wrong: the walls do NOT run straight to a base
-/// bar that overshoots them. They are vertical to y = 239.8 and then SPLAY outward —
-/// centreline half-width 19.87 → 19.98 → 20.84 → 21.87 at y = 238 / 240 / 242 / 244,
-/// a clean 0.4725 px per px — meeting the bar at 24.0. The bar's visible "flick" past
-/// the wall is the end of that splay, not a separate overhang.
+/// The bell, traced off Jesse's picture (97% of its ink under the trace's). Unit: the picture's points, its ink
+/// 17.52 x 20.40, the stroke 1.93, measured from the ink's top middle.
 nonisolated struct BellShape: Shape {
-    /// Stroke weight, in body half-widths.
-    private static let stroke: CGFloat = 0.194
-    /// Where the vertical wall stops and the splay begins, below the dome's centre.
-    private static let wallLength: CGFloat = 0.871
-    /// The base bar's depth below the dome's centre, and its half-length.
-    private static let baseY: CGFloat = 1.294
-    private static let baseHalf: CGFloat = 1.208
-    /// The clapper's radius. A semicircle, centred on the bar.
-    private static let clapperRadius: CGFloat = 0.473
-
-    /// Total extents in body half-widths. Taller than it is wide, so HEIGHT binds.
-    private static let width = 2 * baseHalf + stroke
-    private static let height = 1 + baseY + clapperRadius + stroke
-
-    /// Stroke weight as a fraction of the glyph's SQUARE box — height is what binds,
-    /// the same convention `MapPinShape` uses for its own taller-than-wide mark.
-    static let strokeFraction: CGFloat = stroke / height
+    static let aspect: CGFloat = 17.52 / 20.40
+    static let strokeFraction: CGFloat = 1.93 / 20.40
 
     func path(in rect: CGRect) -> Path {
-        let b = min(rect.width / Self.width, rect.height / Self.height)
-        // Origin: the dome's centre — the point every other measurement is relative
-        // to. It sits one radius plus half a stroke below the ink's top edge.
-        let dome = CGPoint(
-            x: rect.midX,
-            y: rect.midY - Self.height * b / 2 + (1 + Self.stroke / 2) * b
-        )
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: dome.x + x * b, y: dome.y + y * b)
-        }
-
+        let k = min(rect.width / 17.52, rect.height / 20.40)
+        let top = CGPoint(x: rect.midX, y: rect.midY - 10.20 * k)
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: top.x + x * k, y: top.y + y * k) }
         var path = Path()
-        // Up the left wall, over the dome, down the right wall, out along both splays
-        // and back across the bar. One closed subpath — the bar IS the outline's
-        // bottom edge, not a separate stroke laid across it.
-        path.move(to: point(-1, Self.wallLength))
-        path.addLine(to: point(-1, 0))
-        path.addArc(center: dome,
-                    radius: b,
-                    startAngle: .degrees(180),
-                    endAngle: .degrees(360),
-                    clockwise: false)
-        path.addLine(to: point(1, Self.wallLength))
-        path.addLine(to: point(Self.baseHalf, Self.baseY))
-        path.addLine(to: point(-Self.baseHalf, Self.baseY))
+        // Down the right side from the crown, round the foot, and back up the left.
+        path.move(to: p(0, 0.97))
+        path.addCurve(to: p(5.63, 7.73), control1: p(3.49, 0.97), control2: p(5.63, 4.54))
+        path.addCurve(to: p(7.32, 12.05), control1: p(5.63, 9.88), control2: p(6.48, 10.97))
+        path.addCurve(to: p(7.79, 13.54), control1: p(7.61, 12.44), control2: p(7.82, 13.04))
+        path.addCurve(to: p(0, 15.70), control1: p(7.82, 15.67), control2: p(5.31, 15.70))
+        path.addCurve(to: p(-7.79, 13.54), control1: p(-5.31, 15.70), control2: p(-7.82, 15.67))
+        path.addCurve(to: p(-7.32, 12.05), control1: p(-7.82, 13.04), control2: p(-7.61, 12.44))
+        path.addCurve(to: p(-5.63, 7.73), control1: p(-6.48, 10.97), control2: p(-5.63, 9.88))
+        path.addCurve(to: p(0, 0.97), control1: p(-5.63, 4.54), control2: p(-3.49, 0.97))
         path.closeSubpath()
-
-        // The clapper: the BOTTOM half of a circle on the bar's centreline. Angles
-        // decrease through 90°, which in this y-down space is the bottom.
-        path.move(to: point(-Self.clapperRadius, Self.baseY))
-        path.addArc(center: point(0, Self.baseY),
-                    radius: Self.clapperRadius * b,
-                    startAngle: .degrees(180),
-                    endAngle: .degrees(0),
-                    clockwise: true)
+        // The clapper.
+        path.move(to: p(-3.39, 15.98))
+        path.addCurve(to: p(0, 19.44), control1: p(-3.39, 17.89), control2: p(-1.87, 19.44))
+        path.addCurve(to: p(3.39, 15.98), control1: p(1.87, 19.44), control2: p(3.39, 17.89))
         return path
     }
 }
@@ -398,7 +348,7 @@ nonisolated struct HouseShape: Shape {
             HouseGlyph()
             HouseGlyph(filled: true)
             MagnifierGlyph(size: 20)
-            BellGlyph(size: 21)
+            BellGlyph()
             MapPinGlyph(size: 24)
         }
         .foregroundStyle(Hue.ink)

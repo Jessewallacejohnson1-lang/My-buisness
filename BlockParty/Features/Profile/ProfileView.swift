@@ -1,7 +1,7 @@
 //
 //  ProfileView.swift
 //  Block Party — your Profile (five-tabs 03), pushed on the shell's stack from the round button at the top right of
-//  Town and Search (you-tab 17; it was the You tab until then), the profile page (`ProfilePage`, BP app
+//  Town, Friends and Search (you-tab 17, 20; it was the You tab until then), the profile page (`ProfilePage`, BP app
 //  references/profile-simple, you-tab 15): Instagram's head, then four tabs, Going (your full Calendar
 //  and Agenda, `YouPage`), Posts (backlog 71), Groups and Liked (`LikedList`); only you see them. Back at the top left; at the top right
 //  ☰ in a flat white circle (and an Owner's paper plane): your settings push from it, as an Event page does. Under

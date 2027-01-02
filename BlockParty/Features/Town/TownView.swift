@@ -15,8 +15,6 @@ struct TownView: View {
     /// goes to its top; at the top, it reads again as a pull does (BP app town-feed 61).
     var tappedAgain = 0
 
-    /// The top bar's map, bell and the wordmark's pages (codebase-health-4 04: read here, not handed in).
-    @Environment(Opener.self) private var opener
     /// Your Event of the day, Daily's own (BP app event-card 03): the feed's top.
     @Environment(EventOfTheDay.self) private var eventOfTheDay
     /// Your Going, soonest first and not over: the feed shows the next few under the poster (town-feed 87).
@@ -315,13 +313,10 @@ struct TownView: View {
         // the bar brings its own frosted band instead (`TopBand`), which
         // also covers the status band when the bar is away. Height stays the constant 58pt.
         .safeAreaInset(edge: .top, spacing: 0) {
-            TownBar(onOpenNotifications: { opener.open(.notifications) },
-                        onOpenPage: { opener.open(.townPage($0)) },
-                        onOpenCalendar: { opener.open(.calendar(TownBarRules.calendarDay(now: DailyClock.now(Date())))) },
-                        chromeHidden: forcedCollapse || (chromeHidden && !forcedBack),
-                        chromeFloating: chromeFloating,
-                        travel: barTravel,
-                        fault: townFeed.fault)
+            TownBar(chromeHidden: forcedCollapse || (chromeHidden && !forcedBack),
+                    chromeFloating: chromeFloating,
+                    travel: barTravel,
+                    fault: townFeed.fault)
         }
         // The tab bar shrinks on the same signal, as Instagram's does.
         .preference(key: TabBarCompactKey.self, value: forcedCollapse || chromeHidden)

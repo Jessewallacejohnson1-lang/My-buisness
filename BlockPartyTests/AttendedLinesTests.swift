@@ -144,6 +144,8 @@ final class AttendedLinesTests: XCTestCase {
         // A visit to the bell, where it never shows, leaves it to be said.
         inbox.toldAll()
         XCTAssertFalse(inbox.items[0].told)
+        XCTAssertNotNil(inbox.next)
+        XCTAssertFalse(inbox.unseen(now: fakes.now), "no dot for what the bell never lists")
 
         // Another Event the same week: no second pill.
         fakes.now = town("2026-12-26 22:00")

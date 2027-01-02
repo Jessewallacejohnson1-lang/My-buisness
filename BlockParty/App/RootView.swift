@@ -57,7 +57,7 @@ enum Tab: Int, CaseIterable, Identifiable {
 
     /// The tabs a bar shows, in order: an Owner's is Town, Insights and Search (the Create tab in Friends' slot
     /// left on 2026-12-14, you-tab 15: the Post button posts); a neighbour's is Town, Friends and Search (2026-12-30).
-    /// Your Profile is the round button at the top right of Town and Search (you-tab 17).
+    /// Your Profile is your picture at the top right of Town, Friends and Search (you-tab 20).
     static func bar(business: Bool) -> [Tab] {
         allCases.filter { $0 != (business ? .friends : .insights) }
     }
@@ -724,8 +724,7 @@ struct MainTabsView: View {
             // A neighbour put back on this tab's number (LeftOff keeps the number, and the numbers moved on
             // 2026-12-24 and 2026-12-30): nothing until the Claim read sends them to Town.
             if session.owner.business { InsightsTab() }
-        // Neighbours and Groups (five-tabs 02): the Friends page as a tab; on top the Block Party tab's old top, the
-        // wordmark, Joetown's logo and the Week (five-tabs 17).
+        // Neighbours and Groups (five-tabs 02): the Friends page as a tab, under Town's and Search's own top (`TopRow`).
         case .friends:
             FriendsHomePage()
         // Places, businesses and the Town feed's Events (five-tabs 04).

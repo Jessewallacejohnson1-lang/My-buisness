@@ -17,6 +17,8 @@ nonisolated enum FriendsCardMetric {
     static let pillGap: CGFloat = 8
     static let pillRing: CGFloat = 1.5
     static let pillsTop: CGFloat = 10
+    /// Under the tab's top row: its picture tabs stay where Joetown's 60 pt logo had them (you-tab 20).
+    static let topFoot: CGFloat = 2
     static let pillsLead: CGFloat = 14
     static let pillsTrail: CGFloat = 12
     static let pillsBottom: CGFloat = 12

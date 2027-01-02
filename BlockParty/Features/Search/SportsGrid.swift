@@ -13,14 +13,9 @@ import SwiftUI
 nonisolated extension SearchMetric {
     // The Sports chip (school-search 04): "BlockParty. Sports" where Apple Sports has its logo and "Sports", on the
     // app's dark colours. The mock Jesse picked (`references/school-search/sports-bp-mock-2.html`, version 8),
-    // measured at 3x beside Apple Sports (`mobbin/1.jpg`), from a 59 pt safe area: the wordmark 35 pt tall and
-    // "Sports" 34 pt, 9 pt apart on one baseline 26 pt down; the field 54-97, the chips 109-143, the first disc 167.
-    static let sportsWordmark: CGFloat = 35.2
-    /// The title's room above the field, and how far the wordmark sits up off that room's foot (tuned on the build so
-    /// the baseline lands 26 pt down; 1 pt more once the word beside it went, backlog 44, so the wordmark stays put).
-    static let sportsTitle: CGFloat = 37
-    static let sportsTitleLift: CGFloat = 3.3
-    static let sportsFieldTop: CGFloat = 17
+    // measured at 3x beside Apple Sports (`mobbin/1.jpg`), from a 59 pt safe area. The top is Town's own row since
+    // you-tab 20 (`TopRow`), the field under it 64-107.
+    static let sportsFieldTop: CGFloat = 6
     static let sportsFieldHeight: CGFloat = 43
     static let sportsFieldIconLead: CGFloat = 14
     static let sportsFieldIconGap: CGFloat = 8
@@ -49,7 +44,7 @@ nonisolated extension SearchMetric {
     /// A pressed disc sinks to the mock's 90%, its name holding still.
     static let discSink: CGFloat = 0.9
     /// Everything above every pill's content, from the safe area's top (search-titles 02).
-    static let sportsHeadHeight: CGFloat = sportsTitle + sportsFieldTop + sportsFieldHeight + sportsChipsTop
+    static let sportsHeadHeight: CGFloat = TopRowMetric.height + sportsFieldTop + sportsFieldHeight + sportsChipsTop
         + chipsHeight + headBottom
 }
 
@@ -94,27 +89,6 @@ struct SearchHead {
     /// Its pills stay plain; its field is Sports' glass, as every pill's is (`SearchPage.field`).
     private static func light(word: String, prompt: String) -> SearchHead {
         SearchHead(word: word, prompt: prompt, faint: Hue.searchFaint, chipGlass: .identity, chipWordsOn: Hue.surface)
-    }
-}
-
-/// "BlockParty." alone at the top left of every pill, where Apple Sports has its logo (school-search 04); the pill's
-/// word after it went (BP app backlog 44, Jesse 2026-12-10: "i want the page words gone"). No yellow on the screen.
-struct SportsTitle: View {
-    /// The pill's word (Search, Calendar, Businesses, Sports or Events), for VoiceOver only.
-    let word: String
-    /// Where the wordmark starts: past your Profile's button on Search's head (you-tab 18), else the page's side.
-    var lead: CGFloat = SearchMetric.side
-
-    var body: some View {
-        BlockPartyWordmark(height: SearchMetric.sportsWordmark)
-            .foregroundStyle(Hue.ink)
-            .padding(.leading, lead)
-            .padding(.trailing, SearchMetric.side)
-            .padding(.bottom, SearchMetric.sportsTitleLift)
-            .frame(height: SearchMetric.sportsTitle, alignment: .bottomLeading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Block Party \(word)")
-            .accessibilityAddTraits(.isHeader)
     }
 }
 
