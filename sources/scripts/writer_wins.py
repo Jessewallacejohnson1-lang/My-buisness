@@ -21,8 +21,11 @@ from datetime import datetime
 from pathlib import Path
 
 TABLE = {
-    "host": "Who listed it first, until its host's own calendar lists it (write_judged.host_listing; Jesse, 2026-12-30): then "
-            "that host's name, link and id. Never over an official listing.",
+    "host": "Who puts it on (write_judged.who_hosts; BP app right-host, Jesse, 2027-01-01): the name its listing's own words or "
+            "its calendar's label give, else who listed it first; two schools that both list it are both its hosts. Then only the name "
+            "changes: link and id stay the listing's. An Event first listed by a paper takes its host's name, link and id once the "
+            "host's own calendar lists it (host_listing; Jesse, 2026-12-30). Before it is live, the name both event_check helpers "
+            "give. A host set by hand stands.",
     "title": "The source's re-read, but a long one (over TITLE_MAX) keeps a short one already listed: the morning or "
              "Jesse shortened it. Not a game's, which names both teams however long (event-of-the-day 04). The judge's fix stands while the source says what it replaced.",
     "time": "The source's re-read (start, all day, end). The plan never hands a time-less Mention over (Jesse, "
@@ -60,7 +63,9 @@ FIELDS = {
     "news line": {"shape": "text", "max": 75, "briefs": ("judge.md", "feed-judge.md")},  # a News card's second line
     # A deal or sale's second line, each item with its price; the card folds it at two lines (BP app news-card-deals).
     "deal line": {"shape": "text", "max": 160, "briefs": ("judge.md", "feed-judge.md")},
-    "description": {"shape": "text", "max": 1000, "briefs": ("judge.md", "describe.md", "feed-judge.md")},  # the About
+    # The About our helpers write: one look (BP app short-abouts; Jesse, 2027-01-01: "these descriptions are a little too long").
+    "our about": {"shape": "text", "max": 200, "briefs": ("judge.md", "describe.md", "feed-judge.md")},
+    "description": {"shape": "text", "max": 1000, "briefs": ()},  # the About's column: a host's own pasted words, a neighbour's
     # The Event page's price line wraps (watch-every-place 53, Jesse: "prices up to 100 letters").
     "price": {"shape": "text", "max": 100, "briefs": ("judge.md", "describe.md", "feed-judge.md")},
     # What it is, beside its name: one to three words (club_events_what_short).
@@ -448,11 +453,11 @@ def t_each_limit_is_one_number():
     """The writer, the describe step, the tag and audience steps and the readers hold an Event's facts to FIELDS
     (codebase-health-3 12): a price of 100 letters comes through whole, one of 101 is cut; a 24-letter "what" stays."""
     import write_judged as wj, morning, audience, read_events
-    assert set(FIELDS) == {"title", "news title", "news line", "deal line", "description", "price", "what", "ages",
+    assert set(FIELDS) == {"title", "news title", "news line", "deal line", "our about", "description", "price", "what", "ages",
                            "for_gender"}
     assert (FIELDS["title"]["max"], FIELDS["news title"]["max"], FIELDS["news line"]["max"], FIELDS["deal line"]["max"],
-            FIELDS["description"]["max"], FIELDS["price"]["max"], FIELDS["what"]["max"]) == (40, 30, 75, 160, 1000, 100,
-                                                                                            24), "no limit's value changes"
+            FIELDS["our about"]["max"], FIELDS["description"]["max"], FIELDS["price"]["max"], FIELDS["what"]["max"]) == (
+                40, 30, 75, 160, 200, 1000, 100, 24), "no limit's value changes"
     price = "Free for Outdoor U members and CSB+SJU students; $10 per person or $20 per family for nonmembers, " + "abc"
     row = lambda **kw: _plan([_read(**kw)], [])["events"][0]["row"]
     assert len(price[:100]) == 100 and row(price=price[:100])["price"] == price[:100], "100 letters come whole"

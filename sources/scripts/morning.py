@@ -44,7 +44,8 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             batches of 10 for the routine's helpers to research (sources/models/describe.md; Jesse,
             2026-10-24), never a game (write_judged.is_game: its reader wrote its About) or an Event laid
             out before (smooth-mornings 06), and each campus Event linking to its sign-up page once even with a
-            full About (event-details), and one whose About is pasted words nobody wrote for a neighbour (PASTED), each with
+            full About (event-details), and one whose About is over the limit for ours (short-abouts) or is
+            pasted words nobody wrote for a neighbour (PASTED), each with
             the text of its own link, read politely within the rest of the part's 6 minutes (Jesse, 2026-10-29), and the
             About its other dates have (watch-every-place 93)
   abouts    once the describe helpers have answered: lay out what they wrote for a second helper
@@ -57,8 +58,8 @@ docs/plans/watch-every-place, ticket 05). The routine's steps are sources/models
             first interest becomes its category when it has none, and what it is in one to three words; an
             Event tagged before only gets its words, so nobody's feed reshuffles. One write per Event (901
             on 2026-10-27), so it works in parts like prepare. Then the helpers' Abouts
-            (.runs/morning/describe.jsonl) a second helper stands behind (.runs/morning/describe-check.jsonl), each only
-            when longer than the one it has or cleaned, marking every Event they answered as researched (club_events.described_at), and the model's standouts
+            (.runs/morning/describe.jsonl) a second helper stands behind (.runs/morning/describe-check.jsonl), each in one
+            or two sentences (short-abouts), marking every Event they answered as researched (club_events.described_at), and the model's standouts
             (.runs/morning/standouts.jsonl) as today's daily_standouts, best first. It ends with the whole
             morning report: save's summary, the tag, describe (with its CHECK lines) and standouts lines,
             every Event added since the last report (the social watch's and a chat's too) whose card shows no
@@ -1451,7 +1452,7 @@ def to_describe(db, today):
                           f"&about_written_at=gte.{TWO_READ}&title=in.({quote(named)})&order=about_written_at.desc&limit=1000") if events else []
     said, laid = {}, {e["id"] for e in events}
     for r in ours:
-        if r.get("about_written_at") and r.get("description") and r["id"] not in laid:
+        if r.get("about_written_at") and 0 < len(r.get("description") or "") <= write_judged.OUR_ABOUT_MAX and r["id"] not in laid:
             said.setdefault((r["title"], host_of(r)), r["description"])
     return [{**e, **({"other_date": said[e["title"], e["host"]]} if (e["title"], e["host"]) in said else {})} for e in events]
 
@@ -1473,15 +1474,17 @@ def host_of(row):
 
 
 def to_research(rows):
-    """The rows whose About is empty or under a sentence, that link to a campus sign-up page, whose About names a cost
+    """The rows whose About is empty or under a sentence, or longer than one look and not ours yet (BP app short-abouts), that
+    link to a campus sign-up page, whose About names a cost
     with no `price` yet (the judge's blurb keeps the cost; the helper moves it, inside-cards 14), or that is pasted
     words nobody wrote for a neighbour (PASTED, watch-every-place 93),
     games left out (write_judged.is_game: a game's reader wrote its About from the schedule, and there is
     nothing more to find), as the helpers read them, at most DESCRIBE_MAX."""
     def picked(r):
         about = (r.get("description") or "").strip()
-        return (len(about) < THIN or signs_up(r) or (COST.search(about) and not r.get("price"))
-                or (PASTED.search(about) and not r.get("about_written_at")))
+        ours = about and r.get("about_written_at")  # short because it says enough, not for want of words
+        return (signs_up(r) or (COST.search(about) and not r.get("price"))
+                or not ours and (not THIN <= len(about) <= write_judged.OUR_ABOUT_MAX or PASTED.search(about)))
     thin = [r for r in rows if picked(r) and not write_judged.is_game(r)]
     return [{"id": r["id"], "title": r["title"], "date": r["event_date"], "start": r.get("start_time") or "",
              "place": r.get("location") or "", "host": host_of(r),
@@ -1614,51 +1617,48 @@ def thin(run, get=None):
           f"{pages} with their own page read ({d})")
 
 
-def paragraphs(text):
-    """An About as the Event page shows it: one blank line between paragraphs, no other line break (watch-every-place 93)."""
-    parts = (" ".join(p.split()) for p in re.split(r"\n\s*\n", text)) if isinstance(text, str) else ()
-    return "\n\n".join(p for p in parts if p)
+def one_paragraph(text):
+    """An About as our helpers write it: one paragraph (BP app short-abouts)."""
+    return " ".join(text.split()) if isinstance(text, str) else ""
+
+
+def too_long(line):
+    """A helper's About past the limit: refused, never cut, and its Event is laid out again tomorrow (BP app short-abouts)."""
+    return len(one_paragraph(line.get("about"))) > write_judged.OUR_ABOUT_MAX
 
 
 def sentences(about):
-    return [s for p in about.split("\n\n") for s in re.split(r"(?<=[.!?])\s+", p) if s]
+    return [s for s in re.split(r"(?<=[.!?])\s+", about) if s]
 
 
-def second_read(writes, lines, was, cleaned):
+def second_read(writes, lines, was):
     """(the writes a second helper stands behind, the ids it refused). Each new About and price waits for its yes
     (watch-every-place 93; Jesse, 2026-12-31: "No guessing. It needs to be 100% certain."): of the first 85 Abouts one in four had a
     sentence that wasn't certain. On a no, `fix` may be the writer's own sentences without the failing ones, so both stand
     behind every word; anything else isn't used. An Event the second helper never answered is in neither: it is laid out again.
-    The old About (`was`: the Events as laid out) stays, as on a no, when a cut leaves less than it says (unless it was pasted or `cleaned`
-    holds the id), or when it names the cost and the price moved out of it got no yes."""
+    The old About (`was`: the Events as laid out) stays, as on a no, when it names the cost and the price moved out of it got no yes."""
     said = {ln["id"]: ln for ln in lines if isinstance(ln, dict) and ln.get("id") in writes and isinstance(ln.get("ok"), bool)}
     kept, refused = {}, set()
     for i, ln in said.items():
-        write, fix = dict(writes[i]), paragraphs(ln.get("fix"))
+        write, fix = dict(writes[i]), one_paragraph(ln.get("fix"))
         if not ln["ok"] and "description" in write:
             cut = bool(fix) and set(sentences(fix)) < set(sentences(write["description"]))
             write = {**write, "description": fix} if cut else {k: v for k, v in write.items() if k != "description"}
             refused |= set() if cut else {i}
         if ln.get("price") is not True:
             write.pop("price", None)
-        if "description" in write:
-            old = was[i]["about"]
-            shorter = (not ln["ok"] and len(write["description"]) < len(old) and i not in cleaned
-                       and not (PASTED.search(old) and not was[i].get("written")))
-            cost_lost = "price" in writes[i] and "price" not in write and not was[i]["price"] and COST.search(old)
-            if shorter or cost_lost:
-                del write["description"]
-                refused.add(i)
+        if "description" in write and "price" in writes[i] and "price" not in write and not was[i]["price"] and COST.search(was[i]["about"]):
+            del write["description"]
+            refused.add(i)
         kept[i] = write
     return kept, refused
 
 
 def plan_descriptions(lines, events):
     """The helpers' lines as writes, the columns to save per Event (`description`, `price`, `ages`): only Events they
-    were given, each once. An About that is text and longer than the one it has (a fuller About is never
-    shortened), unless the line says it was cleaned (`cleaned`, or a `price` moved out of it: inside-cards 14),
-    when a shorter About is the point; a price whenever given, one short line. CHECK lines are kept for the
-    answer, never written."""
+    were given, each once. An About in other words than the one it has, longer or shorter (Jesse, 2027-01-01, BP app
+    short-abouts), never past the limit (too_long) and never one that drops the cost the old words name with no price given;
+    a price whenever given, one short line. CHECK lines are kept for the answer, never written."""
     given, writes, checks = {e["id"]: e for e in events}, {}, []
     for ln in lines:
         if not isinstance(ln, dict) or ln.get("id") not in given:
@@ -1669,11 +1669,11 @@ def plan_descriptions(lines, events):
         if ln["id"] in writes:
             continue
         words = lambda key: " ".join(ln[key].split()) if isinstance(ln.get(key), str) else ""
-        about, price = paragraphs(ln.get("about")), words("price")
+        about, price = one_paragraph(ln.get("about")), words("price")
         write = {}
-        if about and about.split() != e["about"].split() and (len(about) > len(e["about"]) or price or ln.get("cleaned") is True
-                                                               or (PASTED.search(e["about"]) and not e.get("written"))):
-            write["description"] = write_judged.clip(about, write_judged.ABOUT_MAX)
+        cost_lost = COST.search(e["about"]) and not COST.search(about) and not price and not e.get("price")
+        if about and about.split() != e["about"].split() and not too_long(ln) and not cost_lost:
+            write["description"] = about
         if price:
             write["price"] = write_judged.clip(price, write_judged.PRICE_MAX)
         # Who it's for by age when a source says it, in the app's one shape (inside-cards 30).
@@ -1692,8 +1692,8 @@ def check_abouts(run):
     events = json.loads((d / "events.json").read_text()) if (d / "events.json").exists() else []
     writes, _ = plan_descriptions(read_items(run.folder / "describe.jsonl"), events)
     given = {e["id"]: e for f in d.glob("batch-*.txt") for e in read_items(f)}
-    asked = [{**given[i], "new_about": w.get("description", ""), "new_price": w.get("price", "")} for i, w in writes.items()
-             if i in given and ("description" in w or "price" in w)]
+    asked = [{**given[i], "new_about": w.get("description", ""), "new_price": w.get("price", ""), "new_ages": w.get("ages", "")}
+             for i, w in writes.items() if i in given and ("description" in w or "price" in w)]
     for i in range(0, len(asked), DESCRIBE_BATCH):
         (d / f"check-{i // DESCRIBE_BATCH + 1}.txt").write_text(
             "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in asked[i:i + DESCRIBE_BATCH]))
@@ -1707,9 +1707,7 @@ def checked_abouts(run):
     lines = read_items(run.folder / "describe.jsonl")
     writes, checks = plan_descriptions(lines, events)
     asked = {i: w for i, w in writes.items() if "description" in w or "price" in w}
-    was = {e["id"]: e for e in events}
-    cleaned = {ln["id"] for ln in lines if isinstance(ln, dict) and ln.get("id") in was and ln.get("cleaned") is True}
-    kept, refused = second_read(asked, read_items(run.folder / "describe-check.jsonl"), was, cleaned)
+    kept, refused = second_read(asked, read_items(run.folder / "describe-check.jsonl"), {e["id"]: e for e in events})
     return events, lines, {**{i: w for i, w in writes.items() if i not in asked}, **kept}, refused, set(asked) - set(kept), checks
 
 
@@ -1719,7 +1717,9 @@ def describe(run, dry_run):
     # nobody answered waits for tomorrow's helpers. An About they wrote is marked written too, so a re-read
     # of its listing never puts the longer words back (writer_wins, inside-cards 14).
     given = {e["id"]: e for e in events}
-    answered = {ln["id"] for ln in lines if isinstance(ln, dict) and ln.get("id") in given} - unread
+    long = {ln["id"] for ln in lines if isinstance(ln, dict) and ln.get("id") in given and too_long(ln)}
+    still = {i for i in refused if len(given[i]["about"]) > write_judged.OUR_ABOUT_MAX}  # a long About stays laid out until it is short
+    answered = {ln["id"] for ln in lines if isinstance(ln, dict) and ln.get("id") in given} - unread - long - still
     # Through writer_wins: an About the judge or the cleaning wrote stays (codebase-health-3 04).
     writes = {i: w for i, w in ((i, writer_wins.change({"about_written_at": given[i].get("written") or None,
                                                          "price": given[i]["price"]}, "describe", w))
@@ -1735,7 +1735,8 @@ def describe(run, dry_run):
         left = run.part("describe/written.json").each(sorted(answered), save_about)  # thin clears it
         if left:
             return [f"[morning] run again: {len(answered) - left} of {len(answered)} Abouts saved"]
-    held = [f"{len(ids)} {why}" for ids, why in ((refused, "refused by the second helper"), (unread, "not read by it, laid out again tomorrow")) if ids]
+    held = [f"{len(ids)} {why}" for ids, why in ((refused, "refused by the second helper"), (unread, "not read by it, laid out again tomorrow"),
+                                                 (long, f"over {write_judged.OUR_ABOUT_MAX} letters, laid out again tomorrow")) if ids]
     return ([f"[morning] described {len(writes)} of {len(events)} events given" + "".join(f", {h}" for h in held)
              + (" (dry run: nothing written)" if dry_run else "")]
             + [f"[check] {settled_check(run.db, i, c, dry_run)}" for i, c in checks])
@@ -3001,22 +3002,24 @@ def selftest():
                        "interests": ["festivals"], "importance": None, "going": 0, "hearts": 0, "about": ""},
                    "an all-day Event says so, and a group's name is its host"))
     given = [{"id": "a", "title": "Pilates", "date": "2026-10-26", "about": "$10."},
-             {"id": "b", "title": "Game", "date": "2026-10-27", "about": "A long About already here."}]
+             {"id": "b", "title": "Game", "date": "2026-10-27", "about": "A long About already here."},
+             {"id": "k", "title": "High School Musical Jr.", "date": "2027-01-08", "about": "Troy and Gabriella try out for the school musical. " * 7}]
     writes, found = plan_descriptions([{"id": "a", "about": "  Weekly Pilates\n at City Hall. "},
                                        {"id": "a", "about": "a second answer"},
-                                       {"id": "b", "about": "Short.", "check": "Starts at 4, not 7."},
-                                       {"id": "z", "about": "not given"}, "junk"], given)
+                                       {"id": "b", "about": "", "check": "Starts at 4, not 7."},
+                                       {"id": "z", "about": "not given"}, "junk"], [{**given[0], "price": "$10"}, *given[1:]])
     checks.append((writes == {"a": {"description": "Weekly Pilates at City Hall."}} and found == [("b", "Game (2026-10-27): Starts at 4, not 7.")],
-                   "Abouts are written once, only for given Events and only when longer; CHECK lines are kept"))
-    # The About cleaned under inside-cards 14 (what it is and what to expect) is shorter than the one it had, so a
-    # shorter About is taken when the line says it was cleaned, or moves the cost to `price`; the price alone is a write.
-    writes, _ = plan_descriptions([{"id": "b", "about": "A cleaned About.", "cleaned": True},
-                                   {"id": "a", "about": "$10.", "price": " $10 a class "}], given)
-    checks.append((writes == {"b": {"description": "A cleaned About."}, "a": {"price": "$10 a class"}},
-                   "a shorter About is written when the line says cleaned; a price is written on its own, tidied"))
-    writes, _ = plan_descriptions([{"id": "b", "about": "Short.", "price": "Free"}, {"id": "a", "about": "", "cleaned": True}], given)
-    checks.append((writes == {"b": {"description": "Short.", "price": "Free"}},
-                   "a price makes a shorter About a cleaned one; an empty About is never written"))
+                   "Abouts are written once, only for given Events, never empty; CHECK lines are kept"))
+    # One or two sentences (BP app short-abouts; Jesse, 2027-01-01): a shorter About wins, one past the limit is refused whole, and
+    # one that drops the cost the old words name, with no price given, too. The price alone is a write.
+    musical = "Kennedy Community School puts on this musical at Apollo High School."
+    writes, _ = plan_descriptions([{"id": "k", "about": musical}, {"id": "b", "about": "So long. " * 30}, {"id": "a", "about": "Pilates."}], given)
+    checks.append((writes == {"k": {"description": musical}}, f"a short About over a long one is saved; a long answer and a lost cost aren't: {writes}"))
+    writes, _ = plan_descriptions([{"id": "b", "about": "y" * 200}, {"id": "a", "about": "Pilates.\n\nBring a mat.", "price": " $10 a class "}], given)
+    checks.append((writes == {"b": {"description": "y" * 200}, "a": {"description": "Pilates. Bring a mat.", "price": "$10 a class"}},
+                   "200 letters fit, in one paragraph; a cost moved to the price isn't lost, and the price is tidied"))
+    writes, _ = plan_descriptions([{"id": "a", "about": "$10.", "price": "$10"}], given)
+    checks.append((writes == {"a": {"price": "$10"}}, "a price is written on its own"))
     # Who it's for by age, only as a source says it, in the app's one shape (inside-cards 30); "all ages" writes nothing.
     writes, _ = plan_descriptions([{"id": "b", "about": "", "ages": "adults 21+ only"}, {"id": "a", "about": "", "ages": "all ages"}], given)
     checks.append((writes == {"b": {"ages": "21+"}}, "an age a source says is written in the app's shape; all ages is not"))
@@ -3163,9 +3166,9 @@ def selftest():
                    and named_site("Tickets at https://www.tix.com/a.", "https://b/1") == "https://www.tix.com/a",
                    "an email's domain or the Event's own site is no host page; a link loses its full stop"))
     picked = to_research([{"id": "t", "title": "Holiday Hope Event", "event_date": "2026-12-08",
-                           "description": "x " * 100 + "To get tickets, visit spirit929.com."},
+                           "description": "x " * 75 + "To get tickets, visit spirit929.com."},
                           {"id": "p", "title": "Holiday Hope Event", "event_date": "2026-12-08", "price": "$10",
-                           "description": "x " * 100 + "To get tickets, visit spirit929.com."}])
+                           "description": "x " * 75 + "To get tickets, visit spirit929.com."}])
     checks.append(([r["id"] for r in picked] == ["t"], "an About sending people elsewhere for tickets, with no price, is laid out"))
     menu = "News\nTickets\nSports & Activities\nFootball\nVolleyball\nContact"
     checks.append((page_excerpt(menu, "Kimball Football vs Eden Valley-Watkins") == "",
@@ -3696,7 +3699,7 @@ def missed_mornings_described():
         return {"id": i, "title": f"Concert {i}", "event_date": "2026-12-14", "start_time": "7 PM", "location": "x",
                 "description": about, "source_name": "Sartell High School", "source_url": "https://gobound.com/x",
                 "sport": None, "category": None, "clubs": None, "created_at": made}
-    new, missed, full = row("n", "2026-11-28"), row("m", "2026-10-27"), row("f", "2026-10-27", about="A full About. " * 12)
+    new, missed, full = row("n", "2026-11-28"), row("m", "2026-10-27"), row("f", "2026-10-27", about="A full About. " * 10)
     asked = []
 
     class Db:
@@ -3714,7 +3717,7 @@ def sign_up_pages():
     """A campus Event linking to its sign-up page is laid out with a full About; one linking to the
     calendar's own page, or another host's, is not. Newly found Events come first, and an Event both
     reads give is laid out once."""
-    long = "Explore the Benedictine practice of stability by learning self-compassion. " * 3
+    long = "Explore the Benedictine practice of stability by learning self-compassion. " * 2
 
     def row(i, host, link, about=long, made="2026-10-28"):
         return {"id": i, "title": f"Event {i}", "event_date": "2026-11-03", "start_time": "9 AM", "location": "x",
@@ -3733,6 +3736,8 @@ def sign_up_pages():
             return [new, both] if "created_at=gte." in path else [both, retreat]
     laid = [e["id"] for e in to_describe(Db(), date(2026, 10, 29))]
     picked = [e["id"] for e in to_research([retreat, talk, other])]
+    wordy = {**talk, "id": "w", "description": long * 2}
+    over = [e["id"] for e in to_research([wordy, {**wordy, "id": "ours", "about_written_at": "x"}])]
     costs = [row("c1", "Church of St. Joseph", "https://c/1", about=long + " Tickets $12, kids $6."),
              row("c2", "Church of St. Joseph", "https://c/2", about=long + " Free and open to all."),
              {**row("c3", "Church of St. Joseph", "https://c/3", about=long + " $12 at the door."), "price": "$12"},
@@ -3740,6 +3745,7 @@ def sign_up_pages():
     moved = [(e["id"], e["price"]) for e in to_research(costs)]
     return [(picked == ["r"], "a campus Event with a sign-up page is researched though its About is full; the "
                               "calendar's own page or another host's page is not"),
+            (over == ["w"], "an About over the limit is laid out to be made short, but one we wrote isn't (short-abouts)"),
             (moved == [("c1", ""), ("c2", "")],
              "a full About naming a cost is laid out until its price is moved out of it (inside-cards 14)"),
             (laid == ["n", "b", "r"] and "source_name=in.(" in asked[1] and "Saint%20Benedict" in asked[1]
@@ -3789,16 +3795,18 @@ def described_once():
 
 def second_reads():
     """An About waits for a second helper's yes (watch-every-place 93): its no may only cut sentences, a price it can't find
-    goes, an unread one is laid out again; a pasted About is laid out, and a date of a series gets our words for the others. The old
-    About stays when a cut leaves less than it says, or when its cost would be lost."""
+    goes, an unread one is laid out again; a pasted About is laid out, and a date of a series gets our words for the others, when they are
+    short. The old About stays when its cost would be lost, and a long one is laid out until a short one stands (short-abouts)."""
     import io, tempfile
-    about = "OCIA is how an adult becomes Catholic.\n\nClasses are fun for all. Call the parish office to join."
+    about = "OCIA is how an adult becomes Catholic. Classes are fun for all. Call the parish office to join."
     row = lambda i, title, text, **kw: {"id": i, "title": title, "event_date": "2027-01-17", "start_time": "9 AM", "location": "Church", "description": text,
                                         "source_name": "Host", "source_url": f"https://h/{i}", "sport": None, "category": None, "clubs": None, **kw}
     rows = [row(i, f"Class {i}", "") for i in "abcd"] + [
         row("p", "Supper", "Join us for a supper of roast turkey and pie in the parish hall after Mass, with a bake sale by the youth group, and games for the whole family."),
-        row("w", "Mass", "Mass, said again each week by the same parish in the same church, with its choir and its readers, and coffee after. " * 2, about_written_at="x"),
+        row("w", "Mass", "Mass, said again each week by the same parish in the same church, with its choir and its readers, and coffee after.", about_written_at="x"),
         row("m", "Mass", ""),
+        row("v", "Vespers", "Long words. " * 30, about_written_at="x"), row("u", "Vespers", ""),
+        row("g", "Play", "The plot, told at length. " * 12), row("h", "Talk", "A speaker's whole life. " * 12),
         row("e", "Soup", "Soup, bread and pie for the whole town. Tickets cost $20 at the door."),
         row("f", "Writing", "Each person gets a journal. The group writes by hand, and reads aloud after.")]
     asks = []
@@ -3816,10 +3824,10 @@ def second_reads():
         out = Path(tmp)
         run = Run(out, date(2026, 12, 31), Db(), minutes=None)
         thin(run, get=lambda url: (200, ""))
-        laid = {e["id"]: e for e in read_items(out / "describe" / "batch-1.txt")}
-        told = [{"id": i, "about": about, "price": "$5"} for i in "abcd"] + [
+        laid = {e["id"]: e for f in (out / "describe").glob("batch-*.txt") for e in read_items(f)}
+        told = [{"id": i, "about": about, "price": "$5", **({"ages": "ages 8–13"} if i == "a" else {})} for i in "abcd"] + [
             {"id": "p", "about": "A supper of turkey and pie."}, {"id": "e", "about": "Soup, bread and pie for the whole town.", "price": "$20"},
-            {"id": "f", "about": rows[-1]["description"] + " Bring a pen."}]
+            {"id": "f", "about": rows[-1]["description"] + " Bring a pen."}, {"id": "g", "about": "Too long. " * 30}, {"id": "h", "about": "A talk on birds."}]
         (out / "describe.jsonl").write_text("".join(json.dumps(t) + "\n" for t in told))
         check_abouts(run)
         to_read = read_items(out / "describe" / "check-1.txt")
@@ -3827,22 +3835,27 @@ def second_reads():
         (out / "describe-check.jsonl").write_text("".join(json.dumps(x) + "\n" for x in [
             {"id": "a", "ok": True, "price": True}, {"id": "b", "ok": False, "fix": cut, "price": False},
             {"id": "c", "ok": False, "fix": "OCIA is a class for grown-ups."}, {"id": "p", "ok": True},
-            {"id": "e", "ok": True, "price": False}, {"id": "f", "ok": False, "fix": "Each person gets a journal."}]))
+            {"id": "e", "ok": True, "price": False}, {"id": "f", "ok": False, "fix": "Each person gets a journal."},
+            {"id": "h", "ok": False, "fix": ""}]))
         line = describe(run, False)[0]
     r = {x["id"]: x for x in rows}
-    return [(set(laid) == set("abcdpmef") and laid["m"]["other_date"].startswith("Mass, said again") and not any("other_date" in laid[i] for i in "abcdp")
+    return [(set(laid) == set("abcdpmefugh") and laid["m"]["other_date"].startswith("Mass, said again") and not any("other_date" in laid[i] for i in "abcdpu")
              and "title=in.(" in asks[-1] and quote('"Mass"') in asks[-1] and f"about_written_at=gte.{TWO_READ}" in asks[-1],
              f"a pasted About is laid out with the thin ones, ours isn't; another date of a series brings our words for it: {sorted(laid)}"),
-            ([e["id"] for e in to_read] == list("abcdpef") and to_read[0]["new_about"] == about and to_read[0]["new_price"] == "$5"
+            ([e["id"] for e in to_read] == list("abcdpefh") and to_read[0]["new_about"] == about and to_read[0]["new_price"] == "$5"
+             and to_read[0]["new_ages"] == "Ages 8–13" and to_read[-1]["new_ages"] == ""
              and laid["a"]["posts"] == to_read[0]["posts"] == [{"by": "Parish", "words": "Come learn\u2028about the faith."}] and "posts" not in laid["b"],
-             "the second helper reads each new About, its blank line kept, beside what the first was given, the host's posts too, whatever characters are in them"),
+             "the second helper reads each new About within the limit, beside what the first was given, the host's posts too, whatever characters are in them"),
             ((r["a"]["description"], r["a"]["price"]) == (about, "$5") and r["b"]["description"] == cut and "price" not in r["b"]
              and r["p"]["description"] == "A supper of turkey and pie.",
              f"its yes saves the words; its no saves them only with sentences cut, and drops a price it can't find: {r['b']}"),
-            ("Tickets cost $20" in r["e"]["description"] and "price" not in r["e"] and r["f"]["description"].endswith("aloud after."),
-             f"a cost is never lost to a price it can't find, nor an About to a cut that leaves less: {r['e']['description']!r}"),
+            ("Tickets cost $20" in r["e"]["description"] and "price" not in r["e"] and r["f"]["description"] == "Each person gets a journal.",
+             f"a cost is never lost to a price it can't find; a cut may leave less: {r['e']['description']!r}"),
+            (all(len(r[i]["description"]) > 200 and "described_at" not in r[i] for i in "gh"),
+             "a long About stays as it was, and is laid out again, when its short one is over the limit or refused"),
             (r["c"]["description"] == "" and "price" not in r["c"] and r["c"]["described_at"] and "described_at" not in r["d"]
-             and line == "[morning] described 3 of 8 events given, 3 refused by the second helper, 1 not read by it, laid out again tomorrow",
+             and line == "[morning] described 4 of 11 events given, 3 refused by the second helper, 1 not read by it, laid out again tomorrow, "
+                         "1 over 200 letters, laid out again tomorrow",
              f"new words in its fix are never used, and an About it never read waits for tomorrow: {line}")]
 
 

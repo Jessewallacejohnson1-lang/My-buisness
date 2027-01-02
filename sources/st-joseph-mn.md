@@ -185,6 +185,7 @@ status: active
 tier: watched
 aka:
   - Kennedy Elementary
+  - Kennedy Theater
 category: school
 added_by: agent:claude
 address: "1300 Jade Rd"
@@ -204,6 +205,9 @@ sources:
     reader: finalsite-calendar
     read_from: firecrawl
     own_calendar: Kennedy Calendar
+    # The page shows the district's calendar too: its events are District 742's, not Kennedy's (BP app right-host).
+    calendars:
+      District Calendar: District 742
     # Under the robots-disallowed /fs/: the school said yes to reading it (Jesse, 2026-11-16).
     descriptions: "https://kennedy.isd742.org/fs/calendar-manager/events.ics?calendar_ids[]=8"
   - url: https://kennedy.isd742.org/kennedy-news
@@ -1332,6 +1336,11 @@ tier: watched
 added_by: agent:discover
 address: "154 5th Ave SE"
 sources:
+  - url: https://mcbrunopress.com/workshops-3
+    kind: website
+    method: fetch
+    trust: official
+    added_by: agent:hunt 2027-01-01
   - url: https://www.mcbrunopress.com/bpevents
     kind: website
     method: fetch
@@ -1413,6 +1422,7 @@ Notes: Proposed by discovery on 2026-09-24 from osm. Mapped at 45.56699, -94.323
 id: central-mn-realty
 status: active
 tier: watched
+hours_from: website
 added_by: agent:discover
 phone: "+13203634363"
 sources:
@@ -1422,6 +1432,7 @@ sources:
     trust: official
 ```
 Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: its site says 8:30 to 4:30, Monday to Friday; Google says open 24 hours, so `hours_from: website` keeps the monthly hours read off it (BP app data-audit-2027-01).
 
 ## China One
 ```yaml
@@ -2549,16 +2560,20 @@ nothing-scheduled 02 and 07). A place line ending with another town never lands 
 ```yaml
 id: area-chamber-cloud-commerce-of-st
 status: active
-tier: listed
+tier: watched
 category: business-services
+place_type: "Community group"
+address: "1411 W St. Germain St, Ste 101"
+at: [45.55668, -94.1691]  # Overture's point; the Census geocoder's for its address is 34 m off (two checks, 2027-01-01)
 added_by: agent:discover
 sources:
-  - url: TODO
+  - url: https://stcloudareachamber.com/programs/professional-leadership-development/lunchtime-learning/
     kind: website
-    method: submission
+    method: fetch
     trust: official
+venues: [Coldspring Conference Room]
 ```
-Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Unreviewed — tier `listed`, so it publishes nothing until promoted.
+Notes: Proposed by discovery on 2026-09-24 from stjosephchamber.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Unreviewed — tier `listed`, so it publishes nothing until promoted. Watched since 2027-01-01 (BP app watch-every-place 96; Jesse: "Yes, to all" to reading the St. Cloud and Sartell Chamber pages every morning): in St. Cloud, kept for business Events a newcomer may come to (`judge.md`, Area). The Lunchtime Learning page (open to the public, $35). Not read: the Waite Park Chamber's page (its meetings name no place, "locations vary"; waits for Jesse), the Sauk Rapids page and Business After Hours (members and their guests), and its full calendar at chambermaster.stcloudareachamber.com, which answers 403.
 
 ## St. Joseph Health & Wellness
 ```yaml
@@ -2598,6 +2613,27 @@ venue_at:
   "schneider field": [45.56532, -94.32355]
 ```
 Notes: Proposed by discovery on 2026-09-24 from www.joetown.org. The town baseball team (Class B, Sauk Valley League), home at Schneider Field in Memorial Park. Watched for its games since 2026-11-21 (Jesse, BP app school-search 11 and 12: town teams get their own team page); `team` is its row in public.teams. Its fish fry and camps on the same page are not read as games. The address is the City's own for Memorial Park (stjosephmn.gov, read 2027-01-01); the team's site says 33 2nd Ave NW, the park's other side.
+
+## Sartell Area Chamber of Commerce
+```yaml
+id: sartell-area-chamber-of-commerce
+status: active
+tier: watched
+category: business-services
+place_type: "Community group"
+phone: "+13202586061"
+added_by: agent:claude
+aka: [Sartell Chamber]
+sources:
+  - url: https://www.sartellchamber.com/events
+    kind: website
+    method: fetch
+    trust: official
+venue_at:
+  "sartell community center": [45.59331, -94.21837]  # Overture's point, inside OpenStreetMap's outline; the Census geocoder's for 850 19th St S is 155 m off (two checks, 2027-01-01)
+  "the waters church": [45.63819, -94.22427]  # Overture's point, inside OpenStreetMap's outline; the Census geocoder's for 1227 Pinecone Rd is 235 m off (two checks, 2027-01-01)
+```
+Notes: Added and watched 2027-01-01 (BP app watch-every-place 96; Jesse: "Yes, to all" to reading the St. Cloud and Sartell Chamber pages every morning). It is in Sartell and kept for the business Events a newcomer may come to (`judge.md`, Area): Coffee Connect is free and open to non-members, and a guest may come to two monthly meetings before joining. Its page gives only a mailing address (P.O. Box 82), so it has none here. The list gives days alone; each Event's own page, linked from it, has the time and place. Not its RSS feed: every link in it goes to sartellchamber.smartcms.site, which doesn't answer (2027-01-01). `/events/search` is disallowed by its robots.txt.
 
 ## Sartell Muskies
 ```yaml
@@ -3376,7 +3412,7 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from a Google Maps sweep. Verified 2026-10-04: Google Maps lists it, not closed. Named by its own website, https://amyjohnsonrealty.com/ (ADR-016). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
 
-## Anfinson Thompson & Company, Pa
+## Haga Kommer
 ```yaml
 id: anfinson-thompson-pa
 status: active
@@ -3386,18 +3422,16 @@ place_type: "Business"
 address: "710 County Road 75 E  Ste 102"
 at: [45.56708, -94.30802]  # Overture's point; the state's address point is 118 m off (two checks, watch-every-place 60)
 phone: "13204412989"
+aka: ["Anfinson Thompson & Company, Pa", "Anfinson Thompson & Company"]
 added_by: agent:town-verify
 sources:
-  - url: https://anfinsonthompson.com/feed/
-    kind: rss
-    method: fetch
-    trust: official
-  - url: https://anfinsonthompson.com/events/
+  - url: https://www.hagakommer.com/st-joseph-office
     kind: website
     method: fetch
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-02: Firm's live website lists the St. Joseph office with staff and current phone.. Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: renamed from Anfinson Thompson & Company: its own address forwards to hagakommer.com, whose St. Joseph page has the same suite and phone; two checks agreed (BP app data-audit-2027-01).
 
 ## Angela Larcom Counseling
 ```yaml
@@ -3409,6 +3443,7 @@ place_type: "Business"
 address: "1511 E Minnesota St"
 at: [45.56602, -94.29697]  # Overture's point; the Census geocoder's is 24 m off (two checks, watch-every-place 60)
 phone: "+13202603471"
+hours_from: website
 added_by: agent:town-verify
 sources:
   - url: https://www.angelalarcomcounseling.com/
@@ -3417,6 +3452,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Closed · Opens 8 AM Mon). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: its site says Monday 8 to 8, Tuesday 8 to 5, Wednesday 8 to 4, Thursday 8 to 3; Google differs on three days, so `hours_from: website` keeps the monthly hours read off it (BP app data-audit-2027-01).
 
 ## Angel's Touch Massage
 ```yaml
@@ -3560,6 +3596,7 @@ Notes: Proposed on 2026-10-05 from a Google Maps sweep. Verified 2026-10-04: Goo
 ```yaml
 id: astech
 status: active
+hours_from: website
 tier: watched
 category: "b2b_service"
 place_type: "Business"
@@ -3575,6 +3612,8 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-04: Overture lists it open (confidence 0.85). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: its site says 8 to 4:30, Monday to Friday; Google's list says 4:30 AM, so `hours_from: website` keeps the monthly
+hours read off it (BP app data-audit-2027-01 03).
 
 ## Audio Video Extremes
 ```yaml
@@ -4150,6 +4189,7 @@ address: "235 Cedar St E"
 at: [45.56791, -94.31263]  # Overture's point; the Census geocoder's is 158 m off (two checks, watch-every-place 60)
 phone: "+13203630200"
 aka: ["Aveda", "Cedar Street Salon & Spa"]
+hours_from: website
 added_by: agent:town-verify
 sources:
   - url: https://cedarstreetsalonandspa.squarespace.com/
@@ -4158,6 +4198,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Closed · Opens 9 AM Mon). Unreviewed — tier `listed`, so it publishes nothing until promoted. Website moved 2026-10-19: https://www.aveda.com no longer opens; https://cedarstreetsalonandspa.squarespace.com/ is its site now (the old link was aveda.com's homepage, not the salon's) (place-photos 07, Jesse's yes). 2026-11-01: Google now lists facebook.com/MEKAR99 and instagram.com/MEKAR99 for it, an Indonesian online-gambling account, so the social watch follows neither; turn them down when the monthly accounts check proposes them again (Jesse: "yes to all").
+2027-01-01: its site says Monday to Wednesday 9 to 7 and Thursday 9 to 2, no other day; Google differs, so `hours_from: website` keeps the monthly hours read off it (BP app data-audit-2027-01).
 
 ## Cedar Trails Apartments
 ```yaml
@@ -4752,6 +4793,7 @@ place_type: "Business"
 address: "12463 Co Rd 160"
 at: [45.52569, -94.36705]  # Overture's point; the state's address point is 43 m off (two checks, watch-every-place 60)
 phone: "+13204910522"
+hours_from: website
 added_by: agent:town-verify
 sources:
   - url: https://darlingdogcare.com/
@@ -4760,6 +4802,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Closed · Opens 3 PM). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: its site says weekdays 7:30 to 11 and 2:30 to 5:30; Google says 7 to 11 and 3 to 5:30, so `hours_from: website` keeps the monthly hours read off it (BP app data-audit-2027-01).
 
 ## Dented K Auto Body
 ```yaml
@@ -7443,7 +7486,7 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from a Google Maps sweep. Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 4 PM). Named by its own website, https://www.prairiesupply.com/ (ADR-016). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
 
-## PrairieScapes
+## Prairiescapes
 ```yaml
 id: prairiescapes
 status: proposed
@@ -7453,6 +7496,7 @@ place_type: "Business"
 address: "29641 95th Ave"
 at: [45.55202, -94.30717]  # Overture's point; the Census geocoder's is 135 m off (two checks, watch-every-place 60)
 phone: "+13203335931"
+aka: ["PrairieScapes", "Steve's Landscape Service", "Steve's Landscape Services"]
 added_by: agent:town-verify
 sources:
   - url: https://www.prairie-scapes.com
@@ -7724,6 +7768,7 @@ place_type: "Business"
 address: "209 Keystone Ct"
 at: [45.54708, -94.31385]  # Overture's point; the state's address point is 16 m off (two checks, watch-every-place 60)
 phone: "3206569324"
+hours_from: website
 added_by: agent:town-verify
 sources:
   - url: https://www.athomeapartments.com/feed/
@@ -7732,6 +7777,7 @@ sources:
     trust: official
 ```
 Notes: Proposed on 2026-10-05 from overture. Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 5 PM). Watched since 2026-10-15: Jesse approved it in one batch with its picked pages (ADR-022).
+2027-01-01: its leasing office's hours on athomeapartments.com are 8:30 to 5, Monday to Friday; Google differs, so `hours_from: website` keeps the monthly hours read off it (BP app data-audit-2027-01).
 
 ## Roadway Sport-N-Trailer
 ```yaml
@@ -8238,7 +8284,7 @@ phone: "+13202713117"
 aka: ["J L Nails"]
 added_by: agent:town-verify
 sources:
-  - url: https://solarnailsmn.com/home
+  - url: https://solarnailsmn.com/
     kind: website
     method: fetch
     trust: official
@@ -8432,15 +8478,14 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Google Maps listing (via Composio search), same address and phone, listed as Heymans Design, open. Unreviewed — tier `listed`, so it publishes nothing until promoted.
 
-## Prairiescapes
+## Steve's Landscape Service
 ```yaml
 id: steves-landscape-service
-status: proposed
+status: retired
 tier: listed
 place_type: "Business"
 address: "29641 95th Avenue"
 phone: "(320) 333-5931"
-aka: ["Steve's Landscape Services", "Steve's Landscape Service"]
 added_by: agent:town-verify
 sources:
   - url: TODO
@@ -8450,6 +8495,7 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from lakesnwoods.com. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-02: Google Maps lists it open at the same address and phone; its LLC ended in 2018, so it likely runs without one. Unreviewed — tier `listed`, so it publishes nothing until promoted.
 2026-12-04: renamed from Steve's Landscape Service: prairie-scapes.com names Steve Heymans with the same phone and address; two agent checks agreed (BP app data-audit 03).
+Retired 2027-01-01: the same business as `prairiescapes` (same address, website and Facebook); its About moved there and its app page is closed (BP app data-audit-2027-01).
 
 ## StorageLink
 ```yaml
@@ -9476,6 +9522,7 @@ Notes: Proposed on 2026-10-05 from overture, lakesnwoods.com. Verified 2026-10-0
 ```yaml
 id: city-of-st-joseph-dog-park
 status: proposed
+hours_from: website
 tier: listed
 category: "dog_park"
 place_type: "Government"
@@ -9490,6 +9537,8 @@ sources:
 ```
 Notes: Proposed on 2026-10-05 from overture. No URL was found, so this is `submission`: it waits on the owner rather than guessing an address (ADR-007). Verified 2026-10-04: Google Maps lists it, not closed (Open · Closes 4:30 PM). Unreviewed — tier `listed`, so it publishes nothing until promoted.
 2026-12-04: it is in Millstream Park (WJON 2017; the city's park page gives 725 County Rd 75 W); no source backs 31015 County Rd 3. Two agent checks agreed (BP app data-audit 03).
+2027-01-01: its hours were City Hall's (8 to 4:30), so they are cleared; `hours_from: website` keeps the monthly hours read off it
+until the city gives the park's own (BP app data-audit-2027-01 03).
 
 ## St. Joseph Government Center
 ```yaml

@@ -76,3 +76,44 @@ test('a private Group: faces only for those inside it', async () => {
   assert.deepEqual(who(await faces(VIC, club)), [['Cal Ortiz', true], ['Bea Klein', true], ['Eve Long', false]]);
   await reset();
 });
+
+// BP app data-audit-2027-01 SEC-03 (supabase/migrations/*_post_report_group_safety.sql).
+test('an open Group names a member under 18 to a friend or another teen, never to an adult who is not their friend', async () => {
+  const [TEEN, NOBDAY, PEER] = [21, 22, 23].map(id);
+  Object.assign(names, { [TEEN]: 'Tia Young', [NOBDAY]: 'Nia Blank', [PEER]: 'Pia Young' });
+  for (const [person, birthday] of [[TEEN, 15], [NOBDAY, null], [PEER, 16]]) {
+    await db.query('insert into auth.users (id) values ($1)', [person]);
+    await db.query(`insert into public.town_profiles (user_id, display_name, birthday)
+                    values ($1, $2, current_date - make_interval(years => $3))`, [person, names[person], birthday]);
+  }
+  await db.query('insert into private.friendships (a, b, requested_by) values ($1, $2, $1)', [BEA, TEEN].sort());
+  const club = group(5);
+  await as(SAM, 'select public.start_group($1, $2, null, null, false)', [club, 'Chess Club']);
+  await db.query(`update public.clubs set status = 'approved' where id = $1`, [club]);
+  for (const [i, member] of [DEE, NOBDAY, TEEN].entries()) {
+    await db.query('insert into public.club_members (club_id, user_id, created_at) values ($1, $2, now() + make_interval(secs => $3))', [club, member, i + 1]);
+  }
+  const seen = async (viewer) => who(await faces(viewer, club)).map(([name]) => name);
+  assert.deepEqual(await seen(STAN), ['Dee Marsh', 'Sam Rivera'], 'an adult stranger: neither the teen nor the one with no birthday');
+  assert.deepEqual(await seen(SAM), ['Dee Marsh'], 'nor the Admin, on the card');
+  assert.deepEqual(await seen(BEA), ['Tia Young', 'Dee Marsh', 'Sam Rivera'], 'a friend sees them');
+  assert.deepEqual(await seen(PEER), ['Tia Young', 'Nia Blank', 'Dee Marsh'], 'another teen sees all, as before');
+  assert.deepEqual(await seen(NOBDAY), ['Dee Marsh', 'Sam Rivera'], 'a viewer with no birthday counts as an adult');
+  assert.equal((await as(STAN, 'select member_count from public.get_groups() where id = $1', [club]))[0].member_count, 4, 'the count stays whole');
+
+  // The Group page's faces, the same rule: members, who added the next get-together, the chat's last writers.
+  await as(TEEN, 'select public.set_group_add($1, $2, $3, true)', [club, '2027-01-17', '18:00']);
+  const [{ id: chat }] = (await db.query(`insert into private.chats (kind, club_id) values ('club', $1) returning id`, [club])).rows;
+  await db.query(`insert into public.chat_messages (chat_id, sender_id, client_id, kind, body) values ($1, $2, gen_random_uuid(), 'text', 'hi')`, [chat, TEEN]);
+  const page = async (viewer) => (await as(viewer, 'select public.get_group_faces($1, $2, $3) as f', [club, '2027-01-17', '18:00']))[0].f;
+  const list = (row) => row.map((f) => f.display_name);
+  const dee = await page(DEE);
+  assert.deepEqual([list(dee.members), list(dee.next), dee.next_count, list(dee.chat)], [['Sam Rivera'], [], 1, []],
+                   'an adult member: counted, not named');
+  await db.query('insert into public.club_members (club_id, user_id) values ($1, $2)', [club, BEA]);
+  const bea = await page(BEA);
+  assert.deepEqual([list(bea.members)[0], list(bea.next), list(bea.chat)], ['Tia Young', ['Tia Young'], ['Tia Young']], 'a friend');
+  await db.query('update public.clubs set private = true where id = $1', [club]);
+  assert.deepEqual(list((await page(DEE)).next), ['Tia Young'], 'a private Group, where the Admin lets each one in, is as before');
+  await reset();
+});

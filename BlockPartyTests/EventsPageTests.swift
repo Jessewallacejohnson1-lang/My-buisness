@@ -88,12 +88,11 @@ final class EventsPageTests: XCTestCase {
         XCTAssertEqual(Set(rows.filter { big.contains($0.id) }.map(\.event.id)), ["t1", "t2", "t3"])
     }
 
-    /// A place's cover photo is never big, nor an Event the Town feed doesn't rank; a short list still has one big card.
-    func testACoverPhotoOrAnUnrankedEventIsNeverBig() throws {
+    /// An Event the Town feed doesn't rank is never big; a short list still has one big card.
+    func testAnUnrankedEventIsNeverBig() throws {
         let now = town("2026-12-31 11:00")
-        let rows = EventsPage.rows([try event("cover", "2027-01-01", cover: true), try event("own", "2027-01-02"),
-                                    try event("unranked", "2027-01-03")], now: now)
-        XCTAssertEqual(EventsPage.big(rows, rank: rank(["cover", "own"]), now: now), [rows[1].id])
+        let rows = EventsPage.rows([try event("unranked", "2027-01-01"), try event("own", "2027-01-02")], now: now)
+        XCTAssertEqual(EventsPage.big(rows, rank: rank(["own"]), now: now), [rows[1].id])
         XCTAssertEqual(EventsPage.big(rows, rank: [:], now: now), [], "the feed ranks none: no big card")
     }
 
@@ -113,10 +112,11 @@ final class EventsPageTests: XCTestCase {
         XCTAssertEqual(days.map(\.at), [0, 6], "each day's place in the list: its title, then its Events")
     }
 
-    /// Only Events with a photo, none over, a repeat once.
+    /// Only Events with a photo, its place's cover none (town-feed 111), none over, a repeat once.
     func testOnlyEventsWithAPhotoThatArentOver() throws {
         let now = town("2026-12-31 11:00")
         let rows = EventsPage.rows([try event("bare", "2027-01-01", photo: false), try event("gone", "2026-12-30"),
+                                    try event("cover", "2027-01-01", cover: true),
                                     try event("yoga1", "2027-01-02", title: "Yoga"), try event("yoga2", "2027-01-09", title: "Yoga")],
                                    now: now)
         XCTAssertEqual(rows.map(\.event.id), ["yoga1"])

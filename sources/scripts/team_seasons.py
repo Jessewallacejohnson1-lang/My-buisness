@@ -13,13 +13,15 @@ robots.txt asks 30 s between pages, which run.polite_turn keeps). For each team 
 and writes public.team_seasons and public.player_season_stats over the service role. The record between reads is live:
 team_season() adds the finals the live-scores function writes after the last game read (team_seasons.live).
 A sport is read the morning after a day it played (its games in club_events), and any morning it has no season yet,
-so a quiet sport costs nothing. A player hidden at a school's or a parent's ask stays hidden (hidden is never sent).
+so a quiet sport costs nothing. A player hidden at a school's or a parent's ask stays hidden (hidden is never sent),
+and a high school one's name is left out of every other team and season too (hidden_kids).
 
 High schools (team-pages 02): each scored sport's record and games from the school's own row on the state league's
 schedule, checked against the other school's row or a WJON scoreboard, read the morning after a game day (`live`
 false). See the High schools section below. Their player stats (team-pages 03) come from Bound, the league's site,
-one page a team (BOUND), each kid as first initial and last name: Bound fills the stat tabs and the players, and the
-record and games only for a season the league's reader hasn't written yet, so the two never take turns.
+one page a team (BOUND), each kid as first initial and last name; a player with no stats is kept too, so the page lists
+the team until its coach enters some (team-pages 16). Bound fills the stat tabs and the players, and the record and
+games only for a season the league's reader hasn't written yet, so the two never take turns.
 A meet's place comes from the team's Bound page first (team-pages 08), then WJON, then the league's own section and
 state results (team-pages 09; pictures are read on the Mac only, pdf_ocr.swift). A meet sport is read again once a week (each team its own day)
 until four weeks after its season, for places entered late.
@@ -112,6 +114,7 @@ HS_SPORTS = [
     ("girlssoccer", "soccer", ["Girls Soccer"], ["Girls Soccer", "Soccer - Girls", "Soccer (girls)"]),
     ("baseball", "baseball", ["Baseball"], ["Baseball"]),
     ("softball", "softball", ["Softball"], ["Softball", "Softball (Fastpitch)"]),
+    ("gvb", "volleyball", ["Volleyball"], ["Volleyball (girls)"]),
 ]
 # As TABS, with Bound's group title for the caption; a column (Bound's, ours, i) keeps the i-th of "96/165".
 BOUND_TABS = {
@@ -144,6 +147,13 @@ BOUND_TABS = {
     ],
 }
 BOUND_TABS["softball"] = BOUND_TABS["baseball"]
+BOUND_TABS["volleyball"] = [
+    ("Offense", "Offense", ["SP", ("KLS", "K"), ("ERR", "E"), ("ATT", "TA"), ("EFF", "PCT"), "AST"], "K",
+     [("K", "Kills", "kills", None), ("AST", "Assists", "ast", None)]),
+    ("Defense", "Defense", ["SP", "DIG", ("SOLO", "BS"), ("AST", "BA"), "BLK"], "DIG",
+     [("DIG", "Digs", "digs", None), ("BLK", "Blocks", "blk", None)]),
+    ("Serving", "Serving", ["SP", "ACE", ("ATT", "TA"), ("EFF", "PCT")], "ACE", [("ACE", "Aces", "aces", None)]),
+]
 # A "made-and-more" cell keeps one count: tackles for loss before their yards, minutes after the penalties.
 FIRST = {"TFL-YDS", "SCK-YDS", "GP-GS", "W-L", "SB"}
 LAST = {"PN-PIM"}
@@ -327,12 +337,14 @@ def page_data(page):
 def short_name(first, last):
     """High school players as first initial and last name (Jesse's yes, team-pages 01 question 2)."""
     first, last = (first or "").strip(), (last or "").strip()
-    return f"{first[:1]}. {last}" if first and last else last or first
+    if len(last) > 1 and last.isupper():  # some coaches type in capitals: ROCORI's hockey list, all 38 (2027-01-01)
+        last = re.sub(r"\bMc([a-z])", lambda m: "Mc" + m[1].upper(), last.title())
+    return f"{first[:1].upper()}. {last}" if first and last else last or first
 
 
 def bound_team(page, tabs):
     """A Bound stats page as (record, games, players) for its team, players by Bound's athlete id:
-    {"name", "uni", "pos", "stats"}."""
+    {"name", "uni", "pos", "stats"}. A player on the team's list with no line yet has empty stats (team-pages 16)."""
     data = page_data(page)
     team = next(v for k, v in data.items() if k.startswith("GET /api/teams/slug/"))
     us = team["IDTeam"]
@@ -372,12 +384,24 @@ def bound_team(page, tabs):
                 v = cells.get(theirs)
                 if v is not None:
                     line[ours] = re.split(r"[/-]", v)[part] if part is not None and re.search(r"[/-]", v[1:]) else v
+            if not line:  # an empty row is no stats: she is listed with the team below, by its rules
+                continue
             uni = a.get("JerseyNumberHome") or p.get("JerseyNumberHome")
             # Keyed by Bound's athlete id: two sisters are both "S. Bauer", the number tells them apart (team-pages 06).
             pl = players.setdefault(str(row["AthleteId"]), {
                 "name": short_name(first, last), "uni": uni if re.fullmatch(r"\d{1,3}", uni or "") else None,
                 "pos": a.get("PositionDisplay") or None, "stats": {}})
             pl["stats"][tab] = line
+    for key, p in people.items():
+        # Who is on the team, until its coach enters stats (team-pages 16). Half a name can't be shortened: left out,
+        # and so is a child listed under 7th grade, where varsity starts (Tech's soccer page had three, 2027-01-01).
+        if p.get("Active") and str(key) not in players and (p.get("FirstName") or "").strip() \
+                and (p.get("LastName") or "").strip() and not re.fullmatch("0?[1-6]", p.get("YearInSchool") or ""):
+            uni = p.get("JerseyNumberHome")
+            players[str(key)] = {
+                "name": short_name(p["FirstName"], p["LastName"]),
+                "uni": uni if re.fullmatch(r"\d{1,3}", uni or "") else None,
+                "pos": "/".join(x for x in (p.get("Position1"), p.get("Position2")) if x) or None, "stats": {}}
     return (team.get("Wins", 0), team.get("Losses", 0), team.get("Ties", 0)), sorted(games, key=lambda g: g["date"]), \
         players
 
@@ -635,8 +659,8 @@ def read_bound(team, activity, school, slug, sport, today, teams, fetch=run.fetc
         return None, []  # last spring's season needs a sign-in; this sport's next one hasn't started
     url = f"{BOUND}/{school}/{slug}/v/stats/{year}"
     (w, l, t), games, players = bound_team(fetch(url, headers={"User-Agent": BOUND_UA})[1], BOUND_TABS[sport])
-    if not games and not players and not (w or l or t):
-        return None, []
+    if not games and not any(p["stats"] for p in players.values()) and not (w or l or t):
+        return None, []  # a list of players alone is a season that hasn't started
     games = [{**g, "team_id": team_id(g["opponent"], teams)} for g in games]
     season_row = {"team_id": team, "activity_id": activity, "season": name, "wins": w, "losses": l, "ties": t,
                   "conf_name": None, "conf_wins": None, "conf_losses": None, "conf_ties": None, "games": games,
@@ -673,7 +697,10 @@ def kept_lines(db, today, dry_run, every=False):
             if act_name:
                 jobs.append((team, act_name, played, lambda a, t=team, sc=school, s=slug, sp=sport:
                              read_bound(t, a, sc, s, sp, today, teams)))
-    lines = []
+    lines, hidden = [], hidden_kids(db, dry_run)
+    # "DEWITT" on one list is "DeWitt" on the player's other team's: the spelling with the inner capital wins.
+    inner = {p["name"].lower(): p["name"] for p in db.rest(
+        "GET", f"player_season_stats?select=name&team_id=in.({','.join(HS_SCHOOLS)})&name=match.%5Ba-z%5D%5BA-Z%5D") or []}
     for team, act_name, played, read in jobs:
         activity = acts.get((team, act_name))
         what = f"{team} {act_name}"
@@ -687,6 +714,15 @@ def kept_lines(db, today, dry_run, every=False):
         if not season_row:
             if played is None:  # a high school sport out of season or not on Bound says nothing
                 lines.append(f"- Team season for {what}: nothing on its pages yet")
+            continue
+        if played is not None:
+            inner.update({p["name"].lower(): p["name"] for p in rows if re.search("[a-z][A-Z]", p["name"])})
+            rows = [{**p, "name": inner.get(p["name"].lower(), p["name"])} for p in rows
+                    if p["name"].lower() not in hidden]
+        if rows and not any(p["stats"] for p in rows) and db.rest(
+                "GET", f"player_season_stats?select=pkey&activity_id=eq.{activity}&season=eq.{season_row['season']}"
+                       "&stats=neq.%7B%7D&limit=1"):
+            lines.append(f"- Team season for {what}: its page shows no stats this morning, so the ones we have stay")
             continue
         where = f"team_seasons?activity_id=eq.{activity}&season=eq.{season_row['season']}"
         league = played is not None and db.rest("GET", where.replace("?", "?select=season&"))
@@ -708,8 +744,22 @@ def kept_lines(db, today, dry_run, every=False):
         r = season_row
         conf = f", {r['conf_wins']}-{r['conf_losses']} {r['conf_name']}" if r["conf_name"] else ""
         lines.append(f"- Team season for {what} {r['season']}: {r['wins']}-{r['losses']}"
-                     f"{'-' + str(r['ties']) if r['ties'] else ''}{conf}, {len(r['games'])} games, {len(rows)} players")
+                     f"{'-' + str(r['ties']) if r['ties'] else ''}{conf}, {len(r['games'])} games, {len(rows)} players, "
+                     f"{sum(bool(p['stats']) for p in rows)} with stats")
     return lines
+
+
+def hidden_kids(db, dry_run):
+    """The short names, in small letters, of the high school players hidden at a school's or a parent's ask. Bound gives
+    a kid a new id in each sport (22 of 22 kids in two sports, 2027-01-01), so a hidden one is hidden by name on every
+    team, each morning: another kid of that name goes too, the safe side."""
+    ours = f"player_season_stats?team_id=in.({','.join(HS_SCHOOLS)})"
+    names = {p["name"] for p in db.rest("GET", ours + "&select=name&hidden=is.true") or []}
+    if names and not dry_run:
+        quoted = ",".join('"' + n.replace("\\", "\\\\").replace('"', '\\"') + '"' for n in sorted(names))
+        db.rest("PATCH", f"{ours}&hidden=is.false&name=in.({quote(quoted, safe=',')})", {"hidden": True},
+                prefer="return=minimal")
+    return {n.lower() for n in names}
 
 
 def drop_stale_players(db, activity, season, rows, today):
@@ -1448,8 +1498,9 @@ STATS = """<caption class="hide">Individual Passing Statistics</caption><tbody><
  <td data-label="SCK-YDS">0.5-5</td><td data-label="INT">2</td></tr></tbody></table>"""
 
 
-def bound_page():
-    """A small Bound stats page, its data packed the way Nuxt packs it (each value an index into one list)."""
+def bound_page(started=True, stats=None):
+    """A small Bound stats page, its data packed the way Nuxt packs it (each value an index into one list); not
+    `started`, a season with a list of players and nothing else; `stats`, its stat tables in place of football's."""
     def side(team, name, score, home):
         return {"IDTeam": team, "Name": name, "Score": score, "HomeFlag": home}
     game = {"FinalFlag": True, "HeadToHeadFlag": True, "Status": "active", "ExhibitionFlag": False,
@@ -1459,15 +1510,28 @@ def bound_page():
         "IDTeam": "us", "Wins": 1, "Losses": 0, "Ties": 0,
         "CompDictionary": {"g1": game, "g2": {**game, "ExhibitionFlag": True}, "g3": {**game, "FinalFlag": False}},
         "AthleteDictionary": {"z": {"FirstName": "Aiden", "LastName": "Zimmer"},
-                              "z2": {"FirstName": "Alex", "LastName": "Zimmer"}}},
+                              "z2": {"FirstName": "Alex", "LastName": "Zimmer", "Active": True, "JerseyNumberHome": "12"},
+                              "r1": {"FirstName": "bo", "LastName": "Lund", "JerseyNumberHome": "44", "Active": True,
+                                     "YearInSchool": "08",
+                                     "Position1": "WR", "Position2": "DB"},
+                              "r2": {"FirstName": "Cy", "LastName": "Moe", "JerseyNumberHome": "00 or 1",
+                                     "Active": True, "Position1": None},
+                              "fifth": {"FirstName": "Flo", "LastName": "Orr", "Active": True, "YearInSchool": "05"},
+                              "gone": {"FirstName": "Di", "LastName": "Ness", "Active": False},
+                              "half": {"FirstName": "Ed", "LastName": None, "Active": True}}},
         "POST /api/teams/us/stats {}": [{"Title": "Passing", "HeaderItems": [
             {"MetricId": "m1", "Abbr": "C/ATT"}, {"MetricId": "m2", "Abbr": "YDS"}, {"MetricId": "m3", "Abbr": "TDS"}],
             "Rows": [{"CompetitorType": "athlete", "AthleteId": "z",
                       "AthleteData": {"FullName": "Aiden Zimmer", "JerseyNumberHome": "9", "PositionDisplay": "QB/DB"},
                       "MetricItems": [{"MetricId": "m1", "ValueDisplay": "96/165"},
                                       {"MetricId": "m2", "ValueDisplay": "1402"}, {"MetricId": "m3", "ValueDisplay": "7"}]},
-                     {"CompetitorType": "athlete", "AthleteId": "z2", "AthleteData": {"JerseyNumberHome": "12"},
-                      "MetricItems": []}]}]}
+                     {"CompetitorType": "athlete", "AthleteId": "z2", "AthleteData": {}, "MetricItems": []},
+                     {"CompetitorType": "athlete", "AthleteId": "fifth", "AthleteData": {}, "MetricItems": []}]}]}
+    if stats is not None:
+        data["POST /api/teams/us/stats {}"] = stats
+    if not started:
+        data = {"GET /api/teams/slug/x": {**data["GET /api/teams/slug/mn/fb/2026-27/saukrapidsrice/v"],
+                                          "Wins": 0, "CompDictionary": {}}}
     flat = []
 
     def put(v):
@@ -1525,6 +1589,8 @@ def selftest():
     check("Bound's school year", [school_year("football", "2026"), school_year("hockey", "2026-27"),
                                   school_year("baseball", "2027")], ["2026-27", "2026-27", "2026-27"])
     check("a kid's name", short_name("Payten", "Remer"), "P. Remer")
+    check("a name typed in capitals", [short_name("AL", x) for x in ("REMER", "MCKAY", "O'NEIL-ROSS", "Van Dyke")],
+          ["A. Remer", "A. McKay", "A. O'Neil-Ross", "A. Van Dyke"])
     b = bound_team(bound_page(), BOUND_TABS["football"])
     check("Bound's record and games: the scrimmage and the game not played left out, the date in Minnesota",
           b[:2], ((1, 0, 0), [{"date": "2026-09-04", "opponent": "Monticello", "round": None, "home": False,
@@ -1532,8 +1598,65 @@ def selftest():
     check("Bound's lines: C/ATT split, renamed, by Bound's athlete id", b[2]["z"],
           {"name": "A. Zimmer", "uni": "9", "pos": "QB/DB",
            "stats": {"Passing": {"CMP": "96", "ATT": "165", "YDS": "1402", "TD": "7"}}})
-    check("two players one short name: both kept, each her own", sorted((k, p["name"]) for k, p in b[2].items()),
-          [("z", "A. Zimmer"), ("z2", "A. Zimmer")])
+    check("two players one short name: both kept, each her own",
+          sorted(k for k, p in b[2].items() if p["name"] == "A. Zimmer"), ["z", "z2"])
+    check("a player with no stats, or an empty row of them, is on the list; one who left, with half a name or in 5th grade is not",
+          {k: p for k, p in b[2].items() if not p["stats"]},
+          {"z2": {"name": "A. Zimmer", "uni": "12", "pos": None, "stats": {}},
+           "r1": {"name": "B. Lund", "uni": "44", "pos": "WR/DB", "stats": {}},
+           "r2": {"name": "C. Moe", "uni": None, "pos": None, "stats": {}}})
+    read = lambda started: read_bound("t", "a", "saukrapidsrice", "fb", "football", date(2026, 12, 8), [],
+                                      fetch=lambda url, headers: (200, bound_page(started)))
+    check("a team's rows: its stats and its list", len(read(True)[1]), 4)
+    check("a list of players before the season starts writes nothing", read(False), (None, []))
+    v = bound_team(bound_page(stats=[{"Title": "Offense", "HeaderItems": [
+        {"MetricId": "m1", "Abbr": "SP"}, {"MetricId": "m2", "Abbr": "KLS"}, {"MetricId": "m3", "Abbr": "AST"}],
+        "Rows": [{"CompetitorType": "athlete", "AthleteId": "r1", "AthleteData": {"PositionDisplay": "OH"}, "MetricItems": [
+            {"MetricId": "m1", "ValueDisplay": "40"}, {"MetricId": "m2", "ValueDisplay": "223"},
+            {"MetricId": "m3", "ValueDisplay": "9"}]}]}]), BOUND_TABS["volleyball"])
+    check("volleyball's kills and assists, by our column names", v[2]["r1"],
+          {"name": "B. Lund", "uni": "44", "pos": "OH", "stats": {"Offense": {"SP": "40", "K": "223", "AST": "9"}}})
+
+    class Kept:
+        """A league season already written; `had` says the table holds stats, `hide` the kids hidden."""
+        def __init__(self, had, hide=()):
+            self.had, self.hide, self.wrote = had, hide, []
+
+        def rest(self, method, path, body=None, prefer=None):
+            if method != "GET":
+                self.wrote += [(method, path.split("?")[0], sorted(r["name"] for r in body) if isinstance(body, list)
+                                else None)]
+                return []
+            if path.startswith("team_activities"):
+                return [{"id": "a", "team_id": "sauk-rapids-rice", "name": "Football"}]
+            if "name=match" in path:
+                return [{"name": "C. MoE"}] * self.had
+            if path.startswith("player_season_stats"):
+                return [{"name": n} for n in self.hide] if "hidden" in path else [{"pkey": "z"}] * self.had
+            return [{"season": "2026"}] if path.startswith("team_seasons") else []
+
+    def morning(db, page):
+        global read_bound
+        real = read_bound
+        read_bound = lambda *a, **k: real(*a, **{**k, "fetch": lambda url, headers: (200, page)})
+        try:
+            return kept_lines(db, date(2026, 12, 8), False, every=True), db.wrote
+        finally:
+            read_bound = real
+    colleges, TEAMS[:] = TEAMS[:], []
+    empty = bound_page(stats=[])
+    try:
+        said, wrote = morning(Kept(had=True), empty)
+        check("a page that lost its stats leaves ours as they are, and says so",
+              (wrote, ["the ones we have stay" in x for x in said]), ([], [True]))
+        check("a team with no stats yet writes its list", [w[2] for w in morning(Kept(had=False), empty)[1] if w[2]],
+              [["A. Zimmer", "B. Lund", "C. Moe"]])
+        wrote = morning(Kept(had=True, hide=["B. LUND"]), bound_page())[1]
+        check("a kid hidden on one team is left out of another, and an inner capital comes from a player's other team",
+              [w[2] for w in wrote if w[2]], [["A. Zimmer", "A. Zimmer", "C. MoE"]])
+        check("and is hidden on every team she is on already", wrote[0], ("PATCH", "player_season_stats", None))
+    finally:
+        TEAMS[:] = colleges
     # High schools
     check("our name and the league's match", [same_sport(a, b) for a, b in [
         ("Volleyball (girls)", "Volleyball, Girls"), ("Girls Hockey", "Hockey, Girls"), ("Boys Hockey", "Hockey, Girls"),

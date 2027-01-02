@@ -28,7 +28,8 @@ struct SearchItem: Identifiable, Hashable {
         case bundled(String)
         /// One Block Party saved of the place (`public.place_photos`), drawn with its credit.
         case saved(PlacePicture)
-        /// An Event's, as its Town card picks it: its own photo, else its place's with that credit.
+        /// An Event's, as its Town card picks it: its own photo, else a scene of its kind with that credit, never its
+        /// place's cover (town-feed 111).
         case card(FeedCardImageSource)
 
         /// A saved photo carries its credit wherever it shows (MEMORY.md, 2026-11-01).
@@ -1056,9 +1057,10 @@ final class SearchModel {
         return ranked(timed.sorted { $0.starts < $1.starts }.map { event in
             let card = event.item, days = Town.days(from: now, to: event.starts)
             return SearchItem(id: "e:\(card.id)", kind: .event, name: card.title,
-                              // No photo: its place's logo bare on the page, as Search shows every logo.
-                              sub: eventLine(now: now)(event), logo: card.image.logo,
-                              photo: card.image.isPhoto ? .card(card.image) : nil,
+                              // No photo: its place's logo bare on the page, as Search shows every logo. Its place's cover
+                              // is none: its small card's logo (Jesse, 2027-01-01, town-feed 111).
+                              sub: eventLine(now: now)(event), logo: card.coverOnly ? card.coverLogo : card.image.logo,
+                              photo: event.squarePhoto == nil ? nil : .card(card.image),
                               group: days <= 0 ? "Today" : days < 7 ? "This week" : "Later",
                               keywords: ["event", card.what].compactMap { $0 },   // its host and place find it lower (`results`)
                               card: card)

@@ -43,6 +43,13 @@ final class SearchWaitingTests: XCTestCase {
         }
         XCTAssertEqual(going([event("bare", photo: false), event("soon"), event("later")]), "going:soon")
         XCTAssertEqual(going([event("bare", photo: false)]), "going:bare")
+        // Its place's cover is no picture of it (town-feed 111).
+        var gym = event("gym").item
+        gym.place = gym.image
+        gym.placeCover = true
+        let covered = DailyEvent(item: gym, starts: town(29, 19), ends: town(29, 21))
+        XCTAssertEqual(going([covered, event("later")]), "going:later")
+        XCTAssertEqual(going([covered]), "going:gym")
     }
 
     /// The X on a friend's Event leaves nothing in its place until the town's midnight, and never hides a request.
